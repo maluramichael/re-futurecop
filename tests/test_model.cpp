@@ -138,7 +138,7 @@ RE_TEST(model_faces_skeleton_and_tracks) {
     fcop::Transform place;
     place.t = {10, 0, 0};
     fcop::add_model(mesh, m, place, 0.15f, {});
-    const auto& list = mesh.pages[fcop::kTexturePages].solid;
+    const auto& list = mesh.pages[fcop::kPages].solid;
     check(list.size() == 3 && list[1].x == 11 && list[1].y == 1 && list[1].color == 0xFF804020,
           "an untextured face in twice its colour");
 
@@ -164,8 +164,8 @@ RE_TEST(model_light_and_effects) {
     fcop::SceneMesh mesh;
     const fcop::Camera south{0.5f, 0, -5, 0, 0};  // looks north
     fcop::add_frame(mesh, m, {}, 0, 0, south);
-    check(mesh.pages[fcop::kTexturePages].solid.size() == 3, "only the faces of group 0");
-    const auto& fan = mesh.add[fcop::kTexturePages];
+    check(mesh.pages[fcop::kPages].solid.size() == 3, "only the faces of group 0");
+    const auto& fan = mesh.add[fcop::kPages];
     // Four triangles, and four more for what is past white.
     check(fan.size() == 24 && fan[0].color == 0xFFFF0000 && fan[1].color == 0xFF000000 && fan[2].x == 1 &&
               fan[12].color == 0xFF810000,
@@ -352,4 +352,23 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
     }
     const fcop::Image now = picture(points[1].camera, 0, &still), later = picture(points[1].camera, 0.55f, &still);
     check(now.pixels != later.pixels, "something moves");
+}
+
+// Class 34 is a screen for the mission's video; the first mission has none, M4A1 has eight.
+RE_TEST_DATA(screens_play_the_video) {
+    const std::wstring root = game_root(game_dir);
+    fcop::TileShapes shapes;
+    if (!fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes)) return check(false, "face shapes");
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M4A1");
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    check(terrain.video_frames == 30, "the video has its frames: " + std::to_string(terrain.video_frames));
+    const fcop::Scene scene = fcop::build_scene(mission, terrain);
+    check(scene.screens.size() == 8, "M4A1 has its screens: " + std::to_string(scene.screens.size()));
+    const auto frame = [&](float time) {
+        const fcop::SceneMesh mesh = fcop::scene_mesh(scene, true, time, {});
+        return mesh.pages[fcop::kTexturePages].solid.size() + mesh.pages[fcop::kTexturePages + 1].solid.size() * 1000;
+    };
+    const std::size_t early = frame(0), late = frame(2.5f);
+    check(early >= 8 * 6 && early < 1000 && late == early * 1000,
+          "the frames come from both pages: " + std::to_string(early) + " " + std::to_string(late));
 }

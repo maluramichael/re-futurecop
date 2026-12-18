@@ -198,6 +198,22 @@ struct Builder {
         return m;
     }
 
+    // Fields: 16 width and height in 1/512 cells, 20 yaw, tilt and roll, 26 height of the middle over the floor,
+    // 28 flags (1 two sided).
+    void screen(const Actor& a, const Ground& ground) {
+        const float right = a.i16(16) / 1024.0f, up = a.i16(18) / 1024.0f;
+        const Vec3 local[4] = {{right, up, 0}, {-right, up, 0}, {-right, -up, 0}, {right, -up, 0}};
+        const Vec3 at{a.east, floor_level(ground, a, 1) + a.i16(26) / 512.0f, -a.south};
+        VideoScreen s;
+        s.actor = a.number;
+        s.two_sided = a.u8(28) & 1;
+        for (int i = 0; i < 4; ++i) {
+            const Vec3 p = turn_original(local[i], a.i16(20), a.i16(22), a.i16(24));
+            s.corner[i] = {at.x + p.z, at.y + p.y, at.z - p.x};
+        }
+        scene.screens.push_back(s);
+    }
+
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
     void scenery(const Actor& a, const Ground& ground) {
         std::uint32_t number = 0;
@@ -224,6 +240,7 @@ struct Builder {
     void place(const Actor& a, const MissionFile& mission, const Ground& ground) {
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
+        if (a.kind == 34) return screen(a, ground);
         const Layout l = layout_of(a.kind);
         float height = floor_height(ground, a, l);
         if (l.height >= 0) height += a.i16(l.height) * kFx12Cells;
@@ -385,6 +402,7 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     }
     scene.actors = std::move(list.actors);
     const Ground ground(terrain);
+    scene.video_frames = terrain.video_frames;
     Builder builder{scene, decal_textures(mission)};
     for (const Actor& a : scene.actors)
         if (!a.disabled) builder.place(a, mission, ground);
@@ -402,7 +420,7 @@ void add_model(SceneMesh& out, const Model& model, const Transform& place, float
 namespace {
 
 std::vector<TerrainVertex>& list_of(SceneMesh& out, const ModelFace& face) {
-    const int page = face.page < 0 || face.page >= kTexturePages ? kTexturePages : face.page;
+    const int page = face.page < 0 || face.page >= kPages ? kPages : face.page;
     return face.blend == Blend::Add   ? out.add[page]
            : face.blend == Blend::Mix ? out.pages[page].translucent
                                       : out.pages[page].solid;
@@ -411,7 +429,7 @@ std::vector<TerrainVertex>& list_of(SceneMesh& out, const ModelFace& face) {
 // The colour of a vertex. Untextured faces show twice the colour, as a white texel would; half blended ones half
 // through.
 std::uint32_t vertex_color(const ModelFace& face, std::uint32_t rgb) {
-    const bool textured = face.page >= 0 && face.page < kTexturePages;
+    const bool textured = face.page >= 0 && face.page < kPages;
     return shade(rgb, !textured, !textured && face.blend == Blend::Mix ? 0x80 : 0xFF);
 }
 
@@ -541,13 +559,42 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
         if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye);
 }
 
+namespace {
+
+void add_screen(SceneMesh& out, const VideoScreen& s, int frame) {
+    const int slot = frame % kVideoFramesPerPage, left = slot % 4 * kVideoWidth, top = slot / 4 * kVideoHeight;
+    const int right = left + kVideoWidth - 1, bottom = top + kVideoHeight - 1;
+    const int uv[4][2] = {{left, top}, {right, top}, {right, bottom}, {left, bottom}};
+    ModelFace face;
+    face.corners = 4;
+    face.page = kTexturePages + frame / kVideoFramesPerPage;
+    TerrainVertex v[4];
+    for (int i = 0; i < 4; ++i) {
+        const std::uint8_t at[2] = {static_cast<std::uint8_t>(uv[i][0]), static_cast<std::uint8_t>(uv[i][1])};
+        v[i] = vertex(s.corner[i], vertex_color(face, face.color), at);
+    }
+    add_face(out, face, v);
+    if (!s.two_sided) return;
+    std::swap(v[1], v[3]);
+    add_face(out, face, v);
+}
+
+}  // namespace
+
 SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye) {
     SceneMesh out;
     for (const Instance& i : scene.instances) {
         const Model& model = scene.models.at(i.model);
         if (is_animated(model) == animated) add_model(out, model, i.place, time, eye);
     }
-    if (animated) return out;
+    if (animated) {
+        // ponytail: the screens play in a loop, like every animation here; the original starts them by script.
+        if (scene.video_frames > 0) {
+            const int frame = static_cast<int>(time * 10) % scene.video_frames;  // one every 30 of 300 ticks a second
+            for (const VideoScreen& s : scene.screens) add_screen(out, s, frame);
+        }
+        return out;
+    }
     for (const Decal& d : scene.decals) {
         TerrainVertex v[4];
         for (int i = 0; i < 4; ++i) v[i] = vertex(d.corner[i], vertex_color(d.face, d.face.color), d.face.uv[i]);

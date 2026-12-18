@@ -21,6 +21,9 @@ struct TerrainVertex {
 };
 
 constexpr int kTexturePages = 10;  // Cbmp 1 to 10; the ground uses the first eight, models all of them
+// The frames of the mission's first video (canm, 64x48) lie on further pages behind the Cbmp ones, 4 across.
+constexpr int kVideoPages = 2, kPages = kTexturePages + kVideoPages;
+constexpr int kVideoWidth = 64, kVideoHeight = 48, kVideoFramesPerPage = 20;
 constexpr int kTextureSize = 256;
 
 // Alpha of a texel: 0 see-through, kTexelBlend mixes half and half on a translucent face and is solid otherwise,
@@ -58,11 +61,12 @@ struct MovingVertex {
 
 struct Terrain {
     std::vector<GroundFace> ground;
-    std::string error;                                            // empty when every piece was understood
-    int width = 0, depth = 0;                                     // size of the map in cells
-    std::array<std::vector<std::uint32_t>, kTexturePages> pages;  // kTextureSize squared, 0xAARRGGBB
-    std::array<TerrainMesh, kTexturePages> meshes;                // by texture page
-    std::size_t pieces = 0, faces = 0;                            // placed pieces and their faces
+    std::string error;                                     // empty when every piece was understood
+    int width = 0, depth = 0;                              // size of the map in cells
+    std::array<std::vector<std::uint32_t>, kPages> pages;  // kTextureSize squared, 0xAARRGGBB
+    int video_frames = 0;
+    std::array<TerrainMesh, kTexturePages> meshes;  // by texture page
+    std::size_t pieces = 0, faces = 0;              // placed pieces and their faces
     std::vector<MovingVertex> moving;
     std::vector<std::uint32_t> waves;        // the different water effects (SLFX) of the map
     std::vector<std::uint8_t> frame_texels;  // u, v pairs of the animated textures

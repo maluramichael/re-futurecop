@@ -50,7 +50,7 @@ void draw_list(IDirect3DDevice9* device, const std::vector<TerrainVertex>& verti
 }  // namespace
 
 TerrainView::TerrainView(IDirect3DDevice9* device, const Terrain& terrain) : device_(device), terrain_(terrain) {
-    for (int page = 0; page < kTexturePages; ++page) {
+    for (int page = 0; page < kPages; ++page) {
         const std::vector<std::uint32_t>& texels = terrain.pages[page];
         if (texels.empty()) continue;
         D3DLOCKED_RECT locked = {};
@@ -126,7 +126,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
         d->SetRenderState(D3DRS_ZWRITEENABLE, !blend);
         for (int page = 0; page < kModelPages; ++page) {
-            const bool textured = page < kTexturePages;
+            const bool textured = page < kPages;
             d->SetTexture(0, textured ? textures_[page] : nullptr);
             d->SetTextureStageState(0, D3DTSS_COLOROP, textured ? D3DTOP_MODULATE2X : D3DTOP_SELECTARG2);
             d->SetTextureStageState(0, D3DTSS_ALPHAARG1, textured ? D3DTA_TEXTURE : D3DTA_DIFFUSE);

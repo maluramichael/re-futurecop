@@ -40,6 +40,12 @@ std::map<std::string, Chunk> chunks(const Bytes& bytes) {
     return out;
 }
 
+// A 15 bit texel as 0xRRGGBB.
+std::uint32_t colour_of(std::uint32_t v) {
+    const auto wide = [](std::uint32_t five) { return (five << 3) | (five >> 2); };
+    return (wide((v >> 10) & 31) << 16) | (wide((v >> 5) & 31) << 8) | wide(v & 31);
+}
+
 bool load_page(const Resource& r, std::vector<std::uint32_t>& out) {
     const auto found = chunks(r.data);
     const auto px = found.find("PX16");
@@ -48,11 +54,33 @@ bool load_page(const Resource& r, std::vector<std::uint32_t>& out) {
     out.resize(kTexels);
     for (std::size_t i = 0; i < kTexels; ++i) {
         const std::uint32_t v = u16(px->second.data + i * 2);
-        const auto wide = [](std::uint32_t five) { return (five << 3) | (five >> 2); };
         const std::uint32_t alpha = v == 0 ? 0 : (v & 0x8000) ? kTexelBlend : 0xFF;
-        out[i] = (alpha << 24) | (wide((v >> 10) & 31) << 16) | (wide((v >> 5) & 31) << 8) | wide(v & 31);
+        out[i] = (alpha << 24) | colour_of(v);
     }
     return true;
+}
+
+// The first video of the speech streams: a count, 256 colours as in PX16, then the frames as indices.
+void load_video(const MissionFile& mission, Terrain& out) {
+    constexpr std::size_t kHead = 4 + 256 * 2, kFrame = static_cast<std::size_t>(kVideoWidth) * kVideoHeight;
+    for (const Stream& stream : mission.streams)
+        for (const Resource& r : stream.resources) {
+            if (r.type != "canm" || r.data.size() < kHead) continue;
+            const std::size_t count = std::min<std::size_t>(
+                {u32(r.data.data()), (r.data.size() - kHead) / kFrame, kVideoPages * kVideoFramesPerPage});
+            for (std::size_t f = 0; f < count; ++f) {
+                std::vector<std::uint32_t>& page = out.pages[kTexturePages + f / kVideoFramesPerPage];
+                page.resize(static_cast<std::size_t>(kTextureSize) * kTextureSize);
+                const std::size_t slot = f % kVideoFramesPerPage;
+                const std::size_t left = slot % 4 * kVideoWidth, top = slot / 4 * kVideoHeight;
+                for (std::size_t i = 0; i < kFrame; ++i) {
+                    const std::uint32_t v = u16(r.data.data() + 4 + r.data[kHead + f * kFrame + i] * 2);
+                    page[(top + i / kVideoWidth) * kTextureSize + left + i % kVideoWidth] = 0xFF000000 | colour_of(v);
+                }
+            }
+            out.video_frames = static_cast<int>(count);
+            return;
+        }
 }
 
 std::uint32_t rgb(std::uint32_t r, std::uint32_t g, std::uint32_t b) {
@@ -416,6 +444,8 @@ Terrain build_terrain(const MissionFile& mission, const TileShapes& shapes) {
     for (int page = 0; page < kTexturePages; ++page)
         if (const Resource* r = find_resource(mission.resources, "Cbmp", page + 1))
             if (!load_page(*r, out.pages[page])) return fail("Cbmp " + std::to_string(page + 1) + " is damaged");
+
+    load_video(mission, out);
 
     const Resource* map = nullptr;
     for (const Resource& r : mission.resources)

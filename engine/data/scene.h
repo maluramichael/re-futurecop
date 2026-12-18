@@ -41,12 +41,21 @@ struct Decal {
     Vec3 corner[4];  // as the four uv of the face: top left, top right, bottom right, bottom left
 };
 
+// A screen of class 34 that plays the mission's video, its corners in the world like those of a decal.
+struct VideoScreen {
+    std::uint32_t actor = 0;
+    bool two_sided = false;
+    Vec3 corner[4];  // top left, top right, bottom right, bottom left
+};
+
 struct Scene {
     std::string error;
     std::map<std::uint32_t, Model> models;  // every Cobj of the mission
     std::vector<Actor> actors;
     std::vector<Instance> instances;
     std::vector<Decal> decals;
+    std::vector<VideoScreen> screens;
+    int video_frames = 0;
 };
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain);
@@ -71,7 +80,7 @@ struct Part {
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
                                int legs_frame, int cockpit_frame);
 
-constexpr int kModelPages = kTexturePages + 1;  // the last one holds the untextured faces
+constexpr int kModelPages = kPages + 1;  // the last one holds the untextured faces
 
 // Triangle lists by texture page, clockwise on the screen where they show.
 struct SceneMesh {

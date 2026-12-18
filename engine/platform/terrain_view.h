@@ -33,7 +33,7 @@ private:
 
     IDirect3DDevice9* device_;
     const Terrain& terrain_;
-    std::array<IDirect3DTexture9*, kTexturePages> textures_ = {};
+    std::array<IDirect3DTexture9*, kPages> textures_ = {};
 };
 
 }  // namespace fcop
