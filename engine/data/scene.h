@@ -34,11 +34,19 @@ struct Instance {
     Transform place;          // model space to world
 };
 
+// A textured rectangle laid on the ground or a wall (class 97), its corners in the world.
+struct Decal {
+    std::uint32_t actor = 0;
+    ModelFace face;  // texture, colour and blending
+    Vec3 corner[4];  // as the four uv of the face: top left, top right, bottom right, bottom left
+};
+
 struct Scene {
     std::string error;
     std::map<std::uint32_t, Model> models;  // every Cobj of the mission
     std::vector<Actor> actors;
     std::vector<Instance> instances;
+    std::vector<Decal> decals;
 };
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain);

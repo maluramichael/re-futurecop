@@ -288,6 +288,31 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
         break;
     }
 
+    const auto same = [](float a, float b) { return std::abs(a - b) < 0.001f; };
+    std::size_t signs = 0;
+    for (const fcop::Actor& a : scene.actors) signs += a.kind == 97 && !a.disabled;
+    check(scene.decals.size() == signs && signs > 0, "every decal is laid: " + std::to_string(scene.decals.size()));
+    // The sign by the start (actor 355) hangs upright on the wall and faces south.
+    for (const fcop::Decal& d : scene.decals) {
+        if (d.actor != 355) continue;
+        check(same(d.corner[1].x - d.corner[0].x, 491 / 512.0f) && same(d.corner[0].y - d.corner[3].y, 286 / 512.0f) &&
+                  same(d.corner[0].z, d.corner[2].z) && d.corner[0].x < d.corner[1].x && d.corner[0].y > d.corner[3].y,
+              "the sign stands upright, left to right");
+    }
+    // Scenery: actor 189 is a tree at 44, 38 and 44 of 64 of its model, actor 391 looks west below the floor.
+    for (const fcop::Instance& i : scene.instances) {
+        const auto& m = i.place.m;
+        if (i.actor == 189)
+            check(same(std::hypot(m[0][0], m[2][0]), 44 / 64.0f) && same(m[1][1], 38 / 64.0f) &&
+                      same(std::hypot(m[0][2], m[2][2]), 44 / 64.0f),
+                  "the tree has its size");
+        if (i.actor != 391) continue;
+        const std::vector<float> floors = ground.heights(i.place.t.x, i.place.t.z);
+        check(
+            same(m[0][2], -1) && same(m[2][2], 0) && !floors.empty() && same(i.place.t.y, floors.back() - 287 / 512.0f),
+            "heading and height of the scenery");
+    }
+
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     const fcop::TerrainView view(window.device(), terrain);

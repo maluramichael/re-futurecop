@@ -49,8 +49,6 @@ Layout layout_of(int kind) {
             return {22, -1, -1};
         case 32:
             return {28, -1, 16};
-        case 96:
-            return {0, -1, -1};
         default:
             return {};
     }
@@ -61,6 +59,47 @@ float floor_height(const Ground& ground, const Actor& a, const Layout& l) {
     const std::vector<float> floors = ground.heights(a.east, -a.south);
     if (floors.empty()) return 0;
     return l.floor >= 0 && a.u8(l.floor) == 1 ? floors.front() : floors.back();
+}
+
+// The texture rectangles of the decals (Cdcs): a count, then per id u, v, width, height, page, two unknown bytes
+// and the id.
+std::map<int, std::array<std::uint8_t, 5>> decal_textures(const MissionFile& mission) {
+    std::map<int, std::array<std::uint8_t, 5>> out;
+    for (const Resource& r : mission.resources) {
+        if (r.type != "Cdcs") continue;
+        for (const Chunk& c : read_chunks(r.data)) {
+            const std::size_t count = c.size < 4 ? 0 : le32(c.data);
+            for (std::size_t i = 0; i < count && 12 + i * 8 <= c.size; ++i) {
+                const std::uint8_t* e = c.data + 4 + i * 8;
+                out[e[7]] = {e[0], e[1], e[2], e[3], e[4]};
+            }
+        }
+    }
+    return out;
+}
+
+// A point turned by the three angles of an actor as the original does it: around the east axis, then the south
+// axis, then the vertical one. The point is in the original's axes (x south, y up, z east); a model's own axes
+// are turned as they are, so a yaw of 0 looks east.
+Vec3 turn_original(Vec3 v, int yaw, int tilt, int roll) {
+    const auto turn = [](float& a, float& b, int angle) {
+        const float r = angle * 360.0f / 4096 * kDegrees, s = std::sin(r), c = std::cos(r), x = a, y = b;
+        a = x * c - y * s;
+        b = x * s + y * c;
+    };
+    turn(v.x, v.y, roll);
+    turn(v.y, v.z, tilt);
+    turn(v.z, v.x, yaw);
+    return v;
+}
+
+// The floor rule of the original: 0 takes the highest floor, 1 the lowest, 2 and more count from below, a
+// negative mode none.
+float floor_level(const Ground& ground, const Actor& a, int mode) {
+    const std::vector<float> floors = ground.heights(a.east, -a.south);
+    if (mode < 0 || floors.empty()) return 0;
+    if (mode >= 2) return floors[std::min<std::size_t>(mode - 2, floors.size() - 1)];
+    return mode == 1 ? floors.front() : floors.back();
 }
 
 // The heading of a path follower: from its node towards the first linked one.
@@ -101,7 +140,43 @@ Vec3 top_of(const Model& parent, int mount_slot, int frame) {
 // and following an animated parent come with the movement (S6, S8). Spawners that wait for a script are left out.
 struct Builder {
     Scene& scene;
+    std::map<int, std::array<std::uint8_t, 5>> textures = {};  // of the decals
     std::uint32_t actor = 0;
+
+    // Fields: flags, texture id, height over the floor, width, height, three angles, floor, colour.
+    void decal(const Actor& a, const Ground& ground) {
+        const auto found = textures.find(a.u8(1));
+        const int width = a.i16(4), height = a.i16(6);
+        if (found == textures.end() || found->second[4] >= kTexturePages || (width < 64 && height < 64)) return;
+        const std::array<std::uint8_t, 5>& t = found->second;
+
+        Decal d;
+        d.actor = a.number;
+        const int flags = a.u8(0);
+        d.face.corners = 4;
+        d.face.page = t[4];
+        d.face.blend = flags & 0x10 ? Blend::Add : flags & 0x02 ? Blend::Mix : Blend::Solid;
+        // Only the flag 0x10 takes the three bytes as a colour, the others the first one as gray.
+        d.face.color = flags & 0x10 ? static_cast<std::uint32_t>(a.u8(15) << 16 | a.u8(16) << 8 | a.u8(17))
+                                    : static_cast<std::uint32_t>(a.u8(15) * 0x010101);
+        const int u = t[0], v = t[1], right = u + std::max(1, int{t[2]}) - 1, bottom = v + std::max(1, int{t[3]}) - 1;
+        const int uv[4][2] = {{u, v}, {right, v}, {right, bottom}, {u, bottom}};
+        // The texture runs to the right over the actor's height and down over its width, both in model units.
+        const float across = height / 1024.0f, down = width / 1024.0f;
+        const float corner[4][2] = {{-across, down}, {across, down}, {across, -down}, {-across, -down}};
+        const int yaw = a.i16(8), tilt = a.i16(10), roll = a.i16(12);
+        // A hair off the surface, or floor and wall show through.
+        const Vec3 lift = turn_original({0, 1 / 256.0f, 0}, yaw, tilt, roll);
+        const float level = floor_level(ground, a, static_cast<std::int8_t>(a.u8(14)));
+        const Vec3 at{a.east, level + a.i16(2) / 512.0f, -a.south};
+        for (int i = 0; i < 4; ++i) {
+            const Vec3 p = turn_original({corner[i][0], 0, corner[i][1]}, yaw, tilt, roll);
+            d.corner[i] = {at.x + p.z + lift.z, at.y + p.y + lift.y, at.z - p.x - lift.x};
+            d.face.uv[i][0] = static_cast<std::uint8_t>(uv[i][0]);
+            d.face.uv[i][1] = static_cast<std::uint8_t>(uv[i][1]);
+        }
+        scene.decals.push_back(d);
+    }
 
     const Model* model(const Actor& a, std::size_t slot, std::uint32_t& number) const {
         if (slot >= a.slots.size() || a.slots[slot].type != "Cobj") return nullptr;
@@ -123,7 +198,32 @@ struct Builder {
         return m;
     }
 
+    // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
+    void scenery(const Actor& a, const Ground& ground) {
+        std::uint32_t number = 0;
+        if (!model(a, 0, number)) return;
+        actor = a.number;
+        // A negative angle means a random one; the engine takes 0. Flag 0x40 keeps the roll for the animation.
+        const int yaw = std::max(0, a.i16(0)), tilt = std::max(0, a.i16(4));
+        const int roll = a.u8(9) & 0x40 ? 0 : std::max(0, a.i16(2));
+        Transform place;
+        for (int axis = 0; axis < 3; ++axis) {
+            const std::size_t at = 11 + static_cast<std::size_t>(axis);
+            const float size = at < a.fields.size() ? static_cast<std::int8_t>(a.u8(at)) / 64.0f : 1.0f;
+            const Vec3 v =
+                turn_original({axis == 0 ? size : 0, axis == 1 ? size : 0, axis == 2 ? size : 0}, yaw, tilt, roll);
+            place.m[0][axis] = v.z;
+            place.m[1][axis] = v.y;
+            place.m[2][axis] = -v.x;
+        }
+        const float level = floor_level(ground, a, static_cast<std::int8_t>(a.u8(8)));
+        place.t = {a.east, level + a.i16(6) / 512.0f, -a.south};
+        put(number, place);
+    }
+
     void place(const Actor& a, const MissionFile& mission, const Ground& ground) {
+        if (a.kind == 97) return decal(a, ground);
+        if (a.kind == 96) return scenery(a, ground);
         const Layout l = layout_of(a.kind);
         float height = floor_height(ground, a, l);
         if (l.height >= 0) height += a.i16(l.height) * kFx12Cells;
@@ -285,7 +385,7 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     }
     scene.actors = std::move(list.actors);
     const Ground ground(terrain);
-    Builder builder{scene};
+    Builder builder{scene, decal_textures(mission)};
     for (const Actor& a : scene.actors)
         if (!a.disabled) builder.place(a, mission, ground);
     return scene;
@@ -330,6 +430,13 @@ TerrainVertex vertex(const Vec3& p, std::uint32_t color, const std::uint8_t* uv)
 
 Vec3 along(const Vec3& p, const Vec3& a, float s, const Vec3& b = {}, float t = 0) {
     return {p.x + a.x * s + b.x * t, p.y + a.y * s + b.y * t, p.z + a.z * s + b.z * t};
+}
+
+// The corners go round the face.
+void add_face(SceneMesh& out, const ModelFace& face, const TerrainVertex* v) {
+    std::vector<TerrainVertex>& list = list_of(out, face);
+    list.insert(list.end(), {v[0], v[1], v[face.corners - 1]});
+    if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
 }
 
 // ponytail: one size per effect and frame, no perspective thinning of small glows as the original does.
@@ -411,7 +518,11 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
     for (Vec3& p : points) p = apply(place, p);
     Transform turn = place;
     turn.t = {};
-    for (Vec3& n : normals) n = apply(turn, n);
+    for (Vec3& n : normals) {
+        n = apply(turn, n);
+        const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+        if (length > 0) n = {n.x / length, n.y / length, n.z / length};  // scaled scenery
+    }
     for (const ModelFace& face : model.faces) {
         if (face.group != 0) continue;
         const std::uint8_t* uv = uv_of(model, face, time);
@@ -422,9 +533,7 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
             if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
             v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
         }
-        std::vector<TerrainVertex>& list = list_of(out, face);
-        list.insert(list.end(), {v[0], v[1], v[face.corners - 1]});
-        if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
+        add_face(out, face, v);
     }
     if (model.effects.empty()) return;
     const std::vector<float>& radii = model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
@@ -437,6 +546,12 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
     for (const Instance& i : scene.instances) {
         const Model& model = scene.models.at(i.model);
         if (is_animated(model) == animated) add_model(out, model, i.place, time, eye);
+    }
+    if (animated) return out;
+    for (const Decal& d : scene.decals) {
+        TerrainVertex v[4];
+        for (int i = 0; i < 4; ++i) v[i] = vertex(d.corner[i], vertex_color(d.face, d.face.color), d.face.uv[i]);
+        add_face(out, d.face, v);
     }
     return out;
 }

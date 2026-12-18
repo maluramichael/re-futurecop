@@ -148,6 +148,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     pass(D3DCMP_LESS, 0xFF, true, true);  // and the mixing ones on top
     models(D3DCMP_LESS, 0xFF, true, Part::Translucent);
     d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);  // light: beams and glows
+    d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);   // the whole colour, whatever the texel's mixing bit
     models(D3DCMP_GREATEREQUAL, 1, true, Part::Add);
     d->SetTexture(0, nullptr);
     return SUCCEEDED(d->EndScene());
