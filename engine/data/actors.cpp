@@ -58,6 +58,41 @@ ActorList load_actors(const MissionFile& mission) {
     return out;
 }
 
+Vitals vitals(const Actor& a) {
+    return {static_cast<std::uint32_t>(a.i32(0)), a.i16(4), a.u8(8)};
+}
+
+WeaponStats weapon_stats(const Actor& a, std::size_t at) {
+    // The program turns times into ticks by v * 4096 / 218, lengths into positions by v * 16 (8192 is a cell) and
+    // speeds into positions per tick by v / 300 * 16.
+    const auto ticks = [](int v) { return v * 4096 / 218; };
+    const auto cells = [](int v) { return v * 16 / 8192.0f; };
+    WeaponStats w;
+    w.type = a.u8(at);
+    w.flags = a.u8(at + 1);
+    w.ammo = a.i16(at + 2);
+    w.max_ammo = a.i16(at + 4);
+    w.burst = a.u8(at + 6);
+    w.reload = ticks(a.i16(at + 8));
+    w.delay = ticks(a.i16(at + 10));
+    w.damage = a.i16(at + 12);
+    w.radius = cells(a.i16(at + 14));
+    w.speed = cells(a.i16(at + 18) / 300) * 300;
+    const int accel = a.i16(at + 20) * 256 / 300;  // whole, as the program rounds it
+    w.accel = accel / 16.0f * 300 * 300 / 8192;
+    w.range = cells(a.i16(at + 22));
+    return w;
+}
+
+bool player_weapon(const Actor& a, PlayerWeapon& out) {
+    if (a.kind != 99 || a.fields.size() < 68) return false;
+    out.id = a.u8(0);
+    out.slot = a.u8(1);
+    out.normal = weapon_stats(a, 4);
+    out.powered = weapon_stats(a, 36);
+    return true;
+}
+
 const char* class_name(int kind) {
     switch (kind) {
         case 1:

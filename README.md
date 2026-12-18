@@ -11,10 +11,11 @@ The repository contains no original code from disc, no game assets and no disc i
 
 ## Status
 
-Early work: there is no playable mission yet, only walking around. `futurecop.exe` runs the start of the game: logo
+Early work: there is no playable mission yet, only walking around and shooting. `futurecop.exe` runs the start of the game: logo
 and intro films, the main screen with mode, players, zone, difficulty and weapons, briefing films and the loading
 picture, then drops you into the chosen map. The X1-Alpha walks, jumps, ducks, transforms into the hover and collides
-with the ground and with objects; there is no fighting, no HUD and nothing opens or moves yet. Loading, saving,
+with the ground and with objects. Its three start weapons lock on, fire and destroy what stands in the way, marked by
+plain diamonds; enemies do not shoot back yet, there is no HUD and nothing opens or moves. Loading, saving,
 network games and preferences do nothing yet. Every map can be looked at with a free camera,
 with its buildings, turrets, vehicles and figures standing on the ground: `futurecop.exe -level M2C` (the first mission;
 W A S D, E and Q, arrows or drag). The plan is in [docs/plan.md](docs/plan.md), all
@@ -43,6 +44,10 @@ with. A gamepad works too.
 | Action (walk slowly, duck with jump) | Shift | Numpad 2 |
 | Transform | F | Numpad 2 and Numpad 0 |
 | Camera | V | Tab |
+| Gun | Ctrl or J | Space |
+| Heavy weapon | Alt or K | Alt |
+| Special weapon | C or L | Ctrl |
+| Change target | R | Numpad 0 |
 | Back to the menu | Escape | Escape |
 
 ## Build

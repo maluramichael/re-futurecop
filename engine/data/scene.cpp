@@ -197,6 +197,14 @@ Transform stand(const Vec3& at, float heading) {
     return out;
 }
 
+void enclose(Bounds& out, const Model& model, const Transform& place) {
+    for (const Vec3& local : pose(model, 0)) {
+        const Vec3 p = apply(place, local);
+        out.low = {std::min(out.low.x, p.x), std::min(out.low.y, p.y), std::min(out.low.z, p.z)};
+        out.high = {std::max(out.high.x, p.x), std::max(out.high.y, p.y), std::max(out.high.z, p.z)};
+    }
+}
+
 Ground::Ground(const Terrain& terrain) {
     const auto add = [this](const std::vector<TerrainVertex>& list) {
         for (std::size_t i = 0; i + 2 < list.size(); i += 3) {

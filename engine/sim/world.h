@@ -25,6 +25,10 @@ public:
     bool push(float& x, float& z, float y, float radius, float step, float tall, float& vx, float& vz) const;
     // Whether the ground hides to from from (for the camera).
     bool hidden(const Vec3& from, const Vec3& to) const;
+    // Whether ground or a wall is in the way of a shot from from to to; at is where it hits.
+    bool blocked(const Vec3& from, const Vec3& to, Vec3& at) const;
+    // Takes a destroyed actor out: it stands in nobody's way any more.
+    void remove(std::uint32_t actor);
 
     float width() const { return static_cast<float>(width_); }
     float depth() const { return static_cast<float>(depth_); }
@@ -39,6 +43,7 @@ private:
     };
     struct Box {
         float west, south, east, north, low, high;
+        std::uint32_t actor;
     };
     struct Cell {
         std::vector<std::uint32_t> floors, walls, boxes;

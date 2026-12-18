@@ -64,14 +64,18 @@ Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde au
 | Aktion | Shift | Ziffernblock 2 |
 | umwandeln | F | Aktion und Ziffernblock 0 (Ziel wechseln) |
 | Kamera | V | Tab |
+| Gun | Strg oder J | Leertaste |
+| Heavy | Alt oder K | Alt |
+| Special | C oder L | Strg |
+| Ziel wechseln | R | Ziffernblock 0 |
 
-Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels.
+Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
 
 ## Offen
 
 - `controls.txt` des Spiels wird nicht gelesen.
 - Fahrzeuge, fahrende Plattformen und bewegte Aktoren stehen still bzw. halten nicht auf, Lifte fahren nicht (S8).
-- Tore öffnen nicht, Kisten zerbrechen nicht, Rammen schadet niemandem (S7, S8).
+- Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Schadenszonen und Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.
 - Vermutet, nicht abgelesen: Tempo der Laufanimation, Nachführen der Kamerahöhe, Körperradius (aus der Modellgröße).

@@ -49,26 +49,19 @@ World::World(const Terrain& terrain, const Scene& scene) : width_(terrain.width)
         const auto found = std::lower_bound(kinds.begin(), kinds.end(), std::make_pair(i.actor, 0));
         if (found == kinds.end() || found->first != i.actor) continue;
         const Model& model = scene.models.at(i.model);
-        std::vector<Vec3> points = pose(model, 0);
-        for (Vec3& p : points) p = apply(i.place, p);
         if (is_platform(found->second)) {
+            std::vector<Vec3> points = pose(model, 0);
+            for (Vec3& p : points) p = apply(i.place, p);
             for (const ModelFace& face : model.faces)
                 for (int k = 1; k + 1 < face.corners; ++k) {
                     const Vec3 &a = points[face.vertex[0]], &b = points[face.vertex[k]],
                                &c = points[face.vertex[k + 1]];
                     if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0);
                 }
-        } else if (is_solid(found->second) && !points.empty()) {
-            Box box{points[0].x, points[0].z, points[0].x, points[0].z, points[0].y, points[0].y};
-            for (const Vec3& p : points) {
-                box.west = std::min(box.west, p.x);
-                box.east = std::max(box.east, p.x);
-                box.south = std::min(box.south, p.z);
-                box.north = std::max(box.north, p.z);
-                box.low = std::min(box.low, p.y);
-                box.high = std::max(box.high, p.y);
-            }
-            add_box(box);
+        } else if (is_solid(found->second)) {
+            Bounds b = kNothing;
+            enclose(b, model, i.place);
+            if (b.low.x <= b.high.x) add_box({b.low.x, b.low.z, b.high.x, b.high.z, b.low.y, b.high.y, i.actor});
         }
     }
 }
@@ -213,6 +206,38 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
         if (floor(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 1e9f, f) && f.height > y) return true;
     }
     return false;
+}
+
+bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
+    const float length = std::hypot(to.x - from.x, to.z - from.z);
+    const int pieces = static_cast<int>(length / 0.1f) + 1;
+    Vec3 last = from;
+    for (int i = 1; i <= pieces; ++i) {
+        const float t = static_cast<float>(i) / pieces;
+        at = {from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t};
+        const Cell* c = cell(at.x, at.z);
+        if (!c) return true;  // off the map
+        // A floor between the height before and the one now; bridges further up do not count.
+        Floor f;
+        if (floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
+        for (const std::uint32_t k : c->walls) {
+            const Wall& w = walls_[k];
+            const float dx = at.x - last.x, dz = at.z - last.z, wx = w.bx - w.ax, wz = w.bz - w.az;
+            const float across = dx * wz - dz * wx;
+            if (std::abs(across) < 1e-9f) continue;
+            const float s = ((w.ax - last.x) * wz - (w.az - last.z) * wx) / across;
+            const float u = ((w.ax - last.x) * dz - (w.az - last.z) * dx) / across;
+            if (s < 0 || s > 1 || u < 0 || u > 1) continue;
+            if (at.y < w.a_high + (w.b_high - w.a_high) * u && at.y > w.a_low + (w.b_low - w.a_low) * u) return true;
+        }
+        last = at;
+    }
+    return false;
+}
+
+void World::remove(std::uint32_t actor) {
+    for (Box& b : boxes_)
+        if (b.actor == actor) b.high = -1e9f;
 }
 
 }  // namespace fcop

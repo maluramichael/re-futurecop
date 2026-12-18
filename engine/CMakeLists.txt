@@ -22,6 +22,7 @@ add_library(fcop_engine STATIC
   platform/window.cpp platform/window.h
   sim/autopilot.cpp sim/autopilot.h
   sim/chase_camera.cpp sim/chase_camera.h
+  sim/combat.cpp sim/combat.h
   sim/player.cpp sim/player.h
   sim/world.cpp sim/world.h
 )

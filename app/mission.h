@@ -10,6 +10,7 @@
 #include "platform/window.h"
 #include "sim/autopilot.h"
 #include "sim/chase_camera.h"
+#include "sim/combat.h"
 #include "sim/player.h"
 
 // One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
@@ -49,9 +50,11 @@ private:
     std::unique_ptr<fcop::TerrainView> view_;
     fcop::Actor actor_;  // the player's
     fcop::Player player_;
+    std::unique_ptr<fcop::Combat> combat_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     bool original_;
+    bool destroyed_ = false;  // still_ has to be built again
     Say say_;
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
     int drag_from_ = 0, drag_ = 0;

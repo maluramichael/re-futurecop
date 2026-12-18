@@ -36,6 +36,40 @@ struct ActorList {
 
 ActorList load_actors(const MissionFile& mission);
 
+// What every actor that lives in the world has at the start of its class part. Definitions, effects, triggers and
+// decals keep other things there.
+struct Vitals {
+    std::uint32_t flags = 0;
+    int hit_points = 0;
+    int team = 0;
+};
+Vitals vitals(const Actor& actor);
+
+// The 32 bytes that describe how a weapon fires (classes 98 and 99), in the units the program turns them into.
+// docs/formate.md says which fields are proven.
+struct WeaponStats {
+    int type = 0;  // 10 to 12 and 14 hit at once, everything else flies
+    int flags = 0;
+    int ammo = 0, max_ammo = 0;
+    int burst = 0;              // shots until the reload
+    int reload = 0, delay = 0;  // ticks of 1/300 s
+    int damage = 0;
+    float radius = 0;  // of the splash, cells
+    float speed = 0;   // cells per second, the top speed when it accelerates
+    float accel = 0;   // cells per second squared
+    float range = 0;   // cells; of a lobbed shot the gravity in cells per second squared
+};
+WeaponStats weapon_stats(const Actor& actor, std::size_t offset);
+
+// A definition of class 99.
+struct PlayerWeapon {
+    int id = 0;
+    int slot = 0;  // 0 gun, 1 heavy, 2 special
+    WeaponStats normal, powered;
+};
+// false when the actor is not such a definition.
+bool player_weapon(const Actor& actor, PlayerWeapon& out);
+
 // What a class is, in a few words; nullptr for a class the engine does not know.
 const char* class_name(int kind);
 

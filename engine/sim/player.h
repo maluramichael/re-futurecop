@@ -16,6 +16,10 @@ enum Button : unsigned {
     kJinkLeft = 128,
     kTransform = 256,  // action and change target together
     kView = 512,       // next camera
+    kGun = 1024,       // the three weapons fire while held (sim/combat.h)
+    kHeavy = 2048,
+    kSpecial = 4096,
+    kTarget = 8192,  // lock on the next target
 };
 
 constexpr int kStepTicks = 8;         // of 1/300 s

@@ -52,6 +52,8 @@ Noch nicht gezeichnet: Sterne, Billboards und Linien in Modellen, Decals, Stofff
 
 Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt den Einsatz, das Ladebild bleibt mindestens 1,5 s stehen. Esc führt zurück ins Hauptbild. Die Simulation läuft in Schritten zu 8/300 s, gezeichnet wird so oft wie möglich.
 
+Nach jedem Schritt des Spielers rechnet `Combat` (`sim/combat.cpp`, ohne Fenster) Zielerfassung, Waffen und Geschosse. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
+
 ## Schalter
 
 `futurecop.exe` startet ohne Angaben mit den Daten aus seinem Ordner ins Menü.
@@ -72,7 +74,7 @@ Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt 
 | `-script <Datei>` | Eingaben aus der Datei abspielen und enden (schließt `-background` ein) |
 | `-shot <Datei.bmp>`, `-quit` | erstes Bild speichern bzw. nach dem ersten Bild enden |
 
-Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Im Einsatz kommen `hold <Tasten> <Schritte>` (`forward`, `back`, `left`, `right`, `jump`, `action`, `jinkleft`, `jinkright`, `transform`, `view`, `none`, mit `+` verbunden), `goto <x> <z>` (Autopilot, ohne Sprünge) und `where` (Standort ausgeben) dazu. `hold` und `goto` rechnen ihre Schritte sofort, nicht in Echtzeit, und ein Skript liest weder Tastatur noch Gamepad. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
+Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Im Einsatz kommen `hold <Tasten> <Schritte>` (`forward`, `back`, `left`, `right`, `jump`, `action`, `jinkleft`, `jinkright`, `transform`, `view`, `gun`, `heavy`, `special`, `target`, `none`, mit `+` verbunden), `goto <x> <z>` (Autopilot, ohne Sprünge) und `where` (Standort, Munition der drei Waffen, Ziel und dessen Trefferpunkte ausgeben) dazu. `hold` und `goto` rechnen ihre Schritte sofort, nicht in Echtzeit, und ein Skript liest weder Tastatur noch Gamepad. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
 
 Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`, `controls`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`.
 

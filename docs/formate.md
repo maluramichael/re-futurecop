@@ -163,6 +163,40 @@ Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.
 
 Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Stofffläche, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
 
+### Trefferpunkte und Waffen
+
+Offsets im Klassenteil von `tACT` (ab Byte 20), Leser `engine/data/actors.cpp`, Regeln in `kampf.md`. "Belegt" heißt an den Dateien geprüft (`tests/test_combat.cpp`), "Programm" heißt am Programmcode abgelesen und nicht am laufenden Original nachgemessen.
+
+Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, Waffen):
+
+| Offset | Typ | Inhalt | Stand |
+|---|---|---|---|
+| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel | Programm |
+| 4 | `i16` | Trefferpunkte | Programm |
+| 8 | `u8` | Team, der Spieler hat 31 | Programm |
+
+Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell.
+
+- Belegt: die Längen 32 und 68 an allen 15 Karten, `GlblData` hat keine. Jede Karte hat dieselben 15 Spielerwaffen (Nummern 0, 1, 2, 3, 5, 16, 18 bis 21, 32 bis 36), Platz = Nummer / 16.
+- Belegt: die Werte der drei Startwaffen (0, 16, 32) sind an allen Karten gleich.
+
+| Offset im Block | Typ | Inhalt | Stand |
+|---|---|---|---|
+| 0 | `u8` | Art: 10 bis 12 und 14 sofort, 4 und 20 Bogen, sonst geradeaus | Programm |
+| 1 | `u8` | Flags (4: Spezialwaffe nur je Tastendruck) | Programm |
+| 2, 4 | `i16` | Munition zu Beginn und höchstens | Programm |
+| 6 | `u8` | Schüsse bis zum Nachladen | Programm |
+| 8, 10 | `i16` | Nachladezeit und Abstand: Wert × 4096 / 218 Takte zu 1/300 s | Programm |
+| 12 | `i16` | Schaden | Programm |
+| 14 | `i16` | Streuradius: Wert × 16, 8192 ist eine Zelle | Programm |
+| 18 | `i16` | Tempo: Wert / 300 × 16 Positionseinheiten je Takt | Programm |
+| 20 | `i16` | Beschleunigung: Wert × 256 / 300 / 16 je Takt und Takt | Programm |
+| 22 | `i16` | Reichweite: Wert × 16. Bei Bogenschüssen die Schwerkraft je Sekunde² | Programm |
+| 24 | `i16` | Drehrate der Lenkgeschosse | vermutet |
+| 26, 27, 28 | `u8` | Trefferwirkung, Mündungswirkung, Ton | vermutet |
+
+Die Klasse-98-Blöcke haben Arten bis 99 und teils Munition -1, ihre Werte braucht erst das Gegnerfeuer.
+
 Vermutet, nur im Bild geprüft:
 
 - Drehung: Feld `i16`, 4096 je Umdrehung, 0 blickt nach Osten, ein Viertel weiter nach Süden. Versatz in den Klassenfeldern je Klasse in `engine/data/scene.cpp`. Belegt im Bild nur am Spielerwalker (blickt nach Norden). Klassen ohne Feld mit Weg blicken zum nächsten Knoten.
@@ -172,4 +206,4 @@ Vermutet, nur im Bild geprüft:
 
 ## Offen
 
-Die meisten Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Pixelanordnung von `canm`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Blendmodi und Beleuchtung der Modelle gegen das Original, Spielstand, Netzprotokoll, Menüdefinition.
+Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Pixelanordnung von `canm`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Blendmodi und Beleuchtung der Modelle gegen das Original, Spielstand, Netzprotokoll, Menüdefinition.

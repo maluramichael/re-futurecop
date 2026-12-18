@@ -45,6 +45,13 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain);
 // Turned so that the model's front (z) points to heading (radians from north to east), moved to at.
 Transform stand(const Vec3& at, float heading);
 
+struct Bounds {
+    Vec3 low, high;
+};
+// Grows out around the model at place, as its first frame shows it.
+void enclose(Bounds& out, const Model& model, const Transform& place);
+constexpr Bounds kNothing{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+
 // The player's parts standing at legs, as the two animation frames show them: legs, cockpit, a gun pod on either
 // side, light bar and pilot.
 struct Part {

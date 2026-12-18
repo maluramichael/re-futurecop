@@ -288,13 +288,19 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 if (wparam == VK_ESCAPE) self->input_.push_back({Input::Escape});
                 if (wparam == VK_RETURN || wparam == VK_SPACE) self->input_.push_back({Input::Confirm});
                 return 0;
+            // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.
+            case WM_SYSKEYUP:
+                self->held_[wparam & 0xFF] = false;
+                if (wparam == VK_MENU) return 0;
+                break;
             case WM_SYSKEYDOWN:
+                self->held_[wparam & 0xFF] = true;
+                if (wparam == VK_MENU) return 0;
                 if (wparam != VK_RETURN) break;
                 if (!(lparam & (1 << 30))) self->set_fullscreen(!self->fullscreen_);
                 return 0;
             case WM_SYSCHAR:
-                if (wparam == VK_RETURN) return 0;  // no beep on Alt+Enter
-                break;
+                return 0;  // no beep and no system menu on Alt with a key
             default:
                 break;
         }

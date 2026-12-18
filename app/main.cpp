@@ -118,6 +118,10 @@ bool parse_buttons(const std::string& names, unsigned& out) {
         {"jinkleft", fcop::kJinkLeft},
         {"transform", fcop::kTransform},
         {"view", fcop::kView},
+        {"gun", fcop::kGun},
+        {"heavy", fcop::kHeavy},
+        {"special", fcop::kSpecial},
+        {"target", fcop::kTarget},
     };
     out = 0;
     std::size_t from = 0;

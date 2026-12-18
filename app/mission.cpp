@@ -14,6 +14,17 @@ constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
 
+// ponytail: plain diamonds for the target, shots and hits until the effects and the HUD come.
+void diamond(fcop::SceneMesh& out, const fcop::Vec3& at, float size, std::uint32_t color) {
+    std::vector<fcop::TerrainVertex>& list = out.pages[fcop::kTexturePages].solid;
+    for (int face = 0; face < 8; ++face) {
+        const float x = (face & 1) ? size : -size, y = (face & 2) ? size : -size, z = (face & 4) ? size : -size;
+        list.push_back({at.x + x, at.y, at.z, color, 0, 0});
+        list.push_back({at.x, at.y + y * 2, at.z, color, 0, 0});
+        list.push_back({at.x, at.y, at.z + z, color, 0, 0});
+    }
+}
+
 }  // namespace
 
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out) {
@@ -55,6 +66,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
     camera_.reset(player_, *world_);
+    combat_ = std::make_unique<fcop::Combat>(level_.scene);
     view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
     still_ = fcop::scene_mesh(level_.scene, false, 0);
     animate();
@@ -70,7 +82,15 @@ Mission::~Mission() {
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
     fcop::animate_terrain(level_.terrain, time);
+    if (destroyed_) still_ = fcop::scene_mesh(level_.scene, false, 0);
+    destroyed_ = false;
     moving_ = fcop::scene_mesh(level_.scene, true, time);
+    if (const fcop::Body* target = combat_->target()) {
+        const fcop::Vec3 centre = target->centre();
+        diamond(moving_, {centre.x, target->box.high.y + 0.5f, centre.z}, 0.15f, 0xFFFFE000);
+    }
+    for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
+    for (const fcop::Mark& mark : combat_->marks()) diamond(moving_, mark.at, 0.12f, 0xFFFFFFFF);
     const auto slot = [&](std::size_t n) -> const fcop::Model* {
         if (n >= actor_.slots.size() || actor_.slots[n].type != "Cobj") return nullptr;
         const auto found = level_.scene.models.find(actor_.slots[n].number);
@@ -99,6 +119,15 @@ void Mission::step(unsigned buttons, int turn) {
     const float health = player_.health;
     const fcop::View view = camera_.view;
     player_.step(buttons, *world_, turn);
+    combat_->step(buttons, player_, *world_);
+    for (const std::uint32_t gone : combat_->take_destroyed()) {
+        auto& instances = level_.scene.instances;
+        instances.erase(std::remove_if(instances.begin(), instances.end(),
+                                       [gone](const fcop::Instance& i) { return i.actor == gone; }),
+                        instances.end());
+        destroyed_ = true;
+        say_("destroyed actor " + std::to_string(gone));
+    }
     camera_.step(player_, *world_, buttons);
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
@@ -161,8 +190,12 @@ bool Mission::walk_to(float x, float z) {
 }
 
 std::string Mission::where() const {
-    char line[96];
-    std::snprintf(line, sizeof(line), "at %.2f %.2f %.2f heading %d %s", player_.x, player_.y, player_.z,
-                  player_.heading, player_.form == fcop::Form::Hover ? "hover" : "walker");
-    return line;
+    char line[160];
+    std::snprintf(line, sizeof(line), "at %.2f %.2f %.2f heading %d %s ammo %d %d %d", player_.x, player_.y, player_.z,
+                  player_.heading, player_.form == fcop::Form::Hover ? "hover" : "walker", combat_->weapon(0).ammo,
+                  combat_->weapon(1).ammo, combat_->weapon(2).ammo);
+    std::string out = line;
+    if (const fcop::Body* target = combat_->target())
+        out += " target " + std::to_string(target->actor) + " hp " + std::to_string(target->vitals.hit_points);
+    return out;
 }
