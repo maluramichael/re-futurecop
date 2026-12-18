@@ -11,13 +11,19 @@ The repository contains no original code from disc, no game assets and no disc i
 
 ## Status
 
-Early work: there is no playable build yet. `futurecop.exe` finds and checks the game data and shows a loading picture. The plan is in [docs/plan.md](docs/plan.md), all documents are
-listed in [docs/README.md](docs/README.md) (German).
+Early work: there is no playable mission yet. `futurecop.exe` runs the start of the game: logo and intro films, the
+main screen with mode, players, zone, difficulty and weapons, briefing films and the loading picture of the chosen
+map. Loading, saving, network games and preferences do nothing yet. The plan is in [docs/plan.md](docs/plan.md), all
+documents are listed in [docs/README.md](docs/README.md) (German).
 
 ## Run
 
 `futurecop.exe` expects the game data in its own folder or in the folder given with `-data <folder>`: your CD, or an
-installation that contains `FCopLAPD\missions`. It runs on Windows XP SP3 and later with Direct3D 9.
+installation that contains `FCopLAPD\missions`, with the `Video` folder of the CD for the films. It runs on Windows XP
+SP3 and later with Direct3D 9.
+
+The legal notice, logo and intro are skipped by default; set `skip_intro=0` in `futurecop.ini` (created next to the
+program on first start) to see them. Alt+Enter toggles borderless full screen, Esc or a click skips a film.
 
 ## Build
 

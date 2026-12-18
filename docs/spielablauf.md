@@ -127,6 +127,7 @@ Drei Plätze: **Gun** (leicht), **Heavy** (mittel), **Special** (stark). Vor jed
 EASY, NORMAL (Vorgabe), DIFFICULT, gewählt mit dem Spielernamen. Bekannte Unterschiede: weniger Power-ups auf höherer Stufe, Wasserverhalten (siehe 1.2), Zahl der Boss-Gunships in M5, Stärke von Sky Captain.
 
 ### 1.12 Menüs und Speichern
+Die PC-Fassung hat einen einzigen Hauptbildschirm ohne Namenseingabe, siehe `menue.md`. Die Liste hier beschreibt die PS1-Fassung.
 - Hauptmenü: Crime War (solo, kooperativ), Precinct Assault (solo, gegeneinander), Laden.
 - Danach: Name und Schwierigkeit, Zonenwahl auf einer Stadtkarte (Briefing abspielen, Optionen, Speichern, Passwort, Beenden), Briefing-Video, Waffenwahl, Spiel.
 - Geschaffte Zonen werden grün, die nächste wird frei.

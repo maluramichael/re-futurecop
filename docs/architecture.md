@@ -8,11 +8,13 @@ Abhängigkeiten zeigen nur nach unten.
 
 | Ordner | Aufgabe | Hängt ab von |
 |---|---|---|
-| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife. `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
-| `engine/platform` | Fenster und Direct3D-9-Gerät | `gfx`, `core` |
-| `engine/data` | Spieldaten finden und prüfen, Missionsdateien lesen | keine |
+| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben. `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
+| `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild | `menu`, `gfx` |
+| `engine/menu` | Hauptbildschirm: Zustand, Treffer, Zeichnen. Ohne Fenster | `data`, `gfx` |
+| `engine/platform` | Fenster mit Direct3D 9, Maus und Tasten in Bildkoordinaten, Filme (DirectShow), Menügeräusche | `gfx`, `core` |
+| `engine/data` | Spieldaten finden und prüfen, Missionsdateien und Menübilder lesen | `gfx` |
 | `engine/gfx` | Bild im Speicher (XRGB, 32 Bit), BMP lesen und schreiben, ohne Fenster | keine |
-| `engine/core` | Hintergrundmodus | anvil |
+| `engine/core` | Hintergrundmodus, `futurecop.ini` | anvil |
 | `tests` | `futurecop_test.exe` | alles |
 
 Gemeinsamer Code aller Nachbauten kommt als anvil auf festem Tag (`CMakeLists.txt`): Log, Hintergrundmodus, Skalierung, Testrahmen mit Speichergrenze und Leckprüfung.
@@ -20,8 +22,10 @@ Gemeinsamer Code aller Nachbauten kommt als anvil auf festem Tag (`CMakeLists.tx
 ## Weg vom Datenträger zum Bild
 
 1. `find_game_data` sucht `FCopLAPD\missions` (CD) oder `missions` (Installation) unter dem Ordner der EXE bzw. unter `-data`, prüft die 16 Missionsdateien auf ihren Kopf `LRTC` und `Load.BMP` auf Vorhandensein.
-2. `load_bmp` liest `Load.BMP` (640x480, 16 Bit) in ein `Image`.
-3. `Window` legt das Bild in eine Direct3D-Fläche und passt es mit `re::fit` in das Fenster ein (schwarze Ränder, linear gefiltert).
+2. `load_menu_art` liest `febmp.bin`, `Flow` entscheidet, welcher Bildschirm läuft, und setzt sein Bild in ein `Image` (640x480, Filme in ihrer Größe).
+3. `Window` legt das Bild in eine Direct3D-Fläche und passt es mit `re::fit` in das Fenster ein. Die Ränder zeigen das Bild verschwommen und gedimmt oder schwarz. Maus und Tasten kommen in Bildkoordinaten zurück.
+
+Start und Menü im Einzelnen: `menue.md`.
 
 ## Missionsdateien
 
@@ -31,11 +35,23 @@ Gemeinsamer Code aller Nachbauten kommt als anvil auf festem Tag (`CMakeLists.tx
 
 ## Schalter
 
-`futurecop.exe [-data <Ordner>] [-shot <Datei.bmp>] [-background] [-quit]`
+`futurecop.exe` startet ohne Angaben mit den Daten aus seinem Ordner ins Menü.
 
-Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer oder Ausgabe gescheitert.
+| Schalter | Wirkung |
+|---|---|
+| `-data <Ordner>` | Ordner mit den Spieldaten |
+| `-skipintro` | ohne Hinweis, Logo und Intro |
+| `-res <B>x<H>`, `-fullscreen`, `-windowed` | Fenstergröße, randloses Vollbild (Alt+Enter wechselt), Fenster |
+| `-integer`, `-borders blur\|black` | nur ganzzahlig skalieren, Art der Ränder |
+| `-background` | Fenster außerhalb aller Bildschirme, ohne Fokus und Ton, keine MessageBox |
+| `-script <Datei>` | Eingaben aus der Datei abspielen und enden (schließt `-background` ein) |
+| `-shot <Datei.bmp>`, `-quit` | erstes Bild speichern bzw. nach dem ersten Bild enden |
 
-Hintergrundmodus (`-background`, `-shot` oder `FUTURECOP_BACKGROUND=1`): Fenster außerhalb aller Bildschirme, ohne Fokus, keine MessageBox. Meldungen gehen nach stderr und in den Debugger-Ausgabestrom.
+Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
+
+Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`.
+
+Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Ausgabe oder Skript gescheitert. `FUTURECOP_BACKGROUND=1` wirkt wie `-background`, Meldungen gehen dann nach stderr und in den Debugger-Ausgabestrom.
 
 ## Bauen und prüfen
 

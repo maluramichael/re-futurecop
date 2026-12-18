@@ -1,0 +1,59 @@
+#pragma once
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "gfx/image.h"
+#include "menu/menu.h"
+
+namespace fcop {
+
+// From the start of the program to the start of a mission, in the order of the original: legal notice, logo and
+// intro film, menu, loading picture of the chosen mission. No window, no sound, no films: the program shows what
+// compose() draws, plays film() and reports its end.
+enum class Screen { Legal, Film, Menu, Loading, Done };
+enum class Question { NewGame, Quit };
+
+class Flow {
+public:
+    // root is the folder with missions\. confirm asks the player before something is thrown away.
+    Flow(const MenuArt& art, std::wstring root, bool skip_intro, std::function<bool(Question)> confirm);
+
+    Screen screen() const { return screen_; }
+    // Screen::Film: name of the film without folder and ".mpg".
+    const std::string& film() const { return films_.front(); }
+    // Call when the film ended or cannot be played.
+    void film_finished();
+
+    // Mouse in the coordinates of the 640x480 screen.
+    void move(int x, int y);
+    void press(int x, int y);
+    void release(int x, int y);
+    void confirm_key();  // Enter, Space
+    void escape();
+    void tick(int ms);
+
+    // The picture of the current screen; black while a film runs.
+    void compose(Image& out) const;
+    // The menu sound to play now, -1 none.
+    int take_sound();
+
+    Menu menu;
+
+private:
+    void play(std::vector<std::string> films, Screen after);
+    void apply(const MenuResult& result);
+    void quit();
+    void start();
+
+    const MenuArt& art_;
+    std::wstring root_;
+    std::function<bool(Question)> confirm_;
+    Screen screen_ = Screen::Menu, after_ = Screen::Menu;
+    std::vector<std::string> films_;
+    Image still_;  // legal notice or loading picture
+    int shown_ms_ = 0;
+    int sound_ = -1;
+};
+
+}  // namespace fcop

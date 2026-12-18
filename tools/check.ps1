@@ -22,7 +22,7 @@ $BackgroundEnv = "FUTURECOP_BACKGROUND"    # Abschnitt 18
 $CmakeArgs = @()
 $DataEnv = ""                          # eigener Testrahmen: Spielordner als Umgebungsvariable (nur mit -Full gesetzt)
 $BuildTarget = @()                     # nur diese Ziele bauen (z. B. die Testprogramme), leer = alles
-$TestEnv = @{ FUTURECOP_TEST_MEM_MB = "1024"; FUTURECOP_TEST_TIMEOUT_S = "300" }
+$TestEnv = @{ FUTURECOP_TEST_MEM_MB = "2048"; FUTURECOP_TEST_TIMEOUT_S = "300" }
 $BuildLock = ""                        # Mutex von tools/build.ps1, z. B. "Global\SPIEL-build"
 $AsanOptions = ""                      # z. B. "quarantine_size_mb=32"; nie continue_on_error=1 (endet mit 0)
 $TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (z. B. Lua); Hook-Nachbauten z. B. "third_party|^src/.*/game/"

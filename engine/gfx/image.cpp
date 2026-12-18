@@ -2,7 +2,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 namespace fcop {
 namespace {
@@ -18,24 +21,54 @@ BITMAPINFOHEADER top_down_header(int width, int height) {
     return h;
 }
 
+uint32_t five_to_eight(uint32_t v) {
+    return (v << 3) | (v >> 2);
+}
+
 }  // namespace
 
+bool decode_bmp(const uint8_t* data, size_t size, Image& out) {
+    BITMAPFILEHEADER file;
+    BITMAPINFOHEADER info;
+    if (size < sizeof(file) + sizeof(info)) return false;
+    std::memcpy(&file, data, sizeof(file));
+    std::memcpy(&info, data + sizeof(file), sizeof(info));
+    const int bits = info.biBitCount;
+    if (file.bfType != 0x4D42 || info.biCompression != BI_RGB || (bits != 16 && bits != 24 && bits != 32)) return false;
+    const int w = info.biWidth, h = std::abs(info.biHeight);
+    if (w <= 0 || w > 4096 || h <= 0 || h > 4096) return false;
+    const size_t row = (static_cast<size_t>(w) * bits + 31) / 32 * 4;
+    if (file.bfOffBits > size || row * h > size - file.bfOffBits) return false;
+
+    out.width = w;
+    out.height = h;
+    out.pixels.assign(static_cast<size_t>(w) * h, 0);
+    for (int y = 0; y < h; ++y) {
+        const uint8_t* src = data + file.bfOffBits + row * (info.biHeight > 0 ? h - 1 - y : y);
+        uint32_t* dst = out.pixels.data() + static_cast<size_t>(y) * w;
+        for (int x = 0; x < w; ++x) {
+            if (bits == 16) {
+                const uint32_t v = src[2 * x] | (src[2 * x + 1] << 8);
+                dst[x] =
+                    (five_to_eight((v >> 10) & 31) << 16) | (five_to_eight((v >> 5) & 31) << 8) | five_to_eight(v & 31);
+            } else {
+                const uint8_t* p = src + static_cast<size_t>(x) * (bits / 8);
+                dst[x] = p[0] | (p[1] << 8) | (static_cast<uint32_t>(p[2]) << 16);
+            }
+        }
+    }
+    return true;
+}
+
 bool load_bmp(const std::wstring& path, Image& out) {
-    const HANDLE bitmap = LoadImageW(nullptr, path.c_str(), IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION);
-    if (!bitmap) return false;
-    BITMAP info = {};
-    GetObjectW(bitmap, sizeof(info), &info);
-    out.width = info.bmWidth;
-    out.height = info.bmHeight;
-    out.pixels.assign(static_cast<size_t>(info.bmWidth) * info.bmHeight, 0);
-    BITMAPINFO bi = {};
-    bi.bmiHeader = top_down_header(out.width, out.height);
-    const HDC dc = GetDC(nullptr);
-    const int lines =
-        GetDIBits(dc, static_cast<HBITMAP>(bitmap), 0, out.height, out.pixels.data(), &bi, DIB_RGB_COLORS);
-    ReleaseDC(nullptr, dc);
-    DeleteObject(bitmap);
-    return lines == out.height;
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return false;
+    std::vector<uint8_t> data;
+    uint8_t buffer[65536];
+    for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0 && data.size() < (64u << 20);)
+        data.insert(data.end(), buffer, buffer + n);
+    std::fclose(f);
+    return decode_bmp(data.data(), data.size(), out);
 }
 
 bool save_bmp(const std::wstring& path, const Image& image) {
@@ -50,6 +83,15 @@ bool save_bmp(const std::wstring& path, const Image& image) {
     const bool ok = std::fwrite(&file, sizeof(file), 1, f) == 1 && std::fwrite(&info, sizeof(info), 1, f) == 1 &&
                     std::fwrite(image.pixels.data(), 1, bytes, f) == bytes;
     return std::fclose(f) == 0 && ok;
+}
+
+void blit(Image& dst, const Image& src, int x, int y) {
+    const int left = std::max(x, 0), right = std::min(x + src.width, dst.width);
+    if (left >= right) return;
+    for (int row = std::max(y, 0); row < std::min(y + src.height, dst.height); ++row)
+        std::memcpy(dst.pixels.data() + static_cast<size_t>(row) * dst.width + left,
+                    src.pixels.data() + static_cast<size_t>(row - y) * src.width + (left - x),
+                    static_cast<size_t>(right - left) * sizeof(uint32_t));
 }
 
 }  // namespace fcop

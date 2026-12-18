@@ -1,9 +1,12 @@
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include "data/game_data.h"
+#include "data/menu_art.h"
+#include "menu/menu.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"
@@ -112,17 +115,87 @@ RE_TEST_DATA(loading_picture_decodes_like_the_file) {
     check(differing(image, expected, 7) == 0, "every pixel matches the file");
 }
 
-RE_TEST_DATA(headless_shot_equals_the_loading_picture) {
+RE_TEST_DATA(headless_shot_of_a_skipped_intro_is_the_menu) {
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
     const std::wstring shot = fcop::test::exe_folder() + L"\\test-shot.bmp";
     DeleteFileW(shot.c_str());
     std::string text;
-    const int code = run_app(L"-data \"" + dir + L"\" -shot \"" + shot + L"\"", text);
+    const int code = run_app(L"-data \"" + dir + L"\" -skipintro -shot \"" + shot + L"\"", text);
     check(code == 0, "futurecop.exe -shot ends with 0: " + text);
-    fcop::Image frame, source;
-    check(fcop::load_bmp(shot, frame) && fcop::load_bmp(dir + L"\\FCopLAPD\\missions\\Load.BMP", source), "load both");
-    check(differing(frame, source, 2) == 0, "shot equals Load.BMP");
+    fcop::MenuArt art;
+    check(fcop::load_menu_art(dir + L"\\FCopLAPD\\febmp.bin", art), "febmp.bin");
+    fcop::Image frame, expected;
+    fcop::Menu(art).compose(expected);
+    check(fcop::load_bmp(shot, frame) && differing(frame, expected, 0) == 0, "shot equals the menu");
     DeleteFileW(shot.c_str());
+}
+
+// The whole way from the start of the program to the start of the first mission, driven only by clicks and keys.
+RE_TEST_DATA(start_to_mission_with_player_inputs) {
+    const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
+    const std::wstring out = fcop::test::exe_folder() + L"\\test-walk";
+    CreateDirectoryW(out.c_str(), nullptr);
+    const char* const steps[] = {"wait 300", "shot 1-legal", "key enter", "wait 1500", "shot 2-logo", "click 320 240",
+                                 "wait 2500", "shot 3-intro", "key escape", "wait 300", "shot 4-menu",
+                                 // Briefing, then harder, then start.
+                                 "click 325 305", "wait 2000", "shot 5-briefing", "key space", "wait 300",
+                                 "click 90 462", "wait 300", "shot 6-weapons", "click 450 300", "wait 300",
+                                 "shot 7-loading"};
+    std::string script;
+    for (const char* step : steps) {
+        if (std::strncmp(step, "shot ", 5) == 0)
+            script += "shot " + fcop::test::utf8(out) + "\\" + (step + 5) + ".bmp\n";
+        else
+            script += std::string(step) + "\n";
+    }
+    const std::wstring file = out + L"\\walk.txt";
+    FILE* f = _wfopen(file.c_str(), L"wb");
+    check(f != nullptr, "write the script");
+    if (!f) return;
+    std::fputs(script.c_str(), f);
+    std::fclose(f);
+
+    std::string text;
+    const int code = run_app(L"-data \"" + dir + L"\" -script \"" + file + L"\"", text);
+    check(code == 0, "the run ends with 0: " + text);
+    size_t at = 0;
+    for (const char* screen : {"screen legal", "screen film ea_logo", "screen film intro", "screen menu",
+                               "screen film brief1", "screen menu", "screen loading M2C"}) {
+        at = text.find(screen, at);
+        check(at != std::string::npos, std::string("in this order: ") + screen + "\n" + text);
+        if (at == std::string::npos) return;
+        ++at;
+    }
+
+    fcop::MenuArt art;
+    check(fcop::load_menu_art(dir + L"\\FCopLAPD\\febmp.bin", art), "febmp.bin");
+    const auto shot = [&](const wchar_t* name) {
+        fcop::Image image;
+        check(fcop::load_bmp(out + L"\\" + name + L".bmp", image) && image.width == 640 && image.height == 480,
+              "every step has its picture");
+        return image;
+    };
+    for (const wchar_t* name : {L"1-legal", L"2-logo", L"3-intro", L"5-briefing"}) {
+        const fcop::Image image = shot(name);
+        size_t lit = 0;
+        for (const uint32_t p : image.pixels) lit += difference(p, 0) > 40;
+        check(lit > 1000, "the picture is not black");
+    }
+    // The menu differs from a fresh one only by the running weapon animations.
+    fcop::Image expected;
+    fcop::Menu menu(art);
+    menu.compose(expected);
+    check(differing(shot(L"4-menu"), expected, 0) < 3 * 18 * 19, "menu picture");
+    menu.choice.difficulty[0] = 0;
+    menu.compose(expected);
+    check(differing(shot(L"6-weapons"), expected, 0) < 3 * 18 * 19, "weapon panel with hard picked");
+    fcop::Image loading, picture = shot(L"7-loading");
+    check(fcop::load_bmp(dir + L"\\FCopLAPD\\missions\\LdGrf.BMP", loading), "LdGrf.BMP");
+    // Label and progress bar cover the middle; the upper third is the mission's picture alone.
+    size_t other = 0;
+    for (size_t i = 0; i < 640u * 160u && picture.pixels.size() == loading.pixels.size(); ++i)
+        other += picture.pixels[i] != loading.pixels[i];
+    check(other == 0, "loading picture of the first mission");
 }
 
 RE_TEST(app_without_data_explains_itself) {

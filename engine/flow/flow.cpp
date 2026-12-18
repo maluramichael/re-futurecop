@@ -1,0 +1,129 @@
+#include "flow/flow.h"
+
+#include <utility>
+
+namespace fcop {
+namespace {
+
+constexpr int kLegalMs = 3000;
+
+}  // namespace
+
+Flow::Flow(const MenuArt& art, std::wstring root, bool skip_intro, std::function<bool(Question)> confirm)
+    : menu(art), art_(art), root_(std::move(root)), confirm_(std::move(confirm)) {
+    if (skip_intro) return;
+    // The file is 640x512; its lower rows are empty and fall off the screen.
+    Image legal;
+    if (load_bmp(root_ + L"\\missions\\Legal_E.BMP", legal)) {
+        still_ = {kMenuWidth, kMenuHeight, std::vector<uint32_t>(static_cast<size_t>(kMenuWidth) * kMenuHeight, 0)};
+        blit(still_, legal, 0, 0);
+        screen_ = Screen::Legal;
+        films_ = {"ea_logo", "intro"};
+    } else {
+        play({"ea_logo", "intro"}, Screen::Menu);
+    }
+}
+
+void Flow::play(std::vector<std::string> films, Screen after) {
+    films_ = std::move(films);
+    after_ = after;
+    screen_ = Screen::Film;
+}
+
+void Flow::film_finished() {
+    if (screen_ != Screen::Film) return;
+    films_.erase(films_.begin());
+    if (films_.empty()) screen_ = after_;
+}
+
+void Flow::quit() {
+    if (confirm_(Question::Quit)) play({"credits"}, Screen::Done);
+}
+
+void Flow::start() {
+    const MissionFiles files = mission_files(menu.choice);
+    still_ = {kMenuWidth, kMenuHeight, std::vector<uint32_t>(static_cast<size_t>(kMenuWidth) * kMenuHeight, 0)};
+    Image picture;
+    if (load_bmp(root_ + L"\\missions\\" + files.loading_picture + L".BMP", picture)) blit(still_, picture, 0, 0);
+    // The label and the full progress bar, where the original draws them.
+    if (const Image* label = menu_picture(art_, 176)) blit(still_, *label, 216, 270);
+    if (const Image* bar = menu_picture(art_, 177)) blit(still_, *bar, 220, 274);
+    screen_ = Screen::Loading;
+}
+
+void Flow::apply(const MenuResult& r) {
+    if (r.sound >= 0) sound_ = r.sound;
+    switch (r.action) {
+        case MenuAction::NewGame:
+            if (confirm_(Question::NewGame)) menu.reset();
+            break;
+        case MenuAction::Film:
+            play({r.film}, Screen::Menu);
+            break;
+        case MenuAction::Quit:
+            quit();
+            break;
+        case MenuAction::Start:
+            start();
+            break;
+        // Load, save, network game and preferences belong to later steps (docs/plan.md).
+        default:
+            break;
+    }
+}
+
+void Flow::move(int x, int y) {
+    if (screen_ == Screen::Menu) apply(menu.move(x, y));
+}
+
+void Flow::press(int x, int y) {
+    if (screen_ == Screen::Menu)
+        apply(menu.press(x, y));
+    else
+        confirm_key();
+}
+
+void Flow::release(int x, int y) {
+    if (screen_ == Screen::Menu) apply(menu.release(x, y));
+}
+
+void Flow::confirm_key() {
+    if (screen_ == Screen::Film) {
+        film_finished();
+    } else if (screen_ == Screen::Legal) {
+        screen_ = Screen::Film;
+        after_ = Screen::Menu;
+    }
+}
+
+void Flow::escape() {
+    if (screen_ == Screen::Menu)
+        quit();
+    else if (screen_ == Screen::Loading)
+        screen_ = Screen::Menu;  // until the mission itself exists
+    else
+        confirm_key();
+}
+
+void Flow::tick(int ms) {
+    if (screen_ == Screen::Menu) menu.tick(ms);
+    if (screen_ != Screen::Legal) return;
+    shown_ms_ += ms;
+    if (shown_ms_ >= kLegalMs) confirm_key();
+}
+
+void Flow::compose(Image& out) const {
+    if (screen_ == Screen::Menu) {
+        menu.compose(out);
+    } else if (screen_ == Screen::Legal || screen_ == Screen::Loading) {
+        out = still_;
+    } else {
+        out = {kMenuWidth, kMenuHeight, std::vector<uint32_t>(static_cast<size_t>(kMenuWidth) * kMenuHeight, 0)};
+    }
+}
+
+int Flow::take_sound() {
+    return std::exchange(sound_, -1);
+}
+
+}  // namespace fcop

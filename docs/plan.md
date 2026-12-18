@@ -8,7 +8,7 @@ Eigene Engine (C++17, Direct3D 9, ab Windows XP), gebaut als Slice in Spielreihe
 |---|---|---|
 | S1 | Gerüst: Build, Fenster, Datenprüfung der CD, Hintergrundmodus, Tests | `futurecop.exe` erkennt die Spieldaten und zeigt ein Ladebild |
 | S2 | Containerleser für die Missionsdateien | Alle 16 Dateien lassen sich vollständig auflisten, `formate.md` ist belegt |
-| S3 | Start bis Einsatz: Logos, Intro, Menü, Zonenwahl, Briefing, Waffenwahl, Menümusik | Vom Start bis "Einsatz beginnt" wie im Original |
+| S3 | Start bis Einsatz: Logos, Intro, Menü, Zonenwahl, Briefing, Waffenwahl (die PC-Fassung hat keine Menümusik, `menue.md`) | Vom Start bis "Einsatz beginnt" wie im Original |
 | S4 | Gelände und Texturen des ersten Einsatzes | Karte mit freier Kamera sichtbar |
 | S5 | Modelle und Aktoren | Alle Objekte stehen an ihrem Platz und animieren |
 | S6 | X1-Alpha: Walker, Hover, Kamera, Kollision | Die Karte ist begehbar und befahrbar |
