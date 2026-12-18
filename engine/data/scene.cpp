@@ -237,7 +237,29 @@ struct Builder {
         put(number, place);
     }
 
+    // Turrets with flag 1 and path movers with the flags 0x100 or 0x200 lean with the floor under them.
+    // ponytail: 0x100 follows the slope of the path in the original, which is the floor's at its start.
     void place(const Actor& a, const MissionFile& mission, const Ground& ground) {
+        const std::size_t first = scene.instances.size();
+        stand_actor(a, mission, ground);
+        const bool turret = a.kind == 8 || a.kind == 33 || a.kind == 36;
+        const bool mover = a.kind == 5 || a.kind == 6 || a.kind == 9;
+        if (!((turret && a.u8(48) & 1) || (mover && a.i16(32) & 0x300)) || first == scene.instances.size()) return;
+        const Vec3 at = scene.instances[first].place.t;
+        const Vec3 n = ground.normal(at.x, at.z, at.y);
+        // The shortest turn from straight up to the normal, around the point on the floor.
+        const float k = 1 / (1 + n.y);
+        Transform lean;
+        const float m[3][3] = {
+            {1 - n.x * n.x * k, n.x, -n.x * n.z * k}, {-n.x, n.y, -n.z}, {-n.x * n.z * k, n.z, 1 - n.z * n.z * k}};
+        std::copy(&m[0][0], &m[0][0] + 9, &lean.m[0][0]);
+        const Vec3 turned = apply(lean, at);
+        lean.t = {at.x - turned.x, at.y - turned.y, at.z - turned.z};
+        for (std::size_t i = first; i < scene.instances.size(); ++i)
+            scene.instances[i].place = combine(lean, scene.instances[i].place);
+    }
+
+    void stand_actor(const Actor& a, const MissionFile& mission, const Ground& ground) {
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);
@@ -286,7 +308,10 @@ struct Builder {
                                                               : std::vector<std::size_t>{};
         for (std::size_t i = 0; i < extra.size(); ++i) {
             Transform unused;
-            stack(a, extra[i], *body, static_cast<int>(i), here, heading, unused);
+            if (stack(a, extra[i], *body, static_cast<int>(i), here, heading, unused)) {
+                scene.instances.back().parent = a.slots[0].number;
+                scene.instances.back().mount = static_cast<int>(i);
+            }
         }
     }
 };
@@ -341,20 +366,40 @@ Ground::Ground(const Terrain& terrain) {
     }
 }
 
+bool Ground::hit(const Triangle& t, float x, float z, float& y) {
+    const float d = (t.b.z - t.c.z) * (t.a.x - t.c.x) + (t.c.x - t.b.x) * (t.a.z - t.c.z);
+    if (std::abs(d) < 1e-6f) return false;
+    const float u = ((t.b.z - t.c.z) * (x - t.c.x) + (t.c.x - t.b.x) * (z - t.c.z)) / d;
+    const float v = ((t.c.z - t.a.z) * (x - t.c.x) + (t.a.x - t.c.x) * (z - t.c.z)) / d;
+    y = u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y;
+    return u >= -0.001f && v >= -0.001f && u + v <= 1.001f;
+}
+
 std::vector<float> Ground::heights(float x, float z) const {
     std::vector<float> out;
     const auto found = cells_.find({static_cast<int>(std::floor(x)), static_cast<int>(std::floor(z))});
     if (found == cells_.end()) return out;
-    for (const Triangle& t : found->second) {
-        const float d = (t.b.z - t.c.z) * (t.a.x - t.c.x) + (t.c.x - t.b.x) * (t.a.z - t.c.z);
-        if (std::abs(d) < 1e-6f) continue;
-        const float u = ((t.b.z - t.c.z) * (x - t.c.x) + (t.c.x - t.b.x) * (z - t.c.z)) / d;
-        const float v = ((t.c.z - t.a.z) * (x - t.c.x) + (t.a.x - t.c.x) * (z - t.c.z)) / d;
-        if (u < -0.001f || v < -0.001f || u + v > 1.001f) continue;
-        out.push_back(u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y);
-    }
+    float y = 0;
+    for (const Triangle& t : found->second)
+        if (hit(t, x, z, y)) out.push_back(y);
     std::sort(out.begin(), out.end());
     return out;
+}
+
+Vec3 Ground::normal(float x, float z, float y) const {
+    Vec3 best{0, 1, 0};
+    const auto found = cells_.find({static_cast<int>(std::floor(x)), static_cast<int>(std::floor(z))});
+    if (found == cells_.end()) return best;
+    float gap = 1e9f, here = 0;
+    for (const Triangle& t : found->second) {
+        if (!hit(t, x, z, here) || std::abs(here - y) >= gap) continue;
+        gap = std::abs(here - y);
+        const Vec3 u{t.b.x - t.a.x, t.b.y - t.a.y, t.b.z - t.a.z}, v{t.c.x - t.a.x, t.c.y - t.a.y, t.c.z - t.a.z};
+        const Vec3 n{u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x};
+        const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z) * (n.y < 0 ? -1 : 1);
+        best = {n.x / length, n.y / length, n.z / length};
+    }
+    return best;
 }
 
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
@@ -585,7 +630,17 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
     SceneMesh out;
     for (const Instance& i : scene.instances) {
         const Model& model = scene.models.at(i.model);
-        if (is_animated(model) == animated) add_model(out, model, i.place, time, eye);
+        const Model* under = i.mount < 0 ? nullptr : &scene.models.at(i.parent);
+        const bool rides = under && under->frames > 1;
+        if ((is_animated(model) || rides) != animated) continue;
+        Transform place = i.place;
+        if (rides) {
+            // The parent is turned the same way, so only how far the mount has moved is left to add.
+            const Vec3 from = apply(place, top_of(*under, i.mount, 0));
+            const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
+            place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
+        }
+        add_model(out, model, place, time, eye);
     }
     if (animated) {
         // ponytail: the screens play in a loop, like every animation here; the original starts them by script.

@@ -19,19 +19,24 @@ public:
     explicit Ground(const Terrain& terrain);
     // Every floor above or below the point, lowest first. x to the east, z to the north, as in Terrain.
     std::vector<float> heights(float x, float z) const;
+    // Which way the floor closest to the height y looks; straight up where there is none.
+    Vec3 normal(float x, float z, float y) const;
 
 private:
     struct Triangle {
         Vec3 a, b, c;
     };
+    static bool hit(const Triangle& t, float x, float z, float& y);
     std::map<std::pair<int, int>, std::vector<Triangle>> cells_;
 };
 
 // One model at its place in the world.
 struct Instance {
-    std::uint32_t model = 0;  // Cobj number
-    std::uint32_t actor = 0;  // number of the actor it belongs to
-    Transform place;          // model space to world
+    std::uint32_t model = 0;   // Cobj number
+    std::uint32_t actor = 0;   // number of the actor it belongs to
+    Transform place;           // model space to world
+    std::uint32_t parent = 0;  // the model it is mounted on, and the mount: it rides along when that one moves
+    int mount = -1;
 };
 
 // A textured rectangle laid on the ground or a wall (class 97), its corners in the world.

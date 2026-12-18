@@ -313,6 +313,28 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
             "heading and height of the scenery");
     }
 
+    // Turrets and movers lean with the floor, parts ride on the mounts of their parents.
+    std::size_t leaning = 0, riding = 0;
+    for (const fcop::Instance& i : scene.instances) {
+        riding += i.mount >= 0 && scene.models.at(i.parent).frames > 1;
+        const float up = i.place.m[1][1];
+        for (const fcop::Actor& a : scene.actors)
+            if (a.number == i.actor && a.kind != 96) leaning += up < 0.999f;
+    }
+    check(leaning > 0, "some actors lean with the floor: " + std::to_string(leaning));
+    check(riding > 0, "some parts ride along: " + std::to_string(riding));
+    for (const fcop::Actor& a : scene.actors) {
+        const bool turret = a.kind == 8 && a.u8(48) & 1, mover = (a.kind == 5 || a.kind == 6) && a.i16(32) & 0x300;
+        if (a.disabled || !(turret || mover)) continue;
+        for (const fcop::Instance& i : scene.instances) {
+            if (i.actor != a.number) continue;
+            const fcop::Vec3 n = ground.normal(i.place.t.x, i.place.t.z, i.place.t.y);
+            check(std::abs(i.place.m[0][1] - n.x) < 0.02f && std::abs(i.place.m[2][1] - n.z) < 0.02f,
+                  "actor " + std::to_string(a.number) + " stands square on its floor");
+            break;
+        }
+    }
+
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     const fcop::TerrainView view(window.device(), terrain);
