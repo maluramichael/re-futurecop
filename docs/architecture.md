@@ -46,7 +46,7 @@ Wasser, laufende und animierte Texturen: `build_terrain` merkt sich je bewegter 
 
 `parse_model` liest ein `Cobj`, `load_actors` die `Cact` und `Csac`. `build_scene` stellt die Aktoren auf das Gelände: Höhe aus den Bodendreiecken, Drehung aus den Aktorfeldern oder dem Wegenetz, mehrteilige Aktoren (Walker, Türme) an den Anbaupunkten. `scene_mesh` rechnet daraus Dreieckslisten je Texturseite auf der CPU, getrennt nach stehenden Modellen (einmal) und bewegten (je Bild). `TerrainView` zeichnet sie zusammen mit dem Gelände.
 
-Noch nicht gezeichnet: Sterne, Billboards und Linien in Modellen, Decals, Stoffflächen, Beleuchtung über die Normalen.
+Dazu kommen die Decals, die Videobildschirme und die Effektflächen der Modelle (zur Kamera gedreht, deshalb bekommt `scene_mesh` die Kamera). Beleuchtete Flächen werden je Ecke auf der CPU gerechnet, Rückseiten der Modelle fallen weg.
 
 ## Einsatz
 
@@ -67,7 +67,7 @@ Nach jedem Schritt des Spielers rechnet `Combat` (`sim/combat.cpp`, ohne Fenster
 | `-controls modern\|original` | Tastenbelegung |
 | `-model <Nummer>` | Entwickler, mit `-level`: nur dieses `Cobj` der Mission, Enter oder Leertaste zeigt das nächste |
 | `-time <Sekunden>` | Entwickler, mit `-level`: Stand der Animationen für `-shot` und `-script` |
-| `-camera <x,y,z,Gier,Nick>` | Startpunkt der freien Kamera (Zellen, Grad) |
+| `-camera <x,y,z,Gier,Nick[,Öffnung]>` | Startpunkt der freien Kamera (Zellen, Grad) |
 | `-res <B>x<H>`, `-fullscreen`, `-windowed` | Fenstergröße, randloses Vollbild (Alt+Enter wechselt), Fenster |
 | `-integer`, `-borders blur\|black` | nur ganzzahlig skalieren, Art der Ränder |
 | `-background` | Fenster außerhalb aller Bildschirme, ohne Fokus und Ton, keine MessageBox |

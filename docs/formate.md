@@ -138,18 +138,22 @@ Belegt an allen 1209 Modellen der 16 Dateien (`tests/test_model.cpp`, Leser `eng
 - Erstes Chunk ist `4DGI`: bei +4 `u16` Bildzahl, bei +0x28 vier Vertexnummern als Anbaupunkte (0xFF = keiner). Jedes Modell hat `3DTL`, `3DQL`, `3DRF` und `4DVL`.
 - `4DVL` (Vertices), `4DNL` (Normalen): `u32` Nummer des Satzes, `u32` Anzahl, je `i16 x, y, z, pad`. 512 Einheiten sind eine Zelle. x nach rechts, y nach oben, z nach vorn, wie die Welt linkshändig (im Bild geprüft: Schriftzüge auf Fahrzeugen sind seitenrichtig).
 - `3DRF`: `u32` Art (1 Vertices, 2 Normalen), bei +8 `u32` Anzahl, dann die Satznummern in Bildreihenfolge. Modelle ohne Skelett animieren, indem sie den Satz wechseln.
-- `3DQL`: `u32`, `u32` Anzahl, je 12 Byte: 2 Flagbytes, `u16` Offset in `3DTL` (hinter dessen führendem `u32`), 4 Vertex- und 4 Normalenindizes (`u8`). Bits 0-2 des zweiten Flagbytes: 3 Dreieck, 4 Viereck, 0, 5 und 7 sind Effektflächen. Bits 3-6 des ersten: Zeichenart. Ein Viereck ist (0, 1, 3) und (1, 2, 3).
+- `3DQL`: `u32`, `u32` Anzahl, je 12 Byte: 2 Flagbytes, `u16` Offset in `3DTL` (hinter dessen führendem `u32`), 4 Vertex- und 4 Normalenindizes (`u8`). Erstes Flagbyte: Bit 3 halbtransparent, Bits 4-6 Schattierung (0 Grau, 1 Farbe, 2 und 3 je Fläche beleuchtet, 4 und 5 je Ecke beleuchtet, 6 additiv). Zweites Flagbyte: Bits 0-3 Form (3 Dreieck, 4 Viereck, 5 Billboard, 7 Linie, 8 Leuchtscheibe), Bits 4-6 Gruppe (Aktoren zeigen Gruppe 0). Ein Viereck ist (0, 1, 3) und (1, 2, 3).
 - `3DTL`: `u32` 1, dann Einträge. Byte 0 = 1: 4 Byte, Farbe RGB. Byte 0 = 2 oder 3: 16 Byte, Farbe RGB, vier uv-Paare, `u32` Texturseite (Seite 0 = `Cbmp` 1). Modelle nutzen die Seiten 0 bis 9, das Gelände nur 0 bis 7.
 - `3DHY` (Skelett): `u32`, je Knochen 20 Byte: Ebene, erste Normale, Normalenzahl, erster Vertex, Vertexzahl, 2 Byte offen, Maske, sechs `i16` (Verschiebung x, y, z, Winkel um y, x, z). Ist das Maskenbit gesetzt (32 für das erste Feld), ist der Wert fest, sonst der erste Index seiner Kurve in `3DMI`. Elternknochen ist der nächste davor mit einer Ebene weniger. 4096 Winkeleinheiten sind eine Umdrehung, gedreht wird erst um x, dann um y, dann um z.
-- `3DHS`: `u32` Kanäle, je Bild Kanäle x `i16[4]`: die Lage der Anbaupunkte. Damit ist das Skelett geprüft: von 56 Modellen mit beidem treffen 44 auf 1/50 Zelle, 53 auf 1/10 Zelle. Die übrigen 3 sind Figuren mit 12 Knochen und weichen bis 0,85 Zellen ab (Ursache offen).
+- `3DHS`: `u32` Kanäle, je Bild Kanäle x `i16[4]`: die Lage der Anbaupunkte. Damit ist das Skelett geprüft: von 56 Modellen mit beidem treffen 44 auf 1/50 Zelle, 53 auf 1/10 Zelle. Die übrigen 3 sind Figuren mit 12 Knochen (M1A1 `Cobj` 21, M3B und Un `Cobj` 55) und weichen bis 0,85 Zellen ab, nur am Waffenarm und nur in ganzen Spuren; die anderen Spuren derselben Modelle stimmen exakt. Vermutet: diese Werte in `3DHS` stammen aus einem älteren Stand der Animation.
 - `AnmD`: `u32`, je Spur 16 Byte: nächste Spur, Art, Verhalten am Ende, Flags, `u16` erstes und letztes Bild, 4 Byte offen, `u32` Zeit je Bild in 1/300 Sekunde.
 
 Vermutet:
 
-- Zeichenart: 12 und 13 addieren Licht, 11 ist mit Textur deckend und ohne halbtransparent, sonst heißt ungerade halbtransparent, ab 14 schwarz.
 - `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt nur die erste Spur.
 - `3DTA` (UV-Animation): `u32` Anzahl, je 16 Byte: Bildzahl, bei +4 `u16` Dauer (Einheit 0,001652 s), bei +8 Offset der uv-Sätze, bei +12 Offset des `3DTL`-Eintrags + 4. Dahinter je Bild vier uv-Paare.
-- `3DAL`, `3DRL`, `3DMI`-Skalierung, `3DBB` und die Effektflächen sind offen bzw. ungenutzt.
+- Effektflächen (`3DRL`: `u32` 3, Anzahl, Radien als `i16` je Bild): Billboard und Leuchtscheibe stehen an einem Vertex mit zwei Radien zum Betrachter, eine Linie verbindet zwei Vertices. Eine Leuchtscheibe blendet von der Mittenfarbe zur Randfarbe und addiert Licht. Im Original noch nicht einzeln nachgemessen.
+- `3DAL`, `3DMI`-Skalierung und `3DBB` sind offen bzw. ungenutzt.
+
+### Licht
+
+Im Bild gegen das Original geprüft (Mission 1): Modelle zeigen nur die Vorderseite. Beleuchtete Flächen haben die Helligkeit 32 + max(0, cos) × Grauwert, höchstens 255, mit 128 als unverändert. Das Licht kommt mit (Ost 1, oben 4, Nord -2) / √21.
 
 ## Aktoren `Cact` und `Csac`
 
@@ -161,11 +165,23 @@ Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.
 
 `Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar, `i16` Osten und `i16` Süden in 1/32 Zelle, `u16` Höhe.
 
-Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Stofffläche, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
+Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Videobildschirm, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
 
 ### Trefferpunkte und Waffen
 
 Offsets im Klassenteil von `tACT` (ab Byte 20), Leser `engine/data/actors.cpp`, Regeln in `kampf.md`. "Belegt" heißt an den Dateien geprüft (`tests/test_combat.cpp`), "Programm" heißt am Programmcode abgelesen und nicht am laufenden Original nachgemessen.
+
+### Zeichnen
+
+Offsets wie oben ab Byte 20 von `tACT`. Winkel: 4096 je Umdrehung, erst um die Ostachse, dann um die Südachse, dann um die Senkrechte.
+
+- Bodenwahl (ein `i8`): 0 oberster Boden, 1 unterster, ab 2 der wievielte von unten, negativ keiner.
+- Decal (97): `u8` Flags (`0x02` halbtransparent, `0x10` addiert Licht und nimmt die Farbe), `u8` Textur-Nummer, ab 2 `i16` Höhe in 1/512 Zelle, Breite, Höhe, drei Winkel, `u8` Bodenwahl, 3 Byte Farbe. `Cdcs`: `u32` Anzahl, je 8 Byte u, v, Breite, Höhe, Seite, 2 offene Byte, Nummer. Belegt im Bild: Lage pixelgenau, additiver Dunst samt Farbreihenfolge.
+- Szenerie (96): Gier, Rollen, Nicken, Höhe, `u8` Bodenwahl, `u8` Flags (`0x40` Rollen gehört der Animation), Tempo, ab 11 Größe je Achse in 1/64. Belegt im Bild an den Bäumen beim Start.
+- Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt ein `canm` aus den Sprachströmen: `u32` Bildzahl, 256 Farben wie `PX16`, je Bild 64 × 48 Bytes. Am Programm abgelesen: das Original zeigt ihn nur, während ein Skript ein Video abspielt, mit einem Bild je 1/10 s (vermutet). Die Engine spielt das erste Video der Karte in Schleife. Nicht am Original gesehen, Mission 1 hat keinen.
+- Neigung mit dem Boden (am Programm abgelesen): Türme (8, 33, 36) mit Bit 0 in Offset 48, Aktoren mit Weg (5, 6, 9) mit `0x100` oder `0x200` in Offset 32.
+
+### Felder lebender Aktoren
 
 Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, Waffen):
 
@@ -206,4 +222,4 @@ Vermutet, nur im Bild geprüft:
 
 ## Offen
 
-Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Pixelanordnung von `canm`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Blendmodi und Beleuchtung der Modelle gegen das Original, Spielstand, Netzprotokoll, Menüdefinition.
+Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Spielstand, Netzprotokoll, Menüdefinition.
