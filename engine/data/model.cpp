@@ -108,8 +108,8 @@ const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>
             face.blend = Blend::Add;
         } else {
             const std::size_t offset = le16(e + 2);
-            const auto type = std::find_if(types.begin(), types.end(),
-                                           [offset](const FaceType& t) { return t.offset == offset; });
+            const auto type =
+                std::find_if(types.begin(), types.end(), [offset](const FaceType& t) { return t.offset == offset; });
             if (type == types.end()) return "has a face without its texture entry";
             shade_face(face, e[0], *type);
         }

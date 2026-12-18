@@ -69,11 +69,11 @@ struct Track {
 };
 
 struct Model {
-    std::string error;                              // empty when the model was understood
-    int frames = 1;                                 // of the skeleton or the morph animation
-    std::vector<std::vector<Vec3>> shapes;          // vertices: one set, or one per morph frame
-    std::vector<std::vector<Vec3>> normals;         // like shapes, unit length
-    std::vector<ModelFace> faces;                   // triangles and quads
+    std::string error;                       // empty when the model was understood
+    int frames = 1;                          // of the skeleton or the morph animation
+    std::vector<std::vector<Vec3>> shapes;   // vertices: one set, or one per morph frame
+    std::vector<std::vector<Vec3>> normals;  // like shapes, unit length
+    std::vector<ModelFace> faces;            // triangles and quads
     std::vector<ModelEffect> effects;
     std::vector<std::vector<float>> radii;          // 3DRL: the sizes of the effects in cells, like shapes
     std::vector<Bone> bones;                        // skeleton models: vertices are local to their bone

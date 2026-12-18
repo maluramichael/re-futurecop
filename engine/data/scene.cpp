@@ -427,8 +427,7 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
         if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
     }
     if (model.effects.empty()) return;
-    const std::vector<float>& radii =
-        model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
+    const std::vector<float>& radii = model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
     for (const ModelEffect& effect : model.effects)
         if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye);
 }
