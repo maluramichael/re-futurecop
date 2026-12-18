@@ -11,8 +11,8 @@ Abhängigkeiten zeigen nur nach unten.
 | `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben. `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
 | `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild | `menu`, `gfx` |
 | `engine/menu` | Hauptbildschirm: Zustand, Treffer, Zeichnen. Ohne Fenster | `data`, `gfx` |
-| `engine/platform` | Fenster mit Direct3D 9, Maus und Tasten in Bildkoordinaten, Gelände zeichnen, Filme (DirectShow), Menügeräusche | `data`, `gfx`, `core` |
-| `engine/data` | Spieldaten finden und prüfen, Missionsdateien, Gelände und Menübilder lesen | `gfx` |
+| `engine/platform` | Fenster mit Direct3D 9, Maus und Tasten in Bildkoordinaten, Gelände und Modelle zeichnen, Filme (DirectShow), Menügeräusche | `data`, `gfx`, `core` |
+| `engine/data` | Spieldaten finden und prüfen, Missionsdateien, Gelände, Modelle, Aktoren und Menübilder lesen, Szene aufstellen | `gfx` |
 | `engine/gfx` | Bild im Speicher (XRGB, 32 Bit), BMP lesen und schreiben, freie Kamera, ohne Fenster | keine |
 | `engine/core` | Hintergrundmodus, `futurecop.ini` | anvil |
 | `tests` | `futurecop_test.exe` | alles |
@@ -37,7 +37,13 @@ Start und Menü im Einzelnen: `menue.md`.
 
 `build_terrain` macht aus `Cptc`, `Ctil` und `Cbmp` einer Mission Dreieckslisten je Texturseite, getrennt nach deckend und halbtransparent. `TerrainView` zeichnet sie mit der Festfunktions-Pipeline und Tiefenpuffer, die Vertexfarbe mit `MODULATE2X` wie im Original (0x80 neutral). Einheit ist die Zelle: x nach Osten, y nach oben, z nach Norden.
 
-`-level M2C` springt ohne Menü auf das Gelände einer Missionsdatei mit freier Kamera: W A S D bewegen, E und Q hoch und runter, Pfeiltasten oder Ziehen mit der linken Maustaste drehen, Shift schneller, Esc beendet.
+`-level M2C` springt ohne Menü in eine Missionsdatei mit freier Kamera: W A S D bewegen, E und Q hoch und runter, Pfeiltasten oder Ziehen mit der linken Maustaste drehen, Shift schneller, Esc beendet. Die Ausgabe nennt Zahl der Modelle und Aktoren und zählt die Aktoren je Klasse, unbekannte Klassen als `unknown`.
+
+## Modelle und Aktoren
+
+`parse_model` liest ein `Cobj`, `load_actors` die `Cact` und `Csac`. `build_scene` stellt die Aktoren auf das Gelände: Höhe aus den Bodendreiecken, Drehung aus den Aktorfeldern oder dem Wegenetz, mehrteilige Aktoren (Walker, Türme) an den Anbaupunkten. `scene_mesh` rechnet daraus Dreieckslisten je Texturseite auf der CPU, getrennt nach stehenden Modellen (einmal) und bewegten (je Bild). `TerrainView` zeichnet sie zusammen mit dem Gelände.
+
+Noch nicht gezeichnet: Sterne, Billboards und Linien in Modellen, Decals, Stoffflächen, Beleuchtung über die Normalen.
 
 ## Schalter
 
@@ -47,7 +53,9 @@ Start und Menü im Einzelnen: `menue.md`.
 |---|---|
 | `-data <Ordner>` | Ordner mit den Spieldaten |
 | `-skipintro` | ohne Hinweis, Logo und Intro |
-| `-level <Datei>` | Entwickler: Gelände dieser Missionsdatei mit freier Kamera |
+| `-level <Datei>` | Entwickler: Gelände und Aktoren dieser Missionsdatei mit freier Kamera |
+| `-model <Nummer>` | Entwickler, mit `-level`: nur dieses `Cobj` der Mission, Enter oder Leertaste zeigt das nächste |
+| `-time <Sekunden>` | Entwickler, mit `-level`: Stand der Animationen für `-shot` und `-script` |
 | `-camera <x,y,z,Gier,Nick>` | Startpunkt der freien Kamera (Zellen, Grad) |
 | `-res <B>x<H>`, `-fullscreen`, `-windowed` | Fenstergröße, randloses Vollbild (Alt+Enter wechselt), Fenster |
 | `-integer`, `-borders blur\|black` | nur ganzzahlig skalieren, Art der Ränder |

@@ -1,0 +1,345 @@
+#include "data/model.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+#include "data/chunks.h"
+
+namespace fcop {
+namespace {
+
+constexpr float kUnit = 1.0f / 512.0f;             // file units per cell
+constexpr float kAngle = 3.14159265f / 2048.0f;    // 4096 per turn
+constexpr float kUvSeconds = 0.001652018f;         // unit of the 3DTA frame time
+constexpr float kClock = 300.0f;                   // AnmD time units per second
+constexpr float kDefaultFrameSeconds = 1 / 10.0f;  // models with frames but no tracks
+
+int s16(const std::uint8_t* p) {
+    return static_cast<std::int16_t>(le16(p));
+}
+
+// x, y, z and a padding word, in the axes of Vec3.
+Vec3 from_file(const std::uint8_t* p) {
+    return {s16(p) * kUnit, s16(p + 2) * kUnit, s16(p + 4) * kUnit};
+}
+
+// u32 frame number, u32 count, count x i16[4].
+bool read_points(const Chunk& c, std::uint32_t& id, std::vector<Vec3>& out) {
+    if (c.size < 8) return false;
+    id = le32(c.data);
+    const std::size_t count = le32(c.data + 4);
+    if (count > (c.size - 8) / 8) return false;
+    out.resize(count);
+    for (std::size_t i = 0; i < count; ++i) out[i] = from_file(c.data + 8 + i * 8);
+    return true;
+}
+
+struct FaceType {
+    std::size_t offset = 0;
+    std::uint32_t color = 0;
+    int page = -1;
+    std::uint8_t uv[4][2] = {};
+};
+
+// u32 1, then entries of 4 bytes (untextured) or 16 bytes (textured).
+bool read_face_types(const Chunk& c, std::vector<FaceType>& out) {
+    for (std::size_t at = 4; at + 4 <= c.size;) {
+        const std::uint8_t* e = c.data + at;
+        FaceType type;
+        type.offset = at - 4;
+        type.color = (e[1] << 16) | (e[2] << 8) | e[3];
+        if (e[0] == 1) {
+            at += 4;
+        } else if ((e[0] == 2 || e[0] == 3) && at + 16 <= c.size) {
+            for (int i = 0; i < 4; ++i) {
+                type.uv[i][0] = e[4 + i * 2];
+                type.uv[i][1] = e[5 + i * 2];
+            }
+            type.page = static_cast<int>(le32(e + 12));
+            at += 16;
+        } else {
+            return false;
+        }
+        out.push_back(type);
+    }
+    return true;
+}
+
+Blend blend_of(std::uint32_t mode, bool textured) {
+    if (mode == 12 || mode == 13) return Blend::Add;
+    if (mode == 11) return textured ? Blend::Solid : Blend::Mix;
+    return (mode & 1) ? Blend::Mix : Blend::Solid;
+}
+
+const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>& types) {
+    if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 12) return "has a short face list";
+    for (std::size_t i = 0; i < le32(c.data + 4); ++i) {
+        const std::uint8_t* e = c.data + 8 + i * 12;
+        const int kind = e[1] & 7;
+        if (kind == 0 || kind == 5 || kind == 7) {
+            ++model.effects;
+            continue;
+        }
+        if (kind != 3 && kind != 4) return "has a face of unknown kind";
+        const std::size_t offset = le16(e + 2);
+        const auto type =
+            std::find_if(types.begin(), types.end(), [offset](const FaceType& t) { return t.offset == offset; });
+        if (type == types.end()) return "has a face without its texture entry";
+        ModelFace face;
+        face.corners = static_cast<std::uint8_t>(kind);
+        for (int k = 0; k < 4; ++k) {
+            face.vertex[k] = e[4 + k];
+            face.normal[k] = e[8 + k];
+        }
+        for (int k = 0; k < face.corners; ++k)
+            if (face.vertex[k] >= model.shapes.front().size()) return "has a face with a vertex it does not have";
+        face.page = type->page;
+        std::copy(&type->uv[0][0], &type->uv[0][0] + 8, &face.uv[0][0]);
+        face.color = type->color;
+        const std::uint32_t mode = (e[0] >> 3) & 15;
+        if (mode >= 14) face.color = 0;
+        face.blend = blend_of(mode, face.page >= 0);
+        model.faces.push_back(face);
+    }
+    return nullptr;
+}
+
+const char* read_uv_animations(Model& model, const Chunk& c, const Chunk& faces) {
+    if (c.size < 4) return "has a short 3DTA";
+    const std::size_t count = le32(c.data);
+    if (count > (c.size - 4) / 16) return "has a short 3DTA";
+    const std::size_t pool = 4 + count * 16;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint8_t* e = c.data + 4 + i * 16;
+        const std::size_t frames = e[0], uvs = le32(e + 8), entry = le32(e + 12) - 4;
+        if (pool + uvs + frames * 8 > c.size) return "has UV frames outside 3DTA";
+        UvAnimation animation;
+        animation.seconds = le16(e + 4) * kUvSeconds;
+        animation.frames.resize(frames);
+        for (std::size_t f = 0; f < frames; ++f)
+            std::copy_n(c.data + pool + uvs + f * 8, 8, animation.frames[f].begin());
+        // The faces that use this texture entry, in the order of read_faces.
+        std::size_t drawn = 0;
+        for (std::size_t k = 0; k < le32(faces.data + 4); ++k) {
+            const std::uint8_t* face = faces.data + 8 + k * 12;
+            const int kind = face[1] & 7;
+            if (kind != 3 && kind != 4) continue;
+            if (le16(face + 2) == entry) model.faces[drawn].uv_animation = static_cast<int>(i);
+            ++drawn;
+        }
+        model.uv_animations.push_back(std::move(animation));
+    }
+    return nullptr;
+}
+
+const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
+    const Chunk info = find_chunk(chunks, "4DGI"), types_chunk = find_chunk(chunks, "3DTL"),
+                faces = find_chunk(chunks, "3DQL"), bones = find_chunk(chunks, "3DHY"),
+                motion = find_chunk(chunks, "3DMI"), mounts = find_chunk(chunks, "3DHS"),
+                tracks = find_chunk(chunks, "AnmD"), uvs = find_chunk(chunks, "3DTA");
+    if (info.size < 0x2C || !types_chunk.data || !faces.data) return "is missing 4DGI, 3DTL or 3DQL";
+
+    // Vertex and normal sets by frame number, in the order 3DRF names them.
+    std::vector<std::pair<std::uint32_t, std::vector<Vec3>>> vertex_sets, normal_sets;
+    std::vector<std::uint32_t> vertex_order, normal_order;
+    for (const Chunk& c : chunks) {
+        if (c.tag == "4DVL" || c.tag == "4DNL") {
+            std::uint32_t id = 0;
+            std::vector<Vec3> points;
+            if (!read_points(c, id, points)) return "has a short vertex or normal list";
+            (c.tag == "4DVL" ? vertex_sets : normal_sets).emplace_back(id, std::move(points));
+        } else if (c.tag == "3DRF") {
+            if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";
+            std::vector<std::uint32_t>* order = le32(c.data) == 1   ? &vertex_order
+                                                : le32(c.data) == 2 ? &normal_order
+                                                                    : nullptr;
+            if (order)
+                for (std::size_t i = 0; i < le32(c.data + 8); ++i) order->push_back(le32(c.data + 12 + i * 4));
+        }
+    }
+    const auto ordered = [](const auto& sets, const std::vector<std::uint32_t>& order, auto& out) {
+        for (const std::uint32_t id : order) {
+            const auto set = std::find_if(sets.begin(), sets.end(), [id](const auto& s) { return s.first == id; });
+            if (set == sets.end() || set->second.size() != sets.front().second.size()) return false;
+            out.push_back(set->second);
+        }
+        return !out.empty();
+    };
+    if (!ordered(vertex_sets, vertex_order, model.shapes)) return "has no vertices for a frame it names";
+    if (!normal_order.empty() && !ordered(normal_sets, normal_order, model.normals))
+        return "has no normals for a frame it names";
+    for (std::vector<Vec3>& set : model.normals)
+        for (Vec3& n : set) {
+            const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+            if (length > 0) n = {n.x / length, n.y / length, n.z / length};
+        }
+
+    std::vector<FaceType> types;
+    if (!read_face_types(types_chunk, types)) return "has a texture entry of unknown kind";
+    if (const char* bad = read_faces(model, faces, types)) return bad;
+    if (uvs.data)
+        if (const char* bad = read_uv_animations(model, uvs, faces)) return bad;
+
+    if (bones.data) {
+        if (bones.size < 4 || (bones.size - 4) % 20) return "has a damaged skeleton";
+        std::vector<int> depth;
+        for (std::size_t at = 4; at + 20 <= bones.size; at += 20) {
+            const std::uint8_t* e = bones.data + at;
+            Bone bone;
+            bone.first_normal = e[1];
+            bone.normals = e[2];
+            bone.first_vertex = e[3];
+            bone.vertices = e[4];
+            bone.constant = e[7] & 0x3F;
+            for (int i = 0; i < 6; ++i) bone.value[i] = static_cast<std::int16_t>(s16(e + 8 + i * 2));
+            // The parent is the nearest bone before with one level less; level 1 is a root.
+            for (std::size_t j = depth.size(); e[0] > 1 && j-- > 0;)
+                if (depth[j] == e[0] - 1) {
+                    bone.parent = static_cast<int>(j);
+                    break;
+                }
+            if (std::size_t{bone.first_vertex} + bone.vertices > model.shapes.front().size())
+                return "has a bone with vertices it does not have";
+            depth.push_back(e[0]);
+            model.bones.push_back(bone);
+        }
+        for (std::size_t at = 4; at + 2 <= motion.size; at += 2)
+            model.motion.push_back(static_cast<std::int16_t>(s16(motion.data + at)));
+    }
+
+    model.frames = std::max<int>(1, le16(info.data + 4));
+    if (model.bones.empty()) model.frames = static_cast<int>(model.shapes.size());
+    for (const Bone& bone : model.bones)
+        for (int i = 0; i < 6; ++i)
+            if (!(bone.constant & (32 >> i)) &&
+                (bone.value[i] < 0 || static_cast<std::size_t>(bone.value[i]) + model.frames > model.motion.size()))
+                return "has a bone whose motion is outside 3DMI";
+
+    for (int i = 0; i < 4; ++i) {
+        const std::uint8_t v = info.data[0x28 + i];
+        if (v != 0xFF && v < model.shapes.front().size()) model.mounts[i] = v;
+    }
+    if (mounts.size >= 4) {
+        const std::size_t channels = le32(mounts.data);
+        if (!channels || channels > 4) return "has a damaged 3DHS";
+        for (std::size_t at = 4; at + channels * 8 <= mounts.size; at += channels * 8) {
+            std::array<Vec3, 4> frame = {};
+            for (std::size_t c = 0; c < channels; ++c) frame[c] = from_file(mounts.data + at + c * 8);
+            model.mount_tracks.push_back(frame);
+        }
+    }
+    for (std::size_t at = 4; at + 16 <= tracks.size; at += 16) {
+        const std::uint8_t* e = tracks.data + at;
+        model.tracks.push_back({e[0], e[1], e[2], static_cast<std::uint16_t>(le16(e + 4)),
+                                static_cast<std::uint16_t>(le16(e + 6)), le32(e + 12)});
+    }
+    return nullptr;
+}
+
+Transform axis_turn(int axis, float angle) {
+    Transform r;
+    const float c = std::cos(angle), s = std::sin(angle);
+    const int a = (axis + 1) % 3, b = (axis + 2) % 3;
+    r.m[a][a] = c;
+    r.m[a][b] = -s;
+    r.m[b][a] = s;
+    r.m[b][b] = c;
+    return r;
+}
+
+}  // namespace
+
+Vec3 apply(const Transform& a, const Vec3& p) {
+    return {a.m[0][0] * p.x + a.m[0][1] * p.y + a.m[0][2] * p.z + a.t.x,
+            a.m[1][0] * p.x + a.m[1][1] * p.y + a.m[1][2] * p.z + a.t.y,
+            a.m[2][0] * p.x + a.m[2][1] * p.y + a.m[2][2] * p.z + a.t.z};
+}
+
+Transform combine(const Transform& parent, const Transform& child) {
+    Transform out;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            out.m[i][j] =
+                parent.m[i][0] * child.m[0][j] + parent.m[i][1] * child.m[1][j] + parent.m[i][2] * child.m[2][j];
+    out.t = apply(parent, child.t);
+    return out;
+}
+
+Model parse_model(const std::vector<std::uint8_t>& data) {
+    Model model;
+    const std::vector<Chunk> chunks = read_chunks(data);
+    if (chunks.empty() || chunks.front().tag != "4DGI") {
+        model.error = "does not start with 4DGI";
+    } else if (const char* bad = read_model(model, chunks)) {
+        model.error = bad;
+    }
+    return model;
+}
+
+std::vector<Transform> bone_transforms(const Model& model, int frame) {
+    std::vector<Transform> out;
+    for (const Bone& bone : model.bones) {
+        float v[6];
+        for (int i = 0; i < 6; ++i)
+            v[i] = (bone.constant & (32 >> i)) ? bone.value[i] : model.motion[bone.value[i] + frame];
+        // Turn about z, then y, then x, with x mirrored: the order and signs that reproduce the mounts in 3DHS.
+        const Transform turn =
+            combine(axis_turn(2, -v[5] * kAngle), combine(axis_turn(1, -v[3] * kAngle), axis_turn(0, v[4] * kAngle)));
+        Transform local;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) local.m[i][j] = ((i == 0) != (j == 0)) ? -turn.m[i][j] : turn.m[i][j];
+        local.t = {v[0] * kUnit, v[1] * kUnit, v[2] * kUnit};
+        out.push_back(bone.parent < 0 ? local : combine(out[bone.parent], local));
+    }
+    return out;
+}
+
+std::vector<Vec3> pose(const Model& model, int frame) {
+    if (model.shapes.empty()) return {};
+    frame = std::clamp(frame, 0, model.frames - 1);
+    if (model.bones.empty()) return model.shapes[frame];
+    std::vector<Vec3> out = model.shapes.front();
+    const std::vector<Transform> bones = bone_transforms(model, frame);
+    for (std::size_t b = 0; b < model.bones.size(); ++b)
+        for (std::size_t i = model.bones[b].first_vertex;
+             i < std::size_t{model.bones[b].first_vertex} + model.bones[b].vertices; ++i)
+            out[i] = apply(bones[b], model.shapes.front()[i]);
+    return out;
+}
+
+Vec3 mount(const Model& model, int slot, int frame) {
+    if (slot < 0 || slot > 3 || model.shapes.empty()) return {};
+    if (!model.mount_tracks.empty())
+        return model.mount_tracks[std::clamp<int>(frame, 0, static_cast<int>(model.mount_tracks.size()) - 1)][slot];
+    if (model.mounts[slot] < 0) return {};
+    return pose(model, frame)[model.mounts[slot]];
+}
+
+int frame_at(const Model& model, std::size_t track, float time) {
+    if (model.frames < 2) return 0;
+    if (model.tracks.empty()) return static_cast<int>(time / kDefaultFrameSeconds) % model.frames;
+    const int last = model.frames - 1;
+    // Follow the chain of tracks; a chain that never ends loops in one of its tracks.
+    for (int step = 0; step < 64; ++step) {
+        if (track >= model.tracks.size()) return 0;
+        const Track& t = model.tracks[track];
+        const int count = std::abs(t.to - t.from) + 1, direction = t.to < t.from ? -1 : 1;
+        const float per_frame = t.frame_time / kClock;
+        if (t.mode == 0 || per_frame <= 0) return std::min<int>(t.from, last);
+        float frames = time / per_frame;
+        const bool again = t.end == 0 && t.next == track;
+        if (again) frames = std::fmod(frames, static_cast<float>(count));
+        if (t.end == 1) {  // back and forth
+            frames = std::fmod(frames, static_cast<float>(std::max(1, 2 * count - 2)));
+            if (frames >= count) frames = 2 * count - 2 - frames;
+        }
+        if (t.end == 2) frames = std::min(frames, static_cast<float>(count - 1));
+        if (frames < count) return std::clamp(t.from + direction * static_cast<int>(frames), 0, last);
+        time -= count * per_frame;
+        track = t.next;
+    }
+    return 0;
+}
+
+}  // namespace fcop

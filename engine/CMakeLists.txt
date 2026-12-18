@@ -4,8 +4,12 @@ add_library(fcop_engine STATIC
   core/background.h
   core/settings.cpp core/settings.h
   data/game_data.cpp data/game_data.h
+  data/actors.cpp data/actors.h
+  data/chunks.h
   data/menu_art.cpp data/menu_art.h
   data/mission_file.cpp data/mission_file.h
+  data/model.cpp data/model.h
+  data/scene.cpp data/scene.h
   data/terrain.cpp data/terrain.h
   flow/flow.cpp flow/flow.h
   gfx/camera.h

@@ -1,6 +1,6 @@
 # futurecop_test.exe [game dir] [filter]: all test cases. Cases with game data (RE_TEST_DATA) run only when the game
 # dir holds FCopLAPD/missions/GlblData, otherwise they count as skipped.
-add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp test_mission_file.cpp
+add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp test_mission_file.cpp test_model.cpp
   test_picture.cpp
   test_terrain.cpp)
 target_link_libraries(futurecop_test PRIVATE fcop_engine)

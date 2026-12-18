@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -141,6 +142,16 @@ RE_TEST_DATA(level_switch_jumps_to_the_ground_of_a_mission) {
     fcop::Image frame;
     check(fcop::load_bmp(shot, frame) && frame.width == 640 && frame.height == 480, "a picture of the level");
     DeleteFileW(shot.c_str());
+
+    check(text.find("class 1 (player walker): 2") != std::string::npos, "it counts the actors: " + text);
+    check(run_app(L"-data \"" + dir + L"\" -level M2C -model 19 -shot \"" + shot + L"\"", text) == 0,
+          "one model alone: " + text);
+    check(fcop::load_bmp(shot, frame) && std::any_of(frame.pixels.begin(), frame.pixels.end(),
+                                                     [&](std::uint32_t p) { return p != frame.pixels[0]; }),
+          "the model is in the picture");
+    DeleteFileW(shot.c_str());
+    check(run_app(L"-data \"" + dir + L"\" -level M2C -model 9999 -shot \"" + shot + L"\"", text) == 2,
+          "a model the mission does not have: " + text);
 }
 
 // The whole way from the start of the program to the start of the first mission, driven only by clicks and keys.

@@ -1,0 +1,59 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "data/actors.h"
+#include "data/model.h"
+#include "data/terrain.h"
+
+// The actors of a mission standing on its ground, and their triangles.
+namespace fcop {
+
+// The heights of the floors of a terrain.
+class Ground {
+public:
+    explicit Ground(const Terrain& terrain);
+    // Every floor above or below the point, lowest first. x to the east, z to the north, as in Terrain.
+    std::vector<float> heights(float x, float z) const;
+
+private:
+    struct Triangle {
+        Vec3 a, b, c;
+    };
+    std::map<std::pair<int, int>, std::vector<Triangle>> cells_;
+};
+
+// One model at its place in the world.
+struct Instance {
+    std::uint32_t model = 0;  // Cobj number
+    std::uint32_t actor = 0;  // number of the actor it belongs to
+    Transform place;          // model space to world
+};
+
+struct Scene {
+    std::string error;
+    std::map<std::uint32_t, Model> models;  // every Cobj of the mission
+    std::vector<Actor> actors;
+    std::vector<Instance> instances;
+};
+
+Scene build_scene(const MissionFile& mission, const Terrain& terrain);
+
+constexpr int kModelPages = kTexturePages + 1;  // the last one holds the untextured faces
+
+// Triangle lists by texture page, drawn with both sides.
+struct SceneMesh {
+    std::array<TerrainMesh, kModelPages> pages;  // solid and half blended
+    std::array<std::vector<TerrainVertex>, kModelPages> add;
+};
+
+// Only the first animation track plays, the state at rest.
+bool is_animated(const Model& model);
+void add_model(SceneMesh& out, const Model& model, const Transform& place, float time);
+// The instances that move (animated) or the ones that stand still, as they look after time seconds.
+SceneMesh scene_mesh(const Scene& scene, bool animated, float time);
+
+}  // namespace fcop

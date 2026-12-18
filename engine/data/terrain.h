@@ -19,7 +19,7 @@ struct TerrainVertex {
     float u, v;
 };
 
-constexpr int kTexturePages = 8;
+constexpr int kTexturePages = 10;  // Cbmp 1 to 10; the ground uses the first eight, models all of them
 constexpr int kTextureSize = 256;
 
 // Alpha of a texel: 0 see-through, kTexelBlend mixes half and half on a translucent face and is solid otherwise,

@@ -8,7 +8,7 @@ Data | List every chunk of the mission files | mission_file_reads_resources_and_
 Graphics | Direct3D 9 window that fits a picture with black borders | window_shows_picture_with_black_borders_off_screen
 Graphics | Loading picture from the CD | loading_picture_decodes_like_the_file,headless_shot_equals_the_loading_picture
 Graphics | Terrain and textures | terrain_piece_becomes_triangles,terrain_of_all_maps_loads,terrain_pictures_from_fixed_camera_points,level_switch_jumps_to_the_ground_of_a_mission
-Graphics | Models and animations | -
+Graphics | Models and animations | model_faces_skeleton_and_tracks,every_known_actor_class_has_a_name,models_and_actors_of_all_maps_load,scene_pictures_from_fixed_camera_points
 Graphics | Particle and weapon effects | -
 Graphics | Any resolution, integer scale, widescreen | -
 Graphics | Alt+Enter and borderless full screen | -

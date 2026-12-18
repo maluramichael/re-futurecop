@@ -1,0 +1,277 @@
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "data/chunks.h"
+#include "data/mission_file.h"
+#include "data/scene.h"
+#include "data/terrain.h"
+#include "platform/terrain_view.h"
+#include "platform/window.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+using Bytes = std::vector<std::uint8_t>;
+
+void put16(Bytes& out, std::uint32_t v) {
+    out.push_back(static_cast<std::uint8_t>(v));
+    out.push_back(static_cast<std::uint8_t>(v >> 8));
+}
+
+void put32(Bytes& out, std::uint32_t v) {
+    put16(out, v);
+    put16(out, v >> 16);
+}
+
+void chunk(Bytes& out, const char* tag, const Bytes& body) {
+    for (int i = 3; i >= 0; --i) out.push_back(static_cast<std::uint8_t>(tag[i]));
+    put32(out, static_cast<std::uint32_t>(body.size() + 8));
+    out.insert(out.end(), body.begin(), body.end());
+}
+
+Bytes words(std::initializer_list<std::uint32_t> list) {
+    Bytes out;
+    for (const std::uint32_t v : list) put32(out, v);
+    return out;
+}
+
+// One untextured triangle on a skeleton of one bone that moves one cell up in its second frame.
+Bytes small_model() {
+    Bytes info(0x34, 0);
+    info[4] = 2;  // frames
+    info[0x28] = 1;
+    info[0x29] = info[0x2A] = info[0x2B] = 0xFF;
+
+    Bytes types = words({1});
+    types.insert(types.end(), {1, 0x40, 0x20, 0x10});
+
+    Bytes faces = words({1, 1});
+    faces.insert(faces.end(), {0, 3, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0});
+
+    Bytes points = words({1, 3});
+    for (const int v : {0, 0, 0, 0, 512, 0, 0, 0, 0, 0, 512, 0}) put16(points, static_cast<std::uint32_t>(v));
+
+    Bytes bone = words({1});
+    bone.insert(bone.end(), {1, 0, 0, 0, 3, 0, 0, 0x3F & ~16});  // position y is in motion
+    for (const int v : {0, 0, 0, 0, 0, 0}) put16(bone, static_cast<std::uint32_t>(v));
+    Bytes motion = words({1});
+    put16(motion, 0);
+    put16(motion, 512);
+
+    Bytes track = words({1});
+    track.insert(track.end(), {0, 1, 0, 0});
+    put16(track, 0);
+    put16(track, 1);
+    put32(track, 0);
+    put32(track, 30);
+
+    Bytes out;
+    chunk(out, "4DGI", info);
+    chunk(out, "3DTL", types);
+    chunk(out, "3DQL", faces);
+    chunk(out, "3DRF", words({1, 0, 1, 1}));
+    chunk(out, "4DVL", points);
+    chunk(out, "3DHY", bone);
+    chunk(out, "3DMI", motion);
+    chunk(out, "AnmD", track);
+    return out;
+}
+
+constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                    L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
+
+std::wstring game_root(const std::string& game_dir) {
+    return fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+}
+
+bool close_to(const fcop::Vec3& a, float x, float y, float z) {
+    return std::abs(a.x - x) < 0.001f && std::abs(a.y - y) < 0.001f && std::abs(a.z - z) < 0.001f;
+}
+
+// Whether a path follower stands on a node of its Cnet. Nodes: 12 bytes from byte 8, east and south at 6 and 8.
+bool on_its_path(const fcop::MissionFile& mission, const fcop::Actor& a, std::uint32_t net) {
+    const fcop::Resource* r = fcop::find_resource(mission.resources, "Cnet", net);
+    if (!r) return false;
+    const std::vector<fcop::Chunk> chunks = fcop::read_chunks(r->data);
+    if (chunks.empty() || chunks.front().size < 8) return false;
+    const fcop::Chunk& c = chunks.front();
+    for (std::size_t at = 8; at + 12 <= c.size; at += 12)
+        if (std::abs(static_cast<std::int16_t>(fcop::le16(c.data + at + 6)) / 32.0f - a.east) < 0.1f &&
+            std::abs(static_cast<std::int16_t>(fcop::le16(c.data + at + 8)) / 32.0f - a.south) < 0.1f)
+            return true;
+    return false;
+}
+
+}  // namespace
+
+RE_TEST(model_faces_skeleton_and_tracks) {
+    const fcop::Model m = fcop::parse_model(small_model());
+    check(m.error.empty(), "loads: " + m.error);
+    if (!m.error.empty()) return;
+    check(m.frames == 2 && m.faces.size() == 1 && m.faces[0].corners == 3 && m.faces[0].page == -1, "one triangle");
+    check(m.faces[0].color == 0x402010 && m.faces[0].blend == fcop::Blend::Solid, "its colour");
+    check(close_to(fcop::pose(m, 0)[1], 1, 0, 0) && close_to(fcop::pose(m, 1)[1], 1, 1, 0),
+          "the bone lifts the vertices");
+    check(close_to(fcop::mount(m, 0, 1), 1, 1, 0), "the mount goes with its vertex");
+    check(fcop::frame_at(m, 0, 0.05f) == 0 && fcop::frame_at(m, 0, 0.15f) == 1 && fcop::frame_at(m, 0, 0.25f) == 0,
+          "the track loops at ten frames a second");
+
+    fcop::SceneMesh mesh;
+    fcop::Transform place;
+    place.t = {10, 0, 0};
+    fcop::add_model(mesh, m, place, 0.15f);
+    const auto& list = mesh.pages[fcop::kTexturePages].solid;
+    check(list.size() == 3 && list[1].x == 11 && list[1].y == 1 && list[1].color == 0xFF804020,
+          "an untextured face in twice its colour");
+
+    Bytes cut = small_model();
+    cut.resize(cut.size() - 4);
+    check(!fcop::parse_model(cut).error.empty(), "cut model");
+    check(!fcop::parse_model(Bytes(64, 0)).error.empty(), "no model");
+}
+
+RE_TEST(every_known_actor_class_has_a_name) {
+    for (const int kind : {1, 5, 6, 8, 11, 26, 87, 95, 96, 99}) check(fcop::class_name(kind), std::to_string(kind));
+    check(!fcop::class_name(0) && !fcop::class_name(200), "others are unknown");
+}
+
+// Every model of every map loads, every actor is understood, and the skeletons put the mounts where the files say.
+RE_TEST_DATA(models_and_actors_of_all_maps_load) {
+    const std::wstring root = game_root(game_dir);
+    std::size_t models = 0, faces = 0, actors = 0, missing = 0, skeletons = 0, exact = 0, close = 0;
+    std::size_t paths = 0, on_path = 0, odd = 0;
+    int last_page = 0;
+    std::set<int> unknown;
+    for (const wchar_t* name : kMaps) {
+        const std::string map = fcop::test::utf8(name);
+        const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\" + name);
+        for (const fcop::Resource& r : mission.resources) {
+            if (r.type != "Cobj") continue;
+            const fcop::Model m = fcop::parse_model(r.data);
+            if (!m.error.empty()) {
+                check(false, map + " Cobj " + std::to_string(r.number) + " " + m.error);
+                continue;
+            }
+            ++models;
+            faces += m.faces.size();
+            for (const fcop::ModelFace& face : m.faces) last_page = std::max(last_page, face.page);
+            if (m.bones.empty() || m.mount_tracks.empty()) continue;
+            float worst = 0;
+            for (int frame = 0; frame < std::min<int>(m.frames, static_cast<int>(m.mount_tracks.size())); ++frame) {
+                const std::vector<fcop::Vec3> points = fcop::pose(m, frame);
+                for (int slot = 0; slot < 4; ++slot) {
+                    if (m.mounts[slot] < 0) continue;
+                    const fcop::Vec3 &a = points[m.mounts[slot]], &b = m.mount_tracks[frame][slot];
+                    worst = std::max({worst, std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)});
+                }
+            }
+            ++skeletons;
+            exact += worst < 0.02f;
+            close += worst < 0.1f;
+        }
+        const fcop::ActorList list = fcop::load_actors(mission);
+        if (!list.error.empty()) check(false, map + " actors: " + list.error);
+        actors += list.actors.size();
+        for (const fcop::Actor& a : list.actors) {
+            if (!fcop::class_name(a.kind)) unknown.insert(a.kind);
+            const fcop::Resource* r = fcop::find_resource(mission.resources, a.spawner ? "Csac" : "Cact", a.number);
+            const fcop::Chunk act = r ? fcop::find_chunk(fcop::read_chunks(r->data), "tACT") : fcop::Chunk{};
+            // The resource number again, three zero bytes after the class, and no height.
+            odd += !r || fcop::le32(act.data) != a.number || (fcop::le32(act.data + 4) >> 8) != 0 ||
+                   fcop::le32(act.data + 12) != 0;
+            for (const fcop::ActorSlot& slot : a.slots) {
+                missing += slot.type == "Cobj" && !fcop::find_resource(mission.resources, "Cobj", slot.number);
+                if (slot.type != "Cnet") continue;
+                ++paths;
+                on_path += on_its_path(mission, a, slot.number);
+            }
+        }
+    }
+    std::printf(
+        "     %zu models, %zu faces, %zu actors; of %zu skeletons %zu put the mounts where 3DHS does and %zu "
+        "within a tenth of a cell\n",
+        models, faces, actors, skeletons, exact, close);
+    check(models == 1209 && actors == 7506, "all models and actors: " + std::to_string(models));
+    check(unknown.empty(), "every class is named");
+    check(odd == 0, "number, zero bytes and height of every actor: " + std::to_string(odd) + " odd");
+    check(paths > 600 && on_path + 2 > paths,
+          "path followers stand on their path: " + std::to_string(on_path) + " of " + std::to_string(paths));
+    check(last_page == fcop::kTexturePages - 1, "models use all texture pages: " + std::to_string(last_page));
+    check(missing == 0, "every model an actor refers to is there: " + std::to_string(missing) + " missing");
+    // All but the humanoids of 12 bones are exact; these stay close, three of them do not (docs/formate.md).
+    check(skeletons == 56 && exact >= 44 && close >= 53, "the skeletons reproduce 3DHS: " + std::to_string(exact));
+}
+
+// Pictures of the first mission with its actors from fixed camera points, kept in test-scene next to the test.
+RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
+    const std::wstring root = game_root(game_dir), out = fcop::test::exe_folder() + L"\\test-scene";
+    CreateDirectoryW(out.c_str(), nullptr);
+    fcop::TileShapes shapes;
+    if (!fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes)) return check(false, "face shapes");
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M2C");
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    const fcop::Scene scene = fcop::build_scene(mission, terrain);
+    check(scene.error.empty(), "M2C scene: " + scene.error);
+    if (!scene.error.empty()) return;
+    check(scene.models.size() == 139 && scene.actors.size() == 822, "M2C: models and actors");
+    check(scene.instances.size() > 450, "its actors are placed: " + std::to_string(scene.instances.size()));
+
+    // The player starts on a floor, with legs, cockpit, two gun pods, light bar and pilot.
+    const fcop::Ground ground(terrain);
+    for (const fcop::Actor& a : scene.actors) {
+        if (a.kind != 1) continue;
+        const std::vector<float> floors = ground.heights(a.east, -a.south);
+        check(!floors.empty(), "the player stands on the ground");
+        std::size_t parts = 0;
+        for (const fcop::Instance& i : scene.instances) parts += i.actor == a.number;
+        check(parts == 6, "the walker has its parts: " + std::to_string(parts));
+        break;
+    }
+
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    const fcop::TerrainView view(window.device(), terrain);
+    const fcop::SceneMesh still = fcop::scene_mesh(scene, false, 0);
+    const auto picture = [&](const fcop::Camera& camera, float time, const fcop::SceneMesh* objects) {
+        const fcop::SceneMesh moving = fcop::scene_mesh(scene, true, time);
+        window.set_scene([&](int width, int height) {
+            return view.draw(width, height, camera, objects, objects ? &moving : nullptr);
+        });
+        fcop::Image frame;
+        check(window.capture(frame), "drawn");
+        window.set_scene({});
+        return frame;
+    };
+    float east = 104, south = 170;
+    for (const fcop::Actor& a : scene.actors)
+        if (a.kind == 1) {
+            east = a.east;
+            south = a.south;
+            break;
+        }
+    const struct {
+        const wchar_t* name;
+        fcop::Camera camera;
+    } points[] = {{L"m2c-start", {east, 4, -south - 5, 0, -30}},
+                  {L"m2c-overview", {104, 24, -134, 0, -40}},
+                  {L"m2c-street", {104, 6, -150, 0, -25}},
+                  {L"m2c-north-west", {70, 14, -92, 0, -45}},
+                  {L"m2c-east", {140, 14, -110, 0, -45}}};
+    for (const auto& point : points) {
+        const fcop::Image bare = picture(point.camera, 0, nullptr), full = picture(point.camera, 0, &still);
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < full.pixels.size() && i < bare.pixels.size(); ++i)
+            changed += full.pixels[i] != bare.pixels[i];
+        check(changed > 500, fcop::test::utf8(point.name) + " shows actors: " + std::to_string(changed));
+        check(fcop::save_bmp(out + L"\\" + point.name + L".bmp", full), "saved");
+    }
+    const fcop::Image now = picture(points[1].camera, 0, &still), later = picture(points[1].camera, 0.55f, &still);
+    check(now.pixels != later.pixels, "something moves");
+}

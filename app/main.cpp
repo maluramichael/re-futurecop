@@ -2,6 +2,9 @@
 //   -data <folder>     folder with the game data, default: the folder of the exe
 //   -level <file>      developer: the ground of one mission file (M2C is the first) with a free camera: W A S D
 //                      move, E and Q up and down, arrows or left drag look around, Shift faster, Escape ends
+//   -model <number>    developer, with -level: only this model (Cobj) of the mission, at the origin; Enter or
+//                      space shows the next one
+//   -time <seconds>    developer, with -level: the animations start this far in
 //   -camera <x,y,z,yaw,pitch>  where the free camera starts (cells, degrees), default: above the middle of the map
 //   -skipintro         no legal notice, logo or intro film (skip_intro=1 in futurecop.ini)
 //   -res <W>x<H>       size of the window
@@ -23,6 +26,7 @@
 #include <cstdlib>
 #include <deque>
 #include <exception>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -31,6 +35,7 @@
 #include "data/game_data.h"
 #include "data/menu_art.h"
 #include "data/mission_file.h"
+#include "data/scene.h"
 #include "data/terrain.h"
 #include "flow/flow.h"
 #include "platform/film.h"
@@ -156,6 +161,8 @@ struct Script {
 struct Options {
     std::wstring data = exe_folder(), shot, script, borders, level;
     bool has_camera = false;
+    int model = -1;
+    float time = 0;
     fcop::Camera camera;
     bool background = false, quit = false, skip_intro = false, integer = false;
     int fullscreen = -1;  // -1: as in futurecop.ini
@@ -172,6 +179,10 @@ bool parse(Options& o, std::wstring& bad) {
             o.data = __wargv[++i];
         } else if (arg == L"-level" && more) {
             o.level = __wargv[++i];
+        } else if (arg == L"-model" && more) {
+            if (swscanf_s(__wargv[++i], L"%d", &o.model) != 1 || o.model < 0) return false;
+        } else if (arg == L"-time" && more) {
+            if (swscanf_s(__wargv[++i], L"%f", &o.time) != 1 || !(o.time >= 0)) return false;
         } else if (arg == L"-camera" && more) {
             fcop::Camera& c = o.camera;
             if (swscanf_s(__wargv[++i], L"%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) != 5) return false;
@@ -217,7 +228,7 @@ SIZE window_setup(const Options& o, const fcop::Settings& settings, fcop::Window
     return size;
 }
 
-// -level: one mission's ground with a free camera.
+// -level: one mission's ground and actors with a free camera.
 int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
     const std::wstring path = game.root + L"\\missions\\" + o.level;
     const fcop::MissionFile mission = fcop::load_mission(path);
@@ -230,8 +241,29 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     say("level " + utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " + std::to_string(terrain.faces) +
         " faces, " + std::to_string(terrain.width) + "x" + std::to_string(terrain.depth) + " cells");
 
-    // South of the middle, looking north and down.
+    const fcop::Scene scene = fcop::build_scene(mission, terrain);
+    if (!scene.error.empty()) return fail(1, path + L": " + std::wstring(scene.error.begin(), scene.error.end()));
+    std::map<int, int> classes;
+    for (const fcop::Actor& a : scene.actors) ++classes[a.kind];
+    say("level " + utf8(o.level) + ": " + std::to_string(scene.models.size()) + " models, " +
+        std::to_string(scene.actors.size()) + " actors, " + std::to_string(scene.instances.size()) + " placed");
+    for (const auto& [kind, count] : classes) {
+        const char* name = fcop::class_name(kind);
+        say("class " + std::to_string(kind) + " (" + (name ? name : "unknown") + "): " + std::to_string(count));
+    }
+
+    // -model: one model alone, on no ground but with the mission's textures.
+    fcop::Terrain bare;
+    bare.pages = terrain.pages;
+    auto shown = scene.models.end();
+    if (o.model >= 0) {
+        shown = scene.models.find(static_cast<std::uint32_t>(o.model));
+        if (shown == scene.models.end()) return fail(2, L"The mission has no model " + std::to_wstring(o.model));
+    }
+
+    // South of the middle, looking north and down; a single model from close by.
     fcop::Camera camera{terrain.width / 2.0f, 24, -terrain.depth / 2.0f - 30, 0, -40};
+    if (o.model >= 0) camera = {0, 1.5f, -3, 0, -20};
     if (o.has_camera) camera = o.camera;
     Script script;
     script.camera = &camera;
@@ -242,8 +274,21 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
-    fcop::TerrainView ground(window.device(), terrain);
-    window.set_scene([&](int width, int height) { return ground.draw(width, height, camera); });
+    const fcop::TerrainView view_of_level(window.device(), o.model >= 0 ? bare : terrain);
+    fcop::SceneMesh still, moving;
+    const DWORD start = GetTickCount();
+    const auto animate = [&] {
+        const float time = o.time + (o.script.empty() && o.shot.empty() ? (GetTickCount() - start) / 1000.0f : 0);
+        if (o.model < 0) {
+            moving = fcop::scene_mesh(scene, true, time);
+        } else {
+            moving = {};
+            fcop::add_model(moving, shown->second, {}, time);
+        }
+    };
+    if (o.model < 0) still = fcop::scene_mesh(scene, false, 0);
+    animate();
+    window.set_scene([&](int width, int height) { return view_of_level.draw(width, height, camera, &still, &moving); });
 
     if (!o.shot.empty()) {
         fcop::Image frame;
@@ -257,6 +302,10 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
         bool leave = false;
         for (const fcop::Input& in : window.take_input()) {
             if (in.type == fcop::Input::Escape) leave = true;
+            if (in.type == fcop::Input::Confirm && o.model >= 0) {
+                if (++shown == scene.models.end()) shown = scene.models.begin();
+                say("model " + std::to_string(shown->first));
+            }
             if (in.type == fcop::Input::Press) dragging = true;
             if (in.type == fcop::Input::Release) dragging = false;
             if (in.type == fcop::Input::Move && dragging) {
@@ -279,6 +328,7 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
         fcop::fly(camera, axis('W', 'S') * step, axis('D', 'A') * step, axis('E', 'Q') * step,
                   turn + axis(VK_RIGHT, VK_LEFT) * swing, tilt + axis(VK_UP, VK_DOWN) * swing);
 
+        animate();
         window.present();
         if (o.quit) break;
         if (!o.script.empty()) {

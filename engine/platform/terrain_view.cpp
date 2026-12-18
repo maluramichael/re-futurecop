@@ -79,7 +79,8 @@ void TerrainView::release() {
     }
 }
 
-bool TerrainView::draw(int width, int height, const Camera& camera) const {
+bool TerrainView::draw(int width, int height, const Camera& camera, const SceneMesh* still,
+                       const SceneMesh* moving) const {
     IDirect3DDevice9* d = device_;
     if (FAILED(d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, kSky, 1.0f, 0)) || FAILED(d->BeginScene()))
         return false;
@@ -117,9 +118,40 @@ bool TerrainView::draw(int width, int height, const Camera& camera) const {
             draw_list(d, translucent ? mesh.translucent : mesh.solid);
         }
     };
+    // The models show both sides; their faces without a texture take the vertex colour.
+    enum class Part { Solid, Translucent, Add };
+    const auto models = [&](D3DCMPFUNC test, DWORD reference, bool blend, Part part) {
+        d->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+        d->SetRenderState(D3DRS_ALPHAFUNC, test);
+        d->SetRenderState(D3DRS_ALPHAREF, reference);
+        d->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, !blend);
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        for (int page = 0; page < kModelPages; ++page) {
+            const bool textured = page < kTexturePages;
+            d->SetTexture(0, textured ? textures_[page] : nullptr);
+            d->SetTextureStageState(0, D3DTSS_COLOROP, textured ? D3DTOP_MODULATE2X : D3DTOP_SELECTARG2);
+            d->SetTextureStageState(0, D3DTSS_ALPHAARG1, textured ? D3DTA_TEXTURE : D3DTA_DIFFUSE);
+            for (const SceneMesh* mesh : {still, moving}) {
+                if (!mesh) continue;
+                draw_list(d, part == Part::Add     ? mesh->add[page]
+                             : part == Part::Solid ? mesh->pages[page].solid
+                                                   : mesh->pages[page].translucent);
+            }
+        }
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+        d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+        d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    };
+
     pass(D3DCMP_GREATEREQUAL, 1, false, false);
+    models(D3DCMP_GREATEREQUAL, 1, false, Part::Solid);
     pass(D3DCMP_GREATEREQUAL, 0xFF, false, true);  // the solid texels of translucent faces
-    pass(D3DCMP_LESS, 0xFF, true, true);           // and the mixing ones on top
+    models(D3DCMP_GREATEREQUAL, 0xFF, false, Part::Translucent);
+    pass(D3DCMP_LESS, 0xFF, true, true);  // and the mixing ones on top
+    models(D3DCMP_LESS, 0xFF, true, Part::Translucent);
+    d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);  // light: beams and glows
+    models(D3DCMP_GREATEREQUAL, 1, true, Part::Add);
     d->SetTexture(0, nullptr);
     return SUCCEEDED(d->EndScene());
 }

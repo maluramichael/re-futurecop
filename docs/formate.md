@@ -1,6 +1,6 @@
 # Dateiformate (Windows-Fassung)
 
-Stand 18.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp` oder `tests/test_terrain.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
+Stand 18.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp`, `tests/test_terrain.cpp` oder `tests/test_model.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
 
 ## Missionscontainer (`FCopLAPD/missions/*`)
 
@@ -105,15 +105,43 @@ Am Kartenrand fehlen an manchen Höhenstufen Wände in den Daten (etwa `OV`), ma
 
 ## Modelle `Cobj`
 
-Belegt: Das erste Chunk ist `4DGI`, `4DVL` und `4DNL` sind 16 Byte plus 8 je Eintrag, `3DQL` ist 16 Byte plus 12 je Eintrag, die Anzahl steht jeweils bei +12 im Chunk. Außer den unten genannten Chunks kommt `3DAL` vor (Sinn offen).
+Belegt an allen 1209 Modellen der 16 Dateien (`tests/test_model.cpp`, Leser `engine/data/model.cpp`):
+
+- Erstes Chunk ist `4DGI`: bei +4 `u16` Bildzahl, bei +0x28 vier Vertexnummern als Anbaupunkte (0xFF = keiner). Jedes Modell hat `3DTL`, `3DQL`, `3DRF` und `4DVL`.
+- `4DVL` (Vertices), `4DNL` (Normalen): `u32` Nummer des Satzes, `u32` Anzahl, je `i16 x, y, z, pad`. 512 Einheiten sind eine Zelle. x nach rechts, y nach oben, z nach vorn, wie die Welt linkshändig (im Bild geprüft: Schriftzüge auf Fahrzeugen sind seitenrichtig).
+- `3DRF`: `u32` Art (1 Vertices, 2 Normalen), bei +8 `u32` Anzahl, dann die Satznummern in Bildreihenfolge. Modelle ohne Skelett animieren, indem sie den Satz wechseln.
+- `3DQL`: `u32`, `u32` Anzahl, je 12 Byte: 2 Flagbytes, `u16` Offset in `3DTL` (hinter dessen führendem `u32`), 4 Vertex- und 4 Normalenindizes (`u8`). Bits 0-2 des zweiten Flagbytes: 3 Dreieck, 4 Viereck, 0, 5 und 7 sind Effektflächen. Bits 3-6 des ersten: Zeichenart. Ein Viereck ist (0, 1, 3) und (1, 2, 3).
+- `3DTL`: `u32` 1, dann Einträge. Byte 0 = 1: 4 Byte, Farbe RGB. Byte 0 = 2 oder 3: 16 Byte, Farbe RGB, vier uv-Paare, `u32` Texturseite (Seite 0 = `Cbmp` 1). Modelle nutzen die Seiten 0 bis 9, das Gelände nur 0 bis 7.
+- `3DHY` (Skelett): `u32`, je Knochen 20 Byte: Ebene, erste Normale, Normalenzahl, erster Vertex, Vertexzahl, 2 Byte offen, Maske, sechs `i16` (Verschiebung x, y, z, Winkel um y, x, z). Ist das Maskenbit gesetzt (32 für das erste Feld), ist der Wert fest, sonst der erste Index seiner Kurve in `3DMI`. Elternknochen ist der nächste davor mit einer Ebene weniger. 4096 Winkeleinheiten sind eine Umdrehung, gedreht wird erst um x, dann um y, dann um z.
+- `3DHS`: `u32` Kanäle, je Bild Kanäle x `i16[4]`: die Lage der Anbaupunkte. Damit ist das Skelett geprüft: von 56 Modellen mit beidem treffen 44 auf 1/50 Zelle, 53 auf 1/10 Zelle. Die übrigen 3 sind Figuren mit 12 Knochen und weichen bis 0,85 Zellen ab (Ursache offen).
+- `AnmD`: `u32`, je Spur 16 Byte: nächste Spur, Art, Verhalten am Ende, Flags, `u16` erstes und letztes Bild, 4 Byte offen, `u32` Zeit je Bild in 1/300 Sekunde.
 
 Vermutet:
 
-- Unterchunks: `4DGI` Kopf, `3DTL` Texturen, `3DQL` Flächen, `3DRF`, `4DVL` Vertices, `4DNL` Normalen, `3DRL` Breiten, `3DHY`, `3DHS`, `3DMI` Skelett und Anbaupunkte, `3DBB` Grenzen, `AnmD` Animationsspuren, `3DTA` UV-Animation.
-- `4DVL`, `4DNL`: `u32` Frame, `u32` Anzahl, je `i16 x, y, z, pad`. In die Welt: `(-x, y, z) / 512`.
-- `3DQL`: `u32`, `u32` Anzahl, je 12 Byte: 2 Flagbytes, `u16` Offset in `3DTL`, 4 Vertex- und 4 Normalenindizes (`u8`). Eckenzahl in Bits 0-2 des zweiten Flagbytes.
-- `3DTL`: `u32`, dann Einträge; texturiert 16 Byte (Art und Farbe 4 Byte, vier uv-Paare, `u32` Texturseite).
+- Zeichenart: 12 und 13 addieren Licht, 11 ist mit Textur deckend und ohne halbtransparent, sonst heißt ungerade halbtransparent, ab 14 schwarz.
+- `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt nur die erste Spur.
+- `3DTA` (UV-Animation): `u32` Anzahl, je 16 Byte: Bildzahl, bei +4 `u16` Dauer (Einheit 0,001652 s), bei +8 Offset der uv-Sätze, bei +12 Offset des `3DTL`-Eintrags + 4. Dahinter je Bild vier uv-Paare.
+- `3DAL`, `3DRL`, `3DMI`-Skalierung, `3DBB` und die Effektflächen sind offen bzw. ungenutzt.
+
+## Aktoren `Cact` und `Csac`
+
+Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.cpp`):
+
+- Chunk `tACT`: `u32` Nummer (gleich der Ressourcennummer), `u8` Klasse und 3 Nullbytes, `i32` Süden, `i32` Höhe (immer 0), `i32` Osten, danach die Felder der Klasse. Position 16.16, **eine Einheit sind 8 Zellen**, ohne Versatz. Aktoren mit Weg stehen damit auf einem Knoten ihres Netzes (alle bis auf einen).
+- Chunk `aRSL`: `u32` Nummer, dann je Steckplatz 4 Byte Typ (rückwärts, `NULL` = leer) und `u32` Nummer. Alle genannten `Cobj` gibt es in ihrer Datei.
+- `Csac` hat zusätzlich `tSAC`: `u32` Nummer, `i16` Abstand, `u16` Höchstzahl, bei +8 `u16` Flags.
+
+`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar, `i16` Osten und `i16` Süden in 1/32 Zelle, `u16` Höhe.
+
+Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Stofffläche, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
+
+Vermutet, nur im Bild geprüft:
+
+- Drehung: Feld `i16`, 4096 je Umdrehung, 0 blickt nach Osten, ein Viertel weiter nach Süden. Versatz in den Klassenfeldern je Klasse in `engine/data/scene.cpp`. Belegt im Bild nur am Spielerwalker (blickt nach Norden). Klassen ohne Feld mit Weg blicken zum nächsten Knoten.
+- Höhe: oberster Boden unter dem Aktor, bei Bodenwahl 1 der unterste, dazu ein `i16`-Versatz (4096 = 8 Zellen).
+- Walker: Beine (Steckplatz 0), Cockpit (2) auf deren Anbaupunkt, Geschützgondel (3) an den Knochen 2 und 4 des Cockpits, Lichtleiste (4) und Pilot (5) am dritten Anbaupunkt.
+- Spawner mit Flag-Bit 0 warten auf ein Skript und werden nicht gestellt.
 
 ## Offen
 
-Aktorfelder und Skript-Opcodes der PC-Fassung, die offenen Felder im `SHDR`, Pixelanordnung von `canm`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Materialflags und Blendmodi der Modelle, Spielstand, Netzprotokoll, Menüdefinition.
+Die meisten Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Pixelanordnung von `canm`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Blendmodi und Beleuchtung der Modelle gegen das Original, Spielstand, Netzprotokoll, Menüdefinition.
