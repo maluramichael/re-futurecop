@@ -181,6 +181,27 @@ Offsets wie oben ab Byte 20 von `tACT`. Winkel: 4096 je Umdrehung, erst um die O
 - Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt ein `canm` aus den Sprachströmen: `u32` Bildzahl, 256 Farben wie `PX16`, je Bild 64 × 48 Bytes. Am Programm abgelesen: das Original zeigt ihn nur, während ein Skript ein Video abspielt, mit einem Bild je 1/10 s (vermutet). Die Engine spielt das erste Video der Karte in Schleife. Nicht am Original gesehen, Mission 1 hat keinen.
 - Neigung mit dem Boden (am Programm abgelesen): Türme (8, 33, 36) mit Bit 0 in Offset 48, Aktoren mit Weg (5, 6, 9) mit `0x100` oder `0x200` in Offset 32.
 
+### Vergleich der Modelle und Aktoren mit dem Original
+
+Mission 1, Original (Software-Renderer, 640 × 480) gegen Engine mit derselben Kamera, Bildöffnung 26,4 Grad. Kamerapunkte: Start `141.46,6,-142.42,0,-29`, Platz `122.42,5.39,-149.0,-1.4,-29`, Türme `99.1,6.75,-141.17,-0.7,-29`, Station `102,23.5,-125.4,0,-81.74`.
+
+Behoben:
+
+- Rückseiten der Modelle wurden gezeichnet, Modelle waren unbeleuchtet.
+- Decals fehlten, darunter der additive Dunst.
+- Szenerie stand ohne Höhe, Größe und Neigung da (Bäume zu hoch).
+
+Deckungsgleich: Gelände, Decals, Szenerie, die Teile von Turm und Versorgungsstation samt Ausrichtung der Station.
+
+Offen:
+
+- Das Original malt von hinten nach vorn: Dunst und einzelne Figuren liegen dort über Dingen, die in der Engine davor liegen (Tiefenpuffer).
+- Gegner, die erst ein Skript oder ein Erzeuger in die Welt setzt, fehlen.
+- Türme zielen im Original auf Gegner, hier stehen sie in ihrer Grundstellung.
+- Die Leuchtscheibe der Gegenstände (`Cobj` 111) ist im Original violett, hier türkis. Die Farbbytes der Fläche ändern das Original nicht, die Herkunft seiner Farbe ist offen.
+- Auf der Kiste beim Gang zur Station zeigt die Engine ein kleines Teil, das im Original nicht zu sehen ist.
+- Effektflächen, Videobildschirme und Mischarten abseits des Dunstes sind nicht Bild gegen Bild geprüft.
+
 ### Felder lebender Aktoren
 
 Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, Waffen):
