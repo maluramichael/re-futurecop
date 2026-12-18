@@ -10,8 +10,8 @@ Die CD enthält die Missionsdaten zweimal, in zwei Byte-Reihenfolgen:
 | `MISSIONS/` | `CTRL` | big endian, vermutlich die Mac-Fassung |
 
 - `FCopLAPD/FCopLAPD.exe`: SHA-256 beginnt mit `2dcdd1e78b99`.
-- `FCopLAPD/FCopLAPD.bin`: Inhalt noch nicht untersucht (vermutlich Menübilder).
-- `FCopLAPD/missions/*.bmp`: 16 Lade- und Menübilder.
+- `FCopLAPD/febmp.bin`: Inhalt noch nicht untersucht (vermutlich Menübilder).
+- `FCopLAPD/missions/*.BMP`: 16 Lade- und Menübilder, unkomprimiert. `Load.BMP` (640x480, 16 Bit) zeigt die Engine zurzeit; `LdMaw.BMP` hat 24 Bit, `Legal_E.BMP` misst 640x512.
 - `Video/`: 27 Filme als `*.mpg`, zusammen 165 MB.
 
 ## Missionsdateien unter `FCopLAPD/missions/`

@@ -1,0 +1,58 @@
+# Funktionen des Spiels und ihr Nachweis (re-playbook, Abschnitt 16).
+# Je Zeile: Bereich | Funktion (englisch) | Testfälle (kommagetrennt) oder "-"
+# Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Testlauf bestanden haben.
+# "-" heißt: noch kein Nachweis, zählt als offen. Bereiche folgen den Schritten in docs/plan.md.
+
+Data | Find and check the game data of the CD or an installation | game_data_messages_and_layouts,game_data_of_the_cd_is_accepted,app_without_data_explains_itself
+Data | List every chunk of the mission files | -
+Graphics | Direct3D 9 window that fits a picture with black borders | window_shows_picture_with_black_borders_off_screen
+Graphics | Loading picture from the CD | loading_picture_decodes_like_the_file,headless_shot_equals_the_loading_picture
+Graphics | Terrain and textures | -
+Graphics | Models and animations | -
+Graphics | Particle and weapon effects | -
+Graphics | Any resolution, integer scale, widescreen | -
+Graphics | Alt+Enter and borderless full screen | -
+Flow | Logos and intro video | -
+Flow | Main menu with menu music | -
+Flow | Zone selection on the city map | -
+Flow | Briefing video | -
+Flow | Weapon selection | -
+Flow | Mission end banner and video | -
+Vehicle | X1-Alpha walker | -
+Vehicle | X1-Alpha hover | -
+Vehicle | Transforming | -
+Vehicle | Camera modes | -
+Vehicle | Collision, jumping, falling, water | -
+Combat | Five gun weapons | -
+Combat | Five heavy weapons | -
+Combat | Five special weapons | -
+Combat | Automatic target lock | -
+Combat | Enemies and their behaviour | -
+Combat | Damage, armour and ammunition | -
+Combat | Reloaders and power-ups | -
+Interface | HUD | -
+Interface | Radar and map screen | -
+Interface | Radio messages | -
+Missions | Scripts and triggers | -
+Missions | Griffith Park | -
+Missions | Zuma Beach | -
+Missions | La Brea Tar Pits | -
+Missions | Venice Beach | -
+Missions | Hell's Gate Prison | -
+Missions | Studio City | -
+Missions | LAX Spaceport | -
+Missions | Long Beach | -
+Missions | Boss fights | -
+Precinct Assault | Bases, points and unit production | -
+Precinct Assault | AI opponent | -
+Precinct Assault | All arenas including the hidden map | -
+Audio | Music | -
+Audio | Sound effects and voices | -
+Game | Save and load | -
+Game | Settings and key bindings | -
+Game | Gamepad | -
+Game | Two player co-op and versus | -
+Game | Cheats and unlockables | -
+Extras | Launcher | -
+Extras | Installer | -
+Extras | Autopilot playthrough | -

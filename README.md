@@ -11,8 +11,21 @@ The repository contains no original code from disc, no game assets and no disc i
 
 ## Status
 
-Early exploration: there is no playable build yet. The plan is in [docs/plan.md](docs/plan.md), all documents are
+Early work: there is no playable build yet. `futurecop.exe` finds and checks the game data and shows a loading picture. The plan is in [docs/plan.md](docs/plan.md), all documents are
 listed in [docs/README.md](docs/README.md) (German).
+
+## Run
+
+`futurecop.exe` expects the game data in its own folder or in the folder given with `-data <folder>`: your CD, or an
+installation that contains `FCopLAPD\missions`. It runs on Windows XP SP3 and later with Direct3D 9.
+
+## Build
+
+Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https://docs.astral.sh/uv/).
+
+    pwsh -File tools/build.ps1
+
+The executables end up in `.local/bin`.
 
 ## License
 

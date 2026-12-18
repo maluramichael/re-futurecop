@@ -1,0 +1,5 @@
+{
+  "game_source": "<ISO der eigenen CD>",
+  "game_dir": "<Ordner mit den Spieldaten, sonst .local/game>",
+  "screenshots": "<Ordner für Bilder>"
+}

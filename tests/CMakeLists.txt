@@ -1,0 +1,8 @@
+# futurecop_test.exe [game dir] [filter]: all test cases. Cases with game data (RE_TEST_DATA) run only when the game
+# dir holds FCopLAPD/missions/GlblData, otherwise they count as skipped.
+add_executable(futurecop_test test_game_data.cpp test_picture.cpp)
+target_link_libraries(futurecop_test PRIVATE fcop_engine)
+# test_picture.cpp starts futurecop.exe next to the test (tools/build.ps1 and the check builds put them together).
+add_dependencies(futurecop_test futurecop)
+re_test_main(futurecop_test FUTURECOP FCopLAPD/missions/GlblData)
+set_target_properties(futurecop_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
