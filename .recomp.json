@@ -1,0 +1,12 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Future Cop: L.A.P.D.",
+  "system": "PC (Windows)",
+  "type": "port",
+  "status": "exploring",
+  "project": "re-futurecop",
+  "approach": "Own C++ engine that reads the game data of the player's own copy.",
+  "targets": ["Windows"],
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
+  "tags": ["engine-reimplementation"]
+}

@@ -1,0 +1,23 @@
+.local/
+.tmp/
+build/
+*.exe
+*.dll
+*.obj
+*.lib
+*.pdb
+*.iso
+__pycache__/
+.venv/
+CLAUDE.local.md
+.claude/worktrees/
+.claude/settings*.json
+graphify-out/
+
+# Programme, Images, Spieldateien
+*.dmp
+*.bin
+*.cue
+*.img
+*.mpg
+[Mm][Ii][Ss][Ss][Ii][Oo][Nn][Ss]/

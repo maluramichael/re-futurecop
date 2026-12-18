@@ -1,0 +1,534 @@
+# Future Cop: L.A.P.D. (1998), Spielablauf als Design-Dokument
+
+Stand 18.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen und Spielerbeobachtungen zusammengetragen. **Nichts davon ist am Spiel oder an der EXE nachgeprüft.** **Unbestätigt** heißt: nur eine Quelle. **Widerspruch** heißt: die Quellen sagen Verschiedenes. Kürzel: HB Handbuch, W1 bis W3 drei Komplettlösungen, PF Anleitung zu Precinct Assault. Richtungen sind aus Spielersicht.
+
+---
+
+## 1. Spielmechanik
+
+### 1.1 Rahmen
+- Los Angeles im 21. Jahrhundert nach Überbevölkerung, Verbrechenswelle und einem Beben der Stärke 9,1. Banden haben die Stadt in Zonen aufgeteilt (HB). Jahreszahl 2098: unbestätigt.
+- Zwei Modi: **Crime War** (8 Missionen, solo oder 2 Spieler kooperativ) und **Precinct Assault** (Basenkampf, solo gegen KI oder 2 Spieler gegeneinander).
+- Erschienen für PS1 (1998), Windows und Mac (November 1998), Japan 1999.
+
+### 1.2 Fahrzeug TAC X-1 Alpha
+
+| Eigenschaft | Walker (Läufer) | Hover (Schwebewagen) |
+|---|---|---|
+| Tempo | mittel, mit Geh- und Lauftempo | sehr hoch |
+| Drehen | im Stand | im Stand |
+| Springen | ja, auf höhere und tiefere Ebenen | nein, nur Rampensprünge |
+| Wasser | verwandelt sich beim Hineinfallen oder ertrinkt | fährt darüber |
+| Sonstiges | Ducken, seitliches Ausweichen, Kantensicherung | gleitet über Minen, passt unter manche Hindernisse |
+
+- Umwandeln jederzeit per Tastenkombination.
+- **Wasser, Widerspruch:** W2: nur auf DIFFICULT ertrinkt der Walker, sonst wird er automatisch zum Hover. Andere Quelle: nur auf EASY automatisch, sonst Untergang.
+- Rammen und Berühren beschädigt die meisten Gegner (sie blinken rot), Fußsoldaten werden überfahren. Einige Tore, Container und Palmen zerbrechen durch Kontakt.
+- Große Fallhöhe kostet Panzerung, manche Abstürze sind sofort tödlich. Lava, Blutkanäle und Strahlung ziehen dem Walker Energie ab.
+
+### 1.3 Steuerung PS1 (Standardbelegung, HB)
+
+| Eingabe | Walker | Hover |
+|---|---|---|
+| Steuerkreuz hoch/runter | gehen oder laufen, vor und zurück | vor und zurück |
+| Steuerkreuz links/rechts | drehen | drehen |
+| Quadrat | Gun (leichte Waffe) | Gun |
+| Kreuz | Heavy (schwere Waffe) | Heavy |
+| Kreis | Special | Special |
+| Dreieck | springen | bremsen |
+| L1 | Aktion (Schalter, Lifte, Reloader, Generatoren) | Aktion |
+| R1 | Ziel wechseln | Ziel wechseln |
+| L2 / R2 | seitlich ausweichen links/rechts | ebenso |
+| L1 + R1 | umwandeln | umwandeln |
+| Hoch/runter + L1 | langsam gehen | |
+| L1 + Dreieck | ducken | |
+| L1 + L2/R2 | kurzer Seitschritt | |
+| Start | Karte | Karte |
+| Select | Kamera wechseln (laut Fan-Anleitung) | ebenso |
+
+- Vier vorgefertigte Belegungen, Analogcontroller werden unterstützt.
+- L1 an einer Kante gehalten verhindert das Herunterfallen.
+- PF vertauscht Gun und Heavy gegenüber dem Handbuch. Es gilt das Handbuch.
+- Im Einzelspiel kann Controller 2 die Waffen bedienen, während Spieler 1 fährt.
+
+### 1.4 Steuerung und Technik PC
+- Tastatur, Gamepad und Maus im Menü. Belegung in `controls.txt` im Spielordner, Spielstand in `save.cfg`.
+- **Die Standard-Tastenbelegung wurde nicht gefunden.** Berichte nennen rund 20 belegbare Aktionen und empfehlen ein Gamepad.
+- Karte auf Taste M (unbestätigt).
+- Bildratenlimit 37,5 fps (unbestätigt, PC-Wiki).
+- Netzwerkspiel zusätzlich zum Splitscreen, der offizielle Dienst ist abgeschaltet.
+- Die PC-Fassung hat laut einem Forenbeitrag mehr Hindernisse und Kisten in den Levels und eine zusätzliche Precinct-Assault-Karte.
+
+### 1.5 Kamera
+- Modi: Standard, nah, Seite, Seite nah, Himmel.
+- Die Kamera hebt sich nahe an Wänden.
+- In Menschenmengen-Zonen (Funkspruch „crowd control“) schaltet das Spiel selbst auf die nächste Kamera.
+
+### 1.6 Zielen
+- Automatische Zielerfassung naher Gegner, ein roter Strahl zeigt das Ziel, R1 wechselt durch.
+- Ziele unter Wasser sind nicht erfassbar.
+- Abstürzende Wracks behalten die Erfassung noch kurz.
+- Mörser soll als einzige Waffe ohne Zielerfassung arbeiten (unbestätigt).
+
+### 1.7 Waffen
+Drei Plätze: **Gun** (leicht), **Heavy** (mittel), **Special** (stark). Vor jeder Mission wird je eine Waffe gewählt. Die Auswahl wächst mit dem Fortschritt. Je Platz 5 Waffen, zusammen 15.
+
+**Gun**
+
+| Waffe | Verfügbar | Verhalten | Verstärkt |
+|---|---|---|---|
+| Powered Mini-Gun | Start | schwach, zuverlässig, gut gegen Fußvolk, Sofortwirkung | |
+| Flamethrower | ab M2 | kurze Reichweite, träger Start, gut gegen Massen, trifft auch tiefe Flieger | |
+| Gatling Laser | ab M5 | grüne Rauten-Schüsse | rot, Kugel lädt an den Waffengondeln |
+| Electric Gun | ab M8 | Lichtbogen | Kettenblitz |
+| Riot Shield | geheim, M6 | stärkste Gun, winziger Radius, wirkt nur nach vorn, wehrt Geschosse ab | volle Kugel mit großem Radius. Nach Ablauf neu einschalten |
+
+**Heavy**
+
+| Waffe | Verfügbar | Verhalten |
+|---|---|---|
+| Hellfire 2000 | Start | Raketen, schwach und langsam |
+| Concussion Beam | ab M2 | sofort treffender Strahl, durchschlägt Gegner, endet nur am Gelände, bleibt kurz stehen. Verstärkt dicker |
+| Hypervelocity Rockets | ab M4 | mehrere Lenkraketen je Schuss (Widerspruch: 1 oder 3, bzw. 1 bis 4), lange Abklingzeit, wenig Munition |
+| Fusion Torpedo | ab M7 | langsame gelbe Plasmakugel, geradeaus, sehr stark, sehr wenig Munition. Nicht in Precinct Assault |
+| K-9 Drone | geheim, M4 | langsames, bellendes Lenkgeschoss, lange Abklingzeit, schwach |
+
+**Special**
+
+| Waffe | Verfügbar | Verhalten | Verstärkt |
+|---|---|---|---|
+| Mortar Launcher | Start | Bogenschuss, gut gegen feste Ziele | Streubomben |
+| Bouncing Mine | ab M3 | Springmine, Zünder etwa 1 bis 2 s, bei Kontakt fast sofort, verletzt auch den Spieler, gegen Flieger nur direkt darüber | „Supermine“, tötet auch volle Gegner |
+| Plasma Flare | ab M4 | langsame weiße Plasmakugel im Bogen. Nicht in Precinct Assault | Streuung |
+| Shockwave Generator | ab M6 | Ring um den Roboter, trifft Boden und Flieger (nicht direkt darüber), kein Eigenschaden | drei Ringe |
+| Grenade Launcher | geheim, M2 | Bogenschuss, zerstört Türme mit einem Treffer (unbestätigt) | |
+
+- Eine Wiki-Liste führt zusätzlich eine „Headling Gun“. Vermutlich Fehler oder Zweitname, unbestätigt.
+
+### 1.8 Items und Ressourcen
+- Balken für **Panzerung** (ein Wert, keine getrennte Schildleiste) und je ein Munitionszähler für Gun, Heavy, Special.
+- **Reloader:** füllen Panzerung oder Munition eines Waffenplatzes. Danebenstellen und Aktion drücken. In Crime War einmalig, in Precinct Assault wachsen sie nach. Panzerung wird sofort voll.
+- **Power-ups:** verstärken befristet die Waffe eines Platzes.
+- Manche Reloader sind in Gebäuden oder Containern versteckt, die man rammen oder zerschießen muss.
+
+### 1.9 HUD, Radar, Karte
+- Panzerung unten links, Munitionszähler, Videofenster der Funkerin unten rechts (gibt Hinweise), Radar.
+- Radar Crime War: weißes Dreieck Spieler 1, blaues Dreieck Spieler 2, rote Punkte Gegner, rote Dreiecke Unterbosse, rote Raute Boss, grüner Kreis nächstes Ziel, grüne Punkte Schalter, Lifte, Nebenziele, gelbe Dreiecke Reloader. Blaue Punkte zeigen Zivilisten oder Verbündete (W2).
+- Kartenbildschirm (Start): pausiert in Crime War, scrollbar, Aktion zentriert. Pulsierender grüner Kreis: nächstes Gebiet. Grüne Dreiecke: Schalter für Türen und Energiefelder. Rote Dreiecke: Gegner, Größe nach Stärke. Gelbe Dreiecke: Power-ups. Dazu eine Übersichts-Minikarte.
+
+### 1.10 Scheitern, Fortsetzen, Punkte
+- Panzerung auf null: die Mission beginnt von vorn. **Keine Checkpoints, keine Continues.** HB spricht vom Anfang der Zone.
+- Kein Missions-Zeitlimit und kein Scheitern durch Verlust eines Schützlings gefunden.
+- Ein Durchlauf dauert beim ersten Mal etwa eine Stunde je Mission, geübt etwa 10 Minuten (W2).
+- **Kein Punktestand in Crime War gefunden.** Punkte gibt es nur in Precinct Assault (dort als Währung).
+- Manche Bosse sterben in einer festen Skript-Sequenz.
+
+### 1.11 Schwierigkeit
+EASY, NORMAL (Vorgabe), DIFFICULT, gewählt mit dem Spielernamen. Bekannte Unterschiede: weniger Power-ups auf höherer Stufe, Wasserverhalten (siehe 1.2), Zahl der Boss-Gunships in M5, Stärke von Sky Captain.
+
+### 1.12 Menüs und Speichern
+- Hauptmenü: Crime War (solo, kooperativ), Precinct Assault (solo, gegeneinander), Laden.
+- Danach: Name und Schwierigkeit, Zonenwahl auf einer Stadtkarte (Briefing abspielen, Optionen, Speichern, Passwort, Beenden), Briefing-Video, Waffenwahl, Spiel.
+- Geschaffte Zonen werden grün, die nächste wird frei.
+- Nach einer Mission: Abschlussbanner mit dem Polizeicode 4, Video, dann speichern, Passwort ansehen, weiter oder beenden.
+- Speichern nur zwischen Missionen: benannte Plätze auf Memory Card (Slot 1), für Crime War und Solo-Precinct-Assault. Alternativ Passwörter.
+- Optionen: Lautstärke Effekte, Musik, Videos (regelt auch die Stimmen im Spiel), Stereo/Mono, Steuerung. Im Spiel über Start, dann Select.
+
+### 1.13 Kooperation
+- Splitscreen, **gemeinsame Panzerung**, Pfeile zeigen zum Partner. Stirbt die Leiste, verlieren beide.
+- Spieler 2 ist schwarz (W2).
+
+---
+
+## 2. Crime War
+
+Reihenfolge: 1 Griffith Park, 2 Zuma Beach, 3 La Brea Tar Pits, 4 Venice Beach, 5 Hell's Gate Prison, 6 Studio City, 7 LAX Spaceport (zwei Teile), 8 Long Beach.
+
+Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertrinken, soweit aus den Quellen ersichtlich. Neustart der Mission.
+
+### M1: Griffith Park
+- **Lage und Auftrag:** Die Bande der „Observers“ hält das Griffith-Observatorium, hat Plasmawaffen entwickelt und zur Demonstration ein Verkehrsflugzeug abgeschossen.
+- **Ausrüstung:** nur Mini-Gun, Hellfire, Mörser. Farbstimmung orange/grün.
+
+**Ablauf**
+1. Start vor einer Rampe zum Parkplatz. Menschenmenge (aus einer Bogentür kommt endlos Nachschub), zwei Wachgebäude und ein gepanzerter Transporter (optional laut W2). Links auf der Rampe ein Gun-Power-up.
+2. Großes Geschütz am Haupttor: aus der Deckung eines Blocks mit dem Mörser, es kann dort nicht treffen. Dann Tor und Turm daneben zerstören.
+3. Minen am zweiten Block, zwei ausfahrende Geschütze. Am Ende des Abschnitts ein großer roter Turm (etwa 1,5-fache Walker-Oberteilhöhe), seitlich umkreisen.
+4. Weitere Minen unter einer Brücke. Links ein Lift zu einem Heavy-Reloader mit guter Schussposition, rechts vom Generator ein Special-Reloader.
+5. Wachtürme erzeugen Soldaten. Generator oder Reaktor am Ende zerstören, das Plasmator öffnet sich. Ein Riesengenerator versperrt die Straße: dem Rohr folgen und die Speisestation zerstören.
+6. Insgesamt drei Plasmageneratoren schalten die Sperrzäune ab (W1: einer, dann links ein zweiter und zwei gegenüber).
+7. Optional: Geiseln im Nordwesten durch Zerschießen der Steuertafel neben der Tür befreien.
+8. Ein Polizeiwagen fährt zum Kartenrand. Blitze schießende Statue aus der Distanz mit dem Mörser zerstören, dort liegen Minen.
+9. Bei den ausfahrenden Geschützen das Bauwerk rechts davon treffen. Ein Panzer blockiert den Durchgang.
+10. **Unterboss:** fliegende Untertasse über einem braunen Feld. Nach genug Schaden stürzt sie per Skript in Tor oder Mauer und sprengt den Durchgang frei.
+11. Lift hoch zum **roten Schalter** (roter Kegel, schaltet rote Strahlen ab). Hinter dem roten Tor links an der Wand Lift zum **blauen Schalter** auf dem Dach (Dachsprung über eine Lücke mit Rille, im Tutorial gezeigt). Mitten auf den Dächern erscheinen Gegnertrupps in Rot, selten ein Granatenwerfer.
+12. **Grüner Schalter** bzw. grünes Tor im Nordwesten öffnet den Weg zum Boss. Davor gibt es ein Mörser-Power-up (Streubomben).
+
+**Boss: Teleskopkanone des Observatoriums** (Kuppel über den Stufen)
+- Erst die Flugzeuge bzw. Drohnen abschießen, dabei am Boden bleiben. Dann die Seitentürme (zwei Geschütze auf einer Plattform, sie aktivieren laut W3 die Hauptkanone).
+- Drehende Schildblätter wechseln unter Beschuss von Blau nach Rot und verschwinden. Schüsse mit Flächenschaden.
+- Taktik: Rampe hoch, feuern, wieder runter. Am Ende explodiert die Kuppel.
+- Abschlussvideo: Raketenstart auf ein feindliches Flugzeug.
+
+**Gegner:** Fußsoldaten, Granatenwerfer, APC, Panzer, Klappgeschütze, roter Großturm, Flugzeuge, Minen, Bodenluken mit Stangenfallen, grüne Schachtlöcher.
+
+### M2: Zuma Beach
+- **Lage und Auftrag:** Ein Arzt und Designerdrogen-Boss hat sich mit der neuen Droge „Xtreme Z“ in einer automatisierten Pharmafabrik in der Zonenmitte verschanzt.
+- **Neu:** Flamethrower, Concussion Beam. Special bleibt Mörser. Farbstimmung gelb.
+
+**Ablauf**
+1. Start als Hover auf dem Highway, Unfall und Feuer sperren den Weg. Zivilisten passieren, unauffällige Abfahrt rechts zum Strand (Jetski- und Motorradfahrer, rotes Löschflugzeug).
+2. Strand und Parkplatz mit Menschenmenge, Flammenwerfer-Soldaten, Türmen, Drohnen. Auf zwei Hoteldächern stehen **pinke Neon-Flamingos** (Geheimnis, siehe unten).
+3. Ganz rechts bzw. im Nordwesten: den Torgenerator neben dem schmalen Spalt links vom Tor zerstören (Mörser über die Mauer). Das Tor öffnet langsam, dahinter Panzer.
+4. Panzerzone: Mitte durchqueren, Deckung hinter Bunkern, Panzer und Türme räumen. Power-ups hinter der linken und rechten Mauer.
+5. **Arena-Falle:** ein Magnet zieht zur Mitte, dazu Menschenmenge und Kugelblitze. Vier Anlagen am Rand bzw. in den Ecken zerstören (nicht in direkter Sichtlinie). Ausgang über den Laufsteg oben.
+6. **Lockdown:** vier Sicherungsschalter beenden ihn (der erste links die linke Rampe hinunter). In engen Gassen erscheinen Flammenwerfer-Soldaten.
+7. Fahrzeugzone: erst alle Flugzeuge, dann öffnen Hangars im Osten und sechs Panzer kommen heraus. Ihre Zerstörung öffnet das nächste Tor. Höhere Position nutzen.
+8. **Ofenzone** mit getakteten Feuerstößen. Ein Schalter im Südosten schaltet alles ab, laut W1 unnötig, weil das Feuer leicht zu umgehen ist.
+9. **Unterboss: Riesenpanzer** mit mehreren einzeln anwählbaren Waffenpunkten und großen roten Raketen, er schießt Löcher in den Gitterboden. W1: drei verstärkte Heavy-Treffer genügen.
+10. Luftunterstützung zerstören, durch das Loch zu den stehenden Panzern fallen, unterirdischer Tunnel zum Boss.
+
+**Boss: Turm mit Glaskanzel** des Drogenbosses, gestützt von Flugzeugen und Fußsoldaten.
+- Wachen auf den Laufstegen ausschalten, dann die äußere Hülle, dann den dünnen Schaft zerstören.
+- Die Kanzel löst sich, kreist fliegend und explodiert. Laut W1 unten bleiben und im Sprung feuern, in der Flugphase von oben angreifen. Ein Rundgang führt um den Turm zur Kanzel hinauf.
+- Abschlussvideo: zwei Hubschrauber.
+
+**Geheimnis Grenade Launcher:** beide Flamingos zerstören. Danach steckt die Waffe in einem Panzer unter dem Loch (W2: hinten rechts, W1: Panzer zerstören, bis das Power-up erscheint).
+
+### M3: La Brea Tar Pits
+- **Lage und Auftrag:** Eine Ex-Fußpflegerin ist jetzt Hohepriesterin eines Kults um einen mutierten Wurm, opfert Menschen und Tiere und hat die Tochter des Bürgermeisters entführt. Ziel: das Mädchen retten.
+- **Neu:** Bouncing Mine. Farbstimmung pink/braun.
+
+**Ablauf**
+1. Platz mit Menschenmenge: Gegner in Gelb und Rot schießen Raketen und Granaten, Blau sind Zivilisten. Panzer vor dem inneren Tor.
+2. Innenhof mit Fahrzeugen und Türmen (doppelt gewundene Geschosse). Ziele hinter der Mauer vorab mit dem Mörser treffen, Panzerungs-Reloader holen, **Schalter** öffnet die Kanalisation (Gitter fahren auseinander), hinunterfallen.
+3. Aquädukt: riesige mutierte Raupen mit Plasmakanonen, große Ziele zuerst.
+4. **Tor-Prüfung:** sechs Tore auf einer U-förmigen Strecke, jedes mit eigenem Timer, Zähler an der Staumauer. Als Hover alle in Reihe durchfahren (eines liegt versetzt). Läuft ein Timer ab, nur erneuter Versuch.
+5. Zwei Pumpen laufen an. Vom höheren Pumpenkopf auf die Staumauer springen, schmaler Sims, Hängebrücke.
+6. Rampe im Nordwesten, östlich zur Ausgangsrampe: **Schalter über dem Wasserrad**. Die Pumpen unter dem Gitter und die quadratischen Wandstampfer im Tunnel werden aktiv. Durch den Stampfertunnel zurück.
+7. An der Südwand durch eine Lücke zurück in die Kanalisation, schnelle Schwebegegner greifen an. Über das jetzt laufende Wasserrad bzw. Drehkreuz in den nächsten Sektor.
+8. **Tempel:** Blutkanäle schaden dem Walker, als Hover durchqueren. Kultisten-Fahrzeuge. Statuen zerschießen, darunter bzw. dahinter klappen Schaltmatten aus: eine geradeaus, zwei jenseits des Flusses, eine am Flussende (W2 zusätzlich: ein Schalter auf den Laufstegen, Zugang durch eine Tür in der hinteren Ecke). Special-Power-up im Kanal, Panzerung weiter hinten.
+9. Sind alle Schalter gedrückt, fällt das gelbe Energiegitter um die Götzenstatue. Statue zerstören (weißer Blitz), blauen Schienenlift per Schalter rufen, hochfahren.
+10. Langer Gang: als Hover mit Anlauf über die Rampe springen (das Tutorial lehrt die Umwandlung dort).
+11. **Braune Zone:** Fackeln, kleines Blutbecken, Schrotflinten-Gegner in Mülltonnen, ein Dachboden mit Fledermäusen. Große Schleife um die Zone, Türme fahren aus dem Boden.
+12. Oberer violetter Gang mit Glasdach und Karoboden: als Walker mit vollem Anlauf über den Riss springen, durch die zweite Lücke fallen. Ein Fehlsprung wiederholt die Schleife.
+
+**Boss: die Hohepriesterin und das Kultidol („the Maw“)**
+- Arena: Kessel mit Blutstrudel und Riesententakeln, das Mädchen ist auf der anderen Seite angekettet. Zuerst die Bodengegner räumen.
+- Die Priesterin steht auf einem Haus mit Glasdach und trifft die Tentakel mit Blitzen, das löst Gesteinsregen aus. Unter Bögen oder hinter der Rampe Deckung suchen.
+- Ziel ist die Priesterin. Flammenwerfer und Minen reichen nicht hin. Fledermäuse stoßen herunter. Heilung rechts der Grube.
+- Stirbt sie (Explosion), stirbt auch das Idol.
+- Abschlussvideo: Fußabdruck des Walkers auf der Ruhmesmeile, Flammenwerfer.
+
+### M4: Venice Beach
+- **Lage und Auftrag:** Eine mafiaartige Familie (Glücksspiel, Erpressung, Kredithaie). Ihr Boss bittet die Polizei zur „Friedenskonferenz“, es ist eine Falle.
+- **Neu:** Hypervelocity Rockets, Plasma Flare. Farbstimmung orange/grün, grünes Kanalwasser.
+
+**Ablauf**
+1. Startkanal: Schnellboote und Jetski-Schützen. Drei Schalter bzw. Signalfeuer öffnen das Haupttor (in der richtigen Reihenfolge laut W1, Schalter in Käfigen).
+2. Erste Insel: von der Nordwestecke aus räumen, im Nordgang Wandtürme, über die Südseite zurück. **Drei Schalter**, je einer pro Gebäude, Dachsprünge. Sie leuchten nach Betätigung grün.
+3. Zweite Insel: Kanaltore öffnen, Zugbrücken senken, Elektrozäune abschalten (ein Schalter auf dem Dach des westlichen Gebäudes). Gegner hinter Mülltonnen. Graue Grube mit Schalter am Wasser, Rampe zum zweiten Schalter.
+4. Optional: ein Luxusboot retten. Optional: Panzerung über Umweg mit zwei Schaltern.
+5. Ostseite von Ost nach West: Heavy-Power-up, dann Hof im Westen, Türme weg, Schalter, Sprung über eine Barke. Elektrozaun fällt, Eisentor zum Strand zerstören.
+6. **Strand:** im Süden einen Hubschrauber abschießen, der ein Schiff mit rufenden Passagieren angreift. Im Norden Menschenmenge. Im Wasser eine Linie von Turmpfählen mit Unterwasserminen. Eine weiße Kiste am Strand enthält ein Special-Power-up: mit Streu-Flare Türme und Minen räumen.
+7. Über Steg bzw. Beton und Stahlträger auf die Trennmauer, hinunterfallen. Das Kasino ist nur über den Landweg erreichbar.
+8. **Endzone:** große elektrische Absperrung um das Revier des Bosses. Stahltür zur ersten Insel, ersten Zaun abschalten, zwei Zugbrücken senken, letzten Zaun abschalten (Radar zeigt jeweils den nächsten Schalter). Blaue Autos werfen Streuminen. Kleines Seitenkanal-Tor mit Schalter daneben. Viele Heavy- und Special-Power-ups.
+9. Kasino: langer Tunnel mit Slot-Siebenen, Würfeln, Karten und buntem Nebel, Dach mit mehrfach genutzten Liften. Ein Mann in einer Ecke wird mit Strom gequält: den Schalter zerstören befreit ihn und **löst den Boss aus**.
+
+**Boss: gepanzertes U-Boot** mit dem Familienboss
+- Taucht ab und auf, nur aufgetaucht von Land aus beschießen, Plasma- oder Mörserschüsse abpassen.
+- Widerspruch: W1 sagt, Special wirkt nur mit Power-up.
+- Abschlussvideo: der Walker angelt einen Thunfisch.
+
+**Geheimnis K-9 Drone:** nach dem ersten Tor den Startbereich verlassen, dem Kanal nach links folgen, am Drei-Schalter-Tor vorbei bis zum Kartenrand, dann am Rand nach rechts in den Nebel. Zurück über die andere Seite des Nebels.
+
+### M5: Hell's Gate Prison
+- **Lage und Auftrag:** Ein Profikiller sitzt im Hochsicherheitsgefängnis in der Wüste. Seine Terrorgruppe „Apocalypse“ hat das Gefängnis übernommen, um ihn zu befreien. Er darf nicht entkommen.
+- **Neu:** Gatling Laser. Empfohlen: Concussion Beam, Mörser oder Flare. Farbstimmung Wüstenorange.
+
+**Ablauf**
+1. Start als Hover am Gefängnisrand, Außentürme zerstören (Gefängnistürme sind feindlich). Panzershuttles (bewaffnete Schwebebusse) sind der einzige Zugang.
+2. Die unzerstörbaren Doppeltore öffnen nur, wenn ein Shuttle herausfährt: durchschlüpfen. Zwei Tore nacheinander, dazwischen auf neue Shuttles warten.
+3. Hof: grüne Exoskelett-Soldaten, harmlose rote Kleinflugzeuge, endlos nachkommende fliegende Soldaten im Rücken.
+4. **Drei Prototyp-Walker** (grau, dünn, schmerzhafte Lenkraketen, Minen helfen). Der dritte steht hinter einem Wrack unter der Brücke. Seine Explosion zerstört ein Shuttle und versperrt den Weg.
+5. Liftbereich mit geparkten Shuttles: **drei Schalter im 2. Stock**: großer Lift, Weg zum Gatling-Power-up, Shuttle-Start für das nächste Tor.
+6. **Sporthof:** unbewaffnete Häftlinge in Gelb stürmen zum Tor. Den überlebenden Wärter in Blau retten, er bedient den Lift in den 2. Stock. (Was bei seinem Tod passiert: unbekannt.)
+7. Enge Zellengänge, aus den Zellen kommen beim Näherkommen Terroristen.
+8. Übergang über den Shuttle-Startplatz, ein Abkürzungslift wird aktiv, 3. Stock. Ein Mörserziel am Ende des Felds beseitigen.
+9. **Unterboss:** zwei große grüne Flugzeuge mit Wachen auf dem Dach.
+10. **Dächer:** Abkürzungslifte, zwei gegenläufige Windturbinen, getaktete senkrechte Flammendüsen in Dreiergruppen. Zone mit Verbündeten (Blau mit Gold freundlich, Grün mit Silber feindlich, nicht auf Blau schießen), endloses Skript-Gefecht, ein Verbündeter schaltet einen Lift zum Special-Power-up frei.
+11. Ein Sanitätsflugzeug mit dem Terroristenführer flieht zur Mitte, Verfolgung über die Dächer. Ab hier sind Stürze tödlich. Nicht mehr zum Boden zurückkehren.
+
+**Boss: grüne Gunships**
+- Widerspruch zur Zahl: zwei (W1, W3) oder 3 bis 5 je nach Schwierigkeit (W2).
+- Laser und abschießbare Lenkraketen. Sie fliegen außerhalb des Bildes, nach Radar (rote Rauten) orientieren.
+- Mit Mörser oder Flare den Bauch treffen, möglichst wenn das Ziel senkrecht darüber steht.
+- Abschlussvideo: Duell im Westernstil mit dem Anführer.
+
+### M6: Studio City
+- **Lage und Auftrag:** Ein ehemaliger Rüstungsentwickler, durch Selbstversuche mutiert, lebt im Untergrund, baut mit Atommüll eine Mutantenarmee und will L.A. mit einem plutonioaktiven Gift auslöschen.
+- **Neu:** Shockwave Generator. Farbstimmung rot/grün.
+
+**Ablauf**
+1. Start in einer stillgelegten U-Bahn-Station, Mutanten in giftgrünen Anzügen. **Vier Kontrolltürme** zerstören, die grünen Laserbarrieren fallen. Plattformsprünge (Abfluss darunter), Schwebelifte.
+2. Lift hoch auf die Laufstege, hinunter in die Kanalisation, an der Gabelung rechts, mehrere Schalter und Lifte.
+3. Untergrundstadt: große orange Spinnen, Netze, hoher Gitterweg, ein Lift mit Wartezeit, Türme auf den Laufstegen. Lift im Nordwesten, über den Laufsteg den Laserzaun überqueren, **Schalter** bei den südlichen Gebäuden öffnet das Lasertor.
+4. Oberfläche mit vielen Kreaturen (Menschenmenge).
+5. Strahlenmeer mit grünem Dunst: über achteckige orange Pilze springen (Stehen im Sumpf zieht Energie), Fledermäuse.
+6. **Unterboss 1: Leibwächter**, großer grüner Stein- oder Lehmgolem, je Hand ein anderes Geschoss, unbeholfen, kann hängenbleiben. Hit and run.
+7. Uferplattform mit Menschenmenge und Special-Power-up. Lachende Clownbuden mit zigarrenartiger Kanone.
+8. **Lavazone:** schmale Wege, Schiebegitter, die in die Lava drücken, Türme auf U-Gestellen, zerstörbare Glaskuppeln mit Ventilatoren. Blaue Teleporter mit gelben Ringen (weißer Blitz).
+9. Jeder Teleporter führt zu einem Turm mit Lift und Schalter. Der Schalter legt den Teleporter still, manche öffnen Tore, andere laden den Haupt-Teleporter (Leuchtkugel, dann vier Ringe).
+10. Zweite Lavahälfte: Zentralplattform, zwei fahrende Plattformen, Pendelaxt, **vier Eckschalter** über langsame 1-Feld-Platten, darunter vier Rettungslifte. Haupt-Teleporter aktivieren.
+11. Zurück auf Kanalisationsebene in eine Fußsoldaten-Menge. Rechts am Schloss kleine Öffnung, Schalter, Schloss betreten. Versteckte kleine Tür im Winkel zweier Gänge.
+12. **Schloss:** spiralförmig zur Mitte, drei lange rechtwinklige Gänge mit abwechselnden Geschossen von links und rechts (Widerspruch: Plasmakugeln oder Flammenstöße), je ein Schalter am Ende. Alle drei öffnen den Laserzaun. Vorratssims links. Ein Sturz hier bedeutet Pilze und Lava erneut.
+13. **Endgebiet:** offenes Strahlenmeer (als Hover sicher). Am Rand entlang, rechts durch zerstörte Gebäude und einen Hügel. **Unterboss 2:** zweiter Golem auf Gitterrosten (von der Innenseite überraschbar). Fliegende Soldaten, große Raketen und Tanks mit grüner Flüssigkeit am Ufer (Deckung, zerstörbar).
+
+**Boss: der mutierte Wissenschaftler** als riesiger Rumpfroboter, watet im Strahlenmeer und feuert aus beiden Armen.
+- Erst die Chemiebehälter bzw. Raketen am Ufer zerstören. Als Hover in den Rücken fahren. Laut W1 betäuben ihn ein bis zwei Concussion-Beam-Treffer.
+- Abschlussvideo im Dunkeln: der Mutant mit vielen Armen wird festgenommen.
+
+**Geheimnis Riot Shield (zwei Schritte)**
+1. Nach Abschalten aller Türme und Laser den scheinbar nutzlosen Schalter hinter dem Lasertor rechts vom Start drücken.
+2. Eine der beiden Werbetafeln mit dem Football- bzw. Fußball-Champion zerstören (eine kurz vor der Lavazone, eine am anderen Ufer). Dann zum rechten Rand des Pilzmeers zurück, durch die Lücke zwischen Wand und Berg, hinter einem Gebäude liegt das Power-up mit Blitzen.
+
+### M7: LAX Spaceport
+- **Lage und Auftrag:** Ein Professor und seine skrupellose Forschergruppe machen Menschen zu Monstern und haben mit Bandenresten den Weltraumhafen besetzt.
+- **Neu:** Fusion Torpedo. Empfohlen: Plasma Flare (fliegender Boss). Farbstimmung dunkelblau.
+- Zwei Teile mit getrennten Leveldateien.
+
+**Teil 1: Gebäude, Turm, Rollfeld**
+1. Gebäudelabyrinth mit Plasmabarrieren. **Rote Schalter** werden grün und entfernen die Barriere, gelbe sind zunächst gesperrt. Ein defekter Schalter schließt einen Durchgang (Umweg).
+2. Gegner: „Fernseher“-Türme (Kasten mit Schiebeklappen und zwei blauen Augen), endlos nachkommende orange Breitflügel-Flieger. Polizeiwagen setzen verbündete blaue Soldaten ab.
+3. Hinter der Wand links der letzten großen Barriere: vier Glasgeneratoren in Rautenform, mit Leitungen verbunden (links hoch zum Parkhaus, von erhöhter Stelle aus). Danach den letzten Schalter drücken.
+4. Parkbereich mit Menschenmenge, grüne Gegnerautos, zerstörbare gelbe Taxis und blaue Busse. Special-Power-ups hinter dem Gebäudeteil links der Rampenstraße und am Ort der Generatoren. Glasdachtunnel.
+5. **Kontrollturm:** erst die schützenden Geschütze (Satz unten links zuerst: oben, links, unten), dann den Turm mit dem Mörser. Über die Trümmer weiter.
+6. **Unterboss:** Gebäude aus vier Segmenten mit je zwei Türmen, nur in fester Reihenfolge zerstörbar, Blätter versperren die Sicht. Ein kleiner Wandturm am Ende öffnet den Weg.
+7. **Rollfeld:** elektrische Laderoboter. Ein abschließbarer Hangar mit Mutantenschildkröten und schwarz-orangen Echsen: Freilassen ruft auch Flugsaurier, die Gegner mit Strom angreifen.
+8. Schalter für obere und untere Startbahn: unter der Brücke links grüner Schalter, durch den zweiten Tunnel links zum zweiten grünen Schalter (obere Bahn aus), dann am pinken Rundbau der rote Schalter (untere Bahn an).
+9. Ans Ende der Bahn, als Hover hinstellen, Countdown 3-2-1, kurz vorwärts: **Katapultstart** über die Mauer ins Hafenbecken. Teil 2 lädt.
+
+**Teil 2: Hafen, Förderbänder, Boss**
+1. Schiffe, U-Boote, Bojen, schießende Taucher (nicht anwählbar). Ein Tor am Strand zerbrechen lässt Haie frei, die Taucher fressen. Glas-Unterwassertunnel mit Tieren (Dekoration).
+2. Startbahn quer durch den Hafen mit rot-weißen Flugzeugen. **Unterboss:** Kreuzer mitten auf der Bahn, seine Zerstörung bringt den Bahnabschnitt zum Einsturz. Optional ein Fracht- bzw. Zivilboot retten (nur Meldung).
+3. **Schleuse:** erst Power-ups holen. Schalter neben dem kleinen Becken, als Hover hineinfahren, Aktion, Wasser hebt. Oben den Wandturm links zerstören.
+4. Förderbandzone (dunkel, verraucht): laternenartige Türme an einer Wand (von unten räumen). Lifte werden beim Passieren von Marken aktiv, anfangs nur der in der fernsten Ecke, später weitere als Abkürzungen. Gun-Power-up.
+5. **Drei Stealth-Bomber-Raumschiffe** nacheinander: kurze Lifte an den Flügeln, Durchgang durch einen Rumpf, Triebwerke eines anderen feuern periodisch über das Band. Kreuzende Bänder, Rohre zum Überspringen oder Durchducken.
+6. Blinkende Sperrkästen mit Polizeiabzeichen (nicht zerstörbar, nicht überspringbar): auf das Gegenband springen. Öfen am Bandende: rechtzeitig abspringen. Lifte darunter retten nur kurz.
+7. Um die große LAX-Neontafel herum: Laderoboter, vier Container mit gelbem Dreieck verbergen Reloader (nur durch Rammen zu öffnen). Special-Power-up vor dem Bossraum.
+8. Auf einem der zwei Bänder **gegen die Laufrichtung** bzw. vorwärts in die Ecke laufen: der Boss startet.
+
+**Boss: das Turmrestaurant** hebt als Untertasse ab, mit Glaskuppel und vier roten Geschützscheiben.
+- Kreist, dazu Jäger und ein Einfrier-Angriff (unklar, ob vom Boss oder den Jägern).
+- Mit Plasma Flare die Unterseite treffen. W1: zurückweichen und feuern, er kommt heran.
+- Raucht, dann Explosion.
+
+### M8: Long Beach
+- **Lage und Auftrag:** Die Firma MacroBus, ihr Inhaber mit Technik-Kumpanen und der Supercomputer MAL (Mentally Augmented Logic) greifen Bankdaten, Börsenhandel und Sicherheitsfunk an und übernehmen in wenigen Stunden die regionale Wirtschaft. Der Computer will Menschen zu Cyborgs machen.
+- **Neu:** Electric Gun. Empfohlen: Shockwave. Farbstimmung hellblau. Statt Musik nur Umgebungsgeräusche. Die Einsatzdatenbank kennt die X1-A nicht.
+
+**Ablauf**
+1. Start im Wasser, Landestelle suchen (Unterwasserspinnen, Leichen). Kleine Insel mit Wand-Scheibentürmen (nur in M1 und M8).
+2. Schalter am Lift, oben zweiter Schalter: erster Elektrozaun aus. Absprung mit Schaden, durch die Sicherheitsschleuse.
+3. **Giftmüll-Lockdown:** mehrstöckiger Kessel mit Rampen. Gelbe krabbenartige Laderoboter verteilen endlos grüne Fässer: alle Fässer schneller zerstören als sie verteilt werden. Beim letzten explodieren alle Lader. Funkmeldungen bei 100/75/50/25 Prozent. Wandtürme mit großen Kugeln.
+4. Schmaler Wasserkanal. **Unterboss:** Turm mit Energieschild, abschießbare pinke Lenktropfen. Daran ist ein Mensch verdrahtet (Widerspruch: Firmenchef oder ein Wissenschaftler, den man erlösen muss). Geschütz von hinten ausschalten, Lift aus dem Wasser holen, hochfahren, Schalter drücken (Lift geht danach kaputt). Power-up am Ende des Wassers.
+5. **Vier Raketensilos:** Raketen starten, dann schießen Lasersatelliten verzögert und mit Vorhalt (violette Punkte, blaue Strahlen). In jedem Silo die drehende Leitschüssel zerstören, durch die Fenster von den Außenplattformen. Die abstürzenden Satelliten zerschlagen das nächste Tor.
+6. **Autobahnen:** unzerstörbare elektrische Kegel auf Gerüsten sperren Straßen. **Vier Schalter der Straßenabwehr** (Kontrollzentren mit D-förmigen Glastüren) geben die Sektoren in fester Folge frei: Kegelspitzen explodieren, werden grün, die Karte zeigt den Sektor.
+   - **Zentrum 1:** über eine Metallrampe.
+   - **Zentrum 2 (Testgelände):** vier Kästen mit Dreieckknöpfen fahren Teslatürme aus, die blaue Lenktropfen feuern und wieder einfahren. Vier Wandlampen zählen mit. Sind alle aktiv (auch Beschuss zählt), senkt sich der Boden zum nächsten Zentrum. Die Türme müssen nicht zerstört werden.
+   - **Zentrum 3 (Cyborg-Zone):** zwei Teilgebiete. Alle grünen Cyborgs töten (Nachschub aus Gebäuden), das Tor zum Wartungshof öffnet. Elektrospinnen erscheinen, bis der **Unterboss**, eine gelbe Raupen-„Königin“ in einer Wandnische (langsame, abschießbare Plasmakugeln), tot ist. Dann ist der Pier-Durchgang offen.
+   - **Pier:** Abwrack-Schalter am Wasser (von oben erreichbar, laut W1 ohne Nutzen), Wrack eines alten Passagierschiffs, Panzerung auf der Nachbarplattform.
+   - **Zentrum 4 (Cyborg-Fabrik):** drehender Kranturm: über das Gegengewicht bzw. von den Ausgängen hinaufspringen, mit Aktion stoppen (W1: optional). Danach keine neuen Cyborgs, je Ausgang bis zu zwei verletzte Menschen frei (Rettung optional, mindestens einer stirbt). Das Förderband unter blauem Glas trägt Gefangene.
+7. **Hindernisparcours:** V-förmiges Band mit Rohren (in der Mitte ducken oder schweben), Lifte, Pressen. Überspringbar, indem man von der Plattform über einem Spawn-Ausgang direkt zum Kontrollzentrum springt. Danach zwei Panzer suchen und zerstören, ein dritter auf der anderen Seite. Drei angehobene Plattformen an der letzten Straße. Drei Nachlade-Items gegenüber dem letzten Zentrum.
+8. **Zugang zum Boss:** drei Dynamos bzw. Kraftwerke zerstören (zwei nebeneinander, der dritte hinter einer Wand), Solarpaneel-Plattformen steigen als Treppe an der Mauer auf. Alternativen: Mörser oder Flare über die Mauer, oder schmaler Weg am Wasserkanal entlang.
+
+**Boss: der Supercomputer MAL**
+- Drei Wandkonsolen nacheinander: jede fährt aus, feuert, fährt ein. Beim Einfahren geht die Zielerfassung verloren und springt auf Untertassen.
+- Ein Fenster darüber erzeugt endlos Untertassen.
+- Die erste zerstörte Konsole bricht ein Mauerstück auf, man kann für restliche Reloader hinaus.
+- Taktik: hinter dem Mittelbau in Deckung, mit Special feuern (trifft auch die Flieger).
+- Endsequenz: Der Walker bricht durch die Wand, schaltet Laser ab, sieht den Bomben-Countdown, verwandelt sich und entkommt. Rückblick auf die Siegvideos, Abspann. Danach sind die Videos im Menü abrufbar.
+
+---
+
+## 3. Precinct Assault
+
+### 3.1 Ziel und Ablauf
+- Rot gegen Blau, jede Seite hat eine Basis. Solo spielt man Rot (Totenkopf-Flagge) gegen **Sky Captain** in Blau (Polizeiabzeichen).
+- **Sieg:** ein eigener Hover Tank oder Dreadnought erreicht den Zentralbereich der gegnerischen Basis.
+- Solo: je Karte 10 Stufen. Sieg hebt um eine Stufe, Niederlage wiederholt. Jede erreichte Stufe ist wählbar.
+- 2 Spieler: Splitscreen. Start zeigt die Karte **ohne** Pause, Select auf der Karte pausiert. Solo pausiert die Karte.
+- Ergebnisbildschirm mit Statistik. Ein Sprecher meldet Ereignisse.
+
+### 3.2 Punkte, Einheiten, Kosten (HB)
+
+| Einheit bzw. Ereignis | Kosten | Punkte bei Zerstörung oder Eroberung |
+|---|---|---|
+| Hover Tank (Basis) | 1 | 1 |
+| Hover Tank (Außenposten) | 2 | 1 |
+| Jet Chopper (Basis) | 1 | 1 |
+| Jet Chopper (Außenposten) | 2 | 1 |
+| Dreadnought | 50 | 5 |
+| Flying Fortress | 50 | 5 |
+| Eigener Walker zerstört | 10 | 10 für den Gegner |
+| Gegnerischen Turm zerstören | | 1 |
+| Neutralen Turm übernehmen | | 1 |
+| Neutralen Außenposten übernehmen | 30 | |
+
+- **Hover Tank:** Angreifer, fährt auf einer von etwa 4 bis 6 festen Routen zur Gegnerbasis (Routen unbestätigt). Übernimmt im Vorbeifahren neutrale Türme. Höchstens 20.
+- **Jet Chopper:** verteidigt die eigene Basis. Höchstens 20. Am Außenposten gekaufte Chopper: Widerspruch, bewachen den Posten (W2) oder greifen die Basis an (PF).
+- **Dreadnought** (Angriff) und **Flying Fortress** (Verteidigung, kreist mittig): Generatoren erscheinen ab 50 angesammelten Punkten. Je nur eine gleichzeitig, nicht an Außenposten. Die Dreadnought feuert Mehrfachgeschosse.
+- **Generatoren:** zwei in der Basismitte (Tank, Chopper), die Zahl darauf ist der Preis. Davorstellen, L1.
+- **Türme:** neutrale mit L1 übernehmen. Zerstörte Türme wachsen nach etwa 25 s neu (unbestätigt), Basistürme in eigener Farbe, eroberte neutrale wieder neutral.
+- **Außenposten:** vier je Karte, am Generator nahe dem Eingang mit L1. Ihre Türme bleiben dauerhaft freundlich. Ab 30 Punkten blinkt der Zähler, solange Posten frei sind.
+- **Walker zerstört:** Wiedereinstieg in der Basismitte.
+- Der gegnerische Basisboden schadet dem Walker.
+
+### 3.3 Items
+- Panzerung und Grundmunition in der Kartenmitte. Schwebende Symbole, Einsammeln durch Berühren.
+- Power-ups am Kartenrand, Wiederkehr nach etwa 50 s (unbestätigt).
+- **Tarnung (Stealth):** kurz unsichtbar für Gegner, Radar und Zielerfassung.
+- Geheimwaffen sind mit geladenem, durchgespieltem Spielstand nutzbar. **Fusion Torpedo und Plasma Flare sind gesperrt.**
+
+### 3.4 Radar
+Heimatbasis, gegnerischer Walker, gegnerische Basis, orange bzw. hellblaue Punkte für Einheiten von Rot bzw. Blau, gelbe Punkte für Power-ups, Rauten für Dreadnought und Fortress. Grün bzw. Grau steht für neutral.
+
+### 3.5 KI-Gegner Sky Captain (Spielerbeobachtung, nicht verifiziert)
+- Fliegt, ignoriert Gelände. Schneller als der Walker, langsamer als der Hover.
+- Waffen ähnlich Mörser, Raketen und rotem Gatling-Laser (PF nennt Lenkraketen). Feuert in alle Richtungen, Munition scheinbar endlos, sammelt keine Power-ups.
+- Kann von überall Einheiten kaufen und Außenposten übernehmen. Heilt an seiner Basis voll und kann das mittlere Heil-Item nehmen, sogar während des Absturzes.
+- Lebenspunkte, Tempo und Schlauheit steigen mit der Stufe und der Schwierigkeit. Ab Stufe 4 anderes Modell. Ab Stufe 8 ohne Geheimwaffen kaum zu schlagen.
+- Prioritäten:
+  1. Bei etwa 25 % Leben zum nächsten Heil-Item oder zur Basis fliehen.
+  2. Basis verteidigen und Chopper kaufen, die Dreadnought des Spielers jagen, einen angeschlagenen Spieler jagen (Reihenfolge unsicher).
+  3. Sonst neutrale Türme einnehmen, dann die Basistürme des Spielers angreifen.
+- Hält 5 bis 10 Chopper, spart, kauft bei 30 Punkten Außenposten (zuerst die nahe am Spieler). Sind alle vergeben, spart er 50 für eine Dreadnought und kauft Tanks an Posten nahe dem Spieler. Kauft nie die Flying Fortress.
+- Kommentiert hämisch und wird bei Niederlagen wütend.
+
+### 3.6 Karten
+
+| Karte | Charakter |
+|---|---|
+| Urban Jungle | Trainingskarte, klein, fast spiegelsymmetrisch, kaum Wasser. Erhöhte Mitte mit 4 Liften, Haupt-Items und Heavy-Power-up ganz innen. Basen mittig an den Seiten, Außenposten in den Ecken. Eck-Power-ups durch Absprung von oben. Seitengänge mit Tarnung und grünen Ventilatoren unter dem Boden |
+| Proving Grounds | Asymmetrisch: Schluchten, Brücken, Sprunglücken, Giftnebel, Laserbunker mit Bewegungsmelder-Wirkung. Rote Seite braun und industriell (Feuer, Windräder, Totenköpfe), blaue Seite grau und metallisch (drehende Antennen, Glasdächer), Graffiti für und gegen Sky Captain. Chopper starten nur hier aus einem Hangar, Wiedereinstieg per Lift. Special-Power-up von einer Brücke aus. Ein Posten erlaubt Tank und Chopper zugleich, wenn man zwischen beiden Knöpfen steht |
+| Hollywood Keys | Nacht, fast nur Wasser, praktisch nur als Hover. Basen auf dem Wasser, Tanks sind Boote, schwimmende Türme, U-Boote und gelbe Kugelblitze unter Wasser. Die Dreadnought hat kein Wassermodell. Inseln: Fabrik (Special), Stadt mit engen Gassen (Heavy), Asphaltschräge (Gun, günstig für Rot). Mitte asymmetrisch |
+| Venice Beach | Gelände und Texturen wie M4, symmetrisch. Wasser, schmale Brücken, sehr große Basen. Nahe den Basen kommt man nicht aus dem Wasser. Alle Power-ups auf Dächern, Fallschaden |
+| La Cantina | **Nur PC (und Mac)**, keine Beschreibung des Aufbaus gefunden |
+| Bug Hunt | Geheimkarte, siehe unten |
+
+### 3.7 Geheimkarte Bug Hunt
+- **Freischalten:** Sky Captain auf allen vier Karten bis Stufe 10 besiegen (Karten werden grün), speichern, ins Hauptmenü, den Stand neu laden. Eine Cheat-Seite nennt nur „Stufen 1 bis 10 besiegen“.
+- Umgestaltete Proving Grounds, kleine Abweichungen bei Wegen, Rampen, Items und Türmen. Andere Symbole.
+- Türme sind Blumen (zwei Arten), Tanks Raupen, Chopper Schmetterlinge, Fortress eine Fledermaus, Dreadnought eine große gehörnte Raupe, Sky Captain eine Libelle (Stufe 10: grüne Puppe).
+- Kassenklingeln beim Aufsammeln, Hähne statt Adler, Frösche, Kühe, fröhliche Musik, Entwicklerfotos an Wänden und Dächern.
+- Danach gibt es im Menü ein Ansehen aller Siegvideos. Nach dem 10. Sieg auf einer Karte läuft ein Siegvideo.
+
+---
+
+## 4. Cheats und Freischaltbares
+
+### 4.1 Freischaltbares
+
+| Was | Wie |
+|---|---|
+| Grenade Launcher | M2: Flamingos, siehe dort |
+| K-9 Drone | M4: Weg in den Nebel, siehe dort |
+| Riot Shield | M6: Schalter und Werbetafel, siehe dort |
+| Bug Hunt | alle Karten auf Stufe 10 |
+| Videoarchive | Crime War durchspielen bzw. Precinct-Assault-Siege |
+
+Geheimwaffen bleiben im Spielstand erhalten.
+
+### 4.2 Cheat-Eingabe PS1
+Spiel pausieren, in den Optionen auf die Effekt-Lautstärke (manche Quellen: dabei Select halten), Code eingeben, dann „Quit“ wählen und bestätigen. Wurde der Code angenommen, beendet das Spiel nicht (bzw. der Bildschirm flackert). Die Quellen beschreiben die Eingabe unterschiedlich.
+
+Legende: Q Quadrat, O Kreis, X Kreuz, S Select.
+
+| Effekt | Code | Lage |
+|---|---|---|
+| Mission überspringen | Q O Q O X S X S | einig |
+| Unverwundbar | O O S S O S X Q | einig |
+| Gun nachladen | Q O S X S X O Q | einig |
+| Heavy nachladen | O X S Q O X S Q | Widerspruch: eine Seite Q Q Q O X O X |
+| Special nachladen | Q S Q O Q S X | Widerspruch: auch Q O Q S X Q O |
+| Gun-Power-up | O O O X X X O S | einig |
+| Heavy-Power-up | Q Q Q O X O X | Widerspruch: auch Q Q O X O X |
+| Special-Power-up | Q O Q S O X Q O | Widerspruch: auch Q O Q S X Q O |
+| Panzerung auffüllen | Q S O X | Widerspruch: auch Q O S O X |
+| Maximale Panzerung | X X S O O S Q Q S | unbestätigt |
+| Supersprung | O O O O Q X S Q X S O | Widerspruch: auch ohne das vorletzte S |
+| Spielerfarbe Blau wird Schwarz | Q S O X X O S Q | Wirkung strittig (Farbtausch oder Schwarzweiß) |
+| +200 Punkte (Precinct Assault) | O Q O X S Q X | einig |
+
+Ein weiterer Trick für 2 Spieler (viele Türme: O O O O O X bzw. O X X O O X, Q halten, zur Basis, drei Chopper kaufen, Leben verlieren) ist verstümmelt überliefert und unbestätigt.
+
+### 4.3 Cheats PC
+F10 halten, Folge eingeben, dann (F10 weiter halten) F5 zum Aktivieren, F6 zum Abschalten. Nur zwei Codes sind doppelt belegt (Panzerung, Special nachladen).
+
+| Effekt | F-Tasten |
+|---|---|
+| Panzerung auffüllen (doppelt belegt) | 2 1 4 3 |
+| Special nachladen (doppelt belegt) | 2 1 2 4 2 1 3 |
+| Gun nachladen | 2 4 1 3 1 3 4 2 |
+| Heavy nachladen | 4 3 1 2 4 3 1 2 |
+| Nächste Mission | 2 4 2 4 3 1 3 1 |
+| Unverwundbar | 4 4 1 1 4 1 3 2 |
+| +200 Punkte | 4 2 4 3 1 2 3 |
+| Supersprung | 4 4 4 4 2 3 1 2 3 1 4 |
+| Maximale Panzerung | 3 3 1 4 4 1 2 2 1 |
+| Power-up Gun | 4 4 4 3 3 3 4 1 |
+| Power-up Heavy | 2 2 2 4 3 4 3 |
+| Power-up Special | 2 4 2 1 3 2 4 |
+| Blauer Spieler schwarz | 2 1 4 3 3 4 1 2 |
+
+Außerdem gemeldet, unbestätigt: Spielstand in `save.cfg` per Hex-Editor ändern (Bytes 00 00 00 0B 00 zu 04 FF FF FF FF) und Missionsdateien umbenennen.
+
+### 4.4 Passwörter
+
+**Crime War** (Eingabe im Passwortfeld der Zonenwahl)
+
+| Ziel | Passwort | Abweichende Angaben |
+|---|---|---|
+| ab M2 | TAFRGYBLRR | |
+| ab M3 | CRGRGYBLRY | |
+| ab M4 | FUMRGYBLRL | auch FUMRGYBRLR |
+| ab M5 | SICUGYBLLI | auch SIFUGOBLLR |
+| ab M6 | TAFUGYBLLR | auch TAGUGOBLLY |
+| ab M7 | CRGUGYBLLY | auch CRMUGOBLLL, CRGUGYBLLR |
+| ab M8 | FUMUGYBLLL | auch FUMUGYBLLR, FEMUGOBYSL |
+| Kampagne beendet | SIFYGYBISR | |
+
+Abweichende Varianten stammen vermutlich von anderer Schwierigkeit oder anderem Spielstand (Vermutung).
+
+**Sonderpasswörter**
+
+| Passwort | Wirkung |
+|---|---|
+| DISYFISLFY | alle Missionen geschafft |
+| DITIFISLFL | alle geschafft und abgeschlossen |
+| DYPYFASRHR | alle geschafft plus alle Geheimwaffen |
+| DYSIFASRHY | wie oben, abgeschlossen |
+| DYTIFASUHL | wie oben, Unverwundbarkeit erlaubt |
+| SYMRGOBRRL | keine Mission geschafft, alle Waffen |
+| SIFRGYBERR | keine Mission, Unverwundbarkeit erlaubt |
+
+Eine Cheat-Seite benennt SYMRGOBRRL, DYSIFASRHY und DYPYFASRHR anders (Widerspruch).
+
+**Precinct Assault**
+
+| Karte | Stufe 5 | Stufe 10 |
+|---|---|---|
+| Urban Jungle | FUCUGYBIMI | SUHUGYBIDR |
+| Proving Grounds | SICRRYBLLI | TIFRNYBLSR |
+| Hollywood Keys | SICRGYDLLI | TIFRGYPLSR |
+| Venice Beach | SICRGLBLLI | MIFRGIBLSR |
+
+---
+
+## Offene Punkte (am Spiel oder an den Daten zu klären)
+1. Wasserverhalten je Schwierigkeit.
+2. Zahl der Gunships im Boss von M5.
+3. PC-Standardbelegung der Tasten.
+4. Aufbau von La Cantina.
+5. Regeln der KI, Respawn-Zeiten, Einheitenlimits, Tank-Routen.
+6. Schadenswerte, Munitionsmengen, Abklingzeiten: in keiner Quelle beziffert.
