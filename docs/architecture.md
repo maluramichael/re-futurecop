@@ -38,6 +38,8 @@ Start und Menü im Einzelnen: `menue.md`.
 
 `build_terrain` macht aus `Cptc`, `Ctil` und `Cbmp` einer Mission Dreieckslisten je Texturseite, getrennt nach deckend und halbtransparent. `TerrainView` zeichnet sie mit der Festfunktions-Pipeline und Tiefenpuffer, die Vertexfarbe mit `MODULATE2X` wie im Original (0x80 neutral). Einheit ist die Zelle: x nach Osten, y nach oben, z nach Norden.
 
+Wasser, laufende und animierte Texturen: `build_terrain` merkt sich je bewegter Ecke, was sich an ihr ändert, `animate_terrain` setzt für den Zeitpunkt nur Texturkoordinaten und Farbe dieser Ecken neu (auf der CPU, je Bild). Alles andere bleibt unberührt.
+
 `-level M2C` springt ohne Menü in eine Missionsdatei mit freier Kamera: W A S D bewegen, E und Q hoch und runter, Pfeiltasten oder Ziehen mit der linken Maustaste drehen, Shift schneller, Esc beendet. Die Ausgabe nennt Zahl der Modelle und Aktoren und zählt die Aktoren je Klasse, unbekannte Klassen als `unknown`.
 
 ## Modelle und Aktoren

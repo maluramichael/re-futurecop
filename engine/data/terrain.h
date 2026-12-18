@@ -40,6 +40,22 @@ struct GroundFace {
     std::uint8_t surface = 0;  // kind of ground: 1 water, 2 deadly, 3 to 5 slippery, bit 6 not solid
 };
 
+// What changes about one corner of a face over time: water, scrolling and animated textures.
+struct MovingVertex {
+    std::uint32_t vertex;      // place in the list of its page
+    std::uint8_t page;         //
+    bool translucent;          // which of the two lists
+    std::uint8_t u, v;         // texel in the file
+    std::int8_t scroll_u = 0;  // speed, 0 stands still
+    std::int8_t scroll_v = 0;  //
+    std::int16_t wave = -1;    // water: index into Terrain::waves, -1 keeps the colour
+    std::uint8_t point = 0;    // water: corner of the 16x16 brightness field, x + 16 * south
+    std::uint8_t frames = 0;   // animated texture: number of pictures, 0 has none
+    std::uint8_t corners = 0;  // texel pairs per picture
+    std::uint16_t ticks = 0;   // per picture, in 1/300 s
+    std::uint32_t first = 0;   // this corner's u in the first picture, index into Terrain::frame_texels
+};
+
 struct Terrain {
     std::vector<GroundFace> ground;
     std::string error;                                            // empty when every piece was understood
@@ -47,6 +63,9 @@ struct Terrain {
     std::array<std::vector<std::uint32_t>, kTexturePages> pages;  // kTextureSize squared, 0xAARRGGBB
     std::array<TerrainMesh, kTexturePages> meshes;                // by texture page
     std::size_t pieces = 0, faces = 0;                            // placed pieces and their faces
+    std::vector<MovingVertex> moving;
+    std::vector<std::uint32_t> waves;        // the different water effects (SLFX) of the map
+    std::vector<std::uint8_t> frame_texels;  // u, v pairs of the animated textures
 };
 
 // Which corners of a cell each of the 112 face shapes uses, and how it lies. The table is part of the game
@@ -61,6 +80,10 @@ struct TileShapes {
 bool find_tile_shapes(const std::uint8_t* exe, std::size_t size, TileShapes& out);
 bool load_tile_shapes(const std::wstring& exe, TileShapes& out);
 
+// The ground as it looks at second 0.
 Terrain build_terrain(const MissionFile& mission, const TileShapes& shapes);
+
+// Moves water and textures to where they are after the given time. Only the vertices in Terrain::moving change.
+void animate_terrain(Terrain& terrain, float seconds);
 
 }  // namespace fcop

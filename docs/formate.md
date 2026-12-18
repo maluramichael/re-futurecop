@@ -101,7 +101,33 @@ Im Bild geprüft, aber nicht gegen das Original (Texturen sitzen, Schilder sind 
 
 Bodenarten an `M2C` (belegt): 1 Wasser, 4 rutschig, 128 nur an Wandflächen. Aus dem Programmcode, nicht an Dateien geprüft: Bit 6 = Fläche trägt nicht, 2 tödlich, 3 bis 5 rutschig, 6 bis 15 Schaden, 0x20 bis 0x2F Förderband.
 
-Vermutet: Die Halbtransparenz mischt Texel mit Bit 15 zur Hälfte. Wasser wogt nach den Parametern in `SLFX` (die Engine nimmt nur die Grundhelligkeit aus Bits 8-15). `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich.
+Vermutet: `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich.
+
+### Bewegung
+
+Zeit zählt in 1/300 Sekunde.
+
+Belegt an allen 15 Karten (der Leser meldet Abweichungen als Fehler): `SLFX` ist ein `u32`, die obersten vier Bits sind 0 oder 1. Kein Stück mit Wasserflächen ohne `SLFX` gefunden (beim Sichten, ohne Test). `ScTA` ist `u32` Anzahl und je 16 Byte, alle Verweise liegen in den Daten, Art immer 1.
+
+Am Programm abgelesen, im Bild nur auf Bewegung geprüft (nicht Bild für Bild gegen das Original gemessen):
+
+- **UV-Scroll** (Textureintrag Bit 11): `Sect` 0x3C0 Tempo in u, 0x3C1 in v (`i8`). Der Versatz läuft über 28 Texel. Tempo 1 bis 32 rückt `Tempo/64` Texel je Zeiteinheit vor, negative Werte laufen rückwärts, Werte über 32 springen zwischen 0 und 28.
+- **Animierte Texturen** (`ScTA`-Eintrag): `u8` Bildzahl, `u8` aktuelles Bild, `u8` Art (1 = rückwärts), `u8` Flags (Bit 0: vier uv-Paare, sonst drei), `i16` Dauer je Bild, `i16` Restzeit, `u32` Offset der Bilder hinter der Tabelle, `u32` Byte-Offset der überschriebenen uv-Paare in den uv-Paaren des Stücks.
+- **Wasser**, `SLFX` mit oberstem Halbbyte 0 (Welle): Bits 0-7 Winkel je Zeiteinheit, 8-15 Grundhelligkeit, 16-19 Wellenlänge, 20-23 Dämpfung der Höhe, 24-27 Anteil der Diagonale.
+- **Wasser**, oberstes Halbbyte 1 (Flackern): Bits 0-1 Dämpfung, 8-15 Grundhelligkeit. Jeder der 16 x 16 Punkte eines Stücks läuft als Dreieck auf und ab.
+- Wasser ändert nur die Helligkeit, eine Bewegung in der Höhe wurde nicht gefunden.
+
+Die Spitze des Flackerns würfelt das Original immer neu (64 bis 127), die Engine hält sie je Punkt fest.
+
+### Vergleich mit dem Original
+
+18.12.2026, erster Einsatz (`M2C`), Bilder des Software-Renderers in 640x480 gegen die Engine mit angepasster Kamera:
+
+- **Flächenfarben** am Startpunkt (Mauer, Sand, Rampe, Gehweg, Gras): im Mittel 2 bis 6 % Abweichung je Farbkanal über alle Messfelder, kein systematischer Farbstich.
+- **Halbtransparenz** am Wasserbecken: Das Original mischt zur Hälfte mit dem, was darunter liegt. Geprüft an einer Kopie der Missionsdatei mit rot gefärbtem Boden (er scheint durch) und mit gelöschtem Bit 12 (Wasser deutlich heller).
+- **Unterschied:** Das Original rechnet in 16 Bit und schneidet beide Hälften ab, gemischte Flächen sind dort etwas dunkler (im Becken Grün 27 gegen 30 von 255, Rot und Blau 0 gegen 7). Die Engine mischt in 32 Bit und bleibt dabei.
+
+Die Bilder sind Spieldaten und liegen nicht im Repo.
 
 Am Kartenrand fehlen an manchen Höhenstufen Wände in den Daten (etwa `OV`), man sieht dort von schräg oben den Hintergrund.
 

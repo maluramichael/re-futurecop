@@ -1,6 +1,7 @@
 #include "data/terrain.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -76,7 +77,10 @@ struct Piece {
     const std::uint8_t* colours = nullptr;
     const std::uint8_t* textures = nullptr;
     std::size_t tile_count = 0, uv_count = 0, colour_count = 0, texture_count = 0;
-    std::uint32_t wave = 0x80;  // brightness of the animated faces (water), without their motion
+    const std::uint8_t* animations = nullptr;  // ScTA: entries of 16 bytes, their pictures behind them
+    std::size_t animation_count = 0;
+    bool water = false;
+    std::uint32_t wave = 0;  // SLFX
 };
 
 constexpr std::size_t kTileList = 0x5C8;
@@ -101,7 +105,32 @@ const char* open_piece(const Resource& r, Piece& p) {
     p.textures = p.colours + p.colour_count * 2;
     p.texture_count = (size - before) / 2;
     const auto slfx = found.find("SLFX");
-    if (slfx != found.end() && slfx->second.size >= 4) p.wave = (u32(slfx->second.data) >> 8) & 0xFF;
+    if (slfx != found.end()) {
+        if (slfx->second.size < 4) return "has a short SLFX chunk";
+        p.water = true;
+        p.wave = u32(slfx->second.data);
+        if (p.wave >> 28 > 1) return "has an unknown water effect";
+    }
+    const auto scta = found.find("ScTA");
+    if (scta != found.end()) {
+        const std::uint8_t* a = scta->second.data;
+        const std::size_t length = scta->second.size;
+        if (length < 4 || u32(a) > (length - 4) / 16) return "has a short ScTA chunk";
+        p.animations = a + 4;
+        p.animation_count = u32(a);
+        const std::size_t behind = 4 + p.animation_count * 16;
+        for (std::size_t i = 0; i < p.animation_count; ++i) {
+            const std::uint8_t* e = p.animations + i * 16;
+            const std::size_t frames = e[0], corners = (e[3] & 1) ? 4 : 3;
+            const std::size_t at = u32(e + 8), target = u32(e + 12);
+            // Every animation on the CD runs backwards from its first picture.
+            if (frames == 0 || e[1] != 0 || e[2] != 1 || (e[3] & 6) || u16(e + 4) == 0 || u16(e + 6) != 0)
+                return "has an unknown texture animation";
+            if (at > length - behind || frames * corners * 2 > length - behind - at || (target & 1) ||
+                target / 2 + corners > p.uv_count)
+                return "has a texture animation outside its data";
+        }
+    }
     return nullptr;
 }
 
@@ -115,14 +144,46 @@ float facing(const TerrainVertex& a, const TerrainVertex& b, const TerrainVertex
     return (uy * vz - uz * vy) * side.x + (uz * vx - ux * vz) * side.y + (ux * vy - uy * vx) * side.z;
 }
 
-// The triangles of a face, wound so that they show towards side.
-void add_face(std::vector<TerrainVertex>& out, const TerrainVertex (&v)[4], int corners, const Point& side) {
+// The corners of the triangles of a face, wound so that they show towards side.
+void add_face(std::vector<int>& out, const TerrainVertex (&v)[4], int corners, const Point& side) {
     for (int i = 1; i + 1 < corners; ++i) {
         const bool front = facing(v[0], v[i], v[i + 1], side) >= 0;
-        out.push_back(v[0]);
-        out.push_back(v[front ? i : i + 1]);
-        out.push_back(v[front ? i + 1 : i]);
+        out.push_back(0);
+        out.push_back(front ? i : i + 1);
+        out.push_back(front ? i + 1 : i);
     }
+}
+
+// What moves about corner i of a face, apart from its colour.
+MovingVertex moving_corner(Terrain& out, const Piece& p, std::size_t pair) {
+    MovingVertex m = {};
+    m.wave = -1;
+    for (std::size_t i = 0; i < p.animation_count; ++i) {
+        const std::uint8_t* e = p.animations + i * 16;
+        const std::size_t corners = (e[3] & 1) ? 4 : 3, target = u32(e + 12) / 2;
+        if (pair < target || pair >= target + corners) continue;
+        m.frames = e[0];
+        m.corners = static_cast<std::uint8_t>(corners);
+        m.ticks = static_cast<std::uint16_t>(u16(e + 4));
+        m.first = static_cast<std::uint32_t>(out.frame_texels.size());
+        const std::uint8_t* pictures = p.animations + p.animation_count * 16 + u32(e + 8);
+        const std::size_t size = m.frames * corners * 2;
+        // All corners of an animation share one copy of its pictures.
+        const auto found = std::search(out.frame_texels.begin(), out.frame_texels.end(), pictures, pictures + size);
+        if (found == out.frame_texels.end())
+            out.frame_texels.insert(out.frame_texels.end(), pictures, pictures + size);
+        else
+            m.first = static_cast<std::uint32_t>(found - out.frame_texels.begin());
+        m.first += static_cast<std::uint32_t>((pair - target) * 2);
+    }
+    return m;
+}
+
+// Which corner of the cell's brightness field corner i of a water face takes: bit 0 east, bit 1 south.
+int water_corner(std::uint32_t entry, int i) {
+    static constexpr int kQuad[4] = {0, 1, 3, 2};
+    static constexpr int kTriangle[4][3] = {{0, 1, 2}, {1, 3, 2}, {0, 3, 2}, {0, 1, 3}};
+    return (entry >> 13) == 7 ? kQuad[i] : kTriangle[std::min(entry & 7u, 3u)][i];
 }
 
 // One face of a piece at cell (x, z) of the piece whose first cell is (east, south). nullptr when understood.
@@ -158,7 +219,7 @@ const char* add_tile(Terrain& out, const TileShapes& shapes, const Piece& p, std
             colour[i] = table_colour(u16(p.colours + index[i] * 2));
         }
     } else {
-        std::fill(colour, colour + 4, grey(p.wave));
+        std::fill(colour, colour + 4, grey(0x80));  // water, see animate_terrain
     }
 
     TerrainVertex v[4] = {};
@@ -182,18 +243,52 @@ const char* add_tile(Terrain& out, const TileShapes& shapes, const Piece& p, std
     for (int i = 0; i < corners; ++i) face.v[i] = {v[i].x, v[i].y, v[i].z};
     out.ground.push_back(face);
 
-    TerrainMesh& mesh = out.meshes[page];
-    std::vector<TerrainVertex>& list = (entry & 0x1000) ? mesh.translucent : mesh.solid;
+    std::vector<int> order;
     const int plane = shapes.kind[shape] & 7;
     if (plane == 0) {
-        add_face(list, v, corners, {0, 1, 0});
-        if (!(tile & 0x800)) add_face(list, v, corners, {0, -1, 0});
+        add_face(order, v, corners, {0, 1, 0});
+        if (!(tile & 0x800)) add_face(order, v, corners, {0, -1, 0});
     } else {
         // Across the wall planes: north-south, east-west and the two diagonals.
         static constexpr Point kAcross[4] = {{0, 0, -1}, {1, 0, 0}, {1, 0, -1}, {-1, 0, -1}};
         const Point& n = kAcross[plane - 1];
-        if (tile & 0x800) add_face(list, v, corners, {-n.x, -n.y, -n.z});
-        if (tile & 0x1000) add_face(list, v, corners, n);
+        if (tile & 0x800) add_face(order, v, corners, {-n.x, -n.y, -n.z});
+        if (tile & 0x1000) add_face(order, v, corners, n);
+    }
+
+    std::int16_t wave = -1;
+    if (mode >= 6 && p.water) {
+        const auto found = std::find(out.waves.begin(), out.waves.end(), p.wave);
+        wave = static_cast<std::int16_t>(found - out.waves.begin());
+        if (found == out.waves.end()) out.waves.push_back(p.wave);
+    }
+    MovingVertex m[4] = {};
+    bool moves[4] = {};
+    for (int i = 0; i < corners; ++i) {
+        m[i] = moving_corner(out, p, uv + i);
+        m[i].page = static_cast<std::uint8_t>(page);
+        m[i].translucent = (entry & 0x1000) != 0;
+        m[i].u = p.uvs[(uv + i) * 2];
+        m[i].v = p.uvs[(uv + i) * 2 + 1];
+        if (entry & 0x800) {
+            m[i].scroll_u = static_cast<std::int8_t>(p.sect[0x3C0]);
+            m[i].scroll_v = static_cast<std::int8_t>(p.sect[0x3C1]);
+        }
+        if (wave >= 0) {
+            const int corner = water_corner(entry, i);
+            m[i].wave = wave;
+            m[i].point = static_cast<std::uint8_t>(((x + (corner & 1)) & 15) + 16 * ((z + (corner >> 1)) & 15));
+        }
+        moves[i] = m[i].frames || m[i].scroll_u || m[i].scroll_v || m[i].wave >= 0;
+    }
+    TerrainMesh& mesh = out.meshes[page];
+    std::vector<TerrainVertex>& list = (entry & 0x1000) ? mesh.translucent : mesh.solid;
+    for (const int i : order) {
+        if (moves[i]) {
+            m[i].vertex = static_cast<std::uint32_t>(list.size());
+            out.moving.push_back(m[i]);
+        }
+        list.push_back(v[i]);
     }
     ++out.faces;
     return nullptr;
@@ -214,7 +309,76 @@ const char* add_piece(Terrain& out, const TileShapes& shapes, const Resource& r,
     return nullptr;
 }
 
+// Texels a scrolling texture has moved by. Speeds up to 32 wrap after 28 texels, higher ones jump between two
+// places, negative ones run the other way.
+int scrolled(int speed, std::uint32_t ticks) {
+    if (speed == 0) return 0;
+    if (speed > 32) return ((speed - 32) * ticks & 0x400) ? 28 : 0;
+    const int way = static_cast<int>((static_cast<std::uint32_t>(std::abs(speed)) * ticks >> 6) % 28);
+    return speed > 0 ? way : 27 - way;
+}
+
+std::uint32_t scramble(std::uint32_t n) {
+    n = (n ^ (n >> 16)) * 0x45D9F3Bu;
+    n = (n ^ (n >> 16)) * 0x45D9F3Bu;
+    return n ^ (n >> 16);
+}
+
+// The brightness of the 16x16 corners of a piece's water.
+void water_field(std::uint32_t effect, std::uint32_t ticks, std::array<std::uint8_t, 256>& out) {
+    const int base = (effect >> 8) & 0xFF;
+    if (effect >> 28 == 0) {
+        // A sine wave running over the piece: speed, length, height and whether it runs diagonally.
+        const std::uint32_t length = (effect >> 16) & 0xF, step = 0x100u << length, turn = (0x1000u << length) - 1;
+        const std::uint32_t height = ((effect >> 20) & 0xF) + 8;
+        const bool diagonal = (effect >> 24) & 0xF;
+        const std::uint32_t phase = (effect & 0xFF) * ticks;
+        for (int z = 0; z < 16; ++z)
+            for (int x = 0; x < 16; ++x) {
+                const std::uint32_t angle = (phase + (15 - x + (diagonal ? 15 - z : 0)) * step) & turn;
+                // Only the first of the turns a longer wave has holds a swell, the rest is flat.
+                int swell = 0;
+                if (angle < 0x1000)
+                    swell = static_cast<int>(std::lround(std::sin(angle * 3.14159265358979 / 2048) * 32768)) * 2;
+                out[z * 16 + x] = static_cast<std::uint8_t>(std::clamp(base + (swell >> height), 0, 255));
+            }
+    } else {
+        // Every corner rises and falls on its own, one step each 4 ticks, up to a height of 64 to 127.
+        // ponytail: the original draws a new height for every rise, here each corner keeps one, so that a time
+        // always gives the same picture.
+        const std::uint32_t shift = effect & 3;
+        for (std::uint32_t i = 0; i < 256; ++i) {
+            const std::uint32_t peak = 64 + (scramble(i + 1) & 0x3F);
+            const std::uint32_t at = (scramble(i + 257) + ticks / 4) % (peak * 2);
+            const std::uint32_t swell = at > peak ? peak * 2 - at : at;
+            out[i] = static_cast<std::uint8_t>(std::min(255u, base + (swell >> shift)));
+        }
+    }
+}
+
 }  // namespace
+
+void animate_terrain(Terrain& terrain, float seconds) {
+    const auto ticks = static_cast<std::uint32_t>(static_cast<double>(seconds) * 300);
+    std::vector<std::array<std::uint8_t, 256>> fields(terrain.waves.size());
+    for (std::size_t i = 0; i < fields.size(); ++i) water_field(terrain.waves[i], ticks, fields[i]);
+    for (const MovingVertex& m : terrain.moving) {
+        TerrainMesh& mesh = terrain.meshes[m.page];
+        TerrainVertex& out = (m.translucent ? mesh.translucent : mesh.solid)[m.vertex];
+        int u = m.u, v = m.v;
+        if (m.frames) {
+            const std::uint32_t picture = m.frames - 1 - (ticks / m.ticks) % m.frames;
+            const std::size_t at = m.first + picture * m.corners * 2;
+            u = terrain.frame_texels[at];
+            v = terrain.frame_texels[at + 1];
+        }
+        u += scrolled(m.scroll_u, ticks);
+        v += scrolled(m.scroll_v, ticks);
+        out.u = (u + 0.5f) / kTextureSize;
+        out.v = (v + 0.5f) / kTextureSize;
+        if (m.wave >= 0) out.color = grey(fields[m.wave][m.point]);
+    }
+}
 
 bool find_tile_shapes(const std::uint8_t* exe, std::size_t size, TileShapes& out) {
     // The first two shapes of the table: the two halves of a flat cell.
@@ -278,6 +442,7 @@ Terrain build_terrain(const MissionFile& mission, const TileShapes& shapes) {
             if (const char* bad = add_piece(out, shapes, *r, static_cast<int>(column) * 16, static_cast<int>(row) * 16))
                 return fail(name + " " + bad);
         }
+    animate_terrain(out, 0);
     return out;
 }
 

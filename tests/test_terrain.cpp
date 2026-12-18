@@ -78,6 +78,54 @@ fcop::TileShapes small_shapes() {
     return shapes;
 }
 
+// One piece with four floor quads in a row: water, scrolling, animated (three pictures) and standing still.
+fcop::MissionFile moving_mission(std::uint32_t slfx, std::uint32_t animation_kind = 1) {
+    fcop::MissionFile m = small_mission();
+    Bytes sect(0x5C8, 0);
+    sect[2] = 16;  // texture coordinate pairs
+    sect[0x3C0] = 8;
+    sect[0x3C1] = static_cast<std::uint8_t>(-8);
+    sect[0x3C2] = 4;
+    for (std::uint32_t cell = 0; cell < 4; ++cell) {
+        sect[0x3C4 + cell * 2] = static_cast<std::uint8_t>((cell << 6) | 1);
+        sect[0x3C5 + cell * 2] = static_cast<std::uint8_t>(cell >> 2);
+    }
+    for (std::uint32_t face = 0; face < 4; ++face) put32(sect, (face << 22) | ((face * 4) << 1) | 0x800 | 1);
+    for (int i = 0; i < 32; ++i) sect.push_back(static_cast<std::uint8_t>(i));
+    for (const std::uint32_t entry : {0xE000u, 0x2800u | 0x80, 0x2000u | 0x80, 0x2000u | 0x80}) put16(sect, entry);
+
+    Bytes scta;
+    put32(scta, 1);
+    for (const std::uint32_t b : {3u, 0u, animation_kind, 1u}) scta.push_back(static_cast<std::uint8_t>(b));
+    put16(scta, 200);  // ticks per picture
+    put16(scta, 0);
+    put32(scta, 0);      // pictures right behind the entry
+    put32(scta, 8 * 2);  // the texel pairs of the third face
+    for (int picture = 0; picture < 3; ++picture)
+        for (int i = 0; i < 8; ++i) scta.push_back(static_cast<std::uint8_t>(100 + picture * 10 + i));
+
+    Bytes piece = chunk("Sect", sect);
+    Bytes word;
+    put32(word, slfx);
+    for (const Bytes& more : {chunk("SLFX", word), chunk("ScTA", scta)})
+        piece.insert(piece.end(), more.begin(), more.end());
+    m.resources[2].data = piece;
+    return m;
+}
+
+// The first corner of the face in cell i.
+const fcop::TerrainVertex& corner(const fcop::Terrain& t, int i) {
+    return t.meshes[0].solid[static_cast<std::size_t>(i) * 6];
+}
+
+int texel(float at) {
+    return static_cast<int>(at * fcop::kTextureSize);
+}
+
+bool same(const fcop::TerrainVertex& a, const fcop::TerrainVertex& b) {
+    return a.u == b.u && a.v == b.v && a.color == b.color;
+}
+
 std::wstring game_root(const std::string& game_dir) {
     return fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
 }
@@ -143,6 +191,42 @@ RE_TEST(free_camera_flies_where_it_looks) {
     check(!window.held('W'), "and released again");
 }
 
+RE_TEST(terrain_water_and_textures_move) {
+    fcop::Terrain t = fcop::build_terrain(moving_mission(0x01416408), small_shapes());
+    check(t.error.empty(), "loads: " + t.error);
+    if (!t.error.empty()) return;
+    check(t.meshes[0].solid.size() == 24 && t.moving.size() == 18, "three of four faces move");
+    check(corner(t, 0).color == 0xFF646464, "water at rest where the wave is flat");
+    check(texel(corner(t, 1).u) == 8 && texel(corner(t, 1).v) == 9 + 27, "second 0: scrolled v runs backwards");
+    check(texel(corner(t, 2).u) == 120 && texel(corner(t, 2).v) == 121, "second 0: the last picture");
+    const fcop::Terrain start = t;
+
+    fcop::animate_terrain(t, 1.0f);  // 300 ticks
+    check(texel(corner(t, 1).u) == 8 + 9 && texel(corner(t, 1).v) == 9 + 18, "scrolled by 9 texels after a second");
+    check(texel(corner(t, 2).u) == 110, "the picture before after 200 ticks");
+    check(same(corner(t, 3), corner(start, 3)), "the still face stays");
+    bool water = false;
+    for (std::size_t i = 0; i < 6; ++i) water |= !same(t.meshes[0].solid[i], start.meshes[0].solid[i]);
+    check(water, "the water has moved");
+    fcop::animate_terrain(t, 0);
+    for (std::size_t i = 0; i < 24; ++i) check(same(t.meshes[0].solid[i], start.meshes[0].solid[i]), "back at 0");
+
+    fcop::Terrain flicker = fcop::build_terrain(moving_mission(0x10009102), small_shapes());
+    check(flicker.error.empty(), "loads: " + flicker.error);
+    if (!flicker.error.empty()) return;
+    std::set<std::uint32_t> greys;
+    for (int i = 0; i < 40; ++i) {
+        fcop::animate_terrain(flicker, i * 0.1f);
+        const std::uint32_t v = corner(flicker, 0).color & 0xFF;
+        check(v >= 0x91 && v <= 0x91 + 31, "flicker stays in its range: " + std::to_string(v));
+        greys.insert(v);
+    }
+    check(greys.size() > 10, "flicker rises and falls");
+
+    check(!fcop::build_terrain(moving_mission(0x20000000), small_shapes()).error.empty(), "unknown water effect");
+    check(!fcop::build_terrain(moving_mission(0x01416408, 2), small_shapes()).error.empty(), "unknown animation");
+}
+
 RE_TEST(terrain_damage_is_reported) {
     fcop::MissionFile m = small_mission();
     m.resources[2].data.resize(100);
@@ -168,6 +252,72 @@ RE_TEST_DATA(terrain_of_all_maps_loads) {
         check(t.pieces > 100 && t.faces > 40000, fcop::test::utf8(name) + " has its ground");
         if (std::wstring(name) == L"M2C")
             check(t.width == 208 && t.depth == 208 && t.pieces == 169 && t.faces == 53595, "M2C");
+    }
+}
+
+// Two times of one view: only water, scrolling and animated faces may differ. Saved as moving-*.bmp.
+RE_TEST_DATA(terrain_pictures_at_two_times) {
+    const std::wstring root = game_root(game_dir), out = fcop::test::exe_folder() + L"\\test-terrain";
+    CreateDirectoryW(out.c_str(), nullptr);
+    fcop::TileShapes shapes;
+    if (!fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes)) return check(false, "face shapes");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+
+    // M2C has water and scrolling faces, LAX1 animated ones too.
+    for (const wchar_t* name : {L"M2C", L"LAX1"}) {
+        fcop::Terrain t;
+        if (!load(root, name, shapes, t)) continue;
+        const std::string label = fcop::test::utf8(name);
+        std::size_t water = 0, scrolling = 0, animated = 0;
+        std::array<std::set<std::uint32_t>, fcop::kTexturePages * 2> listed;
+        for (const fcop::MovingVertex& m : t.moving) {
+            water += m.wave >= 0;
+            scrolling += m.scroll_u || m.scroll_v;
+            animated += m.frames != 0;
+            listed[m.page * 2 + m.translucent].insert(m.vertex);
+        }
+        check(water && scrolling && (std::wstring(name) == L"M2C" || animated), label + " has what moves");
+
+        fcop::Terrain later = t;
+        fcop::animate_terrain(later, 1.3f);
+        std::size_t changed = 0, elsewhere = 0;
+        for (int i = 0; i < fcop::kTexturePages * 2; ++i) {
+            const auto& a = i % 2 ? t.meshes[i / 2].translucent : t.meshes[i / 2].solid;
+            const auto& b = i % 2 ? later.meshes[i / 2].translucent : later.meshes[i / 2].solid;
+            for (std::uint32_t at = 0; at < a.size(); ++at) {
+                if (same(a[at], b[at])) continue;
+                ++changed;
+                elsewhere += !listed[i].count(at);
+            }
+        }
+        check(changed > t.moving.size() / 2 && elsewhere == 0, label + " changes only what moves");
+
+        // Above the first water face, looking straight down.
+        const fcop::MovingVertex* first = nullptr;
+        for (const fcop::MovingVertex& m : t.moving)
+            if (!first && m.wave >= 0) first = &m;
+        if (!first) continue;
+        const auto& list = first->translucent ? t.meshes[first->page].translucent : t.meshes[first->page].solid;
+        const fcop::Camera camera{list[first->vertex].x, list[first->vertex].y + 14, list[first->vertex].z, 0, -90};
+        const auto picture = [&](const fcop::Terrain& terrain, const std::wstring& file) {
+            const fcop::TerrainView view(window.device(), terrain);
+            window.set_scene([&](int width, int height) { return view.draw(width, height, camera); });
+            fcop::Image frame;
+            check(window.capture(frame) && (file.empty() || fcop::save_bmp(out + L"\\" + file, frame)),
+                  label + " is drawn");
+            window.set_scene({});
+            return frame.pixels;
+        };
+        const std::wstring stem = std::wstring(L"moving-") + name;
+        check(picture(t, stem + L"-0.bmp") != picture(later, stem + L"-1.bmp"), label + " looks different later");
+        // With the moving faces taken away both times give the same picture.
+        for (fcop::Terrain* terrain : {&t, &later})
+            for (const fcop::MovingVertex& m : terrain->moving) {
+                auto& vertices = m.translucent ? terrain->meshes[m.page].translucent : terrain->meshes[m.page].solid;
+                vertices[m.vertex] = {};
+            }
+        check(picture(t, L"") == picture(later, L""), label + " differs nowhere else");
     }
 }
 

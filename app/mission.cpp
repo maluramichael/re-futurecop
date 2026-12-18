@@ -69,6 +69,7 @@ Mission::~Mission() {
 // The other actors as time goes on, and the player in its pose.
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
+    fcop::animate_terrain(level_.terrain, time);
     moving_ = fcop::scene_mesh(level_.scene, true, time);
     const auto slot = [&](std::size_t n) -> const fcop::Model* {
         if (n >= actor_.slots.size() || actor_.slots[n].type != "Cobj") return nullptr;

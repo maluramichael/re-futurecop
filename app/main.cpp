@@ -329,7 +329,7 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     Level level;
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
-    const fcop::Terrain& terrain = level.terrain;
+    fcop::Terrain& terrain = level.terrain;
     say("level " + utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " + std::to_string(terrain.faces) +
         " faces, " + std::to_string(terrain.width) + "x" + std::to_string(terrain.depth) + " cells");
 
@@ -371,6 +371,7 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     const auto animate = [&] {
         const float time = o.time + (o.script.empty() && o.shot.empty() ? (GetTickCount() - start) / 1000.0f : 0);
         if (o.model < 0) {
+            fcop::animate_terrain(terrain, time);
             moving = fcop::scene_mesh(scene, true, time);
         } else {
             moving = {};
