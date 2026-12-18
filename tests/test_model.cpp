@@ -42,8 +42,12 @@ Bytes words(std::initializer_list<std::uint32_t> list) {
     return out;
 }
 
-// One untextured triangle on a skeleton of one bone that moves one cell up in its second frame.
-Bytes small_model() {
+// A face in flat colour, half a turn of the flags: see docs/formate.md.
+const Bytes kTriangle = {0x10, 3, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0};
+
+// One untextured triangle on a skeleton of one bone that moves one cell up in its second frame. More faces can
+// follow it; texture entries are at 0 (flat colour) and 4 (textured), the one size for effects is one cell.
+Bytes small_model(const std::vector<Bytes>& more = {}) {
     Bytes info(0x34, 0);
     info[4] = 2;  // frames
     info[0x28] = 1;
@@ -51,9 +55,14 @@ Bytes small_model() {
 
     Bytes types = words({1});
     types.insert(types.end(), {1, 0x40, 0x20, 0x10});
+    types.insert(types.end(), {2, 0x80, 0x80, 0x80, 0, 0, 7, 0, 7, 7, 0, 7, 3, 0, 0, 0});
 
-    Bytes faces = words({1, 1});
-    faces.insert(faces.end(), {0, 3, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0});
+    Bytes faces = words({1, static_cast<std::uint32_t>(more.size() + 1)});
+    faces.insert(faces.end(), kTriangle.begin(), kTriangle.end());
+    for (const Bytes& face : more) faces.insert(faces.end(), face.begin(), face.end());
+
+    Bytes sizes = words({1, 1});
+    put16(sizes, 512);
 
     Bytes points = words({1, 3});
     for (const int v : {0, 0, 0, 0, 512, 0, 0, 0, 0, 0, 512, 0}) put16(points, static_cast<std::uint32_t>(v));
@@ -78,6 +87,8 @@ Bytes small_model() {
     chunk(out, "3DQL", faces);
     chunk(out, "3DRF", words({1, 0, 1, 1}));
     chunk(out, "4DVL", points);
+    chunk(out, "3DRF", words({3, 0, 1, 1}));
+    chunk(out, "3DRL", sizes);
     chunk(out, "3DHY", bone);
     chunk(out, "3DMI", motion);
     chunk(out, "AnmD", track);
@@ -126,7 +137,7 @@ RE_TEST(model_faces_skeleton_and_tracks) {
     fcop::SceneMesh mesh;
     fcop::Transform place;
     place.t = {10, 0, 0};
-    fcop::add_model(mesh, m, place, 0.15f);
+    fcop::add_model(mesh, m, place, 0.15f, {});
     const auto& list = mesh.pages[fcop::kTexturePages].solid;
     check(list.size() == 3 && list[1].x == 11 && list[1].y == 1 && list[1].color == 0xFF804020,
           "an untextured face in twice its colour");
@@ -135,6 +146,40 @@ RE_TEST(model_faces_skeleton_and_tracks) {
     cut.resize(cut.size() - 4);
     check(!fcop::parse_model(cut).error.empty(), "cut model");
     check(!fcop::parse_model(Bytes(64, 0)).error.empty(), "no model");
+}
+
+RE_TEST(model_light_and_effects) {
+    check(fcop::lit_color(0x808080, {0, 1, 0}) == 0x8F8F8F, "a face that looks up");
+    check(fcop::lit_color(0x808080, {0, -1, 0}) == 0x202020, "a face that looks away keeps a quarter");
+
+    const Bytes glow = {0x0B, 8, 4, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0};
+    const Bytes line = {0xEC, 7, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0};
+    const Bytes billboard = {0xEC, 5, 4, 0, 0, 0xFF, 0, 0xFF, 0, 0, 0, 0};
+    const Bytes other_group = {0x10, 3 | 0x10, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0};
+    const fcop::Model m = fcop::parse_model(small_model({glow, line, billboard, other_group}));
+    check(m.error.empty(), "loads: " + m.error);
+    if (!m.error.empty()) return;
+    check(m.faces.size() == 2 && m.effects.size() == 3 && fcop::is_animated(m), "two faces and three effects");
+
+    fcop::SceneMesh mesh;
+    const fcop::Camera south{0.5f, 0, -5, 0, 0};  // looks north
+    fcop::add_frame(mesh, m, {}, 0, 0, south);
+    check(mesh.pages[fcop::kTexturePages].solid.size() == 3, "only the faces of group 0");
+    const auto& fan = mesh.add[fcop::kTexturePages];
+    // Four triangles, and four more for what is past white.
+    check(fan.size() == 24 && fan[0].color == 0xFFFF0000 && fan[1].color == 0xFF000000 && fan[2].x == 1 &&
+              fan[12].color == 0xFF810000,
+          "a glow from red to nothing");
+    const auto& strips = mesh.add[3];
+    check(strips.size() == 12, "a strip and a billboard on their page");
+    if (strips.size() != 12) return;
+    check(close_to({strips[0].x, strips[0].y, strips[0].z}, 0, -1, 0) &&
+              close_to({strips[1].x, strips[1].y, strips[1].z}, 0, 1, 0) &&
+              close_to({strips[2].x, strips[2].y, strips[2].z}, 1, -1, 0),
+          "the strip is two cells wide and faces the eye");
+    check(close_to({strips[6].x, strips[6].y, strips[6].z}, -1, 1, 0) &&
+              close_to({strips[10].x, strips[10].y, strips[10].z}, 1, -1, 0),
+          "the billboard stands upright before the eye");
 }
 
 RE_TEST(every_known_actor_class_has_a_name) {
@@ -149,6 +194,7 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
     std::size_t paths = 0, on_path = 0, odd = 0;
     int last_page = 0;
     std::set<int> unknown;
+    std::size_t glows = 0, lines = 0, sprites = 0;
     for (const wchar_t* name : kMaps) {
         const std::string map = fcop::test::utf8(name);
         const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\" + name);
@@ -161,6 +207,11 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
             }
             ++models;
             faces += m.faces.size();
+            for (const fcop::ModelEffect& effect : m.effects) {
+                glows += effect.shape == fcop::ModelEffect::Shape::Glow;
+                lines += effect.shape == fcop::ModelEffect::Shape::Line;
+                sprites += effect.shape == fcop::ModelEffect::Shape::Sprite;
+            }
             for (const fcop::ModelFace& face : m.faces) last_page = std::max(last_page, face.page);
             if (m.bones.empty() || m.mount_tracks.empty()) continue;
             float worst = 0;
@@ -194,6 +245,8 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
             }
         }
     }
+    check(glows == 206 && lines == 112 && sprites == 10,
+          "effects: " + std::to_string(glows) + " " + std::to_string(lines) + " " + std::to_string(sprites));
     std::printf(
         "     %zu models, %zu faces, %zu actors; of %zu skeletons %zu put the mounts where 3DHS does and %zu "
         "within a tenth of a cell\n",
@@ -238,9 +291,9 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     const fcop::TerrainView view(window.device(), terrain);
-    const fcop::SceneMesh still = fcop::scene_mesh(scene, false, 0);
+    const fcop::SceneMesh still = fcop::scene_mesh(scene, false, 0, {});
     const auto picture = [&](const fcop::Camera& camera, float time, const fcop::SceneMesh* objects) {
-        const fcop::SceneMesh moving = fcop::scene_mesh(scene, true, time);
+        const fcop::SceneMesh moving = fcop::scene_mesh(scene, true, time, camera);
         window.set_scene([&](int width, int height) {
             return view.draw(width, height, camera, objects, objects ? &moving : nullptr);
         });

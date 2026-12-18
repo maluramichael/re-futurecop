@@ -28,11 +28,26 @@ enum class Blend { Solid, Mix, Add };
 struct ModelFace {
     std::uint8_t vertex[4] = {}, normal[4] = {};
     std::uint8_t corners = 0;  // 3 or 4
+    std::uint8_t group = 0;    // actors show group 0; the others are parts they switch on
     int page = -1;             // texture page (Cbmp number - 1), -1 untextured
     std::uint8_t uv[4][2] = {};
     std::uint32_t color = 0x808080;  // 0xRRGGBB, 0x80 neutral
+    bool lit = false;                // the colour is scaled by the angle to the light
+    bool smooth = false;             // lit by the normal of each corner instead of the first one
     Blend blend = Blend::Solid;
+    std::uint16_t entry = 0;  // offset of the texture entry in 3DTL
     int uv_animation = -1;
+};
+
+// A face that always turns to the viewer: a textured rectangle on a vertex, a textured strip between two vertices,
+// or a glow, a disc whose colour fades from the middle to the edge. Radii are indices into Model::radii.
+struct ModelEffect {
+    enum class Shape { Sprite, Line, Glow };
+    Shape shape = Shape::Sprite;
+    ModelFace face;                // group, texture, colour and blending; vertex[0] and, for a line, vertex[1]
+    std::uint8_t radius[2] = {};   // sprite: half width and half height, line: half width at either end, glow: radius
+    std::uint8_t segments = 0;     // glow
+    std::uint32_t edge_color = 0;  // glow
 };
 
 struct UvAnimation {
@@ -59,7 +74,8 @@ struct Model {
     std::vector<std::vector<Vec3>> shapes;          // vertices: one set, or one per morph frame
     std::vector<std::vector<Vec3>> normals;         // like shapes, unit length
     std::vector<ModelFace> faces;                   // triangles and quads
-    std::size_t effects = 0;                        // stars, billboards and lines, not drawn
+    std::vector<ModelEffect> effects;
+    std::vector<std::vector<float>> radii;          // 3DRL: the sizes of the effects in cells, like shapes
     std::vector<Bone> bones;                        // skeleton models: vertices are local to their bone
     std::vector<std::int16_t> motion;               // 3DMI
     std::array<int, 4> mounts = {-1, -1, -1, -1};   // vertex numbers where other models sit
@@ -74,6 +90,8 @@ Model parse_model(const std::vector<std::uint8_t>& data);
 std::vector<Transform> bone_transforms(const Model& model, int frame);
 // The vertices in model space in one frame.
 std::vector<Vec3> pose(const Model& model, int frame);
+// The normals in model space in one frame, unit length.
+std::vector<Vec3> pose_normals(const Model& model, int frame);
 // Where a model mounted on slot sits in one frame.
 Vec3 mount(const Model& model, int slot, int frame);
 // The frame a model shows after time seconds, starting with this track. Without tracks all frames loop.

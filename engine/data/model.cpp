@@ -72,40 +72,78 @@ Blend blend_of(std::uint32_t mode, bool textured) {
     return (mode & 1) ? Blend::Mix : Blend::Solid;
 }
 
+// Texture, colour and lighting. The first byte of a face: bit 3 half transparent, bits 4..6 how it is coloured
+// (0 flat gray, 1 flat, 2/3 lit per face, 4/5 lit per corner, even gray and odd coloured, 6 additive).
+void shade_face(ModelFace& face, std::uint8_t flags, const FaceType& type) {
+    face.entry = static_cast<std::uint16_t>(type.offset);
+    face.page = type.page;
+    std::copy(&type.uv[0][0], &type.uv[0][0] + 8, &face.uv[0][0]);
+    const int shading = (flags >> 4) & 7;
+    face.color = shading == 0 || shading == 2 || shading == 4 ? (type.color >> 16) * 0x010101 : type.color;
+    if (shading == 7) face.color = 0;
+    face.lit = shading >= 2 && shading <= 5;
+    face.smooth = shading == 4 || shading == 5;
+    face.blend = blend_of((flags >> 3) & 15, face.page >= 0);
+}
+
+// 12 bytes: flags, kind and group, u16 texture entry, 4 vertex numbers, 4 normal numbers. Effects reuse the last
+// eight for their own values.
 const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>& types) {
     if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 12) return "has a short face list";
+    const std::size_t vertices = model.shapes.front().size();
+    const std::size_t radii = model.radii.empty() ? 0 : model.radii.front().size();
     for (std::size_t i = 0; i < le32(c.data + 4); ++i) {
         const std::uint8_t* e = c.data + 8 + i * 12;
-        const int kind = e[1] & 7;
-        if (kind == 0 || kind == 5 || kind == 7) {
-            ++model.effects;
+        const int kind = e[1] & 15;
+        if (kind < 3 || kind > 8) return "has a face of unknown kind";
+        ModelFace face;
+        face.group = (e[1] >> 4) & 7;
+        ModelEffect effect;
+        if (kind == 8) {  // the entry offset is the number of segments, the normals are the colour of the edge
+            effect.shape = ModelEffect::Shape::Glow;
+            effect.segments = static_cast<std::uint8_t>(std::clamp<int>(le16(e + 2), 3, 16));
+            effect.radius[0] = e[8];
+            face.color = (e[5] << 16) | (e[6] << 8) | e[7];
+            effect.edge_color = (e[9] << 16) | (e[10] << 8) | e[11];
+            face.blend = Blend::Add;
+        } else {
+            const std::size_t offset = le16(e + 2);
+            const auto type = std::find_if(types.begin(), types.end(),
+                                           [offset](const FaceType& t) { return t.offset == offset; });
+            if (type == types.end()) return "has a face without its texture entry";
+            shade_face(face, e[0], *type);
+        }
+        if (kind <= 4) {
+            face.corners = static_cast<std::uint8_t>(kind);
+            for (int k = 0; k < 4; ++k) {
+                face.vertex[k] = e[4 + k];
+                face.normal[k] = e[8 + k];
+            }
+            for (int k = 0; k < face.corners; ++k)
+                if (face.vertex[k] >= vertices) return "has a face with a vertex it does not have";
+            model.faces.push_back(face);
             continue;
         }
-        if (kind != 3 && kind != 4) return "has a face of unknown kind";
-        const std::size_t offset = le16(e + 2);
-        const auto type =
-            std::find_if(types.begin(), types.end(), [offset](const FaceType& t) { return t.offset == offset; });
-        if (type == types.end()) return "has a face without its texture entry";
-        ModelFace face;
-        face.corners = static_cast<std::uint8_t>(kind);
-        for (int k = 0; k < 4; ++k) {
-            face.vertex[k] = e[4 + k];
-            face.normal[k] = e[8 + k];
+        face.vertex[0] = e[4];
+        face.vertex[1] = kind == 7 ? e[5] : e[4];
+        if (kind == 7) {
+            effect.shape = ModelEffect::Shape::Line;
+            effect.radius[0] = e[6];
+            effect.radius[1] = e[7];
+        } else if (kind != 8) {  // 5 is square, 6 has its own height
+            effect.radius[0] = e[6];
+            effect.radius[1] = kind == 5 ? e[6] : e[7];
         }
-        for (int k = 0; k < face.corners; ++k)
-            if (face.vertex[k] >= model.shapes.front().size()) return "has a face with a vertex it does not have";
-        face.page = type->page;
-        std::copy(&type->uv[0][0], &type->uv[0][0] + 8, &face.uv[0][0]);
-        face.color = type->color;
-        const std::uint32_t mode = (e[0] >> 3) & 15;
-        if (mode >= 14) face.color = 0;
-        face.blend = blend_of(mode, face.page >= 0);
-        model.faces.push_back(face);
+        if (kind == 8) effect.radius[1] = effect.radius[0];
+        if (face.vertex[0] >= vertices || face.vertex[1] >= vertices) return "has an effect on a missing vertex";
+        if (effect.radius[0] >= radii || effect.radius[1] >= radii) return "has an effect without its size";
+        effect.face = face;
+        model.effects.push_back(effect);
     }
     return nullptr;
 }
 
-const char* read_uv_animations(Model& model, const Chunk& c, const Chunk& faces) {
+const char* read_uv_animations(Model& model, const Chunk& c) {
     if (c.size < 4) return "has a short 3DTA";
     const std::size_t count = le32(c.data);
     if (count > (c.size - 4) / 16) return "has a short 3DTA";
@@ -119,15 +157,12 @@ const char* read_uv_animations(Model& model, const Chunk& c, const Chunk& faces)
         animation.frames.resize(frames);
         for (std::size_t f = 0; f < frames; ++f)
             std::copy_n(c.data + pool + uvs + f * 8, 8, animation.frames[f].begin());
-        // The faces that use this texture entry, in the order of read_faces.
-        std::size_t drawn = 0;
-        for (std::size_t k = 0; k < le32(faces.data + 4); ++k) {
-            const std::uint8_t* face = faces.data + 8 + k * 12;
-            const int kind = face[1] & 7;
-            if (kind != 3 && kind != 4) continue;
-            if (le16(face + 2) == entry) model.faces[drawn].uv_animation = static_cast<int>(i);
-            ++drawn;
-        }
+        // The faces that use this texture entry.
+        for (ModelFace& face : model.faces)
+            if (face.entry == entry) face.uv_animation = static_cast<int>(i);
+        for (ModelEffect& effect : model.effects)
+            if (effect.shape != ModelEffect::Shape::Glow && effect.face.entry == entry)
+                effect.face.uv_animation = static_cast<int>(i);
         model.uv_animations.push_back(std::move(animation));
     }
     return nullptr;
@@ -142,17 +177,24 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
 
     // Vertex and normal sets by frame number, in the order 3DRF names them.
     std::vector<std::pair<std::uint32_t, std::vector<Vec3>>> vertex_sets, normal_sets;
-    std::vector<std::uint32_t> vertex_order, normal_order;
+    std::vector<std::pair<std::uint32_t, std::vector<float>>> radius_sets;
+    std::vector<std::uint32_t> vertex_order, normal_order, radius_order;
     for (const Chunk& c : chunks) {
         if (c.tag == "4DVL" || c.tag == "4DNL") {
             std::uint32_t id = 0;
             std::vector<Vec3> points;
             if (!read_points(c, id, points)) return "has a short vertex or normal list";
             (c.tag == "4DVL" ? vertex_sets : normal_sets).emplace_back(id, std::move(points));
+        } else if (c.tag == "3DRL") {  // u32 frame number, u32 count, count x u16
+            if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 2) return "has a short 3DRL";
+            std::vector<float> sizes(le32(c.data + 4));
+            for (std::size_t i = 0; i < sizes.size(); ++i) sizes[i] = le16(c.data + 8 + i * 2) * kUnit;
+            radius_sets.emplace_back(le32(c.data), std::move(sizes));
         } else if (c.tag == "3DRF") {
             if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";
             std::vector<std::uint32_t>* order = le32(c.data) == 1   ? &vertex_order
                                                 : le32(c.data) == 2 ? &normal_order
+                                                : le32(c.data) == 3 ? &radius_order
                                                                     : nullptr;
             if (order)
                 for (std::size_t i = 0; i < le32(c.data + 8); ++i) order->push_back(le32(c.data + 12 + i * 4));
@@ -169,6 +211,8 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
     if (!ordered(vertex_sets, vertex_order, model.shapes)) return "has no vertices for a frame it names";
     if (!normal_order.empty() && !ordered(normal_sets, normal_order, model.normals))
         return "has no normals for a frame it names";
+    if (!radius_order.empty() && !ordered(radius_sets, radius_order, model.radii))
+        return "has no sizes for a frame it names";
     for (std::vector<Vec3>& set : model.normals)
         for (Vec3& n : set) {
             const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
@@ -179,7 +223,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
     if (!read_face_types(types_chunk, types)) return "has a texture entry of unknown kind";
     if (const char* bad = read_faces(model, faces, types)) return bad;
     if (uvs.data)
-        if (const char* bad = read_uv_animations(model, uvs, faces)) return bad;
+        if (const char* bad = read_uv_animations(model, uvs)) return bad;
 
     if (bones.data) {
         if (bones.size < 4 || (bones.size - 4) % 20) return "has a damaged skeleton";
@@ -305,6 +349,22 @@ std::vector<Vec3> pose(const Model& model, int frame) {
         for (std::size_t i = model.bones[b].first_vertex;
              i < std::size_t{model.bones[b].first_vertex} + model.bones[b].vertices; ++i)
             out[i] = apply(bones[b], model.shapes.front()[i]);
+    return out;
+}
+
+std::vector<Vec3> pose_normals(const Model& model, int frame) {
+    if (model.normals.empty()) return {};
+    frame = std::clamp(frame, 0, model.frames - 1);
+    if (model.bones.empty()) return model.normals[std::min<std::size_t>(frame, model.normals.size() - 1)];
+    std::vector<Vec3> out = model.normals.front();
+    const std::vector<Transform> bones = bone_transforms(model, frame);
+    for (std::size_t b = 0; b < model.bones.size(); ++b)
+        for (std::size_t i = model.bones[b].first_normal;
+             i < std::min(out.size(), std::size_t{model.bones[b].first_normal} + model.bones[b].normals); ++i) {
+            Transform turn = bones[b];
+            turn.t = {};
+            out[i] = apply(turn, model.normals.front()[i]);
+        }
     return out;
 }
 

@@ -292,45 +292,152 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
 }
 
 bool is_animated(const Model& model) {
-    return model.frames > 1 || !model.uv_animations.empty();
+    return model.frames > 1 || !model.uv_animations.empty() || !model.effects.empty();
 }
 
-void add_model(SceneMesh& out, const Model& model, const Transform& place, float time) {
-    add_frame(out, model, place, frame_at(model, 0, time), time);
+void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye) {
+    add_frame(out, model, place, frame_at(model, 0, time), time, eye);
 }
 
-void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time) {
-    std::vector<Vec3> points = pose(model, frame);
-    for (Vec3& p : points) p = apply(place, p);
-    for (const ModelFace& face : model.faces) {
-        const int page = face.page < 0 || face.page >= kTexturePages ? kTexturePages : face.page;
-        const bool textured = page < kTexturePages;
-        // Untextured faces show twice the colour, as a white texel would; half blended ones half through.
-        const std::uint32_t color = shade(face.color, !textured, !textured && face.blend == Blend::Mix ? 0x80 : 0xFF);
-        const std::uint8_t* uv = &face.uv[0][0];
-        if (face.uv_animation >= 0 && face.uv_animation < static_cast<int>(model.uv_animations.size())) {
-            const UvAnimation& a = model.uv_animations[face.uv_animation];
-            if (a.seconds > 0 && !a.frames.empty())
-                uv = a.frames[static_cast<std::size_t>(time / a.seconds) % a.frames.size()].data();
+namespace {
+
+std::vector<TerrainVertex>& list_of(SceneMesh& out, const ModelFace& face) {
+    const int page = face.page < 0 || face.page >= kTexturePages ? kTexturePages : face.page;
+    return face.blend == Blend::Add   ? out.add[page]
+           : face.blend == Blend::Mix ? out.pages[page].translucent
+                                      : out.pages[page].solid;
+}
+
+// The colour of a vertex. Untextured faces show twice the colour, as a white texel would; half blended ones half
+// through.
+std::uint32_t vertex_color(const ModelFace& face, std::uint32_t rgb) {
+    const bool textured = face.page >= 0 && face.page < kTexturePages;
+    return shade(rgb, !textured, !textured && face.blend == Blend::Mix ? 0x80 : 0xFF);
+}
+
+const std::uint8_t* uv_of(const Model& model, const ModelFace& face, float time) {
+    if (face.uv_animation >= 0 && face.uv_animation < static_cast<int>(model.uv_animations.size())) {
+        const UvAnimation& a = model.uv_animations[face.uv_animation];
+        if (a.seconds > 0 && !a.frames.empty())
+            return a.frames[static_cast<std::size_t>(time / a.seconds) % a.frames.size()].data();
+    }
+    return &face.uv[0][0];
+}
+
+TerrainVertex vertex(const Vec3& p, std::uint32_t color, const std::uint8_t* uv) {
+    return {p.x, p.y, p.z, color, (uv[0] + 0.5f) / kTextureSize, (uv[1] + 0.5f) / kTextureSize};
+}
+
+Vec3 along(const Vec3& p, const Vec3& a, float s, const Vec3& b = {}, float t = 0) {
+    return {p.x + a.x * s + b.x * t, p.y + a.y * s + b.y * t, p.z + a.z * s + b.z * t};
+}
+
+// ponytail: one size per effect and frame, no perspective thinning of small glows as the original does.
+void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, const std::vector<Vec3>& points,
+                const std::vector<float>& radii, float time, const Camera& eye) {
+    const ModelFace& face = effect.face;
+    const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
+    const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
+    const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp};
+    const Vec3 p = points[face.vertex[0]];
+    const float r0 = radii[effect.radius[0]], r1 = radii[effect.radius[1]];
+    std::vector<TerrainVertex>& list = list_of(out, face);
+
+    if (effect.shape == ModelEffect::Shape::Glow) {
+        // Twice the colour, as for other untextured faces; what goes past white comes out as a second glow.
+        const std::uint8_t uv[2] = {};
+        const auto channels = [](std::uint32_t rgb, int over) {
+            std::uint32_t c = 0xFF000000;
+            for (int shift = 0; shift < 24; shift += 8)
+                c |= static_cast<std::uint32_t>(std::clamp(static_cast<int>((rgb >> shift) & 0xFF) * 2 - over, 0, 255))
+                     << shift;
+            return c;
+        };
+        for (const int over : {0, 255}) {
+            const std::uint32_t middle = channels(face.color, over), edge = channels(effect.edge_color, over);
+            if (middle == 0xFF000000 && edge == 0xFF000000) continue;
+            Vec3 last = along(p, right, r0);
+            for (int i = 1; i <= effect.segments; ++i) {
+                const float a = i * 2 * 3.14159265f / effect.segments;
+                const Vec3 next = along(p, right, r0 * std::cos(a), up, r0 * std::sin(a));
+                list.insert(list.end(), {vertex(p, middle, uv), vertex(next, edge, uv), vertex(last, edge, uv)});
+                last = next;
+            }
         }
+        return;
+    }
+
+    // Corners in the order top left, top right, bottom right, bottom left of the texture.
+    Vec3 corner[4];
+    if (effect.shape == ModelEffect::Shape::Sprite) {
+        corner[0] = along(p, right, -r0, up, r1);
+        corner[1] = along(p, right, r0, up, r1);
+        corner[2] = along(p, right, r0, up, -r1);
+        corner[3] = along(p, right, -r0, up, -r1);
+    } else {
+        const Vec3 q = points[face.vertex[1]];
+        const Vec3 line{q.x - p.x, q.y - p.y, q.z - p.z};
+        const Vec3 view{(p.x + q.x) / 2 - eye.x, (p.y + q.y) / 2 - eye.y, (p.z + q.z) / 2 - eye.z};
+        Vec3 side{line.y * view.z - line.z * view.y, line.z * view.x - line.x * view.z,
+                  line.x * view.y - line.y * view.x};
+        const float length = std::sqrt(side.x * side.x + side.y * side.y + side.z * side.z);
+        side = length > 1e-6f ? Vec3{side.x / length, side.y / length, side.z / length} : right;
+        corner[0] = along(p, side, r0);
+        corner[1] = along(p, side, -r0);
+        corner[2] = along(q, side, -r1);
+        corner[3] = along(q, side, r1);
+    }
+    const std::uint8_t* uv = uv_of(model, face, time);
+    TerrainVertex v[4];
+    for (int i = 0; i < 4; ++i) v[i] = vertex(corner[i], vertex_color(face, face.color), uv + i * 2);
+    list.insert(list.end(), {v[0], v[1], v[3], v[1], v[2], v[3]});
+}
+
+}  // namespace
+
+std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal) {
+    // The direction to the light as the original has it: 1 east, 4 up, 2 south.
+    const float dot = std::max(0.0f, (normal.x + normal.y * 4 - normal.z * 2) / std::sqrt(21.0f));
+    std::uint32_t out = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const float c = 32 + dot * static_cast<float>((rgb >> shift) & 0xFF);
+        out |= static_cast<std::uint32_t>(std::min(255.0f, c)) << shift;
+    }
+    return out;
+}
+
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye) {
+    std::vector<Vec3> points = pose(model, frame), normals = pose_normals(model, frame);
+    for (Vec3& p : points) p = apply(place, p);
+    Transform turn = place;
+    turn.t = {};
+    for (Vec3& n : normals) n = apply(turn, n);
+    for (const ModelFace& face : model.faces) {
+        if (face.group != 0) continue;
+        const std::uint8_t* uv = uv_of(model, face, time);
         TerrainVertex v[4] = {};
         for (int i = 0; i < face.corners; ++i) {
-            const Vec3& p = points[face.vertex[i]];
-            v[i] = {p.x, p.y, p.z, color, (uv[i * 2] + 0.5f) / kTextureSize, (uv[i * 2 + 1] + 0.5f) / kTextureSize};
+            std::uint32_t rgb = face.color;
+            const std::size_t n = face.normal[face.smooth ? i : 0];
+            if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
+            v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
         }
-        std::vector<TerrainVertex>& list = face.blend == Blend::Add   ? out.add[page]
-                                           : face.blend == Blend::Mix ? out.pages[page].translucent
-                                                                      : out.pages[page].solid;
+        std::vector<TerrainVertex>& list = list_of(out, face);
         list.insert(list.end(), {v[0], v[1], v[face.corners - 1]});
         if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
     }
+    if (model.effects.empty()) return;
+    const std::vector<float>& radii =
+        model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
+    for (const ModelEffect& effect : model.effects)
+        if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye);
 }
 
-SceneMesh scene_mesh(const Scene& scene, bool animated, float time) {
+SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye) {
     SceneMesh out;
     for (const Instance& i : scene.instances) {
         const Model& model = scene.models.at(i.model);
-        if (is_animated(model) == animated) add_model(out, model, i.place, time);
+        if (is_animated(model) == animated) add_model(out, model, i.place, time, eye);
     }
     return out;
 }

@@ -68,7 +68,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
     camera_.reset(player_, *world_);
     combat_ = std::make_unique<fcop::Combat>(level_.scene);
     view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
-    still_ = fcop::scene_mesh(level_.scene, false, 0);
+    still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera());
     animate();
     window_.set_scene(
         [this](int width, int height) { return view_->draw(width, height, camera_.camera(), &still_, &moving_); });
@@ -82,9 +82,9 @@ Mission::~Mission() {
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
     fcop::animate_terrain(level_.terrain, time);
-    if (destroyed_) still_ = fcop::scene_mesh(level_.scene, false, 0);
+    if (destroyed_) still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera());
     destroyed_ = false;
-    moving_ = fcop::scene_mesh(level_.scene, true, time);
+    moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     if (const fcop::Body* target = combat_->target()) {
         const fcop::Vec3 centre = target->centre();
         diamond(moving_, {centre.x, target->box.high.y + 0.5f, centre.z}, 0.15f, 0xFFFFE000);
@@ -110,7 +110,7 @@ void Mission::animate() {
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
     for (const fcop::Part& part : fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame, cockpit_frame))
-        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time);
+        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
 }
 
 void Mission::step(unsigned buttons, int turn) {

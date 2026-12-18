@@ -9,7 +9,6 @@ namespace fcop {
 namespace {
 
 constexpr DWORD kVertexFormat = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;
-constexpr float kFieldOfView = 60.0f * kDegrees;  // vertical
 constexpr float kNear = 0.25f, kFar = 800.0f;
 
 D3DMATRIX view_matrix(const Camera& c) {
@@ -30,8 +29,8 @@ D3DMATRIX view_matrix(const Camera& c) {
     return m;
 }
 
-D3DMATRIX projection_matrix(int width, int height) {
-    const float scale = 1.0f / std::tan(kFieldOfView / 2);
+D3DMATRIX projection_matrix(int width, int height, float fov) {
+    const float scale = 1.0f / std::tan(fov * kDegrees / 2);
     D3DMATRIX m = {};
     m.m[0][0] = scale * height / width;
     m.m[1][1] = scale;
@@ -84,7 +83,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     IDirect3DDevice9* d = device_;
     if (FAILED(d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, kSky, 1.0f, 0)) || FAILED(d->BeginScene()))
         return false;
-    const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height);
+    const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height, camera.fov);
     d->SetTransform(D3DTS_VIEW, &view);
     d->SetTransform(D3DTS_PROJECTION, &projection);
     d->SetFVF(kVertexFormat);
@@ -118,7 +117,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
             draw_list(d, translucent ? mesh.translucent : mesh.solid);
         }
     };
-    // The models show both sides; their faces without a texture take the vertex colour.
+    // Models show their front only, as in the original; their faces without a texture take the vertex colour.
     enum class Part { Solid, Translucent, Add };
     const auto models = [&](D3DCMPFUNC test, DWORD reference, bool blend, Part part) {
         d->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
@@ -126,7 +125,6 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetRenderState(D3DRS_ALPHAREF, reference);
         d->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
         d->SetRenderState(D3DRS_ZWRITEENABLE, !blend);
-        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
         for (int page = 0; page < kModelPages; ++page) {
             const bool textured = page < kTexturePages;
             d->SetTexture(0, textured ? textures_[page] : nullptr);
@@ -139,7 +137,6 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
                                                    : mesh->pages[page].translucent);
             }
         }
-        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
     };

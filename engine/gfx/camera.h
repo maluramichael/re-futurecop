@@ -9,6 +9,7 @@ namespace fcop {
 struct Camera {
     float x = 0, y = 0, z = 0;
     float yaw = 0, pitch = 0;
+    float fov = 60;  // vertical
 };
 
 constexpr float kDegrees = 3.14159265f / 180.0f;

@@ -5,7 +5,8 @@
 //   -model <number>    developer, with -level: only this model (Cobj) of the mission, at the origin; Enter or
 //                      space shows the next one
 //   -time <seconds>    developer, with -level: the animations start this far in
-//   -camera <x,y,z,yaw,pitch>  where the free camera starts (cells, degrees), default: above the middle of the map
+//   -camera <x,y,z,yaw,pitch[,fov]>  where the free camera starts (cells, degrees), default: above the middle of the
+//                             map with a vertical field of view of 60
 //   -play              developer, with -level: play the mission without the menu
 //   -controls <kind>   modern or original (controls=original in futurecop.ini)
 //   -skipintro         no legal notice, logo or intro film (skip_intro=1 in futurecop.ini)
@@ -239,7 +240,8 @@ bool parse(Options& o, std::wstring& bad) {
             if (swscanf_s(__wargv[++i], L"%f", &o.time) != 1 || !(o.time >= 0)) return false;
         } else if (arg == L"-camera" && more) {
             fcop::Camera& c = o.camera;
-            if (swscanf_s(__wargv[++i], L"%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) != 5) return false;
+            const int read = swscanf_s(__wargv[++i], L"%f,%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch, &c.fov);
+            if (read < 5 || !(c.fov > 0 && c.fov < 180)) return false;
             o.has_camera = true;
         } else if (arg == L"-shot" && more) {
             o.shot = __wargv[++i];
@@ -376,13 +378,13 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
         const float time = o.time + (o.script.empty() && o.shot.empty() ? (GetTickCount() - start) / 1000.0f : 0);
         if (o.model < 0) {
             fcop::animate_terrain(terrain, time);
-            moving = fcop::scene_mesh(scene, true, time);
+            moving = fcop::scene_mesh(scene, true, time, camera);
         } else {
             moving = {};
-            fcop::add_model(moving, shown->second, {}, time);
+            fcop::add_model(moving, shown->second, {}, time, camera);
         }
     };
-    if (o.model < 0) still = fcop::scene_mesh(scene, false, 0);
+    if (o.model < 0) still = fcop::scene_mesh(scene, false, 0, camera);
     animate();
     window.set_scene([&](int width, int height) { return view_of_level.draw(width, height, camera, &still, &moving); });
 

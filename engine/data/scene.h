@@ -8,6 +8,7 @@
 #include "data/actors.h"
 #include "data/model.h"
 #include "data/terrain.h"
+#include "gfx/camera.h"
 
 // The actors of a mission standing on its ground, and their triangles.
 namespace fcop {
@@ -64,17 +65,21 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
 
 constexpr int kModelPages = kTexturePages + 1;  // the last one holds the untextured faces
 
-// Triangle lists by texture page, drawn with both sides.
+// Triangle lists by texture page, clockwise on the screen where they show.
 struct SceneMesh {
     std::array<TerrainMesh, kModelPages> pages;  // solid and half blended
     std::array<std::vector<TerrainVertex>, kModelPages> add;
 };
 
-// Only the first animation track plays, the state at rest.
+// A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.
+std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal);
+
+// Only the first animation track plays, the state at rest. Effects turn to the eye, so models that have some
+// count as animated.
 bool is_animated(const Model& model);
-void add_model(SceneMesh& out, const Model& model, const Transform& place, float time);
-void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time);
-// The instances that move (animated) or the ones that stand still, as they look after time seconds.
-SceneMesh scene_mesh(const Scene& scene, bool animated, float time);
+void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye);
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye);
+// The instances that move (animated) or the ones that stand still, as they look from eye after time seconds.
+SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye);
 
 }  // namespace fcop
