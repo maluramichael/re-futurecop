@@ -1,0 +1,167 @@
+#include "mission.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "data/mission_file.h"
+#include "platform/controls.h"
+
+namespace {
+
+constexpr int kPlayerClass = 1;
+constexpr std::size_t kYaw = 16;   // field of the player actor
+constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
+constexpr int kRespawnSteps = 75;  // two seconds
+constexpr std::size_t kLegsTransform = 12;
+
+}  // namespace
+
+std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out) {
+    const std::wstring path = game.root + L"\\missions\\" + name;
+    const fcop::MissionFile mission = fcop::load_mission(path);
+    if (!mission.error.empty()) return L"Cannot read " + path;
+    fcop::TileShapes shapes;
+    const std::wstring program = game.root + L"\\FCopLAPD.exe";
+    if (!fcop::load_tile_shapes(program, shapes)) return L"Cannot read the face shapes from " + program;
+    out.terrain = fcop::build_terrain(mission, shapes);
+    if (!out.terrain.error.empty())
+        return path + L": " + std::wstring(out.terrain.error.begin(), out.terrain.error.end());
+    out.scene = fcop::build_scene(mission, out.terrain);
+    if (!out.scene.error.empty()) return path + L": " + std::wstring(out.scene.error.begin(), out.scene.error.end());
+    return {};
+}
+
+bool Mission::has_player(const Level& level) {
+    for (const fcop::Actor& a : level.scene.actors)
+        if (a.kind == kPlayerClass) return true;
+    return false;
+}
+
+Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say)
+    : window_(window), level_(std::move(level)), original_(original_controls), say_(say) {
+    // The first player actor is the one of a single player game; neither is drawn where the file puts it.
+    std::vector<std::uint32_t> players;
+    for (const fcop::Actor& a : level_.scene.actors)
+        if (a.kind == kPlayerClass) {
+            if (players.empty()) actor_ = a;
+            players.push_back(a.number);
+        }
+    auto& instances = level_.scene.instances;
+    instances.erase(std::remove_if(instances.begin(), instances.end(),
+                                   [&](const fcop::Instance& i) {
+                                       return std::find(players.begin(), players.end(), i.actor) != players.end();
+                                   }),
+                    instances.end());
+    world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
+    player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
+    camera_.reset(player_, *world_);
+    view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
+    still_ = fcop::scene_mesh(level_.scene, false, 0);
+    animate();
+    window_.set_scene(
+        [this](int width, int height) { return view_->draw(width, height, camera_.camera(), &still_, &moving_); });
+}
+
+Mission::~Mission() {
+    window_.set_scene({});
+}
+
+// The other actors as time goes on, and the player in its pose.
+void Mission::animate() {
+    const float time = ticks_ / 300.0f;
+    moving_ = fcop::scene_mesh(level_.scene, true, time);
+    const auto slot = [&](std::size_t n) -> const fcop::Model* {
+        if (n >= actor_.slots.size() || actor_.slots[n].type != "Cobj") return nullptr;
+        const auto found = level_.scene.models.find(actor_.slots[n].number);
+        return found == level_.scene.models.end() ? nullptr : &found->second;
+    };
+    const fcop::Model *legs = slot(0), *cockpit = slot(2);
+    if (!legs) return;
+    // Walking: the track of the state. Transforming: along the transform track, the hover is its last frame.
+    int legs_frame = fcop::frame_at(*legs, player_.anim, player_.anim_ticks / 300.0f);
+    if (player_.transform > 0 && kLegsTransform < legs->tracks.size()) {
+        const fcop::Track& t = legs->tracks[kLegsTransform];
+        legs_frame = t.from + static_cast<int>((t.to - t.from) * player_.transform);
+    }
+    const int cockpit_frame = cockpit ? static_cast<int>((cockpit->frames - 1) * player_.transform) : 0;
+    constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
+    const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
+    const float heading = static_cast<float>(from_north) * kRadian;
+    const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
+    for (const fcop::Part& part : fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame, cockpit_frame))
+        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time);
+}
+
+void Mission::step(unsigned buttons, int turn) {
+    ticks_ += fcop::kStepTicks;
+    const fcop::Form form = player_.form;
+    const float health = player_.health;
+    const fcop::View view = camera_.view;
+    player_.step(buttons, *world_, turn);
+    camera_.step(player_, *world_, buttons);
+    if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
+    if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
+    if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
+    // ponytail: back to the start after a death until the mission has an end of its own (S7).
+    if (player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) {
+        dead_ = 0;
+        player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
+        camera_.reset(player_, *world_);
+        say_("back at the start");
+    }
+}
+
+void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool devices) {
+    for (const fcop::Input& in : inputs) {
+        if (in.type == fcop::Input::Press) {
+            dragging_ = true;
+            drag_from_ = in.x;
+        } else if (in.type == fcop::Input::Release) {
+            dragging_ = false;
+        } else if (in.type == fcop::Input::Move && dragging_) {
+            // Dragging sideways turns: a full picture width is about half a turn.
+            drag_ += (in.x - drag_from_) * 3;
+            drag_from_ = in.x;
+        }
+    }
+    unsigned buttons = 0;
+    int stick = 0;
+    if (devices) {
+        buttons = fcop::key_buttons([this](int vk) { return window_.held(vk); }, original_);
+        const fcop::Pad pad = fcop::read_pad(original_);
+        buttons |= pad.buttons;
+        stick = pad.turn;
+    }
+    // Fixed steps; after a stall the game slows down instead of jumping.
+    ms_left_ = std::min(ms_left_ + ms * 3, 5 * kStepMs);
+    bool moved = false;
+    while (ms_left_ >= kStepMs) {
+        ms_left_ -= kStepMs;
+        const int turn = stick + std::clamp(drag_, -32, 32);
+        drag_ -= std::clamp(drag_, -32, 32);
+        step(buttons, turn);
+        moved = true;
+    }
+    if (moved) animate();
+}
+
+void Mission::hold(unsigned buttons, int steps) {
+    for (int i = 0; i < steps; ++i) step(buttons, 0);
+    animate();
+}
+
+bool Mission::walk_to(float x, float z) {
+    fcop::Autopilot pilot(*world_, player_.x, player_.z, x, z);
+    for (int i = 0; pilot.found() && !pilot.arrived() && i < 20000; ++i) step(pilot.buttons(player_), 0);
+    // Coming to a stop.
+    for (int i = 0; i < 30; ++i) step(0, 0);
+    animate();
+    return pilot.found() && pilot.arrived();
+}
+
+std::string Mission::where() const {
+    char line[96];
+    std::snprintf(line, sizeof(line), "at %.2f %.2f %.2f heading %d %s", player_.x, player_.y, player_.z,
+                  player_.heading, player_.form == fcop::Form::Hover ? "hover" : "walker");
+    return line;
+}

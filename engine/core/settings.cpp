@@ -23,7 +23,9 @@ constexpr char kDefaults[] =
     "; 1: scale by whole numbers only\r\n"
     "integer_scale=0\r\n"
     "; blur or black\r\n"
-    "borders=blur\r\n";
+    "borders=blur\r\n"
+    "; modern (W A S D) or original (number pad)\r\n"
+    "controls=modern\r\n";
 
 }  // namespace
 
@@ -50,6 +52,7 @@ Settings load_settings(const std::wstring& path) {
     s.height = number(L"height", 0);
     s.fullscreen = word(L"window", L"borderless");
     s.blur_borders = !word(L"borders", L"black");
+    s.original_controls = word(L"controls", L"original");
     return s;
 }
 

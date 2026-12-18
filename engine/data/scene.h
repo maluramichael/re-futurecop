@@ -42,6 +42,19 @@ struct Scene {
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain);
 
+// Turned so that the model's front (z) points to heading (radians from north to east), moved to at.
+Transform stand(const Vec3& at, float heading);
+
+// The player's parts standing at legs, as the two animation frames show them: legs, cockpit, a gun pod on either
+// side, light bar and pilot.
+struct Part {
+    std::uint32_t model = 0;
+    Transform place;
+    int frame = 0;
+};
+std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
+                               int legs_frame, int cockpit_frame);
+
 constexpr int kModelPages = kTexturePages + 1;  // the last one holds the untextured faces
 
 // Triangle lists by texture page, drawn with both sides.
@@ -53,6 +66,7 @@ struct SceneMesh {
 // Only the first animation track plays, the state at rest.
 bool is_animated(const Model& model);
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time);
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time);
 // The instances that move (animated) or the ones that stand still, as they look after time seconds.
 SceneMesh scene_mesh(const Scene& scene, bool animated, float time);
 

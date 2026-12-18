@@ -11,18 +11,6 @@ namespace {
 constexpr float kBam = 3.14159265f / 2048.0f;  // 4096 per turn
 constexpr float kFx12Cells = 8.0f / 4096.0f;   // 4096 is one position unit of 8 cells
 
-// Turned so that the model's front (z) points to heading (radians from north to east), moved to at.
-Transform stand(const Vec3& at, float heading) {
-    Transform out;
-    const float s = std::sin(heading), c = std::cos(heading);
-    out.m[0][0] = c;
-    out.m[0][2] = s;
-    out.m[2][0] = -s;
-    out.m[2][2] = c;
-    out.t = at;
-    return out;
-}
-
 // Heading of a yaw field: 0 looks east, a quarter turn further south.
 float heading_of(int bam) {
     return (1024 + bam) * kBam;
@@ -101,6 +89,14 @@ bool path_heading(const MissionFile& mission, const Actor& a, float& out) {
     return false;
 }
 
+// Where something sits on a model: its mount, or the top of the model when it has none.
+Vec3 top_of(const Model& parent, int mount_slot, int frame) {
+    if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) return mount(parent, mount_slot, frame);
+    Vec3 at;
+    for (const Vec3& v : pose(parent, frame)) at.y = std::max(at.y, v.y);
+    return at;
+}
+
 // ponytail: actors stand level and their parts sit where the parent's first frame puts them; tilting to the ground
 // and following an animated parent come with the movement (S6, S8). Spawners that wait for a script are left out.
 struct Builder {
@@ -122,33 +118,9 @@ struct Builder {
         std::uint32_t number = 0;
         const Model* m = model(a, slot, number);
         if (!m) return nullptr;
-        Vec3 at;
-        if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) {
-            at = mount(parent, mount_slot, 0);
-        } else {
-            for (const Vec3& v : pose(parent, 0)) at.y = std::max(at.y, v.y);
-        }
-        place = stand(apply(base, at), heading);
+        place = stand(apply(base, top_of(parent, mount_slot, 0)), heading);
         put(number, place);
         return m;
-    }
-
-    // The player: legs, the cockpit on them, a gun pod on either side, the light bar and the pilot.
-    void walker(const Actor& a, const Transform& legs_place, float heading) {
-        std::uint32_t number = 0;
-        const Model* legs = model(a, 0, number);
-        if (!legs) return;
-        put(number, legs_place);
-        Transform cockpit_place;
-        const Model* cockpit = stack(a, 2, *legs, 0, legs_place, heading, cockpit_place);
-        if (!cockpit) return;
-        // Bones 2 and 4 of the cockpit carry no vertices of their own: the pods hang there.
-        const std::vector<Transform> bones = bone_transforms(*cockpit, 0);
-        for (const std::size_t side : {2u, 4u})
-            if (side < bones.size() && model(a, 3, number)) put(number, combine(cockpit_place, bones[side]));
-        Transform unused;
-        stack(a, 4, *cockpit, 2, cockpit_place, heading, unused);
-        stack(a, 5, *cockpit, 2, cockpit_place, heading, unused);
     }
 
     void place(const Actor& a, const MissionFile& mission, const Ground& ground) {
@@ -163,7 +135,10 @@ struct Builder {
         actor = a.number;
 
         if (a.kind == 98 || a.kind == 99) return;  // their model is the projectile
-        if (a.kind == 1) return walker(a, here, heading);
+        if (a.kind == 1) {
+            for (const Part& part : walker_parts(scene, a, here, heading, 0, 0)) put(part.model, part.place);
+            return;
+        }
 
         std::uint32_t number = 0;
         if (a.kind == 8 || a.kind == 36 || a.kind == 33) {
@@ -211,6 +186,17 @@ std::uint32_t shade(std::uint32_t rgb, bool doubled, std::uint32_t alpha) {
 
 }  // namespace
 
+Transform stand(const Vec3& at, float heading) {
+    Transform out;
+    const float s = std::sin(heading), c = std::cos(heading);
+    out.m[0][0] = c;
+    out.m[0][2] = s;
+    out.m[2][0] = -s;
+    out.m[2][2] = c;
+    out.t = at;
+    return out;
+}
+
 Ground::Ground(const Terrain& terrain) {
     const auto add = [this](const std::vector<TerrainVertex>& list) {
         for (std::size_t i = 0; i + 2 < list.size(); i += 3) {
@@ -246,6 +232,33 @@ std::vector<float> Ground::heights(float x, float z) const {
     return out;
 }
 
+std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
+                               int legs_frame, int cockpit_frame) {
+    std::vector<Part> out;
+    const auto find = [&](std::size_t slot, std::uint32_t& number) -> const Model* {
+        if (slot >= player.slots.size() || player.slots[slot].type != "Cobj") return nullptr;
+        number = player.slots[slot].number;
+        const auto found = scene.models.find(number);
+        return found == scene.models.end() ? nullptr : &found->second;
+    };
+    std::uint32_t number = 0;
+    const Model* body = find(0, number);
+    if (!body) return out;
+    out.push_back({number, legs, legs_frame});
+    const Model* cockpit = find(2, number);
+    if (!cockpit) return out;
+    const Transform on_legs = stand(apply(legs, top_of(*body, 0, legs_frame)), heading);
+    out.push_back({number, on_legs, cockpit_frame});
+    // Bones 2 and 4 of the cockpit carry no vertices of their own: the pods hang there.
+    const std::vector<Transform> bones = bone_transforms(*cockpit, cockpit_frame);
+    for (const std::size_t side : {2u, 4u})
+        if (side < bones.size() && find(3, number)) out.push_back({number, combine(on_legs, bones[side]), 0});
+    const Transform on_top = stand(apply(on_legs, top_of(*cockpit, 2, cockpit_frame)), heading);
+    for (const std::size_t slot : {4u, 5u})
+        if (find(slot, number)) out.push_back({number, on_top, 0});
+    return out;
+}
+
 Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     Scene scene;
     for (const Resource& r : mission.resources) {
@@ -275,7 +288,11 @@ bool is_animated(const Model& model) {
 }
 
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time) {
-    std::vector<Vec3> points = pose(model, frame_at(model, 0, time));
+    add_frame(out, model, place, frame_at(model, 0, time), time);
+}
+
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time) {
+    std::vector<Vec3> points = pose(model, frame);
     for (Vec3& p : points) p = apply(place, p);
     for (const ModelFace& face : model.faces) {
         const int page = face.page < 0 || face.page >= kTexturePages ? kTexturePages : face.page;

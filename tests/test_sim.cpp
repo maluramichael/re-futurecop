@@ -1,0 +1,288 @@
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <initializer_list>
+#include <set>
+#include <string>
+
+#include "data/mission_file.h"
+#include "data/scene.h"
+#include "platform/controls.h"
+#include "re/test.h"
+#include "sim/autopilot.h"
+#include "sim/chase_camera.h"
+#include "sim/player.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+bool near_to(float a, float b, float by = 0.002f) {
+    return std::abs(a - b) <= by;
+}
+
+void add_floor(fcop::Terrain& t, float west, float south, float east, float north, float height,
+               std::uint8_t surface = 0) {
+    fcop::GroundFace f;
+    f.corners = 4;
+    f.surface = surface;
+    f.v[0] = {west, height, south};
+    f.v[1] = {east, height, south};
+    f.v[2] = {east, height, north};
+    f.v[3] = {west, height, north};
+    t.ground.push_back(f);
+}
+
+// A standing face from north to south at x.
+void add_wall(fcop::Terrain& t, float x, float south, float north, float height) {
+    fcop::GroundFace f;
+    f.corners = 4;
+    f.plane = 1;
+    f.v[0] = {x, 0, south};
+    f.v[1] = {x, 0, north};
+    f.v[2] = {x, height, north};
+    f.v[3] = {x, height, south};
+    t.ground.push_back(f);
+}
+
+// 32x32 cells, x 0 to 32, z -32 to 0.
+fcop::Terrain flat() {
+    fcop::Terrain t;
+    t.width = t.depth = 32;
+    add_floor(t, 0, -32, 32, 0, 0);
+    return t;
+}
+
+void hold(fcop::Player& p, const fcop::World& w, unsigned buttons, int steps) {
+    for (int i = 0; i < steps; ++i) p.step(buttons, w);
+}
+
+// The highest point of the next steps.
+float apex(fcop::Player& p, const fcop::World& w, unsigned buttons, int steps) {
+    float top = p.y;
+    for (int i = 0; i < steps; ++i) {
+        p.step(buttons, w);
+        top = std::max(top, p.y);
+    }
+    return top;
+}
+
+}  // namespace
+
+RE_TEST(walker_runs_and_turns_with_the_numbers_of_the_original) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(4, -16, 0, w);
+    p.step(fcop::kForward, w);
+    check(near_to(p.x, 4 + 0x18000 / 2097152.0f, 1e-5f), "the first step is one push of 0x18000");
+    // Speed after n steps is 0x40000 * (1 - 0.625^n), so it runs an eighth of a cell per step.
+    hold(p, w, fcop::kForward, 39);
+    check(near_to(p.x, 4 + 4.7917f) && near_to(p.z, -16), "40 steps east");
+    check(near_to(p.vx, 0x40000, 1), "full speed");
+    const int before = p.heading;
+    p.step(fcop::kForward | fcop::kRight, w);
+    check(p.heading - before == 24, "turning at full speed is slower");
+    hold(p, w, 0, 40);
+    check(p.vx == 0 && p.vz == 0, "it comes to a stop");
+    p.step(fcop::kRight, w);
+    check(p.heading - before == 24 + 32, "and turns 32 of 4096 per step when standing");
+
+    p.place(4, -16, 0, w);
+    hold(p, w, fcop::kForward | fcop::kAction, 40);
+    check(near_to(p.vx, 0xA000 / 0.375f, 2), "slow walk");
+
+    p.place(16, -16, 0, w);
+    hold(p, w, fcop::kJinkRight, 20);
+    check(near_to(p.x, 16) && p.z < -17, "a jink to the right of east goes south");
+}
+
+RE_TEST(walker_jumps_ducks_and_takes_fall_damage) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    // From standing: eight steps to gather, then a leap forward.
+    p.place(4, -16, 0, w);
+    p.step(fcop::kJump, w);
+    hold(p, w, 0, 7);
+    check(p.y == 0 && p.state == fcop::State::Windup, "still gathering after 8 steps");
+    p.step(0, w);
+    check(p.state == fcop::State::Air && p.y > 0, "off the ground in step 9");
+    const float leap = apex(p, w, 0, 30);
+    check(near_to(leap, 0.712f, 0.01f) && p.y == 0 && p.x > 5.5f, "the leap lands further east");
+    check(p.health == 1, "without harm");
+
+    // Out of a run: at once.
+    p.place(4, -16, 0, w);
+    hold(p, w, fcop::kForward, 20);
+    p.step(fcop::kForward | fcop::kJump, w);
+    check(p.state == fcop::State::Air && p.y > 0, "a running jump starts at once");
+    check(near_to(apex(p, w, fcop::kForward, 30), 0.93f, 0.01f), "running jump");
+
+    // In front of a ledge: straight up, then over it.
+    fcop::Terrain ledge = flat();
+    add_floor(ledge, 6, -32, 32, 0, 1);
+    add_wall(ledge, 6, -32, 0, 1);
+    const fcop::World up(ledge, fcop::Scene{});
+    p.place(4, -16, 0, up);
+    p.y = 0;
+    hold(p, up, fcop::kForward, 30);
+    check(p.x < 5.75f && p.y == 0, "a ledge of one cell stops the walker");
+    hold(p, up, 0, 5);
+    p.step(fcop::kJump, up);
+    hold(p, up, 0, 40);
+    check(p.y == 1 && p.x > 6, "and a jump takes it up");
+
+    p.place(4, -16, 0, w);
+    hold(p, w, fcop::kAction | fcop::kJump | fcop::kForward, 10);
+    check(p.state == fcop::State::Duck && p.x == 4, "ducking does not move");
+    p.step(0, w);
+    check(p.state == fcop::State::Ground, "and ends with the button");
+
+    check(fcop::fall_damage(0x93333) == 0, "small falls are free");
+    check(near_to(fcop::fall_damage(0x93333 + 0x2CCCD * 1.0f), 0.8f), "a full unit is 80 percent on normal");
+    p.place(4, -16, 0, w);
+    p.y = 4;
+    p.step(0, w);
+    check(p.state == fcop::State::Air, "no ground underneath");
+    hold(p, w, 0, 40);
+    check(p.y == 0 && p.health < 1 && p.health > 0.1f, "a fall of four cells costs most of the health");
+}
+
+RE_TEST(walls_and_edges_hold_the_walker) {
+    fcop::Terrain t = flat();
+    add_wall(t, 8, -32, 0, 2);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(4, -16, 0, w);
+    hold(p, w, fcop::kForward, 80);
+    check(near_to(p.x, 7.7f), "0.3 cells in front of the wall");
+
+    fcop::Terrain edge;
+    edge.width = edge.depth = 32;
+    add_floor(edge, 0, -32, 8, 0, 1);
+    add_floor(edge, 0, -32, 32, 0, 0);
+    const fcop::World drop(edge, fcop::Scene{});
+    p.place(4, -16, 0, drop);
+    hold(p, drop, fcop::kForward | fcop::kAction, 120);
+    check(p.x < 8 && p.x > 7.9f && p.y == 1, "slow walking stops at the edge");
+    hold(p, drop, fcop::kForward, 60);
+    check(p.x > 8 && p.y == 0, "running goes over it");
+}
+
+RE_TEST(hover_transforms_glides_and_crosses_water) {
+    fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(4, -16, 0, w);
+    p.step(fcop::kTransform, w);
+    hold(p, w, fcop::kForward, 51);
+    check(p.form == fcop::Form::Walker && p.x == 4, "no input while transforming");
+    p.step(0, w);
+    check(p.form == fcop::Form::Hover && p.y == fcop::kHoverHeight, "hover after 52 steps, half a cell up");
+    hold(p, w, fcop::kForward, 40);
+    check(p.x > 4 + 40 * 0.125f, "faster than the walker");
+    const float x = p.x;
+    hold(p, w, 0, 100);
+    check(p.x - x > 3, "glides on");
+
+    fcop::Terrain lake;
+    lake.width = lake.depth = 32;
+    add_floor(lake, 0, -32, 6, 0, 0);
+    add_floor(lake, 6, -32, 32, 0, 0, 1);
+    const fcop::World water(lake, fcop::Scene{});
+    p.place(4, -16, 0, water);
+    hold(p, water, fcop::kForward, 40);
+    check(p.transforming || p.form == fcop::Form::Hover, "water turns the walker into the hover");
+    hold(p, water, 0, 60);
+    check(p.form == fcop::Form::Hover && p.health == 1, "and it floats");
+    p.step(0, water);
+    p.step(fcop::kTransform, water);
+    check(!p.transforming, "no walker on water");
+}
+
+RE_TEST(camera_stands_behind_and_changes_its_view) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 0, w);
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+    fcop::Camera c = camera.camera();
+    check(near_to(c.yaw, 90, 0.1f) && near_to(c.pitch, -29, 0.1f), "standard: behind, 29 degrees down");
+    check(near_to(c.y, 6.75f, 0.01f) && c.x < 8, "6.75 cells up, west of the player");
+
+    for (int view = 1; view <= fcop::kViews; ++view) {
+        camera.step(p, w, fcop::kView);
+        camera.step(p, w, 0);
+        check(static_cast<int>(camera.view) == view % fcop::kViews, "the key walks through the views");
+    }
+    camera.view = fcop::View::North;
+    for (int i = 0; i < 200; ++i) camera.step(p, w, 0);
+    check(near_to(std::remainder(camera.camera().yaw, 360.0f), 0, 0.5f), "the north view looks north");
+
+    // A wall of rock behind the player: the camera climbs.
+    fcop::Terrain rock = flat();
+    add_floor(rock, 0, -32, 14, 0, 5);
+    const fcop::World canyon(rock, fcop::Scene{});
+    p.place(16, -16, 0, canyon);
+    p.y = 0;
+    camera.view = fcop::View::Standard;
+    camera.reset(p, canyon);
+    check(camera.camera().y > 10, "higher when the ground hides the player");
+}
+
+RE_TEST(keys_of_both_layouts) {
+    const auto pressed = [](std::initializer_list<int> keys, bool original) {
+        const std::set<int> down(keys);
+        return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; }, original);
+    };
+    check(pressed({VK_NUMPAD8, VK_NUMPAD6, 'Z'}, true) == (fcop::kForward | fcop::kRight | fcop::kJump),
+          "number pad of the original");
+    check(pressed({VK_NUMPAD2, VK_NUMPAD0}, true) == (fcop::kAction | fcop::kTransform),
+          "action and change target transform");
+    check(pressed({'W'}, true) == 0, "no W in the original layout");
+    check(
+        pressed({'W', 'A', VK_SPACE, VK_SHIFT}, false) == (fcop::kForward | fcop::kLeft | fcop::kJump | fcop::kAction),
+        "modern layout");
+    check(pressed({'F'}, false) == fcop::kTransform && pressed({'V'}, false) == fcop::kView, "transform and view");
+}
+
+// The first mission: from the start, by inputs and on its own up to the first gate.
+RE_TEST_DATA(first_mission_from_the_start_to_the_first_gate) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M2C");
+    fcop::TileShapes shapes;
+    check(mission.error.empty() && fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes), "M2C and the shapes");
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    const fcop::Scene scene = fcop::build_scene(mission, terrain);
+    const fcop::World world(terrain, scene);
+
+    const fcop::Actor* start = nullptr;
+    for (const fcop::Actor& a : scene.actors)
+        if (a.kind == 1 && !start) start = &a;
+    check(start != nullptr, "a player actor");
+    if (!start) return;
+    fcop::Player p;
+    p.place(start->east, -start->south, start->i16(16), world);
+    check(near_to(p.x, 141.5f, 0.1f) && near_to(p.z, -132.5f, 0.1f) && p.heading == 3072, "start, facing north");
+    const float x = p.x;
+
+    hold(p, world, fcop::kForward, 10);
+    check(near_to(p.x, x) && near_to(p.z, -131.46f, 0.02f), "after 10 steps: 1.04 cells north");
+    hold(p, world, fcop::kForward, 30);
+    check(near_to(p.z, -127.71f, 0.02f) && near_to(p.y, -0.22f, 0.02f), "after 40 steps: up the ramp");
+
+    // The gate (Cobj 67) stands at 116.1 / -128, a vehicle in front of it.
+    p.place(start->east, -start->south, start->i16(16), world);
+    fcop::Autopilot pilot(world, p.x, p.z, 121.5f, -128);
+    check(pilot.found(), "a way without jumping");
+    int steps = 0;
+    for (; steps < 3000 && !pilot.arrived(); ++steps) p.step(pilot.buttons(p), world);
+    hold(p, world, 0, 30);
+    check(pilot.arrived() && near_to(p.x, 121.5f, 0.5f) && near_to(p.z, -128, 0.5f) && p.health == 1,
+          "before the gate after " + std::to_string(steps) + " steps, at " + std::to_string(p.x) + " " +
+              std::to_string(p.z));
+}

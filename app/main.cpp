@@ -6,6 +6,8 @@
 //                      space shows the next one
 //   -time <seconds>    developer, with -level: the animations start this far in
 //   -camera <x,y,z,yaw,pitch>  where the free camera starts (cells, degrees), default: above the middle of the map
+//   -play              developer, with -level: play the mission without the menu
+//   -controls <kind>   modern or original (controls=original in futurecop.ini)
 //   -skipintro         no legal notice, logo or intro film (skip_intro=1 in futurecop.ini)
 //   -res <W>x<H>       size of the window
 //   -fullscreen        borderless on the current monitor (Alt+Enter toggles)
@@ -15,7 +17,9 @@
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read
 //   -script <file>     play the inputs in the file and end (implies -background), one command per line:
 //                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, with -level
-//                      also camera <x> <y> <z> <yaw> <pitch>
+//                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
+//                      back, left, right, jump, action, jinkleft, jinkright, transform, view, none, joined with +),
+//                      goto <x> <z> and where
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -38,6 +42,7 @@
 #include "data/scene.h"
 #include "data/terrain.h"
 #include "flow/flow.h"
+#include "mission.h"
 #include "platform/film.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
@@ -47,6 +52,8 @@
 namespace {
 
 constexpr wchar_t kTitle[] = L"re-futurecop";
+// The loading picture stays at least this long.
+constexpr DWORD kLoadingMs = 1500;
 
 std::string utf8(const std::wstring& text) {
     const int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -97,9 +104,36 @@ SIZE default_size() {
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
 }
 
+// "forward+jump" as buttons; false on an unknown name.
+bool parse_buttons(const std::string& names, unsigned& out) {
+    static const std::map<std::string, unsigned> kNames = {
+        {"none", 0},
+        {"forward", fcop::kForward},
+        {"back", fcop::kBack},
+        {"right", fcop::kRight},
+        {"left", fcop::kLeft},
+        {"jump", fcop::kJump},
+        {"action", fcop::kAction},
+        {"jinkright", fcop::kJinkRight},
+        {"jinkleft", fcop::kJinkLeft},
+        {"transform", fcop::kTransform},
+        {"view", fcop::kView},
+    };
+    out = 0;
+    std::size_t from = 0;
+    for (std::size_t to; from <= names.size(); from = to + 1) {
+        to = std::min(names.find('+', from), names.size());
+        const auto found = kNames.find(names.substr(from, to - from));
+        if (found == kNames.end()) return false;
+        out |= found->second;
+    }
+    return true;
+}
+
 struct Script {
     std::deque<std::string> lines;
     fcop::Camera* camera = nullptr;  // -level only
+    Mission* mission = nullptr;      // while one is played
     DWORD wait_until = 0;
 
     bool load(const std::wstring& path) {
@@ -127,10 +161,20 @@ struct Script {
         const std::string line = lines.front();
         lines.pop_front();
         int x = 0, y = 0;
-        char word[16] = {};
+        char word[64] = {};
+        float east = 0, north = 0;
+        unsigned buttons = 0;
         if (line == "quit") return 1;
         fcop::Camera c;
-        if (camera && std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
+        if (mission && std::sscanf(line.c_str(), "hold %63s %d", word, &x) == 2) {
+            if (!parse_buttons(word, buttons)) return 2;
+            mission->hold(buttons, x);
+        } else if (mission && std::sscanf(line.c_str(), "goto %f %f", &east, &north) == 2) {
+            if (!mission->walk_to(east, north)) return 2;
+        } else if (mission && line == "where") {
+            say(mission->where());
+        } else if (camera &&
+                   std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
             *camera = c;
         } else if (std::sscanf(line.c_str(), "wait %d", &x) == 1) {
             wait_until = GetTickCount() + x;
@@ -164,7 +208,8 @@ struct Options {
     int model = -1;
     float time = 0;
     fcop::Camera camera;
-    bool background = false, quit = false, skip_intro = false, integer = false;
+    bool background = false, quit = false, skip_intro = false, integer = false, play = false;
+    std::wstring controls;
     int fullscreen = -1;  // -1: as in futurecop.ini
     int width = 0, height = 0;
 };
@@ -179,6 +224,11 @@ bool parse(Options& o, std::wstring& bad) {
             o.data = __wargv[++i];
         } else if (arg == L"-level" && more) {
             o.level = __wargv[++i];
+        } else if (arg == L"-play") {
+            o.play = true;
+        } else if (arg == L"-controls" && more) {
+            o.controls = __wargv[++i];
+            if (o.controls != L"modern" && o.controls != L"original") return false;
         } else if (arg == L"-model" && more) {
             if (swscanf_s(__wargv[++i], L"%d", &o.model) != 1 || o.model < 0) return false;
         } else if (arg == L"-time" && more) {
@@ -228,21 +278,62 @@ SIZE window_setup(const Options& o, const fcop::Settings& settings, fcop::Window
     return size;
 }
 
+bool original_controls(const Options& o, const fcop::Settings& settings) {
+    return o.controls.empty() ? settings.original_controls : o.controls == L"original";
+}
+
+// -level -play: the mission itself, without the menu.
+int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
+    Level level;
+    const std::wstring error = load_level(game, o.level, level);
+    if (!error.empty()) return fail(1, error);
+    if (!Mission::has_player(level)) return fail(2, o.level + L" has no player");
+    Script script;
+    if (!o.script.empty() && !script.load(o.script)) return fail(2, L"Cannot read " + o.script);
+
+    fcop::WindowOptions view;
+    const SIZE size = window_setup(o, settings, view);
+    const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
+                            std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
+    fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
+    Mission mission(window, std::move(level), original_controls(o, settings), say);
+    script.mission = &mission;
+    if (!o.shot.empty()) {
+        fcop::Image frame;
+        if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
+    }
+    DWORD last = GetTickCount();
+    while (window.pump()) {
+        const std::vector<fcop::Input> inputs = window.take_input();
+        if (std::any_of(inputs.begin(), inputs.end(),
+                        [](const fcop::Input& in) { return in.type == fcop::Input::Escape; }))
+            break;
+        const DWORD now = GetTickCount();
+        // A script moves the player only through its own commands.
+        if (o.script.empty()) mission.update(static_cast<int>(now - last), inputs, !o.background);
+        last = now;
+        window.present();
+        if (o.quit) break;
+        if (!o.script.empty()) {
+            const int result = script.step(window);
+            if (result == 2) return fail(2, L"Script failed: " + o.script);
+            if (result == 1) break;
+        }
+        Sleep(10);
+    }
+    return 0;
+}
+
 // -level: one mission's ground and actors with a free camera.
 int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
-    const std::wstring path = game.root + L"\\missions\\" + o.level;
-    const fcop::MissionFile mission = fcop::load_mission(path);
-    if (!mission.error.empty()) return fail(2, L"Cannot read " + path);
-    fcop::TileShapes shapes;
-    const std::wstring program = game.root + L"\\FCopLAPD.exe";
-    if (!fcop::load_tile_shapes(program, shapes)) return fail(1, L"Cannot read the face shapes from " + program);
-    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
-    if (!terrain.error.empty()) return fail(1, path + L": " + std::wstring(terrain.error.begin(), terrain.error.end()));
+    Level level;
+    const std::wstring error = load_level(game, o.level, level);
+    if (!error.empty()) return fail(1, error);
+    const fcop::Terrain& terrain = level.terrain;
     say("level " + utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " + std::to_string(terrain.faces) +
         " faces, " + std::to_string(terrain.width) + "x" + std::to_string(terrain.depth) + " cells");
 
-    const fcop::Scene scene = fcop::build_scene(mission, terrain);
-    if (!scene.error.empty()) return fail(1, path + L": " + std::wstring(scene.error.begin(), scene.error.end()));
+    const fcop::Scene& scene = level.scene;
     std::map<int, int> classes;
     for (const fcop::Actor& a : scene.actors) ++classes[a.kind];
     say("level " + utf8(o.level) + ": " + std::to_string(scene.models.size()) + " models, " +
@@ -375,12 +466,37 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
         if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
     }
 
+    std::unique_ptr<Mission> mission;
+    std::unique_ptr<Level> loaded;  // read, waiting for the loading picture to have been seen
+    DWORD loading_since = 0;        // 0: not on the loading picture
     fcop::MenuSounds sounds(game.root + L"\\FCopLAPD.exe");
     std::unique_ptr<fcop::Film> film;
     std::string film_name, state;
     DWORD last = GetTickCount();
     while (window.pump()) {
-        for (const fcop::Input& in : window.take_input()) {
+        const std::vector<fcop::Input> inputs = window.take_input();
+        if (mission) {
+            const bool leave = std::any_of(inputs.begin(), inputs.end(),
+                                           [](const fcop::Input& in) { return in.type == fcop::Input::Escape; });
+            if (!leave) {
+                const DWORD now = GetTickCount();
+                // A script moves the player only through its own commands.
+                if (o.script.empty()) mission->update(static_cast<int>(now - last), inputs, !o.background);
+                last = now;
+                window.present();
+                if (!o.script.empty()) {
+                    const int result = script.step(window);
+                    if (result == 2) return fail(2, L"Script failed: " + o.script);
+                    if (result == 1) break;
+                }
+                Sleep(10);
+                continue;
+            }
+            // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.
+            script.mission = nullptr;
+            mission.reset();
+        }
+        for (const fcop::Input& in : inputs) {
             switch (in.type) {
                 case fcop::Input::Move:
                     flow.move(in.x, in.y);
@@ -453,6 +569,30 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
 
         window.present();
         if (o.quit) break;
+
+        // The mission is read behind the loading picture and starts once both are done.
+        if (flow.screen() != fcop::Screen::Loading) {
+            loading_since = 0;
+            loaded.reset();
+        } else if (!loading_since) {
+            const std::wstring name = fcop::mission_files(flow.menu.choice).container;
+            loaded = std::make_unique<Level>();
+            const std::wstring error = load_level(game, name, *loaded);
+            // A mission that cannot be played leaves the loading picture up; Escape goes back.
+            if (!error.empty() || !Mission::has_player(*loaded)) {
+                say(utf8(error.empty() ? name + L" has no player" : error));
+                loaded.reset();
+            }
+            // Counted from here, so a slow disk does not eat the time the picture is seen.
+            loading_since = std::max<DWORD>(GetTickCount(), 1);
+        } else if (loaded && GetTickCount() - loading_since >= kLoadingMs) {
+            mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say);
+            loaded.reset();
+            script.mission = mission.get();
+            say("mission " + mission->where());
+            last = GetTickCount();
+        }
+
         if (!o.script.empty()) {
             const int result = script.step(window);
             if (result == 2) return fail(2, L"Script failed: " + o.script);
@@ -485,7 +625,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (FAILED(CoInitialize(nullptr))) return fail(2, L"COM is not available.");
     int code = 2;
     try {
-        code = o.level.empty() ? run(o, game, settings) : run_level(o, game, settings);
+        code = o.level.empty() ? run(o, game, settings)
+               : o.play        ? run_play(o, game, settings)
+                               : run_level(o, game, settings);
     } catch (const std::exception& e) {
         const std::string what = e.what();
         code = fail(2, std::wstring(what.begin(), what.end()));

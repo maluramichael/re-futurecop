@@ -80,6 +80,8 @@ struct Piece {
 };
 
 constexpr std::size_t kTileList = 0x5C8;
+// Four bytes, the kinds of ground a face of the piece picks with two bits; 0 picks none.
+constexpr std::size_t kSurfaces = 0x368;
 
 const char* open_piece(const Resource& r, Piece& p) {
     const auto found = chunks(r.data);
@@ -171,6 +173,14 @@ const char* add_tile(Terrain& out, const TileShapes& shapes, const Piece& p, std
         v[i].u = (p.uvs[(uv + i) * 2] + 0.5f) / kTextureSize;
         v[i].v = (p.uvs[(uv + i) * 2 + 1] + 0.5f) / kTextureSize;
     }
+
+    GroundFace face;
+    face.corners = static_cast<std::uint8_t>(corners);
+    face.plane = static_cast<std::uint8_t>(shapes.kind[shape] & 7);
+    const std::size_t kind = (tile >> 13) & 3;
+    face.surface = kind ? p.sect[kSurfaces + kind] : 0;
+    for (int i = 0; i < corners; ++i) face.v[i] = {v[i].x, v[i].y, v[i].z};
+    out.ground.push_back(face);
 
     TerrainMesh& mesh = out.meshes[page];
     std::vector<TerrainVertex>& list = (entry & 0x1000) ? mesh.translucent : mesh.solid;

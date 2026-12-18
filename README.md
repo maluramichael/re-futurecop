@@ -11,11 +11,13 @@ The repository contains no original code from disc, no game assets and no disc i
 
 ## Status
 
-Early work: there is no playable mission yet. `futurecop.exe` runs the start of the game: logo and intro films, the
-main screen with mode, players, zone, difficulty and weapons, briefing films and the loading picture of the chosen
-map. Loading, saving, network games and preferences do nothing yet. Every map can be looked at with a free camera,
+Early work: there is no playable mission yet, only walking around. `futurecop.exe` runs the start of the game: logo
+and intro films, the main screen with mode, players, zone, difficulty and weapons, briefing films and the loading
+picture, then drops you into the chosen map. The X1-Alpha walks, jumps, ducks, transforms into the hover and collides
+with the ground and with objects; there is no fighting, no HUD and nothing opens or moves yet. Loading, saving,
+network games and preferences do nothing yet. Every map can be looked at with a free camera,
 with its buildings, turrets, vehicles and figures standing on the ground: `futurecop.exe -level M2C` (the first mission;
-W A S D, E and Q, arrows or drag). Nothing moves or fights yet, apart from idle animations. The plan is in [docs/plan.md](docs/plan.md), all
+W A S D, E and Q, arrows or drag). The plan is in [docs/plan.md](docs/plan.md), all
 documents are listed in [docs/README.md](docs/README.md) (German).
 
 ## Run
@@ -26,6 +28,22 @@ SP3 and later with Direct3D 9.
 
 The legal notice, logo and intro are skipped by default; set `skip_intro=0` in `futurecop.ini` (created next to the
 program on first start) to see them. Alt+Enter toggles borderless full screen, Esc or a click skips a film.
+
+## Controls
+
+Modern keys by default. `controls=original` in `futurecop.ini` (or `-controls original`) gives the keys the game shipped
+with. A gamepad works too.
+
+| Action | Modern | Original |
+|---|---|---|
+| Forward, back | W, S | Numpad 8, 5 |
+| Turn | A, D or drag with the left button | Numpad 4, 6 or drag |
+| Side step | Q, E | Numpad 7, 9 |
+| Jump, brake | Space | Z |
+| Action (walk slowly, duck with jump) | Shift | Numpad 2 |
+| Transform | F | Numpad 2 and Numpad 0 |
+| Camera | V | Tab |
+| Back to the menu | Escape | Escape |
 
 ## Build
 

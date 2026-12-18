@@ -89,7 +89,7 @@ Im Bild geprüft, aber nicht gegen das Original (Texturen sitzen, Schilder sind 
 | 0x000 | `u16` Farbanzahl, 0x002 `u16` Anzahl Texturkoordinatenpaare |
 | 0x004 | Höhen: 17x17 Punkte zu je 3 Stufen, `i8`, Höhe in Zellen = Wert/32 |
 | 0x367 | Nullbyte |
-| 0x368 | vier Bodenarten |
+| 0x368 | vier Bodenarten, eine Fläche wählt mit Bit 13-14 eine davon (0: keine) |
 | 0x36C | 84 Byte Culling |
 | 0x3C0 | zwei `i8` UV-Scroll, 0x3C2 `u16` Länge der Flächenliste |
 | 0x3C4 | 256 x `u16` Zellen (`erste Fläche << 6 \| Anzahl`), Index x + 16*z, 0x5C4 `u16` Flächenzahl << 6 |
@@ -98,6 +98,8 @@ Im Bild geprüft, aber nicht gegen das Original (Texturen sitzen, Schilder sind 
 - Eckbyte einer Form: Versatz zum ersten Höhenpunkt der Zelle, 3 je Zelle nach Osten, 51 je Zelle nach Süden, dazu die Stufe 0 bis 2. Typbyte, Bits 0-2: 0 Boden, 1 bis 4 Wandebene (Ost-West, Nord-Süd, zwei Diagonalen).
 - Textureintrag `u16`: Bits 8-10 Seite, 11 UV-Scroll, 12 halbtransparent, 13-15 Zeichenart (ungerade = vier Ecken).
 - Farben multiplizieren das Texel, 0x80 lässt es unverändert. Zeichenart 0/1: ein Grauwert (`Eintrag & 0xFC`). 2/3: je Ecke ein Grauwert zu 6 Bit, verteilt auf den Eintrag und das folgende `u16`. 4/5: je Ecke ein Index in die Farbtabelle (15 Bit, Rot oben, gesetztes Bit 15 verdoppelt). 6/7: Wasser, Helligkeit aus `SLFX`.
+
+Bodenarten an `M2C` (belegt): 1 Wasser, 4 rutschig, 128 nur an Wandflächen. Aus dem Programmcode, nicht an Dateien geprüft: Bit 6 = Fläche trägt nicht, 2 tödlich, 3 bis 5 rutschig, 6 bis 15 Schaden, 0x20 bis 0x2F Förderband.
 
 Vermutet: Die Halbtransparenz mischt Texel mit Bit 15 zur Hälfte. Wasser wogt nach den Parametern in `SLFX` (die Engine nimmt nur die Grundhelligkeit aus Bits 8-15). `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich.
 

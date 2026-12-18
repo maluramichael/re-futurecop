@@ -1,0 +1,59 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "data/game_data.h"
+#include "data/scene.h"
+#include "data/terrain.h"
+#include "platform/terrain_view.h"
+#include "platform/window.h"
+#include "sim/autopilot.h"
+#include "sim/chase_camera.h"
+#include "sim/player.h"
+
+// One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
+struct Level {
+    fcop::Terrain terrain;
+    fcop::Scene scene;
+};
+// Empty when the mission could be loaded, else why not.
+std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out);
+
+class Mission {
+public:
+    using Say = void (*)(const std::string&);
+    // The level needs a player. Draws into the window until destroyed.
+    Mission(fcop::Window& window, Level level, bool original_controls, Say say);
+    ~Mission();
+    Mission(const Mission&) = delete;
+    Mission& operator=(const Mission&) = delete;
+
+    static bool has_player(const Level& level);
+
+    // Plays ms of real time with what the player holds; devices false leaves keyboard and gamepad alone (scripts).
+    void update(int ms, const std::vector<fcop::Input>& inputs, bool devices);
+    // For scripts: holds buttons for a number of steps, or lets the autopilot walk to a place. Both run at once, not
+    // in real time. false when there is no way there.
+    void hold(unsigned buttons, int steps);
+    bool walk_to(float x, float z);
+    std::string where() const;
+
+private:
+    void step(unsigned buttons, int turn);
+    void animate();
+
+    fcop::Window& window_;
+    Level level_;
+    std::unique_ptr<fcop::World> world_;
+    std::unique_ptr<fcop::TerrainView> view_;
+    fcop::Actor actor_;  // the player's
+    fcop::Player player_;
+    fcop::ChaseCamera camera_;
+    fcop::SceneMesh still_, moving_;
+    bool original_;
+    Say say_;
+    int ticks_ = 0, ms_left_ = 0, dead_ = 0;
+    int drag_from_ = 0, drag_ = 0;
+    bool dragging_ = false;
+};

@@ -9,7 +9,8 @@ struct Settings {
     bool fullscreen = false;
     bool integer_scale = false;
     bool blur_borders = true;
-    int width = 0, height = 0;  // window client size, 0: the largest whole multiple of 640x480 that fits
+    bool original_controls = false;  // the keys and buttons of the original instead of the modern ones
+    int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
 };
 
 // A missing file is written with the defaults, so the player finds the keys. path must be a full path.

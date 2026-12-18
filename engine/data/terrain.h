@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "data/mission_file.h"
+#include "data/model.h"
 
 // The ground of a mission: texture pages (Cbmp), pieces of 16x16 cells (Ctil) and the grid that places them (Cptc).
 // Layout in docs/formate.md.
@@ -31,7 +32,16 @@ struct TerrainMesh {
     std::vector<TerrainVertex> solid, translucent;
 };
 
+// A face of the ground as the movement sees it, drawn or not.
+struct GroundFace {
+    Vec3 v[4];
+    std::uint8_t corners = 0;
+    std::uint8_t plane = 0;    // 0 floor, 1 to 4 wall planes
+    std::uint8_t surface = 0;  // kind of ground: 1 water, 2 deadly, 3 to 5 slippery, bit 6 not solid
+};
+
 struct Terrain {
+    std::vector<GroundFace> ground;
     std::string error;                                            // empty when every piece was understood
     int width = 0, depth = 0;                                     // size of the map in cells
     std::array<std::vector<std::uint32_t>, kTexturePages> pages;  // kTextureSize squared, 0xAARRGGBB

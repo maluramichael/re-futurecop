@@ -164,7 +164,10 @@ RE_TEST_DATA(start_to_mission_with_player_inputs) {
                                  // Briefing, then harder, then start.
                                  "click 325 305", "wait 2000", "shot 5-briefing", "key space", "wait 300",
                                  "click 90 462", "wait 300", "shot 6-weapons", "click 450 300", "wait 300",
-                                 "shot 7-loading"};
+                                 "shot 7-loading",
+                                 // The mission starts by itself; run a little, then back to the menu.
+                                 "wait 4000", "shot 8-mission", "hold forward 40", "where", "shot 9-ran", "key escape",
+                                 "wait 500", "shot 10-menu"};
     std::string script;
     for (const char* step : steps) {
         if (std::strncmp(step, "shot ", 5) == 0)
@@ -183,8 +186,9 @@ RE_TEST_DATA(start_to_mission_with_player_inputs) {
     const int code = run_app(L"-data \"" + dir + L"\" -script \"" + file + L"\"", text);
     check(code == 0, "the run ends with 0: " + text);
     size_t at = 0;
-    for (const char* screen : {"screen legal", "screen film ea_logo", "screen film intro", "screen menu",
-                               "screen film brief1", "screen menu", "screen loading M2C"}) {
+    for (const char* screen :
+         {"screen legal", "screen film ea_logo", "screen film intro", "screen menu", "screen film brief1",
+          "screen menu", "screen loading M2C", "mission at 141.46", "at 141.46 -0.22 -127.71", "screen menu"}) {
         at = text.find(screen, at);
         check(at != std::string::npos, std::string("in this order: ") + screen + "\n" + text);
         if (at == std::string::npos) return;

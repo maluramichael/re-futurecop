@@ -1,5 +1,5 @@
-# Engine library. Dependencies only downwards: flow -> menu -> data -> gfx, platform -> gfx. Only platform needs a
-# window.
+# Engine library. Dependencies only downwards: flow -> menu -> data -> gfx, sim -> data, platform -> data, gfx and
+# the button names of sim. Only platform needs a window.
 add_library(fcop_engine STATIC
   core/background.h
   core/settings.cpp core/settings.h
@@ -15,11 +15,16 @@ add_library(fcop_engine STATIC
   gfx/camera.h
   gfx/image.cpp gfx/image.h
   menu/menu.cpp menu/menu.h
+  platform/controls.cpp platform/controls.h
   platform/film.cpp platform/film.h
   platform/sound.cpp platform/sound.h
   platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h
+  sim/autopilot.cpp sim/autopilot.h
+  sim/chase_camera.cpp sim/chase_camera.h
+  sim/player.cpp sim/player.h
+  sim/world.cpp sim/world.h
 )
 target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-# strmiids, ole32: films through DirectShow. winmm: menu sounds.
+# strmiids, ole32: films through DirectShow. winmm: menu sounds and gamepad.
 target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)

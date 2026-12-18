@@ -2,7 +2,7 @@
 # dir holds FCopLAPD/missions/GlblData, otherwise they count as skipped.
 add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp test_mission_file.cpp test_model.cpp
   test_picture.cpp
-  test_terrain.cpp)
+  test_sim.cpp test_terrain.cpp)
 target_link_libraries(futurecop_test PRIVATE fcop_engine)
 # test_picture.cpp starts futurecop.exe next to the test (tools/build.ps1 and the check builds put them together).
 add_dependencies(futurecop_test futurecop)
