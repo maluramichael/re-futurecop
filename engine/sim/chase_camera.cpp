@@ -7,8 +7,8 @@ namespace fcop {
 namespace {
 
 constexpr float kRadian = 2 * 3.14159265f / kTurn;
-constexpr float kNorth = -1024;  // as a heading
-constexpr int kHidden = 15;      // steps out of sight before the view rises (0x78 ticks)
+constexpr float kNorth = -1024;                  // as a heading
+constexpr int kHidden = 15;                      // steps out of sight before the view rises (0x78 ticks)
 constexpr float kHoverLower = 0x1500 / 8192.0f;  // the point looked at sinks by this as hover
 
 struct Preset {

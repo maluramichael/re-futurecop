@@ -63,7 +63,7 @@ struct Terrain {
     std::vector<GroundFace> ground;
     std::string error;                                     // empty when every piece was understood
     int width = 0, depth = 0;                              // size of the map in cells
-    int border = 0;  // cells along each edge that are seen but cannot be entered
+    int border = 0;                                        // cells along each edge that are seen but cannot be entered
     std::array<std::vector<std::uint32_t>, kPages> pages;  // kTextureSize squared, 0xAARRGGBB
     int video_frames = 0;
     std::array<TerrainMesh, kTexturePages> meshes;  // by texture page
