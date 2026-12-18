@@ -6,11 +6,14 @@ add_library(fcop_engine STATIC
   data/game_data.cpp data/game_data.h
   data/menu_art.cpp data/menu_art.h
   data/mission_file.cpp data/mission_file.h
+  data/terrain.cpp data/terrain.h
   flow/flow.cpp flow/flow.h
+  gfx/camera.h
   gfx/image.cpp gfx/image.h
   menu/menu.cpp menu/menu.h
   platform/film.cpp platform/film.h
   platform/sound.cpp platform/sound.h
+  platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h
 )
 target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

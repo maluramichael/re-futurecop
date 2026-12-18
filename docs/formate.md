@@ -1,6 +1,6 @@
 # Dateiformate (Windows-Fassung)
 
-Stand 18.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp` oder `tests/test_mission_file.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
+Stand 18.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp` oder `tests/test_terrain.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
 
 ## Missionscontainer (`FCopLAPD/missions/*`)
 
@@ -74,20 +74,34 @@ Vermutet: `snds` ist 8 Bit unsigned mono mit 22050 Hz. `MSIC` ist 8 Bit unsigned
 
 ## Gelände
 
-Belegt: `Cptc` ist ein Chunk `GRDB`, sein Inhalt ist 0x24 Byte Kopf, Breite x Höhe `u32` und 4 weitere Byte (Breite bei +0x08, Höhe bei +0x0C). `Ctil` beginnt mit `Sect`, dazu je nach Stück `SLFX` und `ScTA`. In `Sect` ist das Byte 0x367 null, und jede der 256 Zellen bei 0x3C4 zeigt in die Kachelliste (Länge: `u16` bei 0x5C4 >> 6).
+Belegt an allen 15 Karten (`tests/test_terrain.cpp`, Leser `engine/data/terrain.cpp`, der jede Abweichung als Fehler meldet):
 
-Vermutet (alles Weitere): `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich, das Raster beginnt bei +0x24. `Sect` sind 16x16 Zellen, `SLFX` animiert Vertexfarben (Wasser). Offsets im Inhalt von `Sect`:
+- `Cptc` ist ein Chunk `GRDB`: Breite bei Inhalt +0x08, Höhe bei +0x0C, das Raster aus Breite x Höhe `u32` beginnt bei +0x28. Wert >> 2 = Nummer des `Ctil`, die untersten zwei Bits sind 0. Letzte Spalte und Zeile sind leer. Spalte = Osten, Zeile = Süden.
+- Ein Stück hat 16x16 Zellen. `Ctil` beginnt mit `Sect`, dazu je nach Stück `SLFX` und `ScTA`. In `Sect` folgen ab 0x5C8 Flächen, uv-Paare, Farben, Texturen in dieser Reihenfolge.
+- Jede Zelle zeigt bei 0x3C4 auf ihre Flächen. Jede Fläche nennt eine Form unter 112, Texturkoordinaten und einen Textureintrag, die es in ihrem Stück gibt, und eine Seite, für die die Datei ein `Cbmp` hat (Seite 0 = `Cbmp` 1).
+- `PX16` sind 256x256 Texel, 15 Bit mit Rot oben (`R << 10 | G << 5 | B`), Zeilen von oben. 0x0000 ist durchsichtig, auch am Rand einzelner Wandtexturen.
+- Die Formentabelle (112 x 4 Eckbytes, dann 112 Typbytes) steht in `FCopLAPD.exe`. Die Engine liest sie dort zur Laufzeit.
 
-| Offset | Inhalt |
+Im Bild geprüft, aber nicht gegen das Original (Texturen sitzen, Schilder sind seitenrichtig):
+
+| Offset in `Sect` | Inhalt |
 |---|---|
 | 0x000 | `u16` Farbanzahl, 0x002 `u16` Anzahl Texturkoordinatenpaare |
-| 0x004 | Höhen: 17x17 Punkte zu je 3 Byte (Boden, Mitte, oben), Welthöhe = Byte/32, ein Stück = 16x16 Einheiten |
+| 0x004 | Höhen: 17x17 Punkte zu je 3 Stufen, `i8`, Höhe in Zellen = Wert/32 |
 | 0x367 | Nullbyte |
-| 0x368 | vier Bodenarten (Wasser, Schaden, Förderband) |
-| 0x36C | 84 Byte Culling (1 + 4 + 16 Einträge Radius und Höhe) |
-| 0x3C0 | zwei `i8` UV-Scroll, 0x3C2 `u16` Größe der Kachelliste |
-| 0x3C4 | 256 x `u16` Zellen (`erste Kachel << 6 \| Anzahl`), 0x5C4 `u16` Kachelzahl << 6 |
-| 0x5C8 | Kacheln `u32` (Bits 1-10 Offset der Koordinaten, 15-21 Form, 22-31 Textur), danach uv-Paare, danach Texturen `u16` (Bits 8-10 Seite, 0x2000 vier statt drei Ecken, 13-15 Zeichenart) |
+| 0x368 | vier Bodenarten |
+| 0x36C | 84 Byte Culling |
+| 0x3C0 | zwei `i8` UV-Scroll, 0x3C2 `u16` Länge der Flächenliste |
+| 0x3C4 | 256 x `u16` Zellen (`erste Fläche << 6 \| Anzahl`), Index x + 16*z, 0x5C4 `u16` Flächenzahl << 6 |
+
+- Fläche `u32`: Bit 0 letzte der Zelle, Bits 1-10 erstes uv-Paar, 11 und 12 sichtbare Seiten (Boden: 11 = von unten nicht zu sehen), 13-14 Bodenart, 15-21 Form, 22-31 Textureintrag.
+- Eckbyte einer Form: Versatz zum ersten Höhenpunkt der Zelle, 3 je Zelle nach Osten, 51 je Zelle nach Süden, dazu die Stufe 0 bis 2. Typbyte, Bits 0-2: 0 Boden, 1 bis 4 Wandebene (Ost-West, Nord-Süd, zwei Diagonalen).
+- Textureintrag `u16`: Bits 8-10 Seite, 11 UV-Scroll, 12 halbtransparent, 13-15 Zeichenart (ungerade = vier Ecken).
+- Farben multiplizieren das Texel, 0x80 lässt es unverändert. Zeichenart 0/1: ein Grauwert (`Eintrag & 0xFC`). 2/3: je Ecke ein Grauwert zu 6 Bit, verteilt auf den Eintrag und das folgende `u16`. 4/5: je Ecke ein Index in die Farbtabelle (15 Bit, Rot oben, gesetztes Bit 15 verdoppelt). 6/7: Wasser, Helligkeit aus `SLFX`.
+
+Vermutet: Die Halbtransparenz mischt Texel mit Bit 15 zur Hälfte. Wasser wogt nach den Parametern in `SLFX` (die Engine nimmt nur die Grundhelligkeit aus Bits 8-15). `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich.
+
+Am Kartenrand fehlen an manchen Höhenstufen Wände in den Daten (etwa `OV`), man sieht dort von schräg oben den Hintergrund.
 
 ## Modelle `Cobj`
 

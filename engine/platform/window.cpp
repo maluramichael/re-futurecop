@@ -91,10 +91,20 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
     params_.BackBufferWidth = std::max<LONG>(client.right, 1);
     params_.BackBufferHeight = std::max<LONG>(client.bottom, 1);
     params_.hDeviceWindow = hwnd_;
+    params_.EnableAutoDepthStencil = TRUE;  // for scenes
+    params_.AutoDepthStencilFormat = D3DFMT_D24X8;
     d3d_ = Direct3DCreate9(D3D_SDK_VERSION);
-    if (!d3d_ ||
-        FAILED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hwnd_,
-                                  D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_, &device_))) {
+    const auto create = [this] {
+        return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hwnd_,
+                                            D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
+                                            &device_));
+    };
+    bool created = d3d_ && create();
+    if (d3d_ && !created) {
+        params_.AutoDepthStencilFormat = D3DFMT_D16;  // old cards
+        created = create();
+    }
+    if (!created) {
         release(device_);
         release(d3d_);
         DestroyWindow(hwnd_);
@@ -148,7 +158,7 @@ POINT Window::to_client(int x, int y) const {
 
 // Draws into the back buffer. False while there is nothing to draw on (minimised, device lost).
 bool Window::draw() {
-    if (!IsWindow(hwnd_) || picture_.pixels.empty()) return false;
+    if (!IsWindow(hwnd_) || (!scene_ && picture_.pixels.empty())) return false;
     RECT client = {};
     GetClientRect(hwnd_, &client);
     if (client.right <= 0 || client.bottom <= 0) return false;
@@ -161,6 +171,7 @@ bool Window::draw() {
         params_.BackBufferHeight = client.bottom;
         if (FAILED(device_->Reset(&params_))) return false;
     }
+    if (scene_) return scene_(client.right, client.bottom);
     if (!upload()) return false;
 
     const re::Fit f = fit();
@@ -265,7 +276,14 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 self->add(Input::Release, lparam);
                 ReleaseCapture();
                 return 0;
+            case WM_KEYUP:
+                self->held_[wparam & 0xFF] = false;
+                return 0;
+            case WM_KILLFOCUS:
+                self->held_.fill(false);
+                break;
             case WM_KEYDOWN:
+                self->held_[wparam & 0xFF] = true;
                 if (lparam & (1 << 30)) return 0;  // key repeat
                 if (wparam == VK_ESCAPE) self->input_.push_back({Input::Escape});
                 if (wparam == VK_RETURN || wparam == VK_SPACE) self->input_.push_back({Input::Confirm});

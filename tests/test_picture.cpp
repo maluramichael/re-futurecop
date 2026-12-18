@@ -130,6 +130,19 @@ RE_TEST_DATA(headless_shot_of_a_skipped_intro_is_the_menu) {
     DeleteFileW(shot.c_str());
 }
 
+RE_TEST_DATA(level_switch_jumps_to_the_ground_of_a_mission) {
+    const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
+    const std::wstring shot = fcop::test::exe_folder() + L"\\test-level.bmp";
+    DeleteFileW(shot.c_str());
+    std::string text;
+    const int code = run_app(L"-data \"" + dir + L"\" -level M2C -shot \"" + shot + L"\"", text);
+    check(code == 0, "futurecop.exe -level ends with 0: " + text);
+    check(text.find("level M2C: 169 pieces") != std::string::npos, "it says what it loaded: " + text);
+    fcop::Image frame;
+    check(fcop::load_bmp(shot, frame) && frame.width == 640 && frame.height == 480, "a picture of the level");
+    DeleteFileW(shot.c_str());
+}
+
 // The whole way from the start of the program to the start of the first mission, driven only by clicks and keys.
 RE_TEST_DATA(start_to_mission_with_player_inputs) {
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));

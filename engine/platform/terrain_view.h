@@ -1,0 +1,37 @@
+#pragma once
+#include <windows.h>
+
+#include <d3d9.h>
+
+#include <array>
+
+#include "data/terrain.h"
+#include "gfx/camera.h"
+
+namespace fcop {
+
+// The colour behind the ground.
+constexpr D3DCOLOR kSky = D3DCOLOR_XRGB(24, 40, 56);
+
+// Draws the ground with the fixed function pipeline. Its textures live in the managed pool, so a device reset
+// keeps them; the view must be gone before the window that owns the device.
+class TerrainView {
+public:
+    // Throws std::runtime_error when a texture cannot be created.
+    TerrainView(IDirect3DDevice9* device, const Terrain& terrain);
+    ~TerrainView();
+    TerrainView(const TerrainView&) = delete;
+    TerrainView& operator=(const TerrainView&) = delete;
+
+    // Clears the frame and draws; the caller presents.
+    bool draw(int width, int height, const Camera& camera) const;
+
+private:
+    void release();
+
+    IDirect3DDevice9* device_;
+    const Terrain& terrain_;
+    std::array<IDirect3DTexture9*, kTexturePages> textures_ = {};
+};
+
+}  // namespace fcop

@@ -3,6 +3,8 @@
 
 #include <d3d9.h>
 
+#include <array>
+#include <functional>
 #include <vector>
 
 #include "gfx/image.h"
@@ -34,6 +36,13 @@ public:
     Window& operator=(const Window&) = delete;
 
     void set_picture(const Image& picture);
+    // A scene drawn instead of the picture: clears and draws a frame of the given size. An empty function goes back
+    // to the picture. The mouse stays in the coordinates of the picture.
+    using Scene = std::function<bool(int width, int height)>;
+    void set_scene(Scene scene) { scene_ = std::move(scene); }
+    IDirect3DDevice9* device() const { return device_; }
+    // Whether a key is held down right now.
+    bool held(int virtual_key) const { return held_[virtual_key & 0xFF]; }
     // Handles pending messages; false once the window was closed.
     bool pump();
     std::vector<Input> take_input();
@@ -58,6 +67,8 @@ private:
     WindowOptions options_;
     D3DPRESENT_PARAMETERS params_ = {};
     std::vector<Input> input_;
+    std::array<bool, 256> held_ = {};
+    Scene scene_;
     HWND hwnd_ = nullptr;
     IDirect3D9* d3d_ = nullptr;
     IDirect3DDevice9* device_ = nullptr;

@@ -11,9 +11,9 @@ Abhängigkeiten zeigen nur nach unten.
 | `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben. `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
 | `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild | `menu`, `gfx` |
 | `engine/menu` | Hauptbildschirm: Zustand, Treffer, Zeichnen. Ohne Fenster | `data`, `gfx` |
-| `engine/platform` | Fenster mit Direct3D 9, Maus und Tasten in Bildkoordinaten, Filme (DirectShow), Menügeräusche | `gfx`, `core` |
-| `engine/data` | Spieldaten finden und prüfen, Missionsdateien und Menübilder lesen | `gfx` |
-| `engine/gfx` | Bild im Speicher (XRGB, 32 Bit), BMP lesen und schreiben, ohne Fenster | keine |
+| `engine/platform` | Fenster mit Direct3D 9, Maus und Tasten in Bildkoordinaten, Gelände zeichnen, Filme (DirectShow), Menügeräusche | `data`, `gfx`, `core` |
+| `engine/data` | Spieldaten finden und prüfen, Missionsdateien, Gelände und Menübilder lesen | `gfx` |
+| `engine/gfx` | Bild im Speicher (XRGB, 32 Bit), BMP lesen und schreiben, freie Kamera, ohne Fenster | keine |
 | `engine/core` | Hintergrundmodus, `futurecop.ini` | anvil |
 | `tests` | `futurecop_test.exe` | alles |
 
@@ -33,6 +33,12 @@ Start und Menü im Einzelnen: `menue.md`.
 
 `fcdump.exe <Datei> [<Ordner>]` zeigt Chunks, Ressourcen und Ströme und schreibt sie bei Angabe eines Ordners dorthin. Die Ausgabe sind Spieldaten und gehört nach `.local/`.
 
+## Gelände
+
+`build_terrain` macht aus `Cptc`, `Ctil` und `Cbmp` einer Mission Dreieckslisten je Texturseite, getrennt nach deckend und halbtransparent. `TerrainView` zeichnet sie mit der Festfunktions-Pipeline und Tiefenpuffer, die Vertexfarbe mit `MODULATE2X` wie im Original (0x80 neutral). Einheit ist die Zelle: x nach Osten, y nach oben, z nach Norden.
+
+`-level M2C` springt ohne Menü auf das Gelände einer Missionsdatei mit freier Kamera: W A S D bewegen, E und Q hoch und runter, Pfeiltasten oder Ziehen mit der linken Maustaste drehen, Shift schneller, Esc beendet.
+
 ## Schalter
 
 `futurecop.exe` startet ohne Angaben mit den Daten aus seinem Ordner ins Menü.
@@ -41,13 +47,15 @@ Start und Menü im Einzelnen: `menue.md`.
 |---|---|
 | `-data <Ordner>` | Ordner mit den Spieldaten |
 | `-skipintro` | ohne Hinweis, Logo und Intro |
+| `-level <Datei>` | Entwickler: Gelände dieser Missionsdatei mit freier Kamera |
+| `-camera <x,y,z,Gier,Nick>` | Startpunkt der freien Kamera (Zellen, Grad) |
 | `-res <B>x<H>`, `-fullscreen`, `-windowed` | Fenstergröße, randloses Vollbild (Alt+Enter wechselt), Fenster |
 | `-integer`, `-borders blur\|black` | nur ganzzahlig skalieren, Art der Ränder |
 | `-background` | Fenster außerhalb aller Bildschirme, ohne Fokus und Ton, keine MessageBox |
 | `-script <Datei>` | Eingaben aus der Datei abspielen und enden (schließt `-background` ein) |
 | `-shot <Datei.bmp>`, `-quit` | erstes Bild speichern bzw. nach dem ersten Bild enden |
 
-Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
+Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
 
 Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`.
 

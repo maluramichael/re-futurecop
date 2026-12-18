@@ -7,7 +7,7 @@ Data | Find and check the game data of the CD or an installation | game_data_mes
 Data | List every chunk of the mission files | mission_file_reads_resources_and_streams,mission_file_rejects_broken_sizes,mission_files_of_the_cd_are_read_completely
 Graphics | Direct3D 9 window that fits a picture with black borders | window_shows_picture_with_black_borders_off_screen
 Graphics | Loading picture from the CD | loading_picture_decodes_like_the_file,headless_shot_equals_the_loading_picture
-Graphics | Terrain and textures | -
+Graphics | Terrain and textures | terrain_piece_becomes_triangles,terrain_of_all_maps_loads,terrain_pictures_from_fixed_camera_points,level_switch_jumps_to_the_ground_of_a_mission
 Graphics | Models and animations | -
 Graphics | Particle and weapon effects | -
 Graphics | Any resolution, integer scale, widescreen | -

@@ -1,5 +1,8 @@
 // futurecop.exe [switches], started without any it uses the data next to it and opens the menu.
 //   -data <folder>     folder with the game data, default: the folder of the exe
+//   -level <file>      developer: the ground of one mission file (M2C is the first) with a free camera: W A S D
+//                      move, E and Q up and down, arrows or left drag look around, Shift faster, Escape ends
+//   -camera <x,y,z,yaw,pitch>  where the free camera starts (cells, degrees), default: above the middle of the map
 //   -skipintro         no legal notice, logo or intro film (skip_intro=1 in futurecop.ini)
 //   -res <W>x<H>       size of the window
 //   -fullscreen        borderless on the current monitor (Alt+Enter toggles)
@@ -8,7 +11,8 @@
 //   -borders <kind>    blur or black
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read
 //   -script <file>     play the inputs in the file and end (implies -background), one command per line:
-//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit
+//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, with -level
+//                      also camera <x> <y> <z> <yaw> <pitch>
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -26,9 +30,12 @@
 #include "core/settings.h"
 #include "data/game_data.h"
 #include "data/menu_art.h"
+#include "data/mission_file.h"
+#include "data/terrain.h"
 #include "flow/flow.h"
 #include "platform/film.h"
 #include "platform/sound.h"
+#include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "re/log.h"
 
@@ -87,6 +94,7 @@ SIZE default_size() {
 
 struct Script {
     std::deque<std::string> lines;
+    fcop::Camera* camera = nullptr;  // -level only
     DWORD wait_until = 0;
 
     bool load(const std::wstring& path) {
@@ -116,7 +124,10 @@ struct Script {
         int x = 0, y = 0;
         char word[16] = {};
         if (line == "quit") return 1;
-        if (std::sscanf(line.c_str(), "wait %d", &x) == 1) {
+        fcop::Camera c;
+        if (camera && std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
+            *camera = c;
+        } else if (std::sscanf(line.c_str(), "wait %d", &x) == 1) {
             wait_until = GetTickCount() + x;
         } else if (std::sscanf(line.c_str(), "click %d %d", &x, &y) == 2) {
             const POINT at = window.to_client(x, y);
@@ -143,7 +154,9 @@ struct Script {
 };
 
 struct Options {
-    std::wstring data = exe_folder(), shot, script, borders;
+    std::wstring data = exe_folder(), shot, script, borders, level;
+    bool has_camera = false;
+    fcop::Camera camera;
     bool background = false, quit = false, skip_intro = false, integer = false;
     int fullscreen = -1;  // -1: as in futurecop.ini
     int width = 0, height = 0;
@@ -157,6 +170,12 @@ bool parse(Options& o, std::wstring& bad) {
         bad = arg;
         if (arg == L"-data" && more) {
             o.data = __wargv[++i];
+        } else if (arg == L"-level" && more) {
+            o.level = __wargv[++i];
+        } else if (arg == L"-camera" && more) {
+            fcop::Camera& c = o.camera;
+            if (swscanf_s(__wargv[++i], L"%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) != 5) return false;
+            o.has_camera = true;
         } else if (arg == L"-shot" && more) {
             o.shot = __wargv[++i];
             o.background = o.quit = true;
@@ -188,6 +207,91 @@ bool parse(Options& o, std::wstring& bad) {
     return true;
 }
 
+// Window options and size from the command line, else from futurecop.ini.
+SIZE window_setup(const Options& o, const fcop::Settings& settings, fcop::WindowOptions& view) {
+    view.integer_scale = o.integer || settings.integer_scale;
+    view.blur_borders = o.borders.empty() ? settings.blur_borders : o.borders == L"blur";
+    view.fullscreen = o.fullscreen < 0 ? settings.fullscreen : o.fullscreen == 1;
+    SIZE size = {o.width ? o.width : settings.width, o.height ? o.height : settings.height};
+    if (size.cx <= 0 || size.cy <= 0) size = o.background ? SIZE{fcop::kMenuWidth, fcop::kMenuHeight} : default_size();
+    return size;
+}
+
+// -level: one mission's ground with a free camera.
+int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
+    const std::wstring path = game.root + L"\\missions\\" + o.level;
+    const fcop::MissionFile mission = fcop::load_mission(path);
+    if (!mission.error.empty()) return fail(2, L"Cannot read " + path);
+    fcop::TileShapes shapes;
+    const std::wstring program = game.root + L"\\FCopLAPD.exe";
+    if (!fcop::load_tile_shapes(program, shapes)) return fail(1, L"Cannot read the face shapes from " + program);
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    if (!terrain.error.empty()) return fail(1, path + L": " + std::wstring(terrain.error.begin(), terrain.error.end()));
+    say("level " + utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " + std::to_string(terrain.faces) +
+        " faces, " + std::to_string(terrain.width) + "x" + std::to_string(terrain.depth) + " cells");
+
+    // South of the middle, looking north and down.
+    fcop::Camera camera{terrain.width / 2.0f, 24, -terrain.depth / 2.0f - 30, 0, -40};
+    if (o.has_camera) camera = o.camera;
+    Script script;
+    script.camera = &camera;
+    if (!o.script.empty() && !script.load(o.script)) return fail(2, L"Cannot read " + o.script);
+
+    fcop::WindowOptions view;
+    const SIZE size = window_setup(o, settings, view);
+    const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
+                            std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
+    fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
+    fcop::TerrainView ground(window.device(), terrain);
+    window.set_scene([&](int width, int height) { return ground.draw(width, height, camera); });
+
+    if (!o.shot.empty()) {
+        fcop::Image frame;
+        if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
+    }
+    DWORD last = GetTickCount();
+    bool dragging = false;
+    int drag_x = 0, drag_y = 0;
+    while (window.pump()) {
+        float turn = 0, tilt = 0;
+        bool leave = false;
+        for (const fcop::Input& in : window.take_input()) {
+            if (in.type == fcop::Input::Escape) leave = true;
+            if (in.type == fcop::Input::Press) dragging = true;
+            if (in.type == fcop::Input::Release) dragging = false;
+            if (in.type == fcop::Input::Move && dragging) {
+                turn += (in.x - drag_x) * 0.3f;
+                tilt -= (in.y - drag_y) * 0.3f;
+            }
+            if (in.type != fcop::Input::Escape && in.type != fcop::Input::Confirm) {
+                drag_x = in.x;
+                drag_y = in.y;
+            }
+        }
+        if (leave) break;
+        const DWORD now = GetTickCount();
+        const float seconds = std::min(0.1f, (now - last) / 1000.0f);
+        last = now;
+        const auto axis = [&window](int plus, int minus) {
+            return static_cast<float>(window.held(plus)) - static_cast<float>(window.held(minus));
+        };
+        const float step = (window.held(VK_SHIFT) ? 48.0f : 16.0f) * seconds, swing = 90.0f * seconds;
+        fcop::fly(camera, axis('W', 'S') * step, axis('D', 'A') * step, axis('E', 'Q') * step,
+                  turn + axis(VK_RIGHT, VK_LEFT) * swing, tilt + axis(VK_UP, VK_DOWN) * swing);
+
+        window.present();
+        if (o.quit) break;
+        if (!o.script.empty()) {
+            const int result = script.step(window);
+            if (result == 2) return fail(2, L"Script failed: " + o.script);
+            if (result == 1) break;
+        }
+        Sleep(10);
+    }
+    window.set_scene({});
+    return 0;
+}
+
 int run(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
     const std::wstring art_path = game.root + L"\\febmp.bin";
     fcop::MenuArt art;
@@ -200,11 +304,7 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
     if (!o.script.empty() && !script.load(o.script)) return fail(2, L"Cannot read " + o.script);
 
     fcop::WindowOptions view;
-    view.integer_scale = o.integer || settings.integer_scale;
-    view.blur_borders = o.borders.empty() ? settings.blur_borders : o.borders == L"blur";
-    view.fullscreen = o.fullscreen < 0 ? settings.fullscreen : o.fullscreen == 1;
-    SIZE size = {o.width ? o.width : settings.width, o.height ? o.height : settings.height};
-    if (size.cx <= 0 || size.cy <= 0) size = o.background ? SIZE{fcop::kMenuWidth, fcop::kMenuHeight} : default_size();
+    const SIZE size = window_setup(o, settings, view);
 
     fcop::Window* shown = nullptr;
     const auto confirm = [&](fcop::Question q) {
@@ -335,7 +435,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (FAILED(CoInitialize(nullptr))) return fail(2, L"COM is not available.");
     int code = 2;
     try {
-        code = run(o, game, settings);
+        code = o.level.empty() ? run(o, game, settings) : run_level(o, game, settings);
     } catch (const std::exception& e) {
         const std::string what = e.what();
         code = fail(2, std::wstring(what.begin(), what.end()));
