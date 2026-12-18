@@ -111,14 +111,16 @@ RE_TEST(walker_jumps_ducks_and_takes_fall_damage) {
     p.step(0, w);
     check(p.state == fcop::State::Air && p.y > 0, "off the ground in step 9");
     const float leap = apex(p, w, 0, 30);
-    check(near_to(leap, 0.712f, 0.01f) && p.y == 0 && p.x > 5.5f, "the leap lands further east");
+    check(near_to(leap, 0.884f, 0.01f) && p.y == 0 && p.x > 5.5f, "the leap lands further east");
     check(p.health == 1, "without harm");
 
     // Out of a run: at once.
     p.place(4, -16, 0, w);
     hold(p, w, fcop::kForward, 20);
     p.step(fcop::kForward | fcop::kJump, w);
-    check(p.state == fcop::State::Air && p.y > 0, "a running jump starts at once");
+    check(p.state == fcop::State::Ground, "the run goes on for the step of the press");
+    p.step(fcop::kForward, w);
+    check(p.state == fcop::State::Air && p.y > 0, "a running jump leaves the ground with the next step");
     check(near_to(apex(p, w, fcop::kForward, 30), 0.93f, 0.01f), "running jump");
 
     // In front of a ledge: straight up, then over it.
@@ -159,6 +161,13 @@ RE_TEST(walls_and_edges_hold_the_walker) {
     p.place(4, -16, 0, w);
     hold(p, w, fcop::kForward, 80);
     check(near_to(p.x, 7.7f), "0.3 cells in front of the wall");
+
+    fcop::Terrain rimmed = flat();
+    rimmed.border = 4;
+    const fcop::World rim(rimmed, fcop::Scene{});
+    p.place(16, -16, 0, rim);
+    hold(p, rim, fcop::kForward, 200);
+    check(p.x == 32 - 4.25f, "the edge of the map cannot be entered");
 
     fcop::Terrain edge;
     edge.width = edge.depth = 32;
@@ -201,6 +210,44 @@ RE_TEST(hover_transforms_glides_and_crosses_water) {
     p.step(0, water);
     p.step(fcop::kTransform, water);
     check(!p.transforming, "no walker on water");
+}
+
+// A ramp of 5 in 16 from x 10 to 14, flat before it and a drop behind it.
+RE_TEST(hover_follows_a_slope_and_flies_off_the_crest) {
+    fcop::Terrain t;
+    t.width = t.depth = 32;
+    add_floor(t, 0, -32, 10, 0, 0);
+    add_floor(t, 10, -32, 14, 0, 0);
+    t.ground.back().v[1].y = t.ground.back().v[2].y = 1.25f;
+    add_floor(t, 14, -32, 32, 0, 0);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(2, -16, 0, w);
+    p.step(fcop::kTransform, w);
+    hold(p, w, 0, 52);
+    while (p.x < 12) p.step(fcop::kForward, w);
+    check(p.state == fcop::State::Ground && near_to(p.vy / p.vx, 0.3125f, 0.01f), "up along the ramp");
+    while (p.state == fcop::State::Ground && p.x < 20) p.step(fcop::kForward, w);
+    check(p.x < 14.5f && p.vy > 0, "in flight over the crest");
+    check(apex(p, w, fcop::kForward, 3) > 1.25f + fcop::kHoverHeight + 0.05f, "still rising behind it");
+}
+
+// Numbers measured on the running original.
+RE_TEST(camera_turns_and_climbs_slowly) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 0, w);
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+    p.heading = 100;
+    camera.step(p, w, 0);
+    check(near_to(camera.camera().yaw, 90 + 10 * 360 / 4096.0f, 0.01f), "10 of 100 units in the first step");
+    p.y = 1;
+    for (int i = 0; i < 10; ++i) camera.step(p, w, 0);
+    check(near_to(camera.camera().y, 6.75f, 0.01f), "a small rise does not move it at once");
+    for (int i = 0; i < 100; ++i) camera.step(p, w, 0);
+    check(camera.camera().y > 7, "but later");
 }
 
 RE_TEST(camera_stands_behind_and_changes_its_view) {

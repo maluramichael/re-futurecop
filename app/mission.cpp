@@ -195,6 +195,10 @@ std::string Mission::where() const {
                   player_.heading, player_.form == fcop::Form::Hover ? "hover" : "walker", combat_->weapon(0).ammo,
                   combat_->weapon(1).ammo, combat_->weapon(2).ammo);
     std::string out = line;
+    const fcop::Camera c = camera_.camera();
+    std::snprintf(line, sizeof(line), " camera %.3f %.3f %.3f %.1f %.1f %s", c.x, c.y, c.z, c.yaw, c.pitch,
+                  fcop::view_name(camera_.view));
+    out += line;
     if (const fcop::Body* target = combat_->target())
         out += " target " + std::to_string(target->actor) + " hp " + std::to_string(target->vitals.hit_points);
     return out;

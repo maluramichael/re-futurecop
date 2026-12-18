@@ -9,6 +9,7 @@ namespace {
 constexpr float kRadian = 2 * 3.14159265f / kTurn;
 constexpr float kNorth = -1024;  // as a heading
 constexpr int kHidden = 15;      // steps out of sight before the view rises (0x78 ticks)
+constexpr float kHoverLower = 0x1500 / 8192.0f;  // the point looked at sinks by this as hover
 
 struct Preset {
     float pitch, height, ahead;
@@ -24,10 +25,16 @@ float rise(float pitch) {
     return std::max((1 - k * k) * 131072 + 0xD800, 36864.0f) / 8192;
 }
 
-float toward(float now, float target, float most) {
-    // 31/32 per tick, and no faster than most per step.
-    const float eased = (target - now) * (1 - std::pow(31 / 32.0f, static_cast<float>(kStepTicks)));
-    return now + std::clamp(eased, -most, most);
+// Yaw and pitch ease in whole units: 31/32 of the way is left, four times a step. When the rounding holds it
+// in place it creeps by 4 units.
+float ease(float now, float target, float most) {
+    constexpr int kRounds = kStepTicks / 2;
+    const float goal = std::remainder(target, static_cast<float>(kTurn));
+    const float from = goal - std::remainder(goal - now, static_cast<float>(kTurn));
+    float next = from;
+    for (int i = 0; i < kRounds; ++i) next = std::trunc((next * 31 + goal) / 32);
+    if (next == from) next += std::clamp(goal - from, -float{kRounds}, float{kRounds});
+    return now + std::clamp(next - from, -most, most);
 }
 
 }  // namespace
@@ -38,16 +45,16 @@ const char* view_name(View view) {
 }
 
 ChaseCamera::Aim ChaseCamera::aim(const Player& player, int level) const {
-    const bool north = view == View::North || view == View::NorthNear;
     const Preset& p = (view == View::Sky ? kSky : kBehind)[level];
-    return {north ? kNorth : static_cast<float>(player.heading), p.pitch, p.height, p.ahead};
+    return {north() ? kNorth : static_cast<float>(player.heading), p.pitch, p.height, p.ahead};
 }
 
 // Behind the point looked at, as far as the pitch asks for at the camera's height.
 Vec3 ChaseCamera::eye(const Player& player, const Aim& a) const {
     const float scale = (256 - zoom_ / 2) / 256;
-    const float h = player.heading * kRadian, y = a.yaw * kRadian, p = a.pitch * kRadian;
-    const Vec3 target{player.x + std::cos(h) * a.ahead * scale, a.height * scale + height_,
+    const float h = (north() ? kNorth : player.heading) * kRadian, y = a.yaw * kRadian, p = a.pitch * kRadian;
+    const Vec3 target{player.x + std::cos(h) * a.ahead * scale,
+                      a.height * scale + height_ - player.transform * kHoverLower,
                       player.z - std::sin(h) * a.ahead * scale};
     const float up = rise(a.pitch) + height_ / 2;
     const float back = std::abs(std::cos(p) / std::sin(p) * (up - target.y));
@@ -60,6 +67,7 @@ Vec3 ChaseCamera::eye(const Player& player, const Aim& a) const {
 void ChaseCamera::reset(const Player& player, const World& world) {
     zoom_ = view == View::Near || view == View::NorthNear ? 256.0f : 0;
     height_ = player.y;
+    rising_ = 0;
     level_ = blocked_ = 0;
     now_ = aim(player, 0);
     at_ = eye(player, now_);
@@ -71,13 +79,27 @@ void ChaseCamera::reset(const Player& player, const World& world) {
     }
 }
 
+// A spring that pulls with the cube of the distance and is not damped. Below 1/32 cell per step it does not move,
+// so small differences in height stay.
+void ChaseCamera::follow_height(float y) {
+    const float away = y - height_;
+    if (away == 0) {
+        rising_ = 0;
+        return;
+    }
+    const float pull = away * away * away / 512;
+    if (pull * rising_ < 0) rising_ = 0;
+    rising_ += pull;
+    const float move = std::abs(rising_) < 1 / 32.0f ? 0 : rising_;
+    height_ = std::abs(away) < std::abs(move) ? y : height_ + move;
+}
+
 void ChaseCamera::step(const Player& player, const World& world, unsigned buttons) {
     if (buttons & ~last_ & kView) view = static_cast<View>((static_cast<int>(view) + 1) % kViews);
     last_ = buttons;
     const bool near = view == View::Near || view == View::NorthNear;
     zoom_ = std::clamp(zoom_ + (near ? kStepTicks : -kStepTicks), 0.0f, 256.0f);
-    // vermutet: the original follows the height with a spring.
-    height_ += (player.y - height_) / 8;
+    follow_height(player.y);
 
     // The lowest view that sees the player, after a short wait.
     const Vec3 body{player.x, player.y + 1, player.z};
@@ -90,11 +112,13 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
     }
 
     const Aim target = aim(player, level_);
-    const float turn = std::remainder(target.yaw - now_.yaw, static_cast<float>(kTurn));
-    now_.yaw = toward(now_.yaw, now_.yaw + turn, 4 * kStepTicks);
-    now_.pitch = toward(now_.pitch, target.pitch, 2 * kStepTicks);
-    now_.height = toward(now_.height, target.height, 5 / 64.0f);
-    now_.ahead = toward(now_.ahead, target.ahead, 5 / 64.0f);
+    now_.yaw = ease(now_.yaw, target.yaw, 4 * kStepTicks);
+    now_.pitch = ease(now_.pitch, target.pitch, 2 * kStepTicks);
+    // The place looked at moves straight to the new one at a fixed speed.
+    const float up = target.height - now_.height, on = target.ahead - now_.ahead;
+    const float part = std::min(1.0f, 5 / 64.0f / std::hypot(up, on));
+    now_.height += up * part;
+    now_.ahead += on * part;
     at_ = eye(player, now_);
 }
 

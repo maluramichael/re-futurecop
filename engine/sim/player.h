@@ -55,11 +55,10 @@ private:
     void move_hover(unsigned buttons, int turn);
     void collide(unsigned buttons, const World& world);
     void animate(unsigned buttons, int turned);
-    void push_forward(float speed);
 
     unsigned last_ = 0;
     int timer_ = 0;
-    bool leap_ = false, boost_ = false;
+    bool leap_ = false, boost_ = false, run_jump_ = false;
     int hover_turn_ = 0, idle_ = 0;
     std::uint8_t surface_ = 0;
     Vec3 normal_{0, 1, 0};

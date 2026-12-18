@@ -32,6 +32,7 @@ public:
 
     float width() const { return static_cast<float>(width_); }
     float depth() const { return static_cast<float>(depth_); }
+    float border() const { return static_cast<float>(border_); }
 
 private:
     struct Triangle {
@@ -57,7 +58,7 @@ private:
     template <class Fn>
     void over(float west, float south, float east, float north, Fn fn);
 
-    int width_ = 0, depth_ = 0;
+    int width_ = 0, depth_ = 0, border_ = 0;
     std::vector<Cell> cells_;  // row 0 holds z -1 to 0
     std::vector<Triangle> floors_;
     std::vector<Wall> walls_;

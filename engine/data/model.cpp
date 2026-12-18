@@ -380,8 +380,12 @@ int frame_at(const Model& model, std::size_t track, float time) {
     if (model.frames < 2) return 0;
     if (model.tracks.empty()) return static_cast<int>(time / kDefaultFrameSeconds) % model.frames;
     const int last = model.frames - 1;
-    // Follow the chain of tracks; a chain that never ends loops in one of its tracks.
-    for (int step = 0; step < 64; ++step) {
+    // Follow the chain of tracks. A chain can run in a circle of several tracks (a walk); meeting the marked track
+    // again takes the whole rounds out of the time. The mark moves on until it lies on the circle.
+    std::size_t mark = track;
+    float at_mark = time;
+    int since = 0, reach = 1;
+    for (int step = 0; step < 256; ++step) {
         if (track >= model.tracks.size()) return 0;
         const Track& t = model.tracks[track];
         const int count = std::abs(t.to - t.from) + 1, direction = t.to < t.from ? -1 : 1;
@@ -398,6 +402,15 @@ int frame_at(const Model& model, std::size_t track, float time) {
         if (frames < count) return std::clamp(t.from + direction * static_cast<int>(frames), 0, last);
         time -= count * per_frame;
         track = t.next;
+        if (track == mark) {
+            time = std::fmod(time, at_mark - time);
+            at_mark = time;
+        } else if (++since == reach) {
+            mark = track;
+            at_mark = time;
+            since = 0;
+            reach *= 2;
+        }
     }
     return 0;
 }

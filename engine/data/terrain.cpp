@@ -462,6 +462,9 @@ Terrain build_terrain(const MissionFile& mission, const TileShapes& shapes) {
     // The last column and row of the grid are empty.
     out.width = static_cast<int>(columns - 1) * 16;
     out.depth = static_cast<int>(rows - 1) * 16;
+    const std::size_t border = u32(b + 28);
+    if (border > 64 || 2 * border >= std::min(columns, rows) - 1) return fail("Cptc has an impossible border");
+    out.border = static_cast<int>(border) * 16;
     for (std::size_t row = 0; row < rows; ++row)
         for (std::size_t column = 0; column < columns; ++column) {
             const std::uint32_t cell = u32(b + kGrid + (row * columns + column) * 4);

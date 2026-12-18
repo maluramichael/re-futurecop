@@ -24,12 +24,14 @@ private:
         float yaw, pitch;     // of 4096 per turn, pitch down
         float height, ahead;  // of the point looked at, cells
     };
+    bool north() const { return view == View::North || view == View::NorthNear; }
     Aim aim(const Player& player, int level) const;
     Vec3 eye(const Player& player, const Aim& aim) const;
+    void follow_height(float y);
 
     Aim now_ = {};
     Vec3 at_;
-    float zoom_ = 0, height_ = 0;
+    float zoom_ = 0, height_ = 0, rising_ = 0;
     int level_ = 0, blocked_ = 0;
     unsigned last_ = 0;
 };

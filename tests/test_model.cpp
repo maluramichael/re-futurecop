@@ -133,6 +133,10 @@ RE_TEST(model_faces_skeleton_and_tracks) {
     check(close_to(fcop::mount(m, 0, 1), 1, 1, 0), "the mount goes with its vertex");
     check(fcop::frame_at(m, 0, 0.05f) == 0 && fcop::frame_at(m, 0, 0.15f) == 1 && fcop::frame_at(m, 0, 0.25f) == 0,
           "the track loops at ten frames a second");
+    fcop::Model walk = m;
+    walk.tracks = {{1, 1, 0, 0, 0, 30}, {0, 1, 0, 1, 1, 30}};  // two tracks in a circle, a frame each
+    check(fcop::frame_at(walk, 0, 100.05f) == 0 && fcop::frame_at(walk, 0, 100.15f) == 1,
+          "a circle of tracks still runs after a long time");
 
     fcop::SceneMesh mesh;
     fcop::Transform place;

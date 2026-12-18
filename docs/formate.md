@@ -146,7 +146,8 @@ Belegt an allen 1209 Modellen der 16 Dateien (`tests/test_model.cpp`, Leser `eng
 
 Vermutet:
 
-- `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt nur die erste Spur.
+- Zeichenart: 12 und 13 addieren Licht, 11 ist mit Textur deckend und ohne halbtransparent, sonst heißt ungerade halbtransparent, ab 14 schwarz.
+- `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt bei Aktoren die erste Spur, bei den Beinen des Spielers die Spur der Bewegung, jeweils samt den Nachfolgern. Spuren dürfen im Kreis aufeinander folgen (der Lauf des Walkers).
 - `3DTA` (UV-Animation): `u32` Anzahl, je 16 Byte: Bildzahl, bei +4 `u16` Dauer (Einheit 0,001652 s), bei +8 Offset der uv-Sätze, bei +12 Offset des `3DTL`-Eintrags + 4. Dahinter je Bild vier uv-Paare.
 - Effektflächen (`3DRL`: `u32` 3, Anzahl, Radien als `i16` je Bild): Billboard und Leuchtscheibe stehen an einem Vertex mit zwei Radien zum Betrachter, eine Linie verbindet zwei Vertices. Eine Leuchtscheibe blendet von der Mittenfarbe zur Randfarbe und addiert Licht. Im Original noch nicht einzeln nachgemessen.
 - `3DAL`, `3DMI`-Skalierung und `3DBB` sind offen bzw. ungenutzt.

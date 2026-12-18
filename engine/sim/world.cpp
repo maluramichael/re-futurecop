@@ -32,7 +32,7 @@ Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {
 
 }  // namespace
 
-World::World(const Terrain& terrain, const Scene& scene) : width_(terrain.width), depth_(terrain.depth) {
+World::World(const Terrain& terrain, const Scene& scene) : width_(terrain.width), depth_(terrain.depth), border_(terrain.border) {
     cells_.resize(static_cast<std::size_t>(width_) * depth_);
     for (const GroundFace& f : terrain.ground) {
         if (f.plane != 0) {

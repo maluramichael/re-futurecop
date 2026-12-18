@@ -1,6 +1,6 @@
 # X1-Alpha: Bewegung, Kamera, Steuerung
 
-Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). Die Zahlen sind am Programmcode von `FCopLAPD.exe` abgelesen, nicht geschätzt. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_sim.cpp` prüft, dass die Engine sich nach diesen Zahlen verhält.
+Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). Die Zahlen sind am Programmcode von `FCopLAPD.exe` abgelesen, nicht geschätzt. Bewegung und Kamera sind außerdem am laufenden Original nachgemessen (Einsatz `M2C`, feste Eingaben, Ort und Blick je Schritt), der Stand je Zahl steht unter "Abgleich mit dem Original". `tests/test_sim.cpp` prüft, dass die Engine sich danach verhält.
 
 ## Takt und Einheiten
 
@@ -16,9 +16,9 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 | Drehen im Stand | 105 Grad/s, im vollen Lauf 79 Grad/s |
 | Seitlich ausweichen | kurz mit Aktion, lang ohne |
 | Stufen | bis 0,46 Zellen ohne Sprung |
-| Sprung aus dem Stand | 8 Schritte Anlauf, dann Satz nach vorn, 0,71 Zellen hoch |
+| Sprung aus dem Stand | 8 Schritte Anlauf, dann Satz nach vorn, 0,88 Zellen hoch |
 | Sprung vor etwas Höherem | 15 Schritte Anlauf, 1,37 Zellen hoch, dann nach vorn |
-| Sprung aus dem Lauf | sofort, 0,93 Zellen hoch |
+| Sprung aus dem Lauf | ab dem Schritt nach dem Drücken, 0,93 Zellen hoch |
 | Ducken | Aktion und Sprung halten |
 | Langsam gehen an der Kante | fällt nicht hinunter |
 
@@ -29,6 +29,8 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 
 - Der Umbau dauert 52 Schritte (1,4 s), solange zählt keine Eingabe außer der Kamera.
 - Der Hover schwebt eine halbe Zelle über dem Boden, fährt bis 9,4 Zellen/s, dreht träge an (bis 158 Grad/s) und gleitet nach. Nach etwa 6 s ohne Richtung bremst er stärker. Die Sprungtaste bremst.
+- Am Hang zeigt der Antrieb entlang des Bodens, die Geschwindigkeit hat dann einen Anteil nach oben: hinter einer Kuppe fliegt der Hover ein Stück.
+- Die Umbautasten wirken, solange sie gehalten werden: wer sie nicht loslässt, baut gleich wieder zurück.
 - Fällt der Walker ins Wasser, wird er zum Hover. Über Wasser geht kein Rückbau.
 
 ## Boden und Kollision
@@ -36,6 +38,7 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 - Jede Fläche des Geländes wählt mit zwei Bits eine von vier Bodenarten ihres Stücks (`formate.md`). An `M2C` kommen vor: 1 Wasser, 4 rutschig. Die Zuordnung 2 tödlich, 3 bis 5 rutschig stammt aus dem Programmcode.
 - Wandflächen halten auf, wenn sie höher als eine Stufe sind, auch nicht gezeichnete.
 - Stehende Aktoren (Türme, Figuren, Kisten, Tore) sind Quader um ihr Modell. Begehbare Aufbauten und Lifte zählen mit ihren Oberseiten als Boden.
+- Jede Karte hat rundum einen Streifen, den man sieht, aber nicht betreten kann (Breite in Kacheln zu 16 Zellen im Kopf von `Cptc`, an allen Einsätzen 4 oder 5). Davor bleibt eine Viertelzelle Abstand.
 
 ## Kamera
 
@@ -49,7 +52,44 @@ Die Kameratasten gehen der Reihe nach durch fünf Ansichten:
 | north near | wie north, näher heran |
 | sky | 38 Grad, 11,6 Zellen hoch |
 
-Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde auf 47 oder 82 Grad und kommt zurück, sobald die Sicht frei ist. Vermutet: Berichte nennen die Ansichten mit fester Richtung "Seite".
+- Gier und Nick nähern sich dem Ziel viermal je Schritt um 1/32 des Rests, höchstens 32 bzw. 16 Einheiten je Schritt. Der Punkt, auf den die Kamera schaut, wandert mit fester Geschwindigkeit.
+- Die Höhe folgt wie eine ungedämpfte Feder, die mit der dritten Potenz des Abstands zieht. Unter 1/32 Zelle je Schritt bewegt sie sich nicht, kleine Höhenunterschiede bleiben stehen.
+- Beim Hover liegt der Blickpunkt 0,66 Zellen tiefer, die Kamera steht dadurch weiter hinten.
+
+Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde auf 47 oder 82 Grad und kommt zurück, sobald die Sicht frei ist.
+
+### Seitenansichten
+
+Die Tasten führen zu keiner Ansicht von der Seite. Fest ausgerichtet sind nur north und north near (die dritte und vierte der fünf). Die Kameratabelle des Programms enthält je Ansicht zusätzlich eine um eine Vierteldrehung versetzte Lage. Im Programmcode wählt die Kamera sie nie an, und in den Aufzeichnungen kam sie nicht vor. Vermutet: Wer von Seitenansichten spricht, meint die Nordansichten, die beim Lauf nach Osten oder Westen von der Seite zeigen.
+
+Dazu kommen zwei Kameras, die das Spiel selbst einschaltet, solange der Walker in bestimmten Auslösebereichen steht (flacher, 22 Grad, eine davon mit Blick nach Norden). Die Engine hat sie noch nicht.
+
+## Abgleich mit dem Original
+
+| Zahl | Stand |
+|---|---|
+| Laufen: Tempo, Anlauf, Auslauf | stimmt überein |
+| Langsam gehen, Ausweichen lang und kurz | stimmt überein |
+| Drehen im Stand und im Lauf | stimmt überein |
+| Anlauf der Sprünge (8 und 15 Schritte), Schub nach 9 Schritten, Hochsprung | stimmt überein |
+| Sprung aus dem Stand | korrigiert: im Absprung zieht noch keine Schwerkraft |
+| Sprung aus dem Lauf | korrigiert: hebt einen Schritt nach dem Drücken ab |
+| Aufsetzen nach dem Sprung | korrigiert: gelandet wird erst im Schritt danach |
+| Harte Landung, 17 Schritte Stillstand | stimmt überein |
+| Umbau: Dauer | stimmt überein |
+| Umbau: gehaltene Tasten | korrigiert: lösen ihn erneut aus |
+| Hover: Drehen, Bremsen, Ausweichen, Schwebehöhe | stimmt überein |
+| Hover: Reibung und Antrieb | korrigiert: Reibung auf das alte Tempo, dann der Antrieb |
+| Hover am Hang und über Kuppen | korrigiert, Rest bis 0,08 Zellen |
+| Rand der Karte | korrigiert |
+| Tempo der Laufanimation | korrigiert: folgt dem Tempo, je Bewegung mit eigenem Mindestwert |
+| Fünf Ansichten: Reihenfolge, Lagen, Startbild | stimmt überein |
+| Schwenken der Kamera | korrigiert |
+| Nachführen der Kamerahöhe | korrigiert (Feder) |
+| Kamera beim Hover | korrigiert |
+| Körperradius | angenähert: das Original rechnet mit einem Rechteck aus vier Ecken (Walker seitlich 0,26, vorn 0,35, hinten 0,29 Zellen; Hover 0,27 / 0,42 / 0,31), die Engine bleibt beim Kreis mit 0,3 bzw. 0,4 |
+
+Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante, Steigen der verdeckten Kamera.
 
 ## Tasten
 
@@ -78,4 +118,6 @@ Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamep
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Schadenszonen und Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.
-- Vermutet, nicht abgelesen: Tempo der Laufanimation, Nachführen der Kamerahöhe, Körperradius (aus der Modellgröße).
+- Die beiden Kameras der Auslösebereiche und die Kamerafahrt beim Umbau fehlen.
+- Streift der Hover eine Wand, dreht das Original ihn mit; die Engine bremst nur. An der gemessenen Stelle hielt das Original 0,3 Zellen früher.
+- Lässt man im Lauf vorwärts los und dreht dabei weiter, läuft das Original noch den Schritt zu Ende (bis etwa 10 Schritte); die Engine bremst sofort.
