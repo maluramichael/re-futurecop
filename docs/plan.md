@@ -20,21 +20,35 @@ Eigene Engine (C++17, Direct3D 9, ab Windows XP), gebaut als Slice in Spielreihe
 
 ## Einsätze und Dateien
 
-Belegt (18.12.2026): Neun Dateien enthalten nummerierte Sprachströme (`<a>_<bb>_<cc>.stream`), das ist Crime War. Sechs enthalten nur Musikströme (`m000N.stream`), das passt zu den sechs Karten von Precinct Assault. `GlblData` ist die gemeinsame Datei.
+Belegt (18.12.2026): `FCopLAPD.exe` enthält je Karte Dateiname, Briefing-Film, Intro-Film und Ladebild (`tests/test_formats.cpp`). Die Nummer im Briefing-Film ist die Spielreihenfolge. Sprachströme `<a>_<bb>_<cc>.stream` hat nur Crime War. Ihre häufigste Nummer `a` ist nicht die Spielreihenfolge.
 
-| Datei | Sprachnummer `a` | Einsatz |
-|---|---|---|
-| `M2C` | 1 | 1 Griffith Park (vermutet) |
-| `M3A` | 2 | offen |
-| `OV` | 3 | offen |
-| `M3B` | 4 | offen |
-| `LAX1`, `LAX2` | 5 | 7 LAX Spaceport (Dateiname) |
-| `Un` | 6 | offen |
-| `M4A1` | 7 | offen |
-| `M1A1` | 8 | 5 Hell's Gate (vermutet) |
-| `ConFt`, `HK`, `JOKE`, `Mp`, `OVMP`, `Slim` | keine | Precinct Assault. `HK` Hollywood Keys, `JOKE` Bug Hunt, `Mp` La Cantina: vermutet |
+### Crime War
 
-Die Sprachnummer ist nicht die Spielreihenfolge. Die Zuordnung wird in S2 und S4 an Gelände und Briefing geprüft.
+| Einsatz | Datei | Briefing | Intro | Ladebild | Sprachnummer `a` |
+|---|---|---|---|---|---|
+| 1 Griffith Park | `M2C` | `brief1` | `po_griff` | `LdGrf` | 1 |
+| 2 Zuma Beach | `M3A` | `brief2` | `po_zuma` | `LdCuc` | 2 |
+| 3 La Brea Tar Pits | `M3B` | `brief3` | `po_walka` | `LdMaw` | 4 |
+| 4 Venice Beach | `OV` | `brief4` | `po_venice` | `LdOV` | 3 |
+| 5 Hell's Gate Prison | `M1A1` | `brief5` | `po_hell` | `LdHg` | 8 |
+| 6 Studio City | `Un` | `brief6` | `po_studio` | `LdUN` | 6 |
+| 7 LAX Spaceport | `LAX1`, `LAX2` | `brief7` | `po_space` | `LdLAX1`, `LdLAX2` | 5 |
+| 8 Long Beach | `M4A1` | `brief8` | `po_lbeach` | `LdLb` | 7 |
+
+Die Einsatznamen stammen aus `spielablauf.md`, ihre Zuordnung zur Nummer also von dort. `LAX2` steht nicht in der Tabelle der EXE, vermutlich ist es der zweite Teil.
+
+### Precinct Assault
+
+| Datei | Intro | Ladebild | Karte |
+|---|---|---|---|
+| `ConFt` | `po_jungle` | `LdConF` | Urban Jungle |
+| `HK` | `po_hk` | `LdHk` | Hollywood Keys |
+| `OVMP` | `po_ovmp` | `LdOVMP` | Venice Beach |
+| `JOKE` | `po_joke` | `LdJk` | Bug Hunt (vermutet) |
+| `Mp` | `po_mp` | `Load` | La Cantina (vermutet: nur diese Karte ohne eigenes Ladebild) |
+| `Slim` | `po_slim` | `LdSlim` | Proving Grounds (vermutet: die übrige Karte) |
+
+`GlblData` ist die gemeinsame Datei.
 
 ## Regeln für die Umsetzung
 

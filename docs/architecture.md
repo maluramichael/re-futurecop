@@ -8,9 +8,9 @@ Abhängigkeiten zeigen nur nach unten.
 
 | Ordner | Aufgabe | Hängt ab von |
 |---|---|---|
-| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife | `engine` |
+| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife. `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
 | `engine/platform` | Fenster und Direct3D-9-Gerät | `gfx`, `core` |
-| `engine/data` | Spieldaten finden und prüfen, später die Formate lesen | keine |
+| `engine/data` | Spieldaten finden und prüfen, Missionsdateien lesen | keine |
 | `engine/gfx` | Bild im Speicher (XRGB, 32 Bit), BMP lesen und schreiben, ohne Fenster | keine |
 | `engine/core` | Hintergrundmodus | anvil |
 | `tests` | `futurecop_test.exe` | alles |
@@ -22,6 +22,12 @@ Gemeinsamer Code aller Nachbauten kommt als anvil auf festem Tag (`CMakeLists.tx
 1. `find_game_data` sucht `FCopLAPD\missions` (CD) oder `missions` (Installation) unter dem Ordner der EXE bzw. unter `-data`, prüft die 16 Missionsdateien auf ihren Kopf `LRTC` und `Load.BMP` auf Vorhandensein.
 2. `load_bmp` liest `Load.BMP` (640x480, 16 Bit) in ein `Image`.
 3. `Window` legt das Bild in eine Direct3D-Fläche und passt es mit `re::fit` in das Fenster ein (schwarze Ränder, linear gefiltert).
+
+## Missionsdateien
+
+`load_mission` liest eine Datei ganz und liefert Ressourcen nach (Typ, Nummer) und Ströme. Unbekannte Chunks oder falsche Größen sind ein Fehler mit Offset, nichts wird übersprungen. Aufbau in `formate.md`.
+
+`fcdump.exe <Datei> [<Ordner>]` zeigt Chunks, Ressourcen und Ströme und schreibt sie bei Angabe eines Ordners dorthin. Die Ausgabe sind Spieldaten und gehört nach `.local/`.
 
 ## Schalter
 

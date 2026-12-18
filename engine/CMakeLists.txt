@@ -2,6 +2,7 @@
 add_library(fcop_engine STATIC
   core/background.h
   data/game_data.cpp data/game_data.h
+  data/mission_file.cpp data/mission_file.h
   gfx/image.cpp gfx/image.h
   platform/window.cpp platform/window.h
 )

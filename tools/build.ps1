@@ -1,4 +1,4 @@
-# Builds futurecop.exe and futurecop_test.exe (Release, Win32, toolset v141_xp) into .local/bin, checks them for
+# Builds futurecop.exe, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp) into .local/bin, checks them for
 # Windows XP and runs the tests in background mode.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Data <game folder>] [-Filter <part of a test name>]
 param([switch]$NoTest, [string]$Data = "", [string]$Filter = "")
@@ -27,7 +27,7 @@ finally { $null = $gate.Release(); $gate.Dispose() }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/futurecop.exe", "tests/Release/futurecop_test.exe") {
+foreach ($exe in "app/Release/futurecop.exe", "app/Release/fcdump.exe", "tests/Release/futurecop_test.exe") {
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
