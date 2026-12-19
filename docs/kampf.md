@@ -1,6 +1,6 @@
-# Kampf: Waffen, Ziele, Schaden
+# Kampf: Waffen, Ziele, Schaden, Gegner
 
-Code in `engine/sim/combat.cpp` (Regeln) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten. Felder und Offsets: `formate.md`.
+Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
 
 ## Die drei Startwaffen
 
@@ -34,18 +34,64 @@ Code in `engine/sim/combat.cpp` (Regeln) und `engine/data/actors.cpp` (Felder). 
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.
 - Der Spieler hat die 5000 Trefferpunkte seines Aktors und auf "normal" ein Viertel mehr.
 
+## Gegner
+
+Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er schießt auf den Spieler, wenn der Block die Klasse 1 oder das Team 31 als Ziel nennt. Die Waffe selbst ist eine Definition der Klasse 98.
+
+- **Sehen:** alle paar Takte (Block +14) sucht er den Spieler in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält ihn, solange er in Reichweite und im Haltekegel (+10) ist.
+- **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf den Spieler zeigt.
+- **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
+- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 14 (ohne 13) treffen sofort, Flächenschaden fällt bis zum Radius ab.
+- **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
+- **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
+- **Erzeuger:** ein `Csac` ohne Skript setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt".
+
+### Die Gegnerklassen von `M2C`
+
+"Ohne Skript" sind die Aktoren, die beim Start da sind oder aus einem Erzeuger kommen, der auf kein Skript wartet.
+
+| Klasse | Was | Ohne Skript | davon schießen | Stand |
+|---|---|---|---|---|
+| 5 | Fahrzeug auf Weg | 20 (2 davon eigene) | 4 | fertig. 14 haben die Waffe abgeschaltet |
+| 6 | stehender Turm | 31 | 26 | fertig. 4 abgeschaltet, 1 zielt auf einen anderen Aktor |
+| 8 | Geschützturm | 9 | 9 | fertig |
+| 9 | Flugzeug | 0 | | **offen:** alle drei Erzeuger warten auf ein Skript |
+| 20 | Turmfahrzeug auf Weg | 6 | 4 | fertig. 2 abgeschaltet |
+| 26 | Läufer auf Weg (Fußvolk) | 6 und 3 Erzeuger | 8 | fertig |
+| 27 | Schütze, taucht auf und ab | 17 | 17 | schießt. **Offen:** das Auf- und Abtauchen wird nicht gezeigt |
+| 28 | Mehrfachturm auf Weg | 1 | 1 | fertig |
+| 30 | Turm mit Zusatzteilen | 3 | 0 | **offen:** alle warten abgeschaltet auf ein Skript |
+
+Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30), Bosse, Tore, Schalter.
+
+## Berührung und Tod
+
+- Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.
+- **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und fallen nach wenigen Schritten.
+- **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
+- **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).
+- Panzerung auf null: nach zwei Sekunden beginnt die Mission von vorn, mit allen Gegnern.
+
 ## Vermutet
 
-- Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker.
+- Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
 - Ohne Ziel wirft der Mörser 6 Zellen weit.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
+- Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
+- Kontaktschaden wirkt je Schritt. Was den Spieler aufhält (Flag `0x40`), kostet ihn nur einmal je Anstoß.
+- "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
+- Klasse 27 schießt je Runde (beide Wartezeiten, Felder 46 und 48) eine Salve.
+- Wo die Daten keine Drehgeschwindigkeit nennen (20, 27, 28), 80 Grad je Sekunde. Fahrzeuge und Läufer zielen sofort.
+- Geschosse der Gegner treffen nur den Spieler, Gelände und Wände, auch ihr Flächenschaden trifft nur den Spieler. So schießen sie sich nicht gegenseitig ab.
+- Ein Erzeuger wartet vor der ersten Kopie ein volles Intervall (das Original würfelt bei positivem Intervall).
 - Eine Rakete endet spätestens nach 5 s. Das Original bremst sie ab dann.
 - Die Gamepad-Tasten zum Feuern (`steuerung.md`).
 
 ## Offen
 
-- Gegner schießen nicht und bewegen sich nicht (S7).
 - Keine Explosionen, Wracks, Geschossmodelle, Töne und Anzeige (S7).
 - Die verstärkten Werte der Waffen werden gelesen, aber erst mit den Nachladestationen gebraucht (S7).
 - Die anderen zwölf Spielerwaffen und die Waffenwahl des Menüs wirken noch nicht (S7).
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
+- Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.
+- Was auf einem Weg fährt, hält den Spieler nicht auf (seine Berührung wirkt trotzdem).

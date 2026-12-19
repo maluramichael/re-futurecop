@@ -1,0 +1,303 @@
+#include "sim/enemies.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace fcop {
+namespace {
+
+constexpr float kPi = 3.14159265f;
+constexpr float kSeconds = kStepTicks / 300.0f;
+constexpr int kPlayerClass = 1;
+constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
+
+// Flags of a gun block.
+constexpr int kOnlyAhead = 0x807;         // fires only when it faces the target
+constexpr int kOff = 0x100;               // until a script turns it on
+constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
+
+constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the data gives no turn speed
+constexpr float kInstant = 1000;
+
+// The classes that are an enemy, a vehicle or a walker.
+bool acts(int kind) {
+    for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30})
+        if (k == kind) return true;
+    return false;
+}
+
+bool follows_path(int kind) {
+    return kind == 5 || kind == 20 || kind == 26 || kind == 28;
+}
+
+float wrap(float a) {
+    while (a > kPi) a -= 2 * kPi;
+    while (a < -kPi) a += 2 * kPi;
+    return a;
+}
+
+float flat(const Vec3& a, const Vec3& b) {
+    return std::hypot(b.x - a.x, b.z - a.z);
+}
+
+float towards(const Vec3& from, const Vec3& to) {
+    return std::atan2(to.x - from.x, to.z - from.z);
+}
+
+}  // namespace
+
+bool Enemy::sees_player() const {
+    for (const EnemyWeapon& w : weapons)
+        if (w.seen) return true;
+    return false;
+}
+
+Enemies::Enemies(Scene& scene) {
+    for (const Actor& a : scene.actors) {
+        int id = 0;
+        WeaponStats stats;
+        if (weapon_def(a, id, stats)) weapons_.emplace(id, stats);
+        if (a.kind == kPlayerClass && team_ == 0) team_ = vitals(a).team;
+    }
+    for (const Actor& a : scene.actors) {
+        if (a.disabled || !acts(a.kind)) continue;
+        std::vector<Instance> parts;
+        for (const Instance& i : scene.instances)
+            if (i.actor == a.number) parts.push_back(i);
+        if (parts.empty()) continue;
+        if (a.spawner) {
+            Spawner s{a, parts};
+            for (const Instance& i : parts) enclose(s.box, scene.models.at(i.model), i.place);
+            s.wait = a.spawn_every;
+            spawners_.push_back(std::move(s));
+            auto& all = scene.instances;
+            all.erase(std::remove_if(all.begin(), all.end(), [&](const Instance& i) { return i.actor == a.number; }),
+                      all.end());
+            continue;
+        }
+        enemies_.push_back(make(scene, a, parts));
+        for (Instance& i : scene.instances) {
+            if (i.actor != a.number) continue;
+            i.home = i.place;
+            // Of a turret with a base and of a carrier with mounted guns only the gun turns with the aim.
+            const bool gun_on_top = a.kind == 8 && !a.slots.empty() && i.model == a.slots[0].number;
+            const bool mounted = (a.kind == 20 || a.kind == 28) && i.mount >= 0;
+            const bool whole = a.kind == 6 || a.kind == 30 || a.kind == 27;
+            const Enemy& e = enemies_.back();
+            const bool turns = e.turn > 0 && !e.weapons.empty();
+            if (turns && (gun_on_top || mounted || whole))
+                i.moves = 2;
+            else if (e.path)
+                i.moves = 1;
+        }
+    }
+}
+
+Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) const {
+    Enemy e;
+    e.actor = a.number;
+    e.kind = a.kind;
+    // The gun stands last: its heading is where a turret looks.
+    const Transform& place = parts.back().place;
+    e.at = e.start = parts.front().place.t;
+    e.heading = e.heading0 = e.aim = e.aim0 = std::atan2(place.m[0][2], place.m[2][2]);
+
+    const auto add = [&](std::size_t offset) {
+        EnemyWeapon w;
+        w.block = gun_block(a, offset);
+        const auto found = weapons_.find(w.block.weapon);
+        if (w.block.weapon < 0 || found == weapons_.end()) return;
+        // Only those that shoot at the player: at its class or its team, and never its own side.
+        const bool at_player = (w.block.target_type == 1 && w.block.target == kPlayerClass) ||
+                               (w.block.target_type == 4 && w.block.target == team_);
+        if (!at_player || vitals(a).team == team_ || (w.block.flags & kOff)) return;
+        w.stats = found->second;
+        w.burst = w.stats.burst;
+        w.timer = w.stats.delay;
+        // Class 27 comes out, fires and hides: fields 46 and 48 are the two waits. vermutet: one burst per round.
+        if (a.kind == 27) w.pause = (a.i16(46) + a.i16(48)) * 4096 / 218;
+        e.weapons.push_back(w);
+    };
+    if (a.kind == 28) {
+        // Guns on the slots 5 to 7, one block each; flag 4 of the gun's byte takes it away.
+        for (std::size_t i = 1; i <= 3; ++i)
+            if (4 + i < a.slots.size() && a.slots[4 + i].type == "Cobj" && !(a.u8(56 + i) & 4)) add(48 + 16 * i);
+    } else {
+        add(16);
+    }
+
+    if (a.kind == 6 || a.kind == 8 || a.kind == 30) {
+        // Field 40 is the turn speed (4096 the full turn, per tick after the program's two shifts), 0 cannot turn.
+        e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
+        e.limited = a.i16(44) & 0x20;
+    } else if (a.kind == 27) {
+        e.turn = (a.i16(32) & 4) ? kUnknownTurn : 0;
+    } else if (a.kind == 5 || a.kind == 26) {
+        e.turn = kInstant;
+    } else {
+        e.turn = kUnknownTurn;
+    }
+
+    if (!follows_path(a.kind)) return e;
+    for (const ActorSlot& slot : a.slots) {
+        if (slot.type != "Cnet") continue;
+        const auto found = scene.paths.find(slot.number);
+        if (found == scene.paths.end() || found->second.empty()) continue;
+        // Fields: 32 path flags (1 may turn back, 0x10 follows the ground), 34 speed, 36 height over the nodes.
+        const std::vector<PathNode>& net = found->second;
+        const Vec3 here{a.east, 0, -a.south};
+        int nearest = 0;
+        for (int i = 1; i < static_cast<int>(net.size()); ++i)
+            if (flat(net[i].at, here) < flat(net[nearest].at, here)) nearest = i;
+        e.path = &net;
+        e.from = nearest;
+        for (const int link : net[nearest].link)
+            if (link >= 0 && e.to < 0) e.to = link;
+        e.speed = ((a.i16(34) * 256 / 300) >> 4) * 300 / 8192.0f;
+        e.height = a.i16(36) * 16 / 8192.0f;
+        e.may_return = a.i16(32) & 1;
+        e.follow_ground = (a.i16(32) & 0x10) || a.kind == 26;
+        break;
+    }
+    return e;
+}
+
+const Enemy* Enemies::find(std::uint32_t actor) const {
+    for (const Enemy& e : enemies_)
+        if (e.actor == actor) return &e;
+    return nullptr;
+}
+
+// Any neighbour but the one it came from; back only at a dead end.
+int Enemies::next_node(const Enemy& e) {
+    int choice[4];
+    int count = 0;
+    for (const int link : (*e.path)[e.to].link)
+        if (link >= 0 && (link != e.from || e.may_return)) choice[count++] = link;
+    return count ? choice[(random() >> 16) % count] : e.from;
+}
+
+void Enemies::move(Enemy& e, const World& world) {
+    // Walkers stand still to shoot.
+    if (!e.path || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees_player())) return;
+    const std::vector<PathNode>& net = *e.path;
+    e.along += e.speed * kSeconds;
+    float length = flat(net[e.from].at, net[e.to].at);
+    for (int hops = 0; e.along >= length && hops < 4; ++hops) {
+        e.along -= length;
+        const int next = next_node(e);
+        e.from = e.to;
+        e.to = next;
+        length = flat(net[e.from].at, net[e.to].at);
+    }
+    const Vec3 &a = net[e.from].at, &b = net[e.to].at;
+    const float t = length > 1e-3f ? std::min(1.0f, e.along / length) : 0;
+    e.at = {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + e.height, a.z + (b.z - a.z) * t};
+    if (e.follow_ground) {
+        World::Floor f;
+        if (world.floor(e.at.x, e.at.z, e.at.y + 2, f)) e.at.y = f.height;
+    }
+    if (length > 1e-3f) e.heading = towards(a, b);
+}
+
+void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world) {
+    const Body* body = combat.body(e.actor);
+    const Vec3 muzzle = body->centre();
+    const Vec3 mark{player.x, player.y + kEye, player.z};
+    const float far = flat(muzzle, mark);
+    const float bearing = towards(muzzle, mark);
+    const auto facing = [&](float cone) { return std::cos(wrap(bearing - e.aim)) >= cone - 1e-4f; };
+    Vec3 wall;
+    const bool clear = !world.blocked(muzzle, mark, wall);
+
+    for (EnemyWeapon& w : e.weapons) {
+        const float range = w.block.range;
+        if (player.state == State::Dead || far >= range) w.seen = false;
+        if (w.seen && !facing(w.block.keep)) w.seen = false;
+        w.search -= kStepTicks;
+        if (w.search > 0 || w.seen) continue;
+        w.search = w.block.interval;
+        w.seen = player.state != State::Dead && far < range && facing(w.block.cone) && (w.block.mode != 3 || clear);
+    }
+
+    // The guns turn to what they see, else back to where they started.
+    const float goal = e.sees_player() ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
+    const float step = e.turn * kSeconds;
+    e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
+    if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
+    if (e.kind == 6 || e.kind == 30 || e.kind == 27) e.heading = e.aim;
+    if (e.kind == 26 && e.sees_player()) e.heading = e.aim;
+
+    for (EnemyWeapon& w : e.weapons) {
+        if (!w.seen) continue;
+        if (w.burst <= 0) {
+            w.timer += kStepTicks;
+            const int reload = std::max(w.stats.reload, w.pause);
+            if (w.timer < reload) continue;
+            w.timer = std::min(w.timer - reload, w.stats.delay);
+            w.burst = w.stats.burst;
+            continue;
+        }
+        w.timer = std::min(w.timer + kStepTicks, w.stats.delay + kStepTicks);
+        // A blocked or not yet aimed shot waits.
+        if (w.timer < w.stats.delay || !clear) continue;
+        if ((w.block.flags & kOnlyAhead) && std::abs(wrap(bearing - e.aim)) > kAhead) continue;
+        w.timer -= w.stats.delay;
+        --w.burst;
+        combat.shoot(e.actor, w.stats, muzzle, player, world);
+    }
+}
+
+void Enemies::step(Scene& scene, Combat& combat, Player& player, const World& world) {
+    for (std::size_t n = 0; n < spawners_.size(); ++n) {
+        Spawner& s = spawners_[n];
+        if (s.made >= s.actor.spawn_total) continue;
+        const auto alive = std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
+            const Body* b = combat.body(e.actor);
+            return e.spawner == static_cast<int>(n) && b && b->alive;
+        });
+        if (alive >= s.actor.spawn_alive) continue;
+        s.wait -= kStepTicks;
+        if (s.wait > 0) continue;
+        s.wait += s.actor.spawn_every;
+        // A copy of the spawner's actor with a number no actor of a file has.
+        Actor made = s.actor;
+        made.number = s.actor.number + 0x10000u * static_cast<std::uint32_t>(++s.made);
+        std::vector<Instance> parts = s.parts;
+        for (Instance& i : parts) {
+            i.actor = made.number;
+            i.home = i.place;
+        }
+        Enemy e = make(scene, made, parts);
+        e.spawner = static_cast<int>(n);
+        for (Instance& i : parts) i.moves = 1;
+        scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
+        combat.add(made, s.box);
+        enemies_.push_back(std::move(e));
+    }
+    for (Enemy& e : enemies_) {
+        const Body* body = combat.body(e.actor);
+        if (!body || !body->alive) continue;
+        const Vec3 before = e.at;
+        move(e, world);
+        combat.move(e.actor, {e.at.x - before.x, e.at.y - before.y, e.at.z - before.z});
+        if (!e.weapons.empty()) shoot(e, combat, player, world);
+    }
+}
+
+void Enemies::pose(Scene& scene) const {
+    std::map<std::uint32_t, const Enemy*> by_actor;
+    for (const Enemy& e : enemies_) by_actor.emplace(e.actor, &e);
+    for (Instance& i : scene.instances) {
+        if (!i.moves) continue;
+        const auto found = by_actor.find(i.actor);
+        if (found == by_actor.end()) continue;
+        const Enemy& e = *found->second;
+        const Transform body = stand({}, e.heading - e.heading0);
+        const Vec3 arm = apply(body, {i.home.t.x - e.start.x, i.home.t.y - e.start.y, i.home.t.z - e.start.z});
+        i.place = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, i.home);
+        i.place.t = {e.at.x + arm.x, e.at.y + arm.y, e.at.z + arm.z};
+    }
+}
+
+}  // namespace fcop

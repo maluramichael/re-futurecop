@@ -37,6 +37,8 @@ struct Instance {
     Transform place;           // model space to world
     std::uint32_t parent = 0;  // the model it is mounted on, and the mount: it rides along when that one moves
     int mount = -1;
+    int moves = 0;   // of an enemy, built again every picture: 1 goes with its body, 2 also turns with its guns
+    Transform home;  // place as it started, for those
 };
 
 // A textured rectangle laid on the ground or a wall (class 97), its corners in the world.
@@ -53,9 +55,16 @@ struct VideoScreen {
     Vec3 corner[4];  // top left, top right, bottom right, bottom left
 };
 
+// A node of a path (Cnet): where it is in cells, x east, y up, z north, and up to four nodes it leads to.
+struct PathNode {
+    Vec3 at;
+    int link[4] = {-1, -1, -1, -1};
+};
+
 struct Scene {
     std::string error;
-    std::map<std::uint32_t, Model> models;  // every Cobj of the mission
+    std::map<std::uint32_t, Model> models;                 // every Cobj of the mission
+    std::map<std::uint32_t, std::vector<PathNode>> paths;  // every Cnet
     std::vector<Actor> actors;
     std::vector<Instance> instances;
     std::vector<Decal> decals;

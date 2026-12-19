@@ -7,8 +7,8 @@
 #include "sim/player.h"
 #include "sim/world.h"
 
-// The player's three weapons, the target they lock on, their shots and what those destroy. The rules are read from
-// the original program, docs/kampf.md says which parts are the engine's own.
+// The player's three weapons, the target they lock on, everybody's shots, what those destroy and what touching
+// costs. The rules are read from the original program, docs/kampf.md says which parts are the engine's own.
 namespace fcop {
 
 constexpr int kWeapons = 3;  // gun, heavy, special
@@ -25,18 +25,24 @@ struct Body {
     std::uint32_t actor = 0;
     Bounds box = kNothing;
     Vitals vitals;
+    int contact = 0;        // hit points it takes from whoever it touches
+    bool touches = false;   // of a class that hurts and is hurt by touching
+    bool touching = false;  // the player, since the last step
     bool alive = true;
     Vec3 centre() const;
 };
 
 struct Shot {
-    int weapon = 0;
+    WeaponStats stats;
+    std::uint32_t owner = 0;  // 0 the player, else the enemy that fired: it hits the player only
     Vec3 at;
     Vec3 way;  // unit direction of a straight shot, velocity of a lobbed one
     float speed = 0, flown = 0;
     int ticks = 0;
-    int target = -1;  // of bodies(), for a shot that follows it
+    int target = -1;  // of bodies(), for a shot that follows it; kAtPlayer for the player
 };
+
+constexpr int kAtPlayer = -2;
 
 // Where a shot ended, shown for a moment.
 struct Mark {
@@ -50,6 +56,11 @@ public:
     explicit Combat(const Scene& scene);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
+    // An enemy's shot from from at the player.
+    void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
+    // An actor that came into the world later, and one that moved.
+    void add(const Actor& actor, const Bounds& box);
+    void move(std::uint32_t actor, const Vec3& by);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
     const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }
@@ -64,7 +75,9 @@ private:
     void aim(unsigned pressed, const Player& player);
     void fire(int slot, Player& player, World& world);
     bool fly(Shot& shot, Player& player, World& world);
-    void burst(const Vec3& at, const WeaponStats& stats, Player& player, World& world);
+    void touch(Player& player, World& world);
+    void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
+    void wound(Player& player, int points) const;
     void hurt(Body& body, int damage, World& world);
 
     std::array<Weapon, kWeapons> weapons_;
@@ -75,6 +88,7 @@ private:
     int target_ = -1;
     int team_ = 0;
     float player_points_ = 1;
+    int player_contact_ = 0;
     unsigned last_ = 0;
 };
 

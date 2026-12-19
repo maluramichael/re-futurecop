@@ -63,12 +63,9 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
                                        return std::find(players.begin(), players.end(), i.actor) != players.end();
                                    }),
                     instances.end());
-    world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
-    player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
-    camera_.reset(player_, *world_);
-    combat_ = std::make_unique<fcop::Combat>(level_.scene);
+    fresh_ = level_.scene;
     view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
-    still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera());
+    start();
     animate();
     window_.set_scene(
         [this](int width, int height) { return view_->draw(width, height, camera_.camera(), &still_, &moving_); });
@@ -78,12 +75,29 @@ Mission::~Mission() {
     window_.set_scene({});
 }
 
+// Everything as the mission begins: at first and after a death.
+void Mission::start() {
+    level_.scene = fresh_;
+    world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
+    enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
+    combat_ = std::make_unique<fcop::Combat>(level_.scene);
+    // ponytail: the world's boxes stand still, so what drives away leaves none behind and stops nobody.
+    for (const fcop::Enemy& e : enemies_->all())
+        if (e.path && e.speed > 0) world_->remove(e.actor);
+    player_ = fcop::Player{};
+    player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
+    camera_.reset(player_, *world_);
+    destroyed_ = true;
+    dead_ = 0;
+}
+
 // The other actors as time goes on, and the player in its pose.
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
     fcop::animate_terrain(level_.terrain, time);
     if (destroyed_) still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera());
     destroyed_ = false;
+    enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     if (const fcop::Body* target = combat_->target()) {
         const fcop::Vec3 centre = target->centre();
@@ -119,6 +133,7 @@ void Mission::step(unsigned buttons, int turn) {
     const float health = player_.health;
     const fcop::View view = camera_.view;
     player_.step(buttons, *world_, turn);
+    enemies_->step(level_.scene, *combat_, player_, *world_);
     combat_->step(buttons, player_, *world_);
     for (const std::uint32_t gone : combat_->take_destroyed()) {
         auto& instances = level_.scene.instances;
@@ -132,12 +147,10 @@ void Mission::step(unsigned buttons, int turn) {
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
     if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
-    // ponytail: back to the start after a death until the mission has an end of its own (S7).
+    // Armour at zero: the mission begins again, there are no checkpoints.
     if (player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) {
-        dead_ = 0;
-        player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
-        camera_.reset(player_, *world_);
-        say_("back at the start");
+        start();
+        say_("mission restarted");
     }
 }
 
@@ -198,6 +211,8 @@ std::string Mission::where() const {
     const fcop::Camera c = camera_.camera();
     std::snprintf(line, sizeof(line), " camera %.3f %.3f %.3f %.1f %.1f %s", c.x, c.y, c.z, c.yaw, c.pitch,
                   fcop::view_name(camera_.view));
+    out += line;
+    std::snprintf(line, sizeof(line), " health %d", static_cast<int>(player_.health * 100));
     out += line;
     if (const fcop::Body* target = combat_->target())
         out += " target " + std::to_string(target->actor) + " hp " + std::to_string(target->vitals.hit_points);

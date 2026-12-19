@@ -1,5 +1,7 @@
 #include "data/actors.h"
 
+#include <cmath>
+
 #include "data/chunks.h"
 
 namespace fcop {
@@ -27,8 +29,12 @@ bool read_actor(const Resource& r, Actor& out) {
     }
     if (r.type == "Csac") {
         const Chunk spawn = find_chunk(chunks, "tSAC");
-        if (spawn.size < 10) return false;
+        if (spawn.size < 12) return false;
         out.spawner = true;
+        // The interval counts in fives of a tick; a negative one starts full.
+        out.spawn_every = std::abs(static_cast<std::int16_t>(le16(spawn.data + 4))) * 5;
+        out.spawn_alive = le16(spawn.data + 6);
+        out.spawn_total = le16(spawn.data + 10);
         out.disabled = (le16(spawn.data + 8) & 1) != 0;
     }
     return true;
@@ -91,6 +97,32 @@ bool player_weapon(const Actor& a, PlayerWeapon& out) {
     out.normal = weapon_stats(a, 4);
     out.powered = weapon_stats(a, 36);
     return true;
+}
+
+bool weapon_def(const Actor& a, int& id, WeaponStats& out) {
+    if (a.kind != 98 || a.fields.size() < 24) return false;
+    id = a.u8(0);
+    out = weapon_stats(a, 0);
+    out.type = a.u8(1);  // the id stands where a player's block has the type
+    out.flags = 0;
+    return true;
+}
+
+GunBlock gun_block(const Actor& a, std::size_t at) {
+    // The full turn of the cone is 4096; ranges and times convert as in the weapon blocks.
+    const auto least = [](int v) { return std::cos(v * 3.14159265f / 4096); };
+    GunBlock g;
+    if (at + 16 > a.fields.size()) return g;
+    g.weapon = a.i16(at);
+    g.flags = a.i16(at + 2) & 0xFFFF;
+    g.mode = a.u8(at + 4);
+    g.target_type = a.u8(at + 5);
+    g.target = a.i16(at + 6);
+    g.cone = least(a.i16(at + 8));
+    g.keep = least(a.i16(at + 10));
+    g.range = a.i16(at + 12) * 16 / 8192.0f;
+    g.interval = a.i16(at + 14) * 4096 / 218;
+    return g;
 }
 
 const char* class_name(int kind) {

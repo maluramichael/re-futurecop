@@ -162,9 +162,9 @@ Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.
 
 - Chunk `tACT`: `u32` Nummer (gleich der Ressourcennummer), `u8` Klasse und 3 Nullbytes, `i32` Süden, `i32` Höhe (immer 0), `i32` Osten, danach die Felder der Klasse. Position 16.16, **eine Einheit sind 8 Zellen**, ohne Versatz. Aktoren mit Weg stehen damit auf einem Knoten ihres Netzes (alle bis auf einen).
 - Chunk `aRSL`: `u32` Nummer, dann je Steckplatz 4 Byte Typ (rückwärts, `NULL` = leer) und `u32` Nummer. Alle genannten `Cobj` gibt es in ihrer Datei.
-- `Csac` hat zusätzlich `tSAC`: `u32` Nummer, `i16` Abstand, `u16` Höchstzahl, bei +8 `u16` Flags.
+- `Csac` hat zusätzlich `tSAC`: `u32` Nummer, `i16` Abstand (Takte = Betrag × 5), `u16` gleichzeitig höchstens, bei +8 `u16` Flags (Bit 0 wartet auf ein Skript), `u16` insgesamt höchstens (Zählweise am Programm abgelesen).
 
-`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar, `i16` Osten und `i16` Süden in 1/32 Zelle, `u16` Höhe.
+`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar (ab Bit 6), `i16` Osten, `i16` Süden und `i16` Höhe in 1/32 Zelle. Am Programm abgelesen: Bits 0 und 1 des `u32` sind Knotenflags.
 
 Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Videobildschirm, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
 
@@ -197,7 +197,7 @@ Deckungsgleich: Gelände, Decals, Szenerie, die Teile von Turm und Versorgungsst
 Offen:
 
 - Das Original malt von hinten nach vorn: Dunst und einzelne Figuren liegen dort über Dingen, die in der Engine davor liegen (Tiefenpuffer).
-- Gegner, die erst ein Skript oder ein Erzeuger in die Welt setzt, fehlen.
+- Gegner, die erst ein Skript in die Welt setzt, fehlen.
 - Türme zielen im Original auf Gegner, hier stehen sie in ihrer Grundstellung.
 - Die Leuchtscheibe der Gegenstände (`Cobj` 111) ist im Original violett, hier türkis. Die Farbbytes der Fläche ändern das Original nicht, die Herkunft seiner Farbe ist offen.
 - Auf der Kiste beim Gang zur Station zeigt die Engine ein kleines Teil, das im Original nicht zu sehen ist.
@@ -209,8 +209,9 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 
 | Offset | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel | Programm |
+| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel, `0x40` hält den Spieler auf | Programm |
 | 4 | `i16` | Trefferpunkte | Programm |
+| 6 | `i16` | Kontaktschaden | Programm |
 | 8 | `u8` | Team, der Spieler hat 31 | Programm |
 
 Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell.
@@ -233,7 +234,26 @@ Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer,
 | 24 | `i16` | Drehrate der Lenkgeschosse | vermutet |
 | 26, 27, 28 | `u8` | Trefferwirkung, Mündungswirkung, Ton | vermutet |
 
-Die Klasse-98-Blöcke haben Arten bis 99 und teils Munition -1, ihre Werte braucht erst das Gegnerfeuer.
+Ein Block der Klasse 98 hat denselben Aufbau, nur steht bei +0 die Nummer der Waffe und bei +1 die Art. Munition -1 heißt unbegrenzt.
+
+### Gegner
+
+Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). Waffenblock, 8 × `i16`:
+
+| Offset | Inhalt |
+|---|---|
+| 0 | Nummer der Waffe (Klasse 98), negativ keine |
+| 2 | Flags: `0x807` nur nach vorn, `0x100` abgeschaltet bis zu einem Skriptbefehl |
+| 4 | `u8` Suchart (3 mit freier Sicht), `u8` Zielart (1 Aktorklasse, 2 Aktornummer, 4 Team) |
+| 6 | Ziel dazu |
+| 8, 10 | Such- und Haltekegel, 4096 ist rundum |
+| 12 | Reichweite: Wert × 16 / 8192 Zellen |
+| 14 | Suchabstand: Wert × 4096 / 218 Takte |
+
+- Klassen 5, 6, 8, 9, 20, 26, 27 und 30: ein Block ab Offset 16. Klasse 28: je ein Block ab 64, 80 und 96 für die Türme auf den Steckplätzen 5 bis 7, das Byte 56 + i mit Bit 4 nimmt den Turm weg.
+- Wege (Klassen 5, 20, 26, 28), ab 32: `u16` Flags (1 darf umkehren, `0x10` folgt dem Boden), `i16` Tempo (Einheiten je Takt = (Wert × 256 / 300) / 16, 8192 sind eine Zelle), `i16` Höhe über den Knoten (Wert × 16 / 8192 Zellen).
+- Türme (6, 8, 30): 36 Blickrichtung, 40 Drehgeschwindigkeit (je Takt (Wert × 16 / 218) / 16 von 4096), 44 Flags (`0x20` begrenzt).
+- Klasse 27: 32 Flags (4 dreht sich zum Spieler), 46 und 48 zwei Wartezeiten (Wert × 4096 / 218 Takte).
 
 Vermutet, nur im Bild geprüft:
 

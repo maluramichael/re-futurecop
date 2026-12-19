@@ -24,12 +24,28 @@ constexpr int kMarkTicks = 60;
 // vermutet: where the shots leave the walker, and where the mortar aims without a target.
 constexpr float kMuzzleUp = 0.6f, kMuzzleAhead = 0.3f, kLobAhead = 6;
 
+// vermutet: the player's box, and how close counts as touching (the world keeps solid ones just apart).
+constexpr float kPlayerRadius = 0.3f, kPlayerTall = 1, kTouch = 0.05f;
+constexpr std::uint32_t kStopsPlayer = 0x40;  // flag: the player runs into it instead of through it
+
 // The classes that have a body. Effects, triggers, decals and definitions do not stop shots, lifts and walkable
 // props are floors of the world.
 bool has_body(int kind) {
     for (const int k : {5, 6, 8, 9, 11, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
         if (k == kind) return true;
     return false;
+}
+
+// The classes that move or stand in the player's way; floors and lifts are left out.
+bool can_touch(int kind) {
+    for (const int k : {5, 6, 8, 9, 11, 20, 26, 27, 28, 30, 33, 36})
+        if (k == kind) return true;
+    return false;
+}
+
+Bounds player_box(const Player& p) {
+    return {{p.x - kPlayerRadius, p.y, p.z - kPlayerRadius},
+            {p.x + kPlayerRadius, p.y + kPlayerTall, p.z + kPlayerRadius}};
 }
 
 bool hits_at_once(int type) {
@@ -110,17 +126,78 @@ Combat::Combat(const Scene& scene) {
             const Vitals v = vitals(a);
             team_ = v.team;
             player_points_ = static_cast<float>(std::max(1, v.hit_points + v.hit_points / 4));
+            player_contact_ = a.i16(6);
         }
     }
     for (const Actor& a : scene.actors) {
         if (a.disabled || !has_body(a.kind)) continue;
-        Body body;
-        body.actor = a.number;
-        body.vitals = vitals(a);
+        Bounds box = kNothing;
         for (const Instance& i : scene.instances)
-            if (i.actor == a.number) enclose(body.box, scene.models.at(i.model), i.place);
-        if (body.box.low.x <= body.box.high.x) bodies_.push_back(body);
+            if (i.actor == a.number) enclose(box, scene.models.at(i.model), i.place);
+        add(a, box);
     }
+}
+
+void Combat::add(const Actor& a, const Bounds& box) {
+    if (box.low.x > box.high.x) return;
+    Body body;
+    body.actor = a.number;
+    body.box = box;
+    body.vitals = vitals(a);
+    body.contact = a.i16(6);
+    body.touches = can_touch(a.kind);
+    bodies_.push_back(body);
+}
+
+void Combat::move(std::uint32_t actor, const Vec3& by) {
+    for (Body& b : bodies_)
+        if (b.actor == actor) b.box = {b.box.low + by, b.box.high + by};
+}
+
+void Combat::wound(Player& player, int points) const {
+    player.health = std::max(0.0f, player.health - points / player_points_);
+}
+
+// Both take the other's contact damage; flag 0x80 takes none. The original does this every frame. vermutet: what
+// stops the player (flag 0x40) costs it once per bump, as the original pushes it off again.
+void Combat::touch(Player& player, World& world) {
+    Bounds reach = player_box(player);
+    reach.low = reach.low - Vec3{kTouch, -kTouch, kTouch};
+    reach.high = reach.high + Vec3{kTouch, 0, kTouch};
+    for (Body& b : bodies_) {
+        if (!b.alive || !b.touches) continue;
+        const bool now = reach.low.x < b.box.high.x && reach.high.x > b.box.low.x && reach.low.y < b.box.high.y &&
+                         reach.high.y > b.box.low.y && reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
+        if (now) {
+            if (b.contact > 0 && !(b.touching && (b.vitals.flags & kStopsPlayer))) wound(player, b.contact);
+            if (player_contact_ > 0) hurt(b, player_contact_, world);
+        }
+        b.touching = now;
+    }
+}
+
+void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player,
+                   const World& world) {
+    const Vec3 to{player.x, player.y + kMuzzleUp, player.z};
+    Vec3 at;
+    if (hits_at_once(stats.type)) {
+        const bool stopped = world.blocked(from, to, at);
+        marks_.push_back({stopped ? at : to, kMarkTicks});
+        if (!stopped) wound(player, stats.damage);
+        return;
+    }
+    Shot shot;
+    shot.stats = stats;
+    shot.owner = owner;
+    shot.at = from;
+    if (lobbed(stats.type)) {
+        shot.way = lob(from, to, stats.speed, stats.range);
+    } else {
+        shot.way = unit(to - from);
+        shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
+        if (stats.type == 2) shot.target = kAtPlayer;  // homing
+    }
+    shots_.push_back(shot);
 }
 
 const Body* Combat::body(std::uint32_t actor) const {
@@ -182,6 +259,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
             w.wait += w.stats.delay;
         }
     }
+    if (player.state != State::Dead) touch(player, world);
     for (std::size_t i = 0; i < shots_.size();) {
         if (fly(shots_[i], player, world))
             ++i;
@@ -204,14 +282,14 @@ void Combat::fire(int slot, Player& player, World& world) {
         // Only the locked target is hurt, and only when the ground does not hide it.
         if (locked && !stopped) {
             if (stats.radius > 0)
-                burst(end, stats, player, world);
+                burst(end, stats, 0, player, world);
             else
                 hurt(bodies_[target_], stats.damage, world);
         }
         return;
     }
     Shot shot;
-    shot.weapon = slot;
+    shot.stats = stats;
     shot.at = from;
     if (lobbed(stats.type)) {
         Vec3 aim_at = locked ? locked->centre() : from + ahead * kLobAhead;
@@ -228,7 +306,7 @@ void Combat::fire(int slot, Player& player, World& world) {
 
 // false when the shot has ended.
 bool Combat::fly(Shot& shot, Player& player, World& world) {
-    const WeaponStats& stats = weapons_[shot.weapon].stats;
+    const WeaponStats& stats = shot.stats;
     Vec3 next;
     shot.ticks += kStepTicks;
     if (lobbed(stats.type)) {
@@ -237,9 +315,11 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     } else {
         shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
         float travel = shot.speed * kSeconds;
-        if (shot.target >= 0 && bodies_[shot.target].alive) {
+        const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
+        if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
             // Follows its target: a quarter of the way towards it each step, straight once it is that close.
-            const Vec3 to = bodies_[shot.target].centre() - shot.at;
+            const Vec3 to =
+                (at_player ? Vec3{player.x, player.y + kMuzzleUp, player.z} : bodies_[shot.target].centre()) - shot.at;
             if (length(to) <= travel) {
                 travel = length(to);
                 shot.way = unit(to);
@@ -254,35 +334,46 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     const bool stopped = world.blocked(shot.at, next, wall);
     const Vec3 end = stopped ? wall : next;
     Body* struck = nullptr;
+    bool on_player = false;
     float first = 2;
-    for (Body& b : bodies_) {
-        const float t = b.alive ? enters(shot.at, end, b.box) : 2;
-        if (t < first) {
-            first = t;
-            struck = &b;
+    if (shot.owner) {
+        // ponytail: an enemy's shot passes the other actors, so that they do not shoot each other down.
+        first = player.state == State::Dead ? 2 : enters(shot.at, end, player_box(player));
+        on_player = first <= 1;
+    } else {
+        for (Body& b : bodies_) {
+            const float t = b.alive ? enters(shot.at, end, b.box) : 2;
+            if (t < first) {
+                first = t;
+                struck = &b;
+            }
         }
     }
-    shot.at = struck ? shot.at + (end - shot.at) * first : end;
+    shot.at = struck || on_player ? shot.at + (end - shot.at) * first : end;
     const bool spent = !lobbed(stats.type) && shot.flown >= stats.range;
-    if (!struck && !stopped && !spent && shot.ticks < kShotTicks) return true;
+    if (!struck && !on_player && !stopped && !spent && shot.ticks < kShotTicks) return true;
     marks_.push_back({shot.at, kMarkTicks});
     if (stats.radius > 0)
-        burst(shot.at, stats, player, world);
+        burst(shot.at, stats, shot.owner, player, world);
     else if (struck)
         hurt(*struck, stats.damage, world);
+    else if (on_player)
+        wound(player, stats.damage);
     return false;
 }
 
-// Damage that falls off to nothing at the radius, for everybody: the player too.
-void Combat::burst(const Vec3& at, const WeaponStats& stats, Player& player, World& world) {
+// Damage that falls off to nothing at the radius: of the player's shots for everybody, of an enemy's for the
+// player only.
+void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world) {
     const auto share = [&](const Vec3& to) {
         const float far = length(to - at);
         return far < stats.radius ? static_cast<int>(stats.damage * (stats.radius - far) / stats.radius) : 0;
     };
-    for (Body& b : bodies_)
-        if (b.alive && !(b.vitals.flags & kNoSplashDamage))
-            if (const int damage = share(b.centre())) hurt(b, damage, world);
-    player.health = std::max(0.0f, player.health - share({player.x, player.y + kMuzzleUp, player.z}) / player_points_);
+    if (!owner)
+        for (Body& b : bodies_)
+            if (b.alive && !(b.vitals.flags & kNoSplashDamage))
+                if (const int damage = share(b.centre())) hurt(b, damage, world);
+    wound(player, share({player.x, player.y + kMuzzleUp, player.z}));
 }
 
 void Combat::hurt(Body& body, int damage, World& world) {

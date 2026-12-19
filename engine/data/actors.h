@@ -16,9 +16,11 @@ struct ActorSlot {
 
 struct Actor {
     std::uint32_t number = 0;
-    std::uint8_t kind = 0;      // the class
-    bool spawner = false;       // from Csac
-    bool disabled = false;      // a spawner that waits for a script
+    std::uint8_t kind = 0;  // the class
+    bool spawner = false;   // from Csac
+    bool disabled = false;  // a spawner that waits for a script
+    // A spawner's tSAC: ticks of 1/300 s between two actors, how many live at once and how many in all.
+    int spawn_every = 0, spawn_alive = 0, spawn_total = 0;
     float east = 0, south = 0;  // position in cells
     std::vector<ActorSlot> slots;
     std::vector<std::uint8_t> fields;  // the class's own part of tACT
@@ -69,6 +71,21 @@ struct PlayerWeapon {
 };
 // false when the actor is not such a definition.
 bool player_weapon(const Actor& actor, PlayerWeapon& out);
+
+// A definition of class 98, the weapon of everybody but the player. false when the actor is not one.
+bool weapon_def(const Actor& actor, int& id, WeaponStats& out);
+
+// The 16 bytes with which an actor uses such a weapon: which one, whom it shoots at and from how far.
+struct GunBlock {
+    int weapon = -1;
+    int flags = 0;
+    int mode = 0;                     // 3: only with a clear line of sight
+    int target_type = 0, target = 0;  // 1: actor class, 4: team
+    float cone = -1, keep = -1;       // least cosine to the facing to find, and to keep, a target
+    float range = 0;                  // cells
+    int interval = 0;                 // ticks of 1/300 s between two looks for a target
+};
+GunBlock gun_block(const Actor& actor, std::size_t offset);
 
 // What a class is, in a few words; nullptr for a class the engine does not know.
 const char* class_name(int kind);

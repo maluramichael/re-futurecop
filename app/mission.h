@@ -11,6 +11,7 @@
 #include "sim/autopilot.h"
 #include "sim/chase_camera.h"
 #include "sim/combat.h"
+#include "sim/enemies.h"
 #include "sim/player.h"
 
 // One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
@@ -41,15 +42,18 @@ public:
     std::string where() const;
 
 private:
+    void start();
     void step(unsigned buttons, int turn);
     void animate();
 
     fcop::Window& window_;
     Level level_;
+    fcop::Scene fresh_;  // the scene as the mission starts
     std::unique_ptr<fcop::World> world_;
     std::unique_ptr<fcop::TerrainView> view_;
     fcop::Actor actor_;  // the player's
     fcop::Player player_;
+    std::unique_ptr<fcop::Enemies> enemies_;
     std::unique_ptr<fcop::Combat> combat_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;

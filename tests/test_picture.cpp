@@ -226,6 +226,27 @@ RE_TEST_DATA(start_to_mission_with_player_inputs) {
     check(other == 0, "loading picture of the first mission");
 }
 
+// M2C by script: at the armoured turret the player dies and the mission begins again, then they destroy actor 193.
+RE_TEST_DATA(mission_death_restarts_and_enemies_fall) {
+    const std::wstring file = fcop::test::exe_folder() + L"\\test-fight.txt";
+    FILE* f = _wfopen(file.c_str(), L"wb");
+    check(f != nullptr, "write the script");
+    if (!f) return;
+    std::fputs("goto 134 -114\nhold none 3000\nwhere\ngoto 139.0 -137.9\nhold gun 20\nquit\n", f);
+    std::fclose(f);
+    std::string text;
+    const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
+    const int code = run_app(L"-background -level M2C -play -data \"" + dir + L"\" -script \"" + file + L"\"", text);
+    DeleteFileW(file.c_str());
+    check(code == 0, "the run ends with 0: " + text);
+    size_t at = 0;
+    for (const char* line : {"damage, health", "mission restarted", "at 141.46", "destroyed actor 193"}) {
+        at = text.find(line, at);
+        check(at != std::string::npos, std::string("in this order: ") + line + "\n" + text);
+        if (at == std::string::npos) return;
+    }
+}
+
 RE_TEST(app_without_data_explains_itself) {
     std::string text;
     const int code = run_app(L"-background -data \"" + fcop::test::exe_folder() + L"\\no-such-folder\"", text);

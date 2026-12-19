@@ -102,26 +102,39 @@ float floor_level(const Ground& ground, const Actor& a, int mode) {
     return mode == 1 ? floors.front() : floors.back();
 }
 
+// A count, then per node three links of ten bits from bit 2, a fourth one, east, south and height in 32nds of a cell.
+std::vector<PathNode> path_nodes(const Resource& r) {
+    std::vector<PathNode> out;
+    const std::vector<Chunk> chunks = read_chunks(r.data);
+    if (chunks.empty() || chunks.front().size < 8) return out;
+    const Chunk& net = chunks.front();
+    const std::size_t count = le16(net.data + 6);
+    if (net.size < 8 + count * 12) return out;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint8_t* e = net.data + 8 + i * 12;
+        const auto cells = [e](int offset) { return static_cast<std::int16_t>(le16(e + offset)) / 32.0f; };
+        const std::uint32_t links = le32(e);
+        const std::uint32_t link[4] = {(links >> 2) & 0x3FF, (links >> 12) & 0x3FF, links >> 22,
+                                       static_cast<std::uint32_t>(le16(e + 4) >> 6)};
+        PathNode n;
+        n.at = {cells(6), cells(10), -cells(8)};
+        for (int k = 0; k < 4; ++k) n.link[k] = link[k] < count ? static_cast<int>(link[k]) : -1;
+        out.push_back(n);
+    }
+    return out;
+}
+
 // The heading of a path follower: from its node towards the first linked one.
-bool path_heading(const MissionFile& mission, const Actor& a, float& out) {
+bool path_heading(const Scene& scene, const Actor& a, float& out) {
     for (const ActorSlot& slot : a.slots) {
         if (slot.type != "Cnet") continue;
-        const Resource* r = find_resource(mission.resources, "Cnet", slot.number);
-        if (!r) return false;
-        const std::vector<Chunk> chunks = read_chunks(r->data);
-        if (chunks.empty() || chunks.front().size < 8) return false;
-        const Chunk& net = chunks.front();
-        const std::size_t count = le16(net.data + 6);
-        if (net.size < 8 + count * 12) return false;
-        // Nodes: links, then east and south in 32nds of a cell.
-        const auto at = [&net](std::size_t i, int offset) {
-            return static_cast<std::int16_t>(le16(net.data + 8 + i * 12 + offset)) / 32.0f;
-        };
-        for (std::size_t i = 0; i < count; ++i) {
-            if (std::abs(at(i, 6) - a.east) > 0.1f || std::abs(at(i, 8) - a.south) > 0.1f) continue;
-            const std::size_t next = (le32(net.data + 8 + i * 12) >> 2) & 0x3FF;
-            if (next >= count) return false;
-            out = std::atan2(at(next, 6) - at(i, 6), at(i, 8) - at(next, 8));
+        const auto found = scene.paths.find(slot.number);
+        if (found == scene.paths.end()) return false;
+        for (const PathNode& n : found->second) {
+            if (std::abs(n.at.x - a.east) > 0.1f || std::abs(n.at.z + a.south) > 0.1f) continue;
+            if (n.link[0] < 0) return false;
+            const Vec3& to = found->second[n.link[0]].at;
+            out = std::atan2(to.x - n.at.x, to.z - n.at.z);
             return true;
         }
     }
@@ -239,9 +252,9 @@ struct Builder {
 
     // Turrets with flag 1 and path movers with the flags 0x100 or 0x200 lean with the floor under them.
     // ponytail: 0x100 follows the slope of the path in the original, which is the floor's at its start.
-    void place(const Actor& a, const MissionFile& mission, const Ground& ground) {
+    void place(const Actor& a, const Ground& ground) {
         const std::size_t first = scene.instances.size();
-        stand_actor(a, mission, ground);
+        stand_actor(a, ground);
         const bool turret = a.kind == 8 || a.kind == 33 || a.kind == 36;
         const bool mover = a.kind == 5 || a.kind == 6 || a.kind == 9;
         if (!((turret && a.u8(48) & 1) || (mover && a.i16(32) & 0x300)) || first == scene.instances.size()) return;
@@ -259,7 +272,7 @@ struct Builder {
             scene.instances[i].place = combine(lean, scene.instances[i].place);
     }
 
-    void stand_actor(const Actor& a, const MissionFile& mission, const Ground& ground) {
+    void stand_actor(const Actor& a, const Ground& ground) {
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);
@@ -268,7 +281,7 @@ struct Builder {
         if (l.height >= 0) height += a.i16(l.height) * kFx12Cells;
         if (a.kind == 11) height += a.i32(20) / 65536.0f * 8;
         float heading = heading_of(l.yaw >= 0 ? a.i16(l.yaw) : 0);
-        if (l.yaw < 0) path_heading(mission, a, heading);
+        if (l.yaw < 0) path_heading(scene, a, heading);
         const Vec3 at{a.east, height, -a.south};
         const Transform here = stand(at, heading);
         actor = a.number;
@@ -432,6 +445,7 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
 Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     Scene scene;
     for (const Resource& r : mission.resources) {
+        if (r.type == "Cnet") scene.paths.emplace(r.number, path_nodes(r));
         if (r.type != "Cobj") continue;
         Model model = parse_model(r.data);
         if (!model.error.empty()) {
@@ -450,7 +464,7 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     scene.video_frames = terrain.video_frames;
     Builder builder{scene, decal_textures(mission)};
     for (const Actor& a : scene.actors)
-        if (!a.disabled) builder.place(a, mission, ground);
+        if (!a.disabled) builder.place(a, ground);
     return scene;
 }
 
@@ -632,7 +646,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
         const Model& model = scene.models.at(i.model);
         const Model* under = i.mount < 0 ? nullptr : &scene.models.at(i.parent);
         const bool rides = under && under->frames > 1;
-        if ((is_animated(model) || rides) != animated) continue;
+        if ((is_animated(model) || rides || i.moves) != animated) continue;
         Transform place = i.place;
         if (rides) {
             // The parent is turned the same way, so only how far the mount has moved is left to add.

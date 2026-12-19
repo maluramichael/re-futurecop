@@ -52,7 +52,7 @@ Dazu kommen die Decals, die Videobildschirme und die Effektflächen der Modelle 
 
 Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt den Einsatz, das Ladebild bleibt mindestens 1,5 s stehen. Esc führt zurück ins Hauptbild. Die Simulation läuft in Schritten zu 8/300 s, gezeichnet wird so oft wie möglich.
 
-Nach jedem Schritt des Spielers rechnet `Combat` (`sim/combat.cpp`, ohne Fenster) Zielerfassung, Waffen und Geschosse. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
+Nach jedem Schritt des Spielers bewegt `Enemies` (`sim/enemies.cpp`) die Gegner und lässt sie schießen, dann rechnet `Combat` (`sim/combat.cpp`) Zielerfassung, Waffen, Geschosse und Berührung, beide ohne Fenster. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
 
 ## Schalter
 
