@@ -141,14 +141,6 @@ bool path_heading(const Scene& scene, const Actor& a, float& out) {
     return false;
 }
 
-// Where something sits on a model: its mount, or the top of the model when it has none.
-Vec3 top_of(const Model& parent, int mount_slot, int frame) {
-    if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) return mount(parent, mount_slot, frame);
-    Vec3 at;
-    for (const Vec3& v : pose(parent, frame)) at.y = std::max(at.y, v.y);
-    return at;
-}
-
 // ponytail: actors stand level and their parts sit where the parent's first frame puts them; tilting to the ground
 // and following an animated parent come with the movement (S6, S8). Spawners that wait for a script are left out.
 struct Builder {
@@ -363,6 +355,13 @@ void leave_wreck(Scene& scene, std::uint32_t actor) {
     scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(),
                                          [actor](const Instance& i) { return i.actor == actor; }),
                           scene.instances.end());
+}
+
+Vec3 top_of(const Model& parent, int mount_slot, int frame) {
+    if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) return mount(parent, mount_slot, frame);
+    Vec3 at;
+    for (const Vec3& v : pose(parent, frame)) at.y = std::max(at.y, v.y);
+    return at;
 }
 
 Transform stand(const Vec3& at, float heading) {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 #include "core/background.h"
 #include "data/mission_file.h"
@@ -17,7 +18,13 @@ constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kEarshot = 24;  // vermutet: cells, farther sounds are not played
 
-// ponytail: plain diamonds for the target and the shots in flight until the HUD and the shot models come.
+constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
+// The map scrolls up to 512 of these a tick, four position units of 8192 a cell each.
+constexpr int kScrollTop = 512;
+// What the map shows beyond the area that can be entered: its middle stays this far inside.
+constexpr float kMapInsideEast = 14, kMapInsideSouth = 10;
+
+// ponytail: plain diamonds for the shots in flight until the shot models come.
 void diamond(fcop::SceneMesh& out, const fcop::Vec3& at, float size, std::uint32_t color) {
     std::vector<fcop::TerrainVertex>& list = out.pages[fcop::kTexturePages].solid;
     for (int face = 0; face < 8; ++face) {
@@ -45,6 +52,7 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
     const std::wstring global_path = game.root + L"\\missions\\GlblData";
     const fcop::MissionFile global = fcop::load_mission(global_path);
     if (!global.error.empty()) return L"Cannot read " + global_path;
+    if (!fcop::hud::load_art(global, out.art)) return L"Cannot read the displays from " + global_path;
     out.effects = fcop::load_effects(global, mission);
     if (!out.effects.error.empty())
         return path + L": " + std::wstring(out.effects.error.begin(), out.effects.error.end());
@@ -77,12 +85,32 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
                                    }),
                     instances.end());
     fresh_ = level_.scene;
-    view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
+    for (const fcop::Actor& a : fresh_.actors) {
+        const std::vector<fcop::Marker> marks = fcop::markers(a);
+        markers_.insert(markers_.end(), marks.begin(), marks.end());
+        fcop::hud::Contact c;
+        c.byte = fcop::radar_byte(a);
+        if (!(c.byte & 31)) continue;
+        c.on_map = fcop::vitals(a).hit_points > 0;
+        for (const fcop::Instance& i : fresh_.instances) {
+            if (i.actor != a.number) continue;
+            // The box of the body, for the triangle on the map.
+            fcop::Vec3 low{1e9f, 0, 1e9f}, high{-1e9f, 0, -1e9f};
+            for (const fcop::Vec3& v : fcop::pose(fresh_.models.at(i.model), 0)) {
+                low = {std::min(low.x, v.x), 0, std::min(low.z, v.z)};
+                high = {std::max(high.x, v.x), 0, std::max(high.z, v.z)};
+            }
+            c.half_width = std::max(0.0f, (high.x - low.x) / 2);
+            c.half_length = std::max(0.0f, (high.z - low.z) / 2);
+            break;
+        }
+        shown_[a.number] = c;
+    }
+    view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain, level_.art.images());
     view_->set_sprites(level_.effects.sprites);
     start();
     animate();
-    window_.set_scene(
-        [this](int width, int height) { return view_->draw(width, height, camera_.camera(), &still_, &moving_); });
+    window_.set_scene([this](int width, int height) { return render(width, height); });
 }
 
 Mission::~Mission() {
@@ -95,6 +123,8 @@ void Mission::start() {
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
     combat_ = std::make_unique<fcop::Combat>(level_.scene);
+    supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
+    map_ = false;
     // ponytail: the world's boxes stand still, so what drives away leaves none behind and stops nobody.
     for (const fcop::Enemy& e : enemies_->all())
         if (e.path && e.speed > 0) world_->remove(e.actor);
@@ -114,10 +144,6 @@ void Mission::animate() {
     destroyed_ = false;
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
-    if (const fcop::Body* target = combat_->target()) {
-        const fcop::Vec3 centre = target->centre();
-        diamond(moving_, {centre.x, target->box.high.y + 0.5f, centre.z}, 0.15f, 0xFFFFE000);
-    }
     for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
     fcop::add_particles(moving_, *effects_, camera_.camera());
     const auto slot = [&](std::size_t n) -> const fcop::Model* {
@@ -125,6 +151,7 @@ void Mission::animate() {
         const auto found = level_.scene.models.find(actor_.slots[n].number);
         return found == level_.scene.models.end() ? nullptr : &found->second;
     };
+    supplies_->draw(moving_, level_.scene, time, camera_.camera());
     const fcop::Model *legs = slot(0), *cockpit = slot(2);
     if (!legs) return;
     // Walking: the track of the state. Transforming: along the transform track, the hover is its last frame.
@@ -134,7 +161,6 @@ void Mission::animate() {
         legs_frame = t.from + static_cast<int>((t.to - t.from) * player_.transform);
     }
     const int cockpit_frame = cockpit ? static_cast<int>((cockpit->frames - 1) * player_.transform) : 0;
-    constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
     const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
@@ -143,13 +169,31 @@ void Mission::animate() {
 }
 
 void Mission::step(unsigned buttons, int turn) {
+    const unsigned pressed = buttons & ~last_;
+    last_ = buttons;
+    if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
+        map_ = !map_;
+        map_east_ = player_.x;
+        map_south_ = -player_.z;
+        scroll_east_ = scroll_south_ = 0;
+        say_(map_ ? "map open" : "map closed");
+    }
+    // The map pauses the mission.
+    if (map_) {
+        map_ticks_ += fcop::kStepTicks;
+        scroll_map(buttons);
+        return;
+    }
     ticks_ += fcop::kStepTicks;
     const fcop::Form form = player_.form;
     const float health = player_.health;
     const fcop::View view = camera_.view;
-    player_.step(buttons, *world_, turn);
+    // A supply station holds the walker until it has served.
+    const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
+    player_.step(held, *world_, supplies_->serving() ? 0 : turn);
+    supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->step(level_.scene, *combat_, player_, *world_);
-    combat_->step(buttons, player_, *world_);
+    combat_->step(held, player_, *world_);
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::SoundStart& s : effects_->take_sounds()) {
@@ -172,6 +216,81 @@ void Mission::step(unsigned buttons, int turn) {
         start();
         say_("mission restarted");
     }
+}
+
+void Mission::scroll_map(unsigned buttons) {
+    const auto axis = [](int& speed, float& at, int wanted) {
+        if (!wanted || (speed > 0 && wanted < 0) || (speed < 0 && wanted > 0)) speed = 0;
+        speed = std::clamp(speed + wanted * fcop::kStepTicks, -kScrollTop, kScrollTop);
+        at += static_cast<float>(speed * fcop::kStepTicks * 4) / 8192;
+    };
+    const auto held = [buttons](unsigned b) { return (buttons & b) ? 1 : 0; };
+    axis(scroll_east_, map_east_, held(fcop::kRight) - held(fcop::kLeft));
+    axis(scroll_south_, map_south_, held(fcop::kBack) - held(fcop::kForward));
+    if (buttons & fcop::kAction) {
+        map_east_ = player_.x;
+        map_south_ = -player_.z;
+    }
+    const float low = static_cast<float>(level_.terrain.border);
+    const float east = level_.terrain.width - low, south = level_.terrain.depth - low;
+    map_east_ = std::clamp(map_east_, low + kMapInsideEast, std::max(low + kMapInsideEast, east - kMapInsideEast));
+    map_south_ =
+        std::clamp(map_south_, low + kMapInsideSouth, std::max(low + kMapInsideSouth, south - kMapInsideSouth));
+}
+
+fcop::hud::State Mission::hud_state() const {
+    fcop::hud::State s;
+    s.ticks = ticks_ + map_ticks_;
+    s.armour = player_.health;
+    for (int i = 0; i < fcop::kWeapons; ++i) s.weapons[i] = {combat_->weapon(i).ammo, combat_->weapon(i).power};
+    s.east = player_.x;
+    s.south = -player_.z;
+    s.heading = player_.heading * kRadian;
+    s.markers = markers_;
+
+    std::set<std::uint32_t> seen;
+    const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {
+        // What a spawner made has its number plus a multiple of 0x10000.
+        const auto found = shown_.find(actor & 0xFFFF);
+        if (found == shown_.end() || !seen.insert(actor).second) return;
+        fcop::hud::Contact c = found->second;
+        c.east = place.t.x;
+        c.south = -place.t.z;
+        // The front of a model is its z.
+        c.heading = std::atan2(-place.m[2][2], place.m[0][2]);
+        s.contacts.push_back(c);
+    };
+    for (const fcop::Instance& i : level_.scene.instances) add(i.actor, i.place);
+    // A station leaves radar and map as soon as it has served.
+    for (const fcop::Station& station : supplies_->stations())
+        if (station.state < fcop::Station::State::Serving) add(station.actor, station.body.place);
+    for (const fcop::Item& item : supplies_->items())
+        if (item.gone < 0) add(item.actor, item.body.place);
+    return s;
+}
+
+bool Mission::render(int width, int height) {
+    overlay_.vertices.clear();
+    overlay_.runs.clear();
+    fcop::hud::State state = hud_state();
+    const float scale = std::min(width / 640.0f, height / 480.0f);
+    if (map_) {
+        const float low = static_cast<float>(level_.terrain.border);
+        const fcop::hud::MapView view{map_east_, map_south_, low, level_.terrain.width - low,
+                                      level_.terrain.depth - low};
+        fcop::hud::draw_map(overlay_, state, view, width, height);
+        fcop::Camera top{map_east_, 200, -map_south_, 0, -90};
+        top.ortho = fcop::hud::kMapScale * scale;
+        return view_->draw(width, height, top, nullptr, nullptr, &overlay_);
+    }
+    const fcop::Camera eye = camera_.camera();
+    if (const fcop::Body* target = combat_->target()) {
+        const fcop::Vec3 at = target->centre(), gun = fcop::gun_point(player_);
+        state.target = fcop::project(eye, at.x, at.y, at.z, width, height, state.target_x, state.target_y);
+        state.line = fcop::project(eye, gun.x, gun.y, gun.z, width, height, state.gun_x, state.gun_y);
+    }
+    fcop::hud::draw(overlay_, level_.art, state, width, height);
+    return view_->draw(width, height, eye, &still_, &moving_, &overlay_);
 }
 
 void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool devices) {
@@ -205,7 +324,8 @@ void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool device
         step(buttons, turn);
         moved = true;
     }
-    if (moved) animate();
+    // The map lies still, its picture is made with every frame.
+    if (moved && !map_) animate();
 }
 
 void Mission::hold(unsigned buttons, int steps) {
@@ -222,6 +342,12 @@ bool Mission::walk_to(float x, float z) {
     return pilot.found() && pilot.arrived();
 }
 
+void Mission::place(float x, float z) {
+    player_.place(x, z, player_.heading, *world_);
+    camera_.reset(player_, *world_);
+    animate();
+}
+
 std::string Mission::where() const {
     char line[160];
     std::snprintf(line, sizeof(line), "at %.2f %.2f %.2f heading %d %s ammo %d %d %d", player_.x, player_.y, player_.z,
@@ -234,6 +360,13 @@ std::string Mission::where() const {
     out += line;
     std::snprintf(line, sizeof(line), " health %d", static_cast<int>(player_.health * 100));
     out += line;
+    std::snprintf(line, sizeof(line), " boost %d %d %d", combat_->weapon(0).power, combat_->weapon(1).power,
+                  combat_->weapon(2).power);
+    out += line;
+    if (map_) {
+        std::snprintf(line, sizeof(line), " map %.2f %.2f", map_east_, map_south_);
+        out += line;
+    }
     if (const fcop::Body* target = combat_->target())
         out += " target " + std::to_string(target->actor) + " hp " + std::to_string(target->vitals.hit_points);
     return out;

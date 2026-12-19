@@ -46,20 +46,6 @@ std::uint32_t colour_of(std::uint32_t v) {
     return (wide((v >> 10) & 31) << 16) | (wide((v >> 5) & 31) << 8) | wide(v & 31);
 }
 
-bool load_page(const Resource& r, std::vector<std::uint32_t>& out) {
-    const auto found = chunks(r.data);
-    const auto px = found.find("PX16");
-    constexpr std::size_t kTexels = static_cast<std::size_t>(kTextureSize) * kTextureSize;
-    if (px == found.end() || px->second.size != kTexels * 2) return false;
-    out.resize(kTexels);
-    for (std::size_t i = 0; i < kTexels; ++i) {
-        const std::uint32_t v = u16(px->second.data + i * 2);
-        const std::uint32_t alpha = v == 0 ? 0 : (v & 0x8000) ? kTexelBlend : 0xFF;
-        out[i] = (alpha << 24) | colour_of(v);
-    }
-    return true;
-}
-
 // The first video of the speech streams: a count, 256 colours as in PX16, then the frames as indices.
 void load_video(const MissionFile& mission, Terrain& out) {
     constexpr std::size_t kHead = 4 + 256 * 2, kFrame = static_cast<std::size_t>(kVideoWidth) * kVideoHeight;
@@ -385,6 +371,20 @@ void water_field(std::uint32_t effect, std::uint32_t ticks, std::array<std::uint
 }
 
 }  // namespace
+
+bool load_page(const Resource& r, std::vector<std::uint32_t>& out) {
+    const auto found = chunks(r.data);
+    const auto px = found.find("PX16");
+    constexpr std::size_t kTexels = static_cast<std::size_t>(kTextureSize) * kTextureSize;
+    if (px == found.end() || px->second.size != kTexels * 2) return false;
+    out.resize(kTexels);
+    for (std::size_t i = 0; i < kTexels; ++i) {
+        const std::uint32_t v = u16(px->second.data + i * 2);
+        const std::uint32_t alpha = v == 0 ? 0 : (v & 0x8000) ? kTexelBlend : 0xFF;
+        out[i] = (alpha << 24) | colour_of(v);
+    }
+    return true;
+}
 
 void animate_terrain(Terrain& terrain, float seconds) {
     const auto ticks = static_cast<std::uint32_t>(static_cast<double>(seconds) * 300);

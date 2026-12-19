@@ -15,10 +15,12 @@ namespace fcop {
 constexpr int kWeapons = 3;  // gun, heavy, special
 
 struct Weapon {
-    WeaponStats stats;
+    WeaponStats stats, powered;
     int ammo = 0;
+    int power = 0;  // boosted shots left; they do not use the ammunition
     int wait = 0;   // ticks of 1/300 s until it fires again
     int burst = 0;  // shots left until the reload
+    const WeaponStats& used() const { return power > 0 ? powered : stats; }
 };
 
 // An actor that stops shots.
@@ -47,12 +49,17 @@ struct Shot {
 
 constexpr int kAtPlayer = -2;
 
+// Where the player's shots start.
+Vec3 gun_point(const Player& player);
+
 class Combat {
 public:
     // Weapons and hit points at the normal difficulty.
     explicit Combat(const Scene& scene);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
+    // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
+    void give(unsigned effects, int amount, Player& player);
     // An enemy's shot from from at the player.
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
     // An actor that came into the world later, and one that moved.
@@ -71,7 +78,7 @@ public:
 
 private:
     void aim(unsigned pressed, const Player& player);
-    void fire(int slot, Player& player, World& world);
+    void fire(const WeaponStats& stats, Player& player, World& world);
     bool fly(Shot& shot, Player& player, World& world);
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);

@@ -85,6 +85,9 @@ struct TileShapes {
 bool find_tile_shapes(const std::uint8_t* exe, std::size_t size, TileShapes& out);
 bool load_tile_shapes(const std::wstring& exe, TileShapes& out);
 
+// The texels of a Cbmp, kTextureSize squared. false when it is not one.
+bool load_page(const Resource& r, std::vector<std::uint32_t>& out);
+
 // The ground as it looks at second 0.
 Terrain build_terrain(const MissionFile& mission, const TileShapes& shapes);
 

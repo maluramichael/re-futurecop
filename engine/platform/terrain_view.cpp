@@ -29,7 +29,16 @@ D3DMATRIX view_matrix(const Camera& c) {
     return m;
 }
 
-D3DMATRIX projection_matrix(int width, int height, float fov) {
+D3DMATRIX projection_matrix(int width, int height, float fov, float ortho) {
+    if (ortho > 0) {
+        D3DMATRIX flat = {};
+        flat.m[0][0] = 2 * ortho / width;
+        flat.m[1][1] = 2 * ortho / height;
+        flat.m[2][2] = 1 / (kFar - kNear);
+        flat.m[3][2] = -kNear / (kFar - kNear);
+        flat.m[3][3] = 1;
+        return flat;
+    }
     const float scale = 1.0f / std::tan(fov * kDegrees / 2);
     D3DMATRIX m = {};
     m.m[0][0] = scale * height / width;
@@ -66,16 +75,38 @@ IDirect3DTexture9* create_texture(IDirect3DDevice9* device, int side, const std:
 
 }  // namespace
 
-TerrainView::TerrainView(IDirect3DDevice9* device, const Terrain& terrain) : device_(device), terrain_(terrain) {
+TerrainView::TerrainView(IDirect3DDevice9* device, const Terrain& terrain, const std::vector<Image>& images)
+    : device_(device), terrain_(terrain) {
+    const auto fail = [this] {
+        release();
+        throw std::runtime_error("A texture could not be created.");
+    };
     for (int page = 0; page < kPages; ++page) {
         const std::vector<std::uint32_t>& texels = terrain.pages[page];
         if (texels.empty()) continue;
         textures_[page] = create_texture(device, kTextureSize, texels);
         if (!textures_[page]) {
-            release();
-            throw std::runtime_error("A texture of the ground could not be created.");
+            fail();
         }
     }
+    for (const Image& image : images)
+        if (!add_texture(image.pixels.data(), image.width, image.height)) fail();
+}
+
+// Appends to images_.
+bool TerrainView::add_texture(const std::uint32_t* texels, int width, int height) {
+    IDirect3DTexture9* texture = nullptr;
+    D3DLOCKED_RECT locked = {};
+    if (width <= 0 || height <= 0 ||
+        FAILED(device_->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr)))
+        return false;
+    images_.push_back(texture);
+    if (FAILED(texture->LockRect(0, &locked, nullptr, 0))) return false;
+    for (int y = 0; y < height; ++y)
+        std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch,
+                    texels + static_cast<std::size_t>(y) * width, width * sizeof(std::uint32_t));
+    texture->UnlockRect(0);
+    return true;
 }
 
 TerrainView::~TerrainView() {
@@ -89,6 +120,8 @@ void TerrainView::release() {
     }
     for (const auto& sprite : sprites_) sprite.second->Release();
     sprites_.clear();
+    for (IDirect3DTexture9* texture : images_) texture->Release();
+    images_.clear();
 }
 
 void TerrainView::set_sprites(const std::map<int, Sprite>& sprites) {
@@ -99,12 +132,52 @@ void TerrainView::set_sprites(const std::map<int, Sprite>& sprites) {
     }
 }
 
-bool TerrainView::draw(int width, int height, const Camera& camera, const SceneMesh* still,
-                       const SceneMesh* moving) const {
+// Flat triangles in pixels of the frame, over everything.
+void TerrainView::draw_overlay(const Overlay& overlay) const {
+    struct Screen {
+        float x, y, z, rhw;
+        std::uint32_t color;
+        float u, v;
+    };
+    std::vector<Screen> out;
+    out.reserve(overlay.vertices.size());
+    // Direct3D 9 puts pixel centres on whole numbers.
+    for (const OverlayVertex& v : overlay.vertices) out.push_back({v.x - 0.5f, v.y - 0.5f, 0, 1, v.color, v.u, v.v});
+    IDirect3DDevice9* d = device_;
+    d->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+    d->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    d->SetRenderState(D3DRS_FOGENABLE, FALSE);
+    d->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+    d->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+    d->SetRenderState(D3DRS_ALPHAREF, 1);
+    d->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+    d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    for (const Overlay::Run& run : overlay.runs) {
+        IDirect3DTexture9* texture = nullptr;
+        if (run.texture >= kOverlayImages) {
+            const std::size_t image = static_cast<std::size_t>(run.texture - kOverlayImages);
+            if (image < images_.size()) texture = images_[image];
+        } else if (run.texture > 0) {
+            texture = textures_[run.texture - 1];
+        }
+        d->SetTexture(0, texture);
+        d->SetRenderState(D3DRS_DESTBLEND, run.add ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+        // On a texture 0x80 shows the texel as it is. Without one the colour itself, its alpha mixes.
+        d->SetTextureStageState(0, D3DTSS_COLOROP, texture ? D3DTOP_MODULATE2X : D3DTOP_SELECTARG2);
+        d->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        d->SetTextureStageState(0, D3DTSS_ALPHAARG1, texture ? D3DTA_TEXTURE : D3DTA_DIFFUSE);
+        d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, run.count / 3, &out[run.first], sizeof(Screen));
+    }
+    d->SetTexture(0, nullptr);
+}
+
+bool TerrainView::draw(int width, int height, const Camera& camera, const SceneMesh* still, const SceneMesh* moving,
+                       const Overlay* overlay) const {
     IDirect3DDevice9* d = device_;
     if (FAILED(d->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, kSky, 1.0f, 0)) || FAILED(d->BeginScene()))
         return false;
-    const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height, camera.fov);
+    const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height, camera.fov, camera.ortho);
     d->SetTransform(D3DTS_VIEW, &view);
     d->SetTransform(D3DTS_PROJECTION, &projection);
     d->SetFVF(kVertexFormat);
@@ -181,6 +254,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         }
     }
     d->SetTexture(0, nullptr);
+    if (overlay) draw_overlay(*overlay);
     return SUCCEEDED(d->EndScene());
 }
 

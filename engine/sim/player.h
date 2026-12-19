@@ -19,7 +19,8 @@ enum Button : unsigned {
     kGun = 1024,       // the three weapons fire while held (sim/combat.h)
     kHeavy = 2048,
     kSpecial = 4096,
-    kTarget = 8192,  // lock on the next target
+    kTarget = 8192,   // lock on the next target
+    kMapKey = 16384,  // opens and closes the map, which pauses the mission
 };
 
 constexpr int kStepTicks = 8;         // of 1/300 s

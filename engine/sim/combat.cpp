@@ -17,6 +17,11 @@ constexpr std::uint32_t kNoTarget = 0x20005;
 // Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked.
 constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE804 / 65536.0f;
 
+// A quarter more than the data says, of everything: the normal difficulty.
+int normal_difficulty(int value) {
+    return value + value / 4;
+}
+
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kShotTicks = 1500;  // ponytail: the original slows a shot down after this, here it ends
 
@@ -118,13 +123,12 @@ Combat::Combat(const Scene& scene) {
         if (a.kind == kWeaponClass && player_weapon(a, w))
             for (int slot = 0; slot < kWeapons; ++slot)
                 if (w.id == kStartWeapons[slot]) {
-                    // A quarter more ammunition and health than in the data: the normal difficulty.
-                    weapons_[slot] = {w.normal, w.normal.ammo + w.normal.ammo / 4, 0, w.normal.burst};
+                    weapons_[slot] = {w.normal, w.powered, normal_difficulty(w.normal.ammo), 0, 0, w.normal.burst};
                 }
         if (a.kind == kPlayerClass && team_ == 0) {
             const Vitals v = vitals(a);
             team_ = v.team;
-            player_points_ = static_cast<float>(std::max(1, v.hit_points + v.hit_points / 4));
+            player_points_ = static_cast<float>(std::max(1, normal_difficulty(v.hit_points)));
             player_contact_ = a.i16(6);
         }
     }
@@ -152,6 +156,21 @@ void Combat::add(const Actor& a, const Bounds& box) {
 void Combat::move(std::uint32_t actor, const Vec3& by) {
     for (Body& b : bodies_)
         if (b.actor == actor) b.box = {b.box.low + by, b.box.high + by};
+}
+
+// The boost counts shots and picking it up again fills it, it does not add up.
+void Combat::give(unsigned effects, int amount, Player& player) {
+    if (effects & kArmour) player.health = amount < 0 ? 1.0f : std::min(1.0f, player.health + amount / player_points_);
+    for (int slot = 0; slot < kWeapons; ++slot) {
+        Weapon& w = weapons_[slot];
+        const int full = normal_difficulty(w.stats.max_ammo);
+        if ((effects & (kRefillGun << slot)) && w.ammo < full)
+            w.ammo = amount < 0 ? full : std::min(full, w.ammo + amount);
+        if ((effects & (kPowerGun << slot)) && w.powered.max_ammo > 0) {
+            if (w.power <= 0) w.burst = w.powered.burst;
+            w.power = normal_difficulty(w.powered.max_ammo);
+        }
+    }
 }
 
 void Combat::wound(Player& player, int points) const {
@@ -253,15 +272,18 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     for (int slot = 0; slot < kWeapons; ++slot) {
         Weapon& w = weapons_[slot];
         w.wait = std::max(0, w.wait - kStepTicks);
-        if (!able || !(buttons & (kGun << slot)) || w.wait > 0 || w.ammo <= 0) continue;
-        fire(slot, player, world);
-        --w.ammo;
+        const bool powered = w.power > 0;
+        if (!able || !(buttons & (kGun << slot)) || w.wait > 0 || (!powered && w.ammo <= 0)) continue;
+        const WeaponStats& stats = w.used();
+        fire(stats, player, world);
+        --(powered ? w.power : w.ammo);
         if (--w.burst <= 0) {
-            w.burst = w.stats.burst;
-            w.wait += w.stats.reload;
+            w.burst = stats.burst;
+            w.wait += stats.reload;
         } else {
-            w.wait += w.stats.delay;
+            w.wait += stats.delay;
         }
+        if (powered && w.power == 0) w.burst = w.stats.burst;
     }
     if (player.state != State::Dead) touch(player, world);
     for (std::size_t i = 0; i < shots_.size();) {
@@ -273,10 +295,13 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
 }
 
-void Combat::fire(int slot, Player& player, World& world) {
-    const WeaponStats& stats = weapons_[slot].stats;
+Vec3 gun_point(const Player& player) {
+    return Vec3{player.x, player.y + kMuzzleUp, player.z} + forward_of(player) * kMuzzleAhead;
+}
+
+void Combat::fire(const WeaponStats& stats, Player& player, World& world) {
     const Vec3 ahead = forward_of(player);
-    const Vec3 from = Vec3{player.x, player.y + kMuzzleUp, player.z} + ahead * kMuzzleAhead;
+    const Vec3 from = gun_point(player);
     const Body* locked = target();
     events_.push_back({from, stats.muzzle, 1, stats.sound, true});
     if (hits_at_once(stats.type)) {

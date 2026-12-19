@@ -237,6 +237,34 @@ Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer,
 
 Ein Block der Klasse 98 hat denselben Aufbau, nur steht bei +0 die Nummer der Waffe und bei +1 die Art. Munition -1 heißt unbegrenzt.
 
+### Versorgungsstationen und Fundstücke
+
+Leser `station_def` und `item_def`, Regeln in `anzeige.md`. Belegt (`tests/test_supplies.cpp`): Stationen gibt es nur in den Karten von Crime War, Fundstücke (58, alle `Csac`) nur in Precinct Assault, jede Station füllt ganz auf (Menge -1).
+
+| Klasse 32, Offset | Typ | Inhalt | Stand |
+|---|---|---|---|
+| 22 | `i16` | Öffnungsradius: (Wert + 1024) / 512 Zellen | Programm |
+| 24 | `u32` | was sie gibt (Bitmaske) | Werte belegt, Wirkung Programm |
+| 30 | `i16` | Sekunden bis wieder bereit, negativ nie | Programm |
+| 32 | `i16` | Menge, negativ füllt ganz auf | Programm |
+
+Steckplatz 0 nennt das Modell der Station (Animationen 0 Ruhe, 1 öffnet, 2 offen, 3 schließt), Steckplatz 2 das, was offen darin zu sehen ist.
+
+| Klasse 16, Offset | Typ | Inhalt | Stand |
+|---|---|---|---|
+| 22, 24, 26 | `i16` | halbe Kanten des Fangquaders (Süd, Höhe, Ost), × 16 | Programm |
+| 32 | `u32` | was es gibt | Werte belegt, Wirkung Programm |
+| 38 | `i16` | Drehtempo | Programm |
+
+### Radar und Kartenmarken
+
+- Offset 10 (`u8`) jedes lebenden Aktors: Farbe und Form auf Radar und Karte (`anzeige.md`). Programm, in Mission 1 im Bild verglichen.
+- Klasse 35: `u8` Spieler bei +16, `u32` bei +20 mit je 3 Bits für 8 Marken (1 Randpfeil, 2 Karte, 4 Radar), 8 Farbbytes ab +24, ab +32 je Marke `i16` Osten und `i16` Süden in 1/16 Zelle. Belegt an `M2C` (eine Marke), Bedeutung Programm.
+
+### Schrift und Anzeigebilder
+
+`GlblData` enthält `Cbmp` 11 (Abzeichen, Waffensymbole, Radarscheibe) und 7 Schriften `Cfnt`. Bei 640 × 480 nimmt das Original `Cfnt` 3. Aufbau: `FNTP`, bei +0x0A `u16` Zeichenzahl, +0x14 `u32` Offset der Tabelle, +0x1C `u32` Offset des Bildes. Je Zeichen 11 Byte: Code, 0, Breite, Höhe, `u16` x, `u16` y, `i8` Vorschub, `i8` x-Versatz, `i8` y-Versatz. Bild: bei +4 `u16` Breite, +6 `u16` Höhe, ab +0x10 4 Bit je Punkt, das obere Halbbyte links. Belegt im Bild: die Munitionszahlen sind deckungsgleich mit dem Original.
+
 ### Gegner
 
 Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). Waffenblock, 8 × `i16`:

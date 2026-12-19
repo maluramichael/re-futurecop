@@ -108,8 +108,9 @@ Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante, Steigen
 | Heavy | Alt oder K | Alt |
 | Special | C oder L | Strg |
 | Ziel wechseln | R | Ziffernblock 0 |
+| Karte | M | M |
 
-Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
+Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
 
 ## Offen
 

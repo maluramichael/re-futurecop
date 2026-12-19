@@ -7,6 +7,7 @@ add_library(fcop_engine STATIC
   data/actors.cpp data/actors.h
   data/chunks.h
   data/effects.cpp data/effects.h
+  data/font.cpp data/font.h
   data/menu_art.cpp data/menu_art.h
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
@@ -15,6 +16,8 @@ add_library(fcop_engine STATIC
   flow/flow.cpp flow/flow.h
   gfx/camera.h
   gfx/image.cpp gfx/image.h
+  gfx/overlay.h
+  hud/hud.cpp hud/hud.h
   menu/menu.cpp menu/menu.h
   platform/controls.cpp platform/controls.h
   platform/film.cpp platform/film.h
@@ -27,6 +30,7 @@ add_library(fcop_engine STATIC
   sim/effects.cpp sim/effects.h
   sim/enemies.cpp sim/enemies.h
   sim/player.cpp sim/player.h
+  sim/supplies.cpp sim/supplies.h
   sim/world.cpp sim/world.h
 )
 target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

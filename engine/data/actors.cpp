@@ -128,6 +128,51 @@ GunBlock gun_block(const Actor& a, std::size_t at) {
     return g;
 }
 
+bool station_def(const Actor& a, StationDef& out) {
+    if (a.kind != 32 || a.fields.size() < 34) return false;
+    out.radar = a.u8(10);
+    out.opens_at = (a.i16(22) + 1024) / 512.0f;
+    out.effects = static_cast<unsigned>(a.i32(24));
+    out.respawn = a.i16(30) < 0 ? -1 : a.i16(30) * 300;
+    out.amount = a.i16(32);
+    return true;
+}
+
+bool item_def(const Actor& a, ItemDef& out) {
+    if (a.kind != 16 || a.fields.size() < 40) return false;
+    const auto cells = [&](std::size_t at) { return a.i16(at) * 16 / 8192.0f; };
+    out.south = cells(22);
+    out.up = cells(24);
+    out.east = cells(26);
+    out.effects = static_cast<unsigned>(a.i32(32));
+    out.spin = (a.i16(38) * 16 / 218) >> 4;
+    return true;
+}
+
+int radar_byte(const Actor& a) {
+    // Definitions, effects, triggers and decals keep other things there.
+    for (const int k : {1, 5, 6, 8, 9, 11, 12, 16, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
+        if (k == a.kind) return a.u8(10);
+    return 0;
+}
+
+std::vector<Marker> markers(const Actor& a) {
+    std::vector<Marker> out;
+    // Fields: 16 whose marks (0 the first player, 1 the second), 20 three bits each, 24 colours, 32 places.
+    if (a.kind != 35 || a.fields.size() < 64 || a.u8(16) == 1) return out;
+    const unsigned flags = static_cast<unsigned>(a.i32(20));
+    for (int i = 0; i < 8; ++i) {
+        Marker m;
+        m.flags = (flags >> (3 * i)) & 7;
+        if (!m.flags) continue;
+        m.colour = a.u8(24 + i);
+        m.east = a.i16(32 + 4 * i) / 16.0f;
+        m.south = a.i16(34 + 4 * i) / 16.0f;
+        out.push_back(m);
+    }
+    return out;
+}
+
 const char* class_name(int kind) {
     switch (kind) {
         case 1:

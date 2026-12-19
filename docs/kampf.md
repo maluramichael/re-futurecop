@@ -16,7 +16,7 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Reichweite | 12 Zellen | 16 Zellen | Wurfbogen, Schwerkraft 6 Zellen/s² | Block +22 |
 
 - Feuern, solange die Taste gehalten wird. Ein Schritt sind 8 Takte zu 1/300 s.
-- Die Waffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse und das Ziel.
+- Die Waffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse. Das Ziel zeigt die Zielmarke (`anzeige.md`).
 
 ## Zielerfassung
 
@@ -98,10 +98,9 @@ Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der 
 
 ## Offen
 
-- Keine Geschossmodelle und keine Anzeige (S7).
+- Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren, Sprache und Musik sind noch stumm.
 - Die Todesanimationen der Fußsoldaten werden nicht gezeigt, sie werden sofort zu ihrem Rest.
-- Die verstärkten Werte der Waffen werden gelesen, aber erst mit den Nachladestationen gebraucht (S7).
 - Die anderen zwölf Spielerwaffen und die Waffenwahl des Menüs wirken noch nicht (S7).
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
 - Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.

@@ -98,6 +98,9 @@ struct Part {
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
                                int legs_frame, int cockpit_frame);
 
+// Where something sits on a model: its mount, or the top of the model when it has none.
+Vec3 top_of(const Model& parent, int mount_slot, int frame);
+
 constexpr int kModelPages = kPages + 1;  // the last one holds the untextured faces
 
 // Triangle lists by texture page, clockwise on the screen where they show.

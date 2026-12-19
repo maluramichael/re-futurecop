@@ -1,0 +1,270 @@
+#include "hud/hud.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace fcop {
+namespace hud {
+namespace {
+
+constexpr float kPi = 3.14159265f;
+constexpr std::uint32_t kWhite = 0xFFFFFFFF;
+// Tints of textures and of the font: 0x80 shows the texel as it is.
+constexpr std::uint32_t kPlain = 0xFF808080, kIcon = 0xFF606060, kIconBlink = 0xFFC0A0A0;
+constexpr std::uint32_t kTextWhite = 0xFF808080, kTextYellow = 0xFF808000, kTextOrange = 0xFF644200;
+
+// The colours of radar and map by the low five bits of a marker byte, as the program fills them; 0 is not shown.
+constexpr std::uint32_t kPalette[32] = {0,        0xF80000, 0x0000F8, 0x00F800, 0x00F8F8, 0xF8F800, 0xF800F8, 0xF8F8F8,
+                                        0xF87800, 0x780000, 0x000078, 0x007800, 0x007878, 0x787800, 0x780078, 0x787878,
+                                        0x783800, 0xF80000, 0x0000F8, 0x00F800, 0xF88080, 0x7080F8, 0x80F880, 0xF80000,
+                                        0x0000F8, 0x00F800, 0x00F8F8, 0xF8F800, 0xF800F8, 0xF8F8F8, 0xF87800, 0x787878};
+constexpr int kBlinking = 23;  // on the radar this colour and those above it
+
+std::uint32_t colour_of(int byte) {
+    return 0xFF000000 | kPalette[byte & 31];
+}
+
+std::uint32_t half(std::uint32_t c) {
+    return (c & 0xFF000000) | ((c >> 1) & 0x7F7F7F);
+}
+
+std::uint32_t rgb(float r, float g, float b) {
+    const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.0f, 255.0f)); };
+    return 0xFF000000 | (byte(r) << 16) | (byte(g) << 8) | byte(b);
+}
+
+// The colour of a triangle on the map: 0x80 of the table is full light.
+std::uint32_t map_colour(int byte) {
+    const std::uint32_t c = kPalette[byte & 31];
+    const auto full = [](std::uint32_t v) { return std::min(255u, v * 2); };
+    return 0xFF000000 | (full(c >> 16) << 16) | (full((c >> 8) & 255) << 8) | full(c & 255);
+}
+
+// Places of the 640x480 picture in the frame: scaled to fit, at the left edge and at the top or the bottom.
+struct Frame {
+    float scale, height;
+    Frame(int width, int frame_height)
+        : scale(std::min(width / 640.0f, frame_height / 480.0f)), height(static_cast<float>(frame_height)) {}
+    float x(float v) const { return v * scale; }
+    float top(float v) const { return v * scale; }
+    float bottom(float v) const { return height - (480 - v) * scale; }
+};
+
+void blip_shape(Overlay& out, float x, float y, float s, int byte) {
+    const std::uint32_t c = colour_of(byte);
+    const int shape = byte >> 5;
+    if (shape == 0) {
+        constexpr float u = 128.0f / kTextureSize, v = 201.0f / kTextureSize, size = 3.0f / kTextureSize;
+        const std::uint32_t tint = 0xFF000000 | (c & 0xFFFFFF);
+        out.rect(x - 3 * s, y - 3 * s, x + 3 * s, y + 3 * s, tint, kBlipPage, u, v, u + size, v + size);
+    } else if (shape == 1) {
+        out.triangle(0, {x, y - 4 * s, c, 0, 0}, {x + 8 * s, y + 4 * s, c, 0, 0}, {x - 8 * s, y + 4 * s, c, 0, 0});
+    } else {
+        out.quad(0,
+                 {{x, y - 6 * s, c, 0, 0}, {x + 6 * s, y, c, 0, 0}, {x, y + 6 * s, c, 0, 0}, {x - 6 * s, y, c, 0, 0}});
+    }
+}
+
+void radar(Overlay& out, const Art& art, const State& state, const Frame& f) {
+    constexpr float kCentre = 60, kPixels = 3, kRange = 0x25555 / 8192.0f;  // pixels a cell, reach in cells
+    const float s = f.scale;
+    const float w = static_cast<float>(art.sheet.width), h = static_cast<float>(art.sheet.height);
+    // The program draws the see-through disc twice.
+    for (int i = 0; i < 2; ++i)
+        out.rect(f.x(4), f.top(4), f.x(116), f.top(116), kPlain, kSheet, 0x8E / w, 1 / h, 0xFE / w, 0x71 / h);
+
+    const float cos = std::cos(state.heading), sin = std::sin(state.heading);
+    // A direction on the ground as the disc shows it, the player's heading up.
+    const auto turn = [&](float east, float south, float& x, float& y) {
+        x = -east * sin + south * cos;
+        y = -(east * cos + south * sin);
+    };
+    // A white stroke at the rim marks north.
+    float nx = 0, ny = 0;
+    turn(0, -1, nx, ny);
+    const auto stroke = [&](float radius, float aside) {
+        return OverlayVertex{f.x(kCentre + nx * radius - ny * aside), f.top(kCentre + ny * radius + nx * aside),
+                             0xFFF8F8F8, 0, 0};
+    };
+    out.quad(0, {stroke(48, 0), stroke(60, 0), stroke(60, 1), stroke(48, 1)});
+    const bool blink = (state.ticks & 0x80) != 0;
+    const auto blip = [&](float east, float south, int byte) {
+        const float de = east - state.east, ds = south - state.south;
+        const float far = std::max(std::abs(de), std::abs(ds)) + std::min(std::abs(de), std::abs(ds)) / 2;
+        if (!(byte & 31) || std::abs(de) > kRange || std::abs(ds) > kRange || far > kRange) return;
+        if ((byte & 31) >= kBlinking && !blink) return;
+        float x = 0, y = 0;
+        turn(de, ds, x, y);
+        blip_shape(out, f.x(kCentre + x * kPixels), f.top(kCentre + y * kPixels), s, byte);
+    };
+    for (const Contact& c : state.contacts) blip(c.east, c.south, c.byte);
+    for (const Marker& m : state.markers) {
+        if (m.flags & 4) blip(m.east, m.south, m.colour);
+        const float de = m.east - state.east, ds = m.south - state.south;
+        if (!(m.flags & 1) || (std::abs(de) <= 1 && std::abs(ds) <= 1) || !(state.ticks & 0x180)) continue;
+        // An arrow from radius 48 to 60 towards the mark.
+        float x = 0, y = 0;
+        turn(de, ds, x, y);
+        const float length = std::hypot(x, y);
+        x /= length;
+        y /= length;
+        const std::uint32_t c = colour_of(m.colour);
+        const auto at = [&](float radius, float aside) {
+            return OverlayVertex{f.x(kCentre + x * radius - y * aside), f.top(kCentre + y * radius + x * aside), c, 0,
+                                 0};
+        };
+        out.triangle(0, at(48, -6), at(60, 0), at(48, 6));
+    }
+    blip_shape(out, f.x(kCentre), f.top(kCentre), s, 0x20 | 7);  // the player: a white triangle
+}
+
+void armour(Overlay& out, const State& state, const Frame& f) {
+    const float a = std::clamp(state.armour, 0.0f, 1.0f);
+    out.rect(f.x(10), f.bottom(340), f.x(26), f.bottom(436), 0x80200000);
+    const float length = std::floor(a * 96 + 0.5f);
+    std::uint32_t full = rgb(0x7F - 0x3F * a, 0x1F + 0x60 * a, 0x40 * a);
+    // A third and below blinks.
+    if (a <= 1.0f / 3 && (state.ticks & 0xFF) > 0x7F) full = half(full);
+    const std::uint32_t edge = half(half(full));
+    const float y = f.bottom(436 - length), bottom = f.bottom(436);
+    out.quad(0, {{f.x(10), y, edge, 0, 0},
+                 {f.x(18), y, full, 0, 0},
+                 {f.x(18), bottom, full, 0, 0},
+                 {f.x(10), bottom, edge, 0, 0}});
+    out.quad(0, {{f.x(18), y, full, 0, 0},
+                 {f.x(26), y, edge, 0, 0},
+                 {f.x(26), bottom, edge, 0, 0},
+                 {f.x(18), bottom, full, 0, 0}});
+    for (const float at : {340.0f, 388.0f, 434.0f}) out.rect(f.x(14), f.bottom(at), f.x(22), f.bottom(at + 2), kWhite);
+    for (const float at : {364.0f, 412.0f}) out.rect(f.x(16), f.bottom(at), f.x(20), f.bottom(at + 2), kWhite);
+}
+
+void weapons(Overlay& out, const Art& art, const State& state, const Frame& f) {
+    const float w = static_cast<float>(art.sheet.width), h = static_cast<float>(art.sheet.height);
+    const auto icon = [&](float x, int column, std::uint32_t tint) {
+        const float u = 1 + 34.0f * column;
+        out.rect(f.x(x), f.bottom(440), f.x(x + 32), f.bottom(472), tint, kSheet, u / w, 1 / h, (u + 32) / w, 33 / h);
+    };
+    icon(4, 0, kIcon);  // the badge
+    const bool blink = (state.ticks & 0x40) != 0;
+    for (int slot = 0; slot < 3; ++slot) {
+        const Slot& s = state.weapons[slot];
+        icon(82.0f * slot + 48, slot + 1, s.power > 0 && blink ? kIconBlink : kIcon);
+        const float x = 82.0f * (slot + 1);
+        text(out, art, std::to_string(s.ammo), x, f.bottom(456), kTextWhite, f.scale);
+        if (s.power > 0)
+            text(out, art, std::to_string(s.power), x, f.bottom(436), blink ? kTextOrange : kTextYellow, f.scale);
+    }
+}
+
+void reticle(Overlay& out, const State& state, const Frame& f) {
+    const float s = f.scale;
+    if (state.line) {
+        // A red glimmer one pixel wide from the gun.
+        const float dx = state.target_x - state.gun_x, dy = state.target_y - state.gun_y;
+        const float length = std::max(std::hypot(dx, dy), 1.0f);
+        const float ox = -dy / length * s / 2, oy = dx / length * s / 2;
+        constexpr std::uint32_t kRed = 0xFF400000;
+        out.quad(0,
+                 {{state.gun_x + ox, state.gun_y + oy, kRed, 0, 0},
+                  {state.target_x + ox, state.target_y + oy, kRed, 0, 0},
+                  {state.target_x - ox, state.target_y - oy, kRed, 0, 0},
+                  {state.gun_x - ox, state.gun_y - oy, kRed, 0, 0}},
+                 true);
+    }
+    constexpr float v = 210.0f / kTextureSize, size = 16.0f / kTextureSize;
+    out.rect(state.target_x - 16 * s, state.target_y - 16 * s, state.target_x + 16 * s, state.target_y + 16 * s, kPlain,
+             kReticlePage, 0, v, size, v + size);
+}
+
+}  // namespace
+
+bool load_art(const MissionFile& common, Art& out) {
+    const Resource* sheet = find_resource(common.resources, "Cbmp", 11);
+    // The third font is the one the program uses at 640x480.
+    const Resource* font = find_resource(common.resources, "Cfnt", 3);
+    if (!sheet || !font) return false;
+    out.sheet.width = out.sheet.height = kTextureSize;
+    return load_page(*sheet, out.sheet.pixels) && parse_font(font->data, out.font);
+}
+
+void text(Overlay& out, const Art& art, const std::string& line, float x, float y, std::uint32_t color, float scale) {
+    const float w = static_cast<float>(art.font.atlas.width), h = static_cast<float>(art.font.atlas.height);
+    float at = x * scale;
+    for (const char c : line) {
+        const Glyph& g = art.font.glyphs[static_cast<unsigned char>(c)];
+        const float left = at + g.left * scale, top = y + g.top * scale;
+        if (g.width > 0)
+            out.rect(left, top, left + g.width * scale, top + g.height * scale, color, kFontAtlas, g.x / w, g.y / h,
+                     (g.x + g.width) / w, (g.y + g.height) / h);
+        at += g.advance * scale;
+    }
+}
+
+void draw(Overlay& out, const Art& art, const State& state, int width, int height) {
+    const Frame f(width, height);
+    if (state.target) reticle(out, state, f);
+    radar(out, art, state, f);
+    armour(out, state, f);
+    weapons(out, art, state, f);
+}
+
+void draw_map(Overlay& out, const State& state, const MapView& view, int width, int height) {
+    const Frame f(width, height);
+    const float s = f.scale, scale = kMapScale * s;
+    const auto screen_x = [&](float east) { return width / 2.0f + (east - view.east) * scale; };
+    const auto screen_y = [&](float south) { return height / 2.0f + (south - view.south) * scale; };
+
+    // Who is there: a triangle over its footprint, the tip half as bright.
+    const auto arrow = [&](float east, float south, float heading, float half_width, float half_length,
+                           std::uint32_t c) {
+        const float cos = std::cos(heading), sin = std::sin(heading);
+        const auto at = [&](float ahead, float right, std::uint32_t colour) {
+            return OverlayVertex{screen_x(east + ahead * cos - right * sin),
+                                 screen_y(south + ahead * sin + right * cos), colour, 0, 0};
+        };
+        out.triangle(0, at(half_length, 0, half(c)), at(-half_length, half_width, c), at(-half_length, -half_width, c));
+    };
+    for (const Contact& c : state.contacts)
+        if (c.on_map && (c.byte & 31))
+            arrow(c.east, c.south, c.heading, c.half_width, c.half_length, map_colour(c.byte));
+    // The walker, three times its box.
+    arrow(state.east, state.south, state.heading, 0.8f, 0.96f, kWhite);
+
+    // Marks glow and grow again and again, adding their light to what lies under them.
+    for (const Marker& m : state.markers) {
+        if (!(m.flags & 2)) continue;
+        const float x = screen_x(m.east), y = screen_y(m.south), radius = 2 * (state.ticks & 0xFF) / 4.0f * s;
+        const std::uint32_t c = colour_of(m.colour);
+        for (int i = 0; i < 32; ++i) {
+            const float a = i * kPi / 16, b = (i + 1) * kPi / 16;
+            out.triangle(0, {x, y, c, 0, 0}, {x + std::cos(a) * radius, y + std::sin(a) * radius, 0xFF000000, 0, 0},
+                         {x + std::cos(b) * radius, y + std::sin(b) * radius, 0xFF000000, 0, 0}, true);
+        }
+    }
+
+    // The overview at the top left: the whole area, the view in it, the player and the marks.
+    out.rect(f.x(6), f.top(6), f.x(114), f.top(114), 0x80101828);
+    constexpr std::uint32_t kBrown = 0x80402800;
+    for (const float y : {4.0f, 114.0f}) out.rect(f.x(4), f.top(y), f.x(116), f.top(y + 2), kBrown);
+    for (const float x : {4.0f, 114.0f}) out.rect(f.x(x), f.top(6), f.x(x + 2), f.top(114), kBrown);
+    const float east_span = std::max(view.high_east - view.low, 1.0f);
+    const float south_span = std::max(view.high_south - view.low, 1.0f);
+    {
+        const float wide = std::min(32 / east_span * 108, 108.0f), tall = std::min(24 / south_span * 108, 108.0f);
+        const float x = std::clamp((view.east - 16 - view.low) / east_span * 108 + 6, 6.0f, 114 - wide);
+        const float y = std::clamp((view.south - 12 - view.low) / south_span * 108 + 6, 6.0f, 114 - tall);
+        out.rect(f.x(x), f.top(y), f.x(x + wide), f.top(y + tall), 0x60FFFFFF);
+    }
+    const auto dot = [&](float east, float south, std::uint32_t c) {
+        const float x = 2 * std::clamp(std::floor((east - view.low) / east_span * 54), 0.0f, 53.0f) + 6;
+        const float y = 2 * std::clamp(std::floor((south - view.low) / south_span * 54), 0.0f, 53.0f) + 6;
+        out.rect(f.x(x), f.top(y), f.x(x + 4), f.top(y + 4), c);
+    };
+    for (const Marker& m : state.markers)
+        if (m.flags & 2) dot(m.east, m.south, colour_of(m.colour));
+    dot(state.east, state.south, kWhite);
+}
+
+}  // namespace hud
+}  // namespace fcop

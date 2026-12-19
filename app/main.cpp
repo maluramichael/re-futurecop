@@ -19,8 +19,8 @@
 //   -script <file>     play the inputs in the file and end (implies -background), one command per line:
 //                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
-//                      back, left, right, jump, action, jinkleft, jinkright, transform, view, none, joined with +),
-//                      goto <x> <z> and where
+//                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, none, joined with
+//                      +), goto <x> <z>, place <x> <z> (puts the walker there, also where no way leads) and where
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -123,6 +123,7 @@ bool parse_buttons(const std::string& names, unsigned& out) {
         {"heavy", fcop::kHeavy},
         {"special", fcop::kSpecial},
         {"target", fcop::kTarget},
+        {"map", fcop::kMapKey},
     };
     out = 0;
     std::size_t from = 0;
@@ -176,6 +177,8 @@ struct Script {
             mission->hold(buttons, x);
         } else if (mission && std::sscanf(line.c_str(), "goto %f %f", &east, &north) == 2) {
             if (!mission->walk_to(east, north)) return 2;
+        } else if (mission && std::sscanf(line.c_str(), "place %f %f", &east, &north) == 2) {
+            mission->place(east, north);
         } else if (mission && line == "where") {
             say(mission->where());
         } else if (camera &&

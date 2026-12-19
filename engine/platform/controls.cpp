@@ -15,20 +15,19 @@ struct Key {
 };
 
 // The first keyboard layout of the original, on the number pad; the second code is the same key with Num Lock off.
-// The map (M) comes with the HUD.
 constexpr Key kOriginalKeys[] = {
     {VK_NUMPAD8, kForward}, {VK_UP, kForward},        {VK_NUMPAD5, kBack},    {VK_CLEAR, kBack},
     {VK_NUMPAD6, kRight},   {VK_RIGHT, kRight},       {VK_NUMPAD4, kLeft},    {VK_LEFT, kLeft},
     {'Z', kJump},           {VK_NUMPAD2, kAction},    {VK_DOWN, kAction},     {VK_NUMPAD7, kJinkLeft},
     {VK_HOME, kJinkLeft},   {VK_NUMPAD9, kJinkRight}, {VK_PRIOR, kJinkRight}, {VK_TAB, kView},
     {VK_SPACE, kGun},       {VK_MENU, kHeavy},        {VK_CONTROL, kSpecial}, {VK_NUMPAD0, kTarget},
-    {VK_INSERT, kTarget},
+    {VK_INSERT, kTarget},   {'M', kMapKey},
 };
 constexpr Key kModernKeys[] = {
     {'W', kForward},   {VK_UP, kForward}, {'S', kBack},       {VK_DOWN, kBack},  {'D', kRight},     {VK_RIGHT, kRight},
     {'A', kLeft},      {VK_LEFT, kLeft},  {'Q', kJinkLeft},   {'E', kJinkRight}, {VK_SPACE, kJump}, {VK_SHIFT, kAction},
     {'F', kTransform}, {'V', kView},      {VK_CONTROL, kGun}, {'J', kGun},       {VK_MENU, kHeavy}, {'K', kHeavy},
-    {'C', kSpecial},   {'L', kSpecial},   {'R', kTarget},
+    {'C', kSpecial},   {'L', kSpecial},   {'R', kTarget},     {'M', kMapKey},
 };
 
 constexpr float kDeadZone = 0.25f;
@@ -82,6 +81,7 @@ Pad read_pad(bool original) {
         if (down(1)) pad.buttons |= kHeavy;
         if (down(2)) pad.buttons |= kSpecial;
         if (down(5)) pad.buttons |= kTarget;
+        if (down(8)) pad.buttons |= kMapKey;
     } else {
         // An Xbox pad as winmm numbers it: A B X Y, LB RB, Back Start, the sticks. Both triggers are one axis.
         if (caps.wCaps & JOYCAPS_HASZ) {
@@ -97,6 +97,7 @@ Pad read_pad(bool original) {
         if (down(4)) pad.buttons |= kJinkLeft;
         if (down(5)) pad.buttons |= kJinkRight;
         if (down(6)) pad.buttons |= kView;
+        if (down(7)) pad.buttons |= kMapKey;
     }
     return pad;
 }

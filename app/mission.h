@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -7,6 +8,7 @@
 #include "data/game_data.h"
 #include "data/scene.h"
 #include "data/terrain.h"
+#include "hud/hud.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
 #include "platform/window.h"
@@ -15,12 +17,14 @@
 #include "sim/combat.h"
 #include "sim/enemies.h"
 #include "sim/player.h"
+#include "sim/supplies.h"
 
 // One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
 struct Level {
     fcop::Terrain terrain;
     fcop::Scene scene;
     fcop::EffectData effects;
+    fcop::hud::Art art;  // the pictures of the displays
 };
 // Empty when the mission could be loaded, else why not.
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out);
@@ -42,12 +46,17 @@ public:
     // in real time. false when there is no way there.
     void hold(unsigned buttons, int steps);
     bool walk_to(float x, float z);
+    void place(float x, float z);
     std::string where() const;
 
 private:
     void start();
     void step(unsigned buttons, int turn);
     void animate();
+    void scroll_map(unsigned buttons);
+    // The frame: the mission with its displays, or the map.
+    bool render(int width, int height);
+    fcop::hud::State hud_state() const;
 
     fcop::Window& window_;
     Level level_;
@@ -60,11 +69,22 @@ private:
     std::unique_ptr<fcop::Combat> combat_;
     std::unique_ptr<fcop::Effects> effects_;
     fcop::Voices voices_;
+    std::unique_ptr<fcop::Supplies> supplies_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     bool original_;
     bool destroyed_ = false;  // still_ has to be built again
     Say say_;
+    // How radar and map show the actors of the file, by number.
+    std::map<std::uint32_t, fcop::hud::Contact> shown_;
+    std::vector<fcop::Marker> markers_;
+    fcop::Overlay overlay_;
+    // The map screen: where it looks and how fast it scrolls.
+    bool map_ = false;
+    float map_east_ = 0, map_south_ = 0;
+    int scroll_east_ = 0, scroll_south_ = 0;
+    int map_ticks_ = 0;  // the blinking goes on while the mission stands still
+    unsigned last_ = 0;
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
     int drag_from_ = 0, drag_ = 0;
     bool dragging_ = false;

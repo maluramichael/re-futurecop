@@ -7,6 +7,7 @@
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |
 | [steuerung.md](steuerung.md) | X1-Alpha: Bewegung, Kamera, Kollision, Tasten |
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
+| [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
 | [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze, Precinct Assault, Cheats |
 | [spieldaten.md](spieldaten.md) | Was auf der CD liegt |
 | [formate.md](formate.md) | Dateiformate, belegt und vermutet |

@@ -90,6 +90,49 @@ struct GunBlock {
 };
 GunBlock gun_block(const Actor& actor, std::size_t offset);
 
+// What supply stations (class 32) and pick-up items (class 16) give, as bits of one mask.
+enum Effect : unsigned {
+    kRefillGun = 0x1,  // the ammunition of the three slots: Refill, Refill << 1, Refill << 2
+    kRefillHeavy = 0x2,
+    kRefillSpecial = 0x4,
+    kPowerGun = 0x10,  // the boosted weapon of the three slots, for a number of shots
+    kPowerHeavy = 0x20,
+    kPowerSpecial = 0x40,
+    kArmour = 0x20000,
+};
+
+// A supply station: it opens when the player is near and serves on the action key. In the campaign the power-ups
+// are such stations too.
+struct StationDef {
+    unsigned effects = 0;
+    float opens_at = 0;  // cells from the station, without the player's own radius
+    int respawn = -1;    // ticks of 1/300 s until it serves again, negative never
+    int amount = -1;     // negative fills up
+    int radar = 0;       // the marker byte: icon in the low five bits, colour above
+};
+// false when the actor is not a station.
+bool station_def(const Actor& actor, StationDef& out);
+
+// A pick-up item: touching it takes it. Only Precinct Assault has them, its spawner puts a new one there.
+struct ItemDef {
+    unsigned effects = 0;
+    float south = 0, up = 0, east = 0;  // half sizes of the box that picks it up, cells
+    int spin = 0;                       // of 4096 per tick of 1/300 s
+};
+bool item_def(const Actor& actor, ItemDef& out);
+
+// The radar and map byte of a living actor: the colour in the low five bits, the shape above. 0 is not shown.
+int radar_byte(const Actor& actor);
+
+// One of the up to eight marks of a class 35 actor: where to go.
+struct Marker {
+    float east = 0, south = 0;
+    int colour = 0;  // as radar_byte
+    int flags = 0;   // 1 an arrow at the rim of the radar, 2 on the map, 4 a blip on the radar
+};
+// Of the first player; empty for every other actor.
+std::vector<Marker> markers(const Actor& actor);
+
 // What a class is, in a few words; nullptr for a class the engine does not know.
 const char* class_name(int kind);
 
