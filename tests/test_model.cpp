@@ -186,6 +186,25 @@ RE_TEST(model_light_and_effects) {
           "the billboard stands upright before the eye");
 }
 
+// 3DAL: face number, speed and two colours. Speed 16 makes a round of 256/300 s, there and back.
+RE_TEST(model_glow_swings_between_two_colors) {
+    const Bytes glow = {0x0B, 8, 4, 0, 0, 0x40, 0, 0, 0, 0, 0, 0};
+    Bytes data = small_model({glow});
+    chunk(data, "3DAL", {1, 0, 0, 0, 1, 16, 0x40, 0, 0, 0, 0, 0x40});
+    const fcop::Model m = fcop::parse_model(data);
+    check(m.error.empty(), "loads: " + m.error);
+    if (!m.error.empty()) return;
+    const auto middle = [&m](float ticks) {
+        fcop::SceneMesh mesh;
+        fcop::add_frame(mesh, m, {}, 0, ticks / 300, {});
+        return mesh.add[fcop::kPages].empty() ? 0u : mesh.add[fcop::kPages][0].color;
+    };
+    check(middle(0) == 0xFF800000, "starts with the first colour");
+    check(middle(64.5f) == 0xFF420040, "half way");
+    check(middle(128.5f) == 0xFF040080, "turns at the second colour");
+    check(middle(256.5f) == 0xFF800000, "and is back after a round");
+}
+
 RE_TEST(every_known_actor_class_has_a_name) {
     for (const int kind : {1, 5, 6, 8, 11, 26, 87, 95, 96, 99}) check(fcop::class_name(kind), std::to_string(kind));
     check(!fcop::class_name(0) && !fcop::class_name(200), "others are unknown");
@@ -198,7 +217,7 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
     std::size_t paths = 0, on_path = 0, odd = 0;
     int last_page = 0;
     std::set<int> unknown;
-    std::size_t glows = 0, lines = 0, sprites = 0;
+    std::size_t glows = 0, lines = 0, sprites = 0, swinging = 0;
     for (const wchar_t* name : kMaps) {
         const std::string map = fcop::test::utf8(name);
         const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\" + name);
@@ -215,6 +234,7 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
                 glows += effect.shape == fcop::ModelEffect::Shape::Glow;
                 lines += effect.shape == fcop::ModelEffect::Shape::Line;
                 sprites += effect.shape == fcop::ModelEffect::Shape::Sprite;
+                swinging += effect.speed > 0;
             }
             for (const fcop::ModelFace& face : m.faces) last_page = std::max(last_page, face.page);
             if (m.bones.empty() || m.mount_tracks.empty()) continue;
@@ -251,6 +271,7 @@ RE_TEST_DATA(models_and_actors_of_all_maps_load) {
     }
     check(glows == 206 && lines == 112 && sprites == 10,
           "effects: " + std::to_string(glows) + " " + std::to_string(lines) + " " + std::to_string(sprites));
+    check(swinging == 36, "glows with a colour animation: " + std::to_string(swinging));
     std::printf(
         "     %zu models, %zu faces, %zu actors; of %zu skeletons %zu put the mounts where 3DHS does and %zu "
         "within a tenth of a cell\n",

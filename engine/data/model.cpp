@@ -87,8 +87,9 @@ void shade_face(ModelFace& face, std::uint8_t flags, const FaceType& type) {
 }
 
 // 12 bytes: flags, kind and group, u16 texture entry, 4 vertex numbers, 4 normal numbers. Effects reuse the last
-// eight for their own values.
-const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>& types) {
+// eight for their own values. 3DAL (u32 count, then face number, speed and two colours) animates the middle colour of
+// a glow and overwrites the one in the face.
+const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>& types, const Chunk& swings) {
     if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 12) return "has a short face list";
     const std::size_t vertices = model.shapes.front().size();
     const std::size_t radii = model.radii.empty() ? 0 : model.radii.front().size();
@@ -106,6 +107,13 @@ const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>
             face.color = (e[5] << 16) | (e[6] << 8) | e[7];
             effect.edge_color = (e[9] << 16) | (e[10] << 8) | e[11];
             face.blend = Blend::Add;
+            for (std::size_t at = 4; at + 8 <= swings.size; at += 8) {
+                const std::uint8_t* s = swings.data + at;
+                if (s[0] != i) continue;
+                effect.speed = s[1];
+                face.color = (s[2] << 16) | (s[3] << 8) | s[4];
+                effect.swing_color = (s[5] << 16) | (s[6] << 8) | s[7];
+            }
         } else {
             const std::size_t offset = le16(e + 2);
             const auto type =
@@ -221,7 +229,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
 
     std::vector<FaceType> types;
     if (!read_face_types(types_chunk, types)) return "has a texture entry of unknown kind";
-    if (const char* bad = read_faces(model, faces, types)) return bad;
+    if (const char* bad = read_faces(model, faces, types, find_chunk(chunks, "3DAL"))) return bad;
     if (uvs.data)
         if (const char* bad = read_uv_animations(model, uvs)) return bad;
 

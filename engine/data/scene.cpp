@@ -553,6 +553,19 @@ void add_face(SceneMesh& out, const ModelFace& face, const TerrainVertex* v) {
     if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
 }
 
+// The middle colour of a glow with a colour animation, as the original steps it: a triangle wave, time in 1/300 s
+// times speed, 4096 a round.
+std::uint32_t swung(std::uint32_t from, std::uint32_t to, int speed, float time) {
+    int u = static_cast<int>(static_cast<std::uint64_t>(time * 300) * speed & 0xFFF);
+    if (u > 0x7FF) u = 0xFFF - u;
+    std::uint32_t out = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const int a = (from >> shift) & 0xFF, b = (to >> shift) & 0xFF;
+        out |= static_cast<std::uint32_t>(a + (b - a + 1) * u / 2048) << shift;
+    }
+    return out;
+}
+
 // ponytail: one size per effect and frame, no perspective thinning of small glows as the original does.
 void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, const std::vector<Vec3>& points,
                 const std::vector<float>& radii, float time, const Camera& eye) {
@@ -574,8 +587,10 @@ void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, c
                      << shift;
             return c;
         };
+        const std::uint32_t inner =
+            effect.speed ? swung(face.color, effect.swing_color, effect.speed, time) : face.color;
         for (const int over : {0, 255}) {
-            const std::uint32_t middle = channels(face.color, over), edge = channels(effect.edge_color, over);
+            const std::uint32_t middle = channels(inner, over), edge = channels(effect.edge_color, over);
             if (middle == 0xFF000000 && edge == 0xFF000000) continue;
             Vec3 last = along(p, right, r0);
             for (int i = 1; i <= effect.segments; ++i) {

@@ -48,6 +48,8 @@ struct ModelEffect {
     std::uint8_t radius[2] = {};   // sprite: half width and half height, line: half width at either end, glow: radius
     std::uint8_t segments = 0;     // glow
     std::uint32_t edge_color = 0;  // glow
+    std::uint32_t swing_color = 0;  // glow: with a speed, the middle colour swings between face.color and this one
+    std::uint8_t speed = 0;
 };
 
 struct UvAnimation {
