@@ -163,14 +163,15 @@ Belegt an allen 1209 Modellen der 16 Dateien (`tests/test_model.cpp`, Leser `eng
 - `3DHY` (Skelett): `u32`, je Knochen 20 Byte: Ebene, erste Normale, Normalenzahl, erster Vertex, Vertexzahl, 2 Byte offen, Maske, sechs `i16` (Verschiebung x, y, z, Winkel um y, x, z). Ist das Maskenbit gesetzt (32 für das erste Feld), ist der Wert fest, sonst der erste Index seiner Kurve in `3DMI`. Elternknochen ist der nächste davor mit einer Ebene weniger. 4096 Winkeleinheiten sind eine Umdrehung, gedreht wird erst um x, dann um y, dann um z.
 - `3DHS`: `u32` Kanäle, je Bild Kanäle x `i16[4]`: die Lage der Anbaupunkte. Damit ist das Skelett geprüft: von 56 Modellen mit beidem treffen 44 auf 1/50 Zelle, 53 auf 1/10 Zelle. Die übrigen 3 sind Figuren mit 12 Knochen (M1A1 `Cobj` 21, M3B und Un `Cobj` 55) und weichen bis 0,85 Zellen ab, nur am Waffenarm und nur in ganzen Spuren; die anderen Spuren derselben Modelle stimmen exakt. Vermutet: diese Werte in `3DHS` stammen aus einem älteren Stand der Animation.
 - `AnmD`: `u32`, je Spur 16 Byte: nächste Spur, Art, Verhalten am Ende, Flags, `u16` erstes und letztes Bild, 4 Byte offen, `u32` Zeit je Bild in 1/300 Sekunde.
+- `3DAL` (Farbanimation, 36 Modelle, je ein Eintrag): `u32` Anzahl, je 8 Byte: Nummer der Fläche, Tempo, Farbe A und Farbe B (RGB). Die Mittenfarbe der Leuchtscheibe läuft als Dreieckswelle zwischen beiden und überschreibt die Farbbytes der Fläche, deshalb ändert ein Patch dort nichts. Am Programm abgelesen und am laufenden Original nachgemessen: u = t × Tempo mod 4096 (t in 1/300 s), ab 2048 gespiegelt (4095 - u), je Kanal A + (B - A + 1) × u / 2048. `Cobj` 111 läuft so von `004a80` nach `ff00ff` und zurück.
 
 Vermutet:
 
-- Zeichenart: 12 und 13 addieren Licht, 11 ist mit Textur deckend und ohne halbtransparent, sonst heißt ungerade halbtransparent, ab 14 schwarz.
+- Zeichenart: 12 und 13 addieren Licht, 11 ist mit Textur deckend und ohne halbtransparent, sonst heißt ungerade halbtransparent, ab 14 schwarz. An den Texturflächen einer Kiste (`Cobj` 82) alle 16 Werte im Original durchgeschaltet: 12 und 13 addieren, 14 und 15 sind schwarz, 11 ist deckend. Halbtransparenz ohne Textur ist damit nicht gemessen.
 - `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt bei Aktoren die erste Spur, bei den Beinen des Spielers die Spur der Bewegung, jeweils samt den Nachfolgern. Spuren dürfen im Kreis aufeinander folgen (der Lauf des Walkers).
 - `3DTA` (UV-Animation): `u32` Anzahl, je 16 Byte: Bildzahl, bei +4 `u16` Dauer (Einheit 0,001652 s), bei +8 Offset der uv-Sätze, bei +12 Offset des `3DTL`-Eintrags + 4. Dahinter je Bild vier uv-Paare.
-- Effektflächen (`3DRL`: `u32` 3, Anzahl, Radien als `i16` je Bild): Billboard und Leuchtscheibe stehen an einem Vertex mit zwei Radien zum Betrachter, eine Linie verbindet zwei Vertices. Eine Leuchtscheibe blendet von der Mittenfarbe zur Randfarbe und addiert Licht. Im Original noch nicht einzeln nachgemessen.
-- `3DAL`, `3DMI`-Skalierung und `3DBB` sind offen bzw. ungenutzt.
+- Effektflächen (`3DRL`: `u32` 3, Anzahl, Radien als `i16` je Bild): Billboard und Leuchtscheibe stehen an einem Vertex mit zwei Radien zum Betrachter, eine Linie verbindet zwei Vertices. Eine Leuchtscheibe blendet von der Mittenfarbe zur Randfarbe und addiert Licht, beide Farben doppelt und je Kanal gekappt. Scheibe, Linie und Billboard sind im Bild gegen das Original geprüft (unten).
+- `3DMI`-Skalierung und `3DBB` sind offen bzw. ungenutzt.
 
 ### Licht
 
@@ -211,17 +212,21 @@ Behoben:
 - Rückseiten der Modelle wurden gezeichnet, Modelle waren unbeleuchtet.
 - Decals fehlten, darunter der additive Dunst.
 - Szenerie stand ohne Höhe, Größe und Neigung da (Bäume zu hoch).
+- Die Leuchtscheibe der Gegenstände (`Cobj` 111) stand in der Engine still auf Türkis, im Original läuft sie zwischen Blau und Violett: `3DAL` wurde nicht gelesen.
 
-Deckungsgleich: Gelände, Decals, Szenerie, die Teile von Turm und Versorgungsstation samt Ausrichtung der Station.
+Deckungsgleich: Gelände, Decals, Szenerie, die Teile von Turm und Versorgungsstation samt Ausrichtung der Station, Leuchtscheiben, Linien und Billboards. Linien (`Cobj` 15 und 125) und Billboard (`Cobj` 143) stehen in Mission 1 nur an Geschossen; für den Vergleich hingen in einer Kopie der Missionsdatei Szenerie-Aktoren an diesen Modellen.
+
+Bleibende Unterschiede:
+
+- Das Original malt von hinten nach vorn, die Engine hat einen Tiefenpuffer: Dunst und einzelne Figuren liegen dort über Dingen, die hier davor liegen. Eine Linie oder ein Billboard direkt am Boden ist dort ganz zu sehen, hier schneidet der Boden die untere Hälfte ab.
+- Auf der Kiste beim Gang zur Station (`Cact` 57) zeigt die Engine links unten 7 Pixel der Leuchtscheibe von `Cobj` 64, die `Cact` 174 durch die Kiste trägt. Das Original malt die Kiste darüber; blendet man die Kiste aus, ist die Scheibe auch dort zu sehen.
+- Beleuchtete farbige Flächen (Zeichenarten 6, 7, 10 und 11) verlieren im Software-Renderer den Blauanteil: Grau wird oliv, Blau wird schwarz, Rot bleibt. Die Engine zeigt die Farbe aus den Daten. Eine Stelle in Mission 1, an der man das ohne Eingriff sieht, ist nicht gefunden.
 
 Offen:
 
-- Das Original malt von hinten nach vorn: Dunst und einzelne Figuren liegen dort über Dingen, die in der Engine davor liegen (Tiefenpuffer).
 - Gegner, die erst ein Skript in die Welt setzt, fehlen.
 - Türme zielen im Original auf Gegner, hier stehen sie in ihrer Grundstellung.
-- Die Leuchtscheibe der Gegenstände (`Cobj` 111) ist im Original violett, hier türkis. Die Farbbytes der Fläche ändern das Original nicht, die Herkunft seiner Farbe ist offen.
-- Auf der Kiste beim Gang zur Station zeigt die Engine ein kleines Teil, das im Original nicht zu sehen ist.
-- Effektflächen, Videobildschirme und Mischarten abseits des Dunstes sind nicht Bild gegen Bild geprüft.
+- Videobildschirme sind nicht Bild gegen Bild geprüft: Mission 1 hat keinen, und ohne Ton lädt das Original im Prüfaufbau keinen Sprachstrom, also auch kein Video.
 
 ### Felder lebender Aktoren
 
