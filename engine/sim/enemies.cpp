@@ -111,7 +111,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         // Only those that shoot at the player: at its class or its team, and never its own side.
         const bool at_player = (w.block.target_type == 1 && w.block.target == kPlayerClass) ||
                                (w.block.target_type == 4 && w.block.target == team_);
-        if (!at_player || vitals(a).team == team_ || (w.block.flags & kOff)) return;
+        if (!at_player || vitals(a).team == team_) return;
+        w.off = (w.block.flags & kOff) != 0;
         w.stats = found->second;
         w.burst = w.stats.burst;
         w.timer = w.stats.delay;
@@ -153,7 +154,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         e.path = &net;
         e.from = nearest;
         for (const int link : net[nearest].link)
-            if (link >= 0 && e.to < 0) e.to = link;
+            if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
+        e.stopped = (a.i16(32) & 0x40) != 0;
         e.speed = ((a.i16(34) * 256 / 300) >> 4) * 300 / 8192.0f;
         e.height = a.i16(36) * 16 / 8192.0f;
         e.may_return = a.i16(32) & 1;
@@ -169,24 +171,48 @@ const Enemy* Enemies::find(std::uint32_t actor) const {
     return nullptr;
 }
 
-// Any neighbour but the one it came from; back only at a dead end.
+// Any open neighbour but the one it came from, towards a goal the one that leads there; back only at a dead end,
+// -1 when everything is shut.
 int Enemies::next_node(const Enemy& e) {
+    const std::vector<PathNode>& net = *e.path;
+    const Vec3& here = net[e.to].at;
     int choice[4];
-    int count = 0;
-    for (const int link : (*e.path)[e.to].link)
-        if (link >= 0 && (link != e.from || e.may_return)) choice[count++] = link;
-    return count ? choice[(random() >> 16) % count] : e.from;
+    int count = 0, best = -1;
+    float most = -1e9f;
+    for (const int link : net[e.to].link) {
+        if (link < 0 || net[link].blocked || (link == e.from && !e.may_return)) continue;
+        choice[count++] = link;
+        if (e.goal < 0) continue;
+        const Vec3 &there = net[link].at, &goal = net[e.goal].at;
+        const float towards_goal = (there.x - here.x) * (goal.x - here.x) + (there.z - here.z) * (goal.z - here.z);
+        if (towards_goal > most) {
+            most = towards_goal;
+            best = link;
+        }
+    }
+    if (best >= 0) return best;
+    if (count) return choice[(random() >> 16) % count];
+    return net[e.from].blocked ? -1 : e.from;
 }
 
 void Enemies::move(Enemy& e, const World& world) {
     // Walkers stand still to shoot.
-    if (!e.path || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees_player())) return;
+    if (!e.path || e.stopped || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees_player())) return;
     const std::vector<PathNode>& net = *e.path;
     e.along += e.speed * kSeconds;
     float length = flat(net[e.from].at, net[e.to].at);
     for (int hops = 0; e.along >= length && hops < 4; ++hops) {
         e.along -= length;
         const int next = next_node(e);
+        if (next < 0) {
+            // Waits at the node until a script lets it go again.
+            e.stopped = true;
+            e.along = 0;
+            e.from = e.to;
+            e.to = -1;
+            e.at = {net[e.from].at.x, net[e.from].at.y + e.height, net[e.from].at.z};
+            return;
+        }
         e.from = e.to;
         e.to = next;
         length = flat(net[e.from].at, net[e.to].at);
@@ -213,10 +239,10 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world
 
     for (EnemyWeapon& w : e.weapons) {
         const float range = w.block.range;
-        if (player.state == State::Dead || far >= range) w.seen = false;
+        if (w.off || player.state == State::Dead || far >= range) w.seen = false;
         if (w.seen && !facing(w.block.keep)) w.seen = false;
         w.search -= kStepTicks;
-        if (w.search > 0 || w.seen) continue;
+        if (w.off || w.search > 0 || w.seen) continue;
         w.search = w.block.interval;
         w.seen = player.state != State::Dead && far < range && facing(w.block.cone) && (w.block.mode != 3 || clear);
     }
@@ -318,6 +344,30 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, const World& wo
         combat.move(e.actor, {e.at.x - before.x, e.at.y - before.y, e.at.z - before.z});
         if (!e.weapons.empty()) shoot(e, combat, player, world);
     }
+}
+
+bool Enemies::order(std::uint32_t actor, int message, int value) {
+    for (Enemy& e : enemies_) {
+        if (e.actor != actor) continue;
+        if (message == 30) {
+            for (EnemyWeapon& w : e.weapons) w.off = value == 0;
+            return !e.weapons.empty();
+        }
+        if (!e.path) return false;
+        const std::vector<PathNode>& net = *e.path;
+        if (message == 7) {
+            if (value >= static_cast<int>(net.size())) return false;
+            e.goal = value;
+            return true;
+        }
+        e.stopped = value == 0;
+        // Set off again from the node it waits at.
+        if (!e.stopped && e.to < 0)
+            for (const int link : net[e.from].link)
+                if (link >= 0 && !net[link].blocked && e.to < 0) e.to = link;
+        return true;
+    }
+    return false;
 }
 
 void Enemies::pose(Scene& scene) const {

@@ -20,6 +20,9 @@ bool is_platform(int kind) {
     return kind == 10 || kind == 12;
 }
 
+// Of an actor that moves and has this flag the box stands in the way like a solid one.
+constexpr std::uint32_t kStopsPlayer = 0x40;
+
 Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {
     const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
     const float vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
@@ -44,8 +47,12 @@ World::World(const Terrain& terrain, const Scene& scene)
     }
     std::vector<std::pair<std::uint32_t, int>> kinds;
     kinds.reserve(scene.actors.size());
-    for (const Actor& a : scene.actors)
-        if (!a.disabled) kinds.emplace_back(a.number, a.kind);
+    for (const Actor& a : scene.actors) {
+        if (a.disabled) continue;
+        // A moving prop counts as solid when it stops the player.
+        const bool door = a.kind == 25 && (vitals(a).flags & kStopsPlayer);
+        kinds.emplace_back(a.number, door ? 11 : a.kind);
+    }
     std::sort(kinds.begin(), kinds.end());
     for (const Instance& i : scene.instances) {
         const auto found = std::lower_bound(kinds.begin(), kinds.end(), std::make_pair(i.actor, 0));
@@ -58,7 +65,7 @@ World::World(const Terrain& terrain, const Scene& scene)
                 for (int k = 1; k + 1 < face.corners; ++k) {
                     const Vec3 &a = points[face.vertex[0]], &b = points[face.vertex[k]],
                                &c = points[face.vertex[k + 1]];
-                    if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0);
+                    if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0, i.actor);
                 }
         } else if (is_solid(found->second)) {
             Bounds b = kNothing;
@@ -85,9 +92,9 @@ void World::over(float west, float south, float east, float north, Fn fn) {
             if (Cell* c = cell(x, z)) fn(*c);
 }
 
-void World::add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface) {
+void World::add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor) {
     const std::uint32_t index = static_cast<std::uint32_t>(floors_.size());
-    floors_.push_back({a, b, c, surface});
+    floors_.push_back({a, b, c, surface, actor});
     over(std::min({a.x, b.x, c.x}), std::min({a.z, b.z, c.z}), std::max({a.x, b.x, c.x}) - 0.001f,
          std::max({a.z, b.z, c.z}) - 0.001f, [index](Cell& cell) { cell.floors.push_back(index); });
 }
@@ -141,7 +148,7 @@ bool World::floor(float x, float z, float top, Floor& out) const {
         if (u < -0.001f || v < -0.001f || u + v > 1.001f) continue;
         const float height = u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y;
         if (height > top || (found && height <= out.height)) continue;
-        out = {height, t.surface, normal_of(t.a, t.b, t.c)};
+        out = {height, t.surface, normal_of(t.a, t.b, t.c), t.actor};
         found = true;
     }
     return found;
@@ -240,6 +247,30 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
 void World::remove(std::uint32_t actor) {
     for (Box& b : boxes_)
         if (b.actor == actor) b.high = -1e9f;
+    for (Triangle& t : floors_)
+        if (t.actor == actor) t.a.y = t.b.y = t.c.y = -1e9f;
+}
+
+// ponytail: a walk over all floors, for the handful of lifts of a mission.
+void World::raise(std::uint32_t actor, float dy) {
+    for (Triangle& t : floors_)
+        if (t.actor == actor) {
+            t.a.y += dy;
+            t.b.y += dy;
+            t.c.y += dy;
+        }
+}
+
+void World::shift(std::uint32_t actor, const Vec3& by) {
+    for (std::size_t n = 0; n < boxes_.size(); ++n) {
+        Box& b = boxes_[n];
+        if (b.actor != actor) continue;
+        b = {b.west + by.x, b.south + by.z, b.east + by.x, b.north + by.z, b.low + by.y, b.high + by.y, actor};
+        const std::uint32_t index = static_cast<std::uint32_t>(n);
+        over(b.west - 1, b.south - 1, b.east + 1, b.north + 1, [index](Cell& cell) {
+            if (std::find(cell.boxes.begin(), cell.boxes.end(), index) == cell.boxes.end()) cell.boxes.push_back(index);
+        });
+    }
 }
 
 }  // namespace fcop

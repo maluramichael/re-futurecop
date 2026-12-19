@@ -73,6 +73,9 @@ public:
     // Takes a living actor out without wreck or effects. false when it has no living body.
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
+    // For the mission script: the living body to change, and damage as a hit does it.
+    Body* edit(std::uint32_t actor);
+    void damage(std::uint32_t actor, int points, World& world);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
     const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }

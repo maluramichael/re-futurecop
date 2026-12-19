@@ -18,6 +18,7 @@
 #include "sim/chase_camera.h"
 #include "sim/combat.h"
 #include "sim/enemies.h"
+#include "sim/movers.h"
 #include "sim/player.h"
 #include "sim/radio.h"
 #include "sim/supplies.h"
@@ -65,6 +66,8 @@ private:
     void scroll_map(unsigned buttons);
     // Lets the radio go on and starts the voice of a message that begins.
     void run_radio(int ticks);
+    // Radar bytes and marks of the actors as they are now.
+    void read_radar();
     // What the mission script did, for the developer log.
     void say_script();
     // The frame: the mission with its displays, or the map.
@@ -80,6 +83,7 @@ private:
     fcop::Player player_;
     std::unique_ptr<fcop::Enemies> enemies_;
     std::unique_ptr<fcop::Combat> combat_;
+    std::unique_ptr<fcop::Movers> movers_;
     std::unique_ptr<fcop::Effects> effects_;
     fcop::Voices voices_;
     std::unique_ptr<fcop::Radio> radio_;

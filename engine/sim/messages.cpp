@@ -1,0 +1,144 @@
+// What the messages of a script do to the actors. The numbers and their effects are read from the original program,
+// docs/formate.md lists them and those without one.
+#include <algorithm>
+
+#include "sim/triggers.h"
+
+namespace fcop {
+namespace {
+
+constexpr int kMarkClass = 35;
+constexpr int kToGroup = 0x39;
+constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20;
+// Flags of an actor's body.
+constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
+
+// The messages.
+constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
+              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82;
+
+}  // namespace
+
+// Everybody the message is for who is still there: the actor of the number, the copies of a spawner, or all of a
+// group.
+std::vector<std::uint32_t> Triggers::targets(const Message& m) const {
+    const std::uint32_t to = static_cast<std::uint32_t>(m.to);
+    std::vector<std::uint32_t> out;
+    const auto add = [&](std::uint32_t actor) {
+        const Body* body = combat_->body(actor);
+        if (!gone_.count(actor) && (!body || body->alive)) out.push_back(actor);
+    };
+    for (const Actor& a : scene_->actors) {
+        if (m.op == kToGroup ? static_cast<std::uint32_t>(a.u8(kGroupField)) != to : a.number != (to & 0xFFFF))
+            continue;
+        if (!a.spawner) {
+            add(a.number);
+            continue;
+        }
+        for (const Enemy& e : enemies_->all())
+            if ((e.actor & 0xFFFF) == a.number && (m.op == kToGroup || to <= 0xFFFF || e.actor == to)) add(e.actor);
+    }
+    return out;
+}
+
+// An actor leaves the mission: what is drawn, hit and walked on goes. A negative argument runs no removal script.
+void Triggers::gone(std::uint32_t actor, int argument, World& world) {
+    const auto drop = [actor](auto& list) {
+        list.erase(std::remove_if(list.begin(), list.end(), [actor](const auto& x) { return x.actor == actor; }),
+                   list.end());
+    };
+    drop(scene_->instances);
+    drop(scene_->decals);
+    drop(scene_->screens);
+    for (Box& box : boxes_)
+        if (box.at.actor == actor) box.used = true;
+    combat_->take_out(actor, world);
+    world.remove(actor);
+    gone_.insert(actor);
+    if (argument >= 0) removed(actor, argument);
+}
+
+bool Triggers::apply(std::uint32_t target, int message, int value, World& world, bool& changed) {
+    const auto actor = std::find_if(scene_->actors.begin(), scene_->actors.end(),
+                                    [target](const Actor& a) { return a.number == (target & 0xFFFF); });
+    Body* body = combat_->edit(target);
+    const auto flag = [&](std::uint32_t bits) {
+        if (!body) return false;
+        if (value)
+            body->vitals.flags |= bits;
+        else
+            body->vitals.flags &= ~bits;
+        return true;
+    };
+    switch (message) {
+        case kGoToNode:
+        case kGoOrStop:
+        case kSwitchWeapons:
+            return enemies_->order(target, message, value);
+        case kSlide:
+        case kLift:
+            return movers_->order(*scene_, world, *combat_, target, message, value);
+        case kDamage:
+            if (body) {
+                // Shield and all: 0 and 1 destroy, more is damage.
+                body->vitals.flags &= ~kShielded;
+                combat_->damage(target, value < 2 ? body->vitals.hit_points + 1 : value, world);
+            } else if (value < 2) {
+                gone(target, 1, world);  // scenery, decals, boxes: nothing to hurt
+                changed = true;
+            }
+            return true;
+        case kRemove:
+            gone(target, value == 1 ? -1 : 0, world);
+            changed = true;
+            return true;
+        case kRadar:
+            if (actor->fields.size() <= kRadarField) return false;
+            actor->fields[kRadarField] = static_cast<std::uint8_t>(value);
+            changed = true;
+            return true;
+        case kShield:
+            return flag(kShielded);
+        case kNoTargetFlag:
+            return flag(kNoTargetNow);
+        case kHitPoints:
+            if (body) body->vitals.hit_points = value;
+            return body != nullptr;
+        case kMark: {
+            // The mark is value / 8, its new flags the rest: three bits a mark.
+            const int mark = value >> 3;
+            if (actor->kind != kMarkClass || mark > 7 || actor->fields.size() < kMarkFlags + 4) return false;
+            std::uint32_t bits = static_cast<std::uint32_t>(actor->i32(kMarkFlags));
+            bits = (bits & ~(7u << (3 * mark))) | (static_cast<std::uint32_t>(value & 7) << (3 * mark));
+            for (int i = 0; i < 4; ++i) actor->fields[kMarkFlags + i] = static_cast<std::uint8_t>(bits >> (8 * i));
+            changed = true;
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool Triggers::deliver(World& world) {
+    std::vector<Message> now;
+    now.swap(queue_);  // what these set off waits for the next step
+    bool changed = false;
+    for (const Message& m : now) {
+        const std::vector<std::uint32_t> to = targets(m);
+        if (to.empty()) {
+            report("message " + std::to_string(m.message) + " to " + (m.op == kToGroup ? "group " : "") +
+                   std::to_string(m.to) + ": nobody there");
+            continue;
+        }
+        bool applied = false;
+        for (const std::uint32_t target : to) applied = apply(target, m.message, m.value, world, changed) || applied;
+        if (applied)
+            report("message " + std::to_string(m.message) + " value " + std::to_string(m.value) + " to " +
+                   (m.op == kToGroup ? "group " : "") + std::to_string(m.to));
+        else
+            this->message(m.op, m.to, m.message, m.value);
+    }
+    return changed;
+}
+
+}  // namespace fcop

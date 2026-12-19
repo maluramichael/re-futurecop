@@ -59,10 +59,11 @@ void Triggers::load(Scene& scene) {
     drop(scene.triggers, [](const TriggerBox& b) { return b.actor; });
 }
 
-void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Radio& radio) {
+void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, Radio& radio) {
     scene_ = &scene;
     combat_ = &combat;
     enemies_ = &enemies;
+    movers_ = &movers;
     radio_ = &radio;
     for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
     for (const Actor& a : scene.actors) {
@@ -151,7 +152,24 @@ int Triggers::act(int op, int a, int b, int c) {
             return 0;
         }
     }
-    // Path nodes come as net, on or off, node; marks as id, kind, value: the same order as the messages.
+    // Messages to an actor or a group arrive with the end of the step, as the original's mailboxes do.
+    if (op == 0x38 || op == 0x39) {
+        queue_.push_back({op, a, b, c});
+        return 0;
+    }
+    if (op == 0x3B) {
+        // Net, shut or open, node.
+        if (scene_) {
+            const auto net = scene_->paths.find(static_cast<std::uint32_t>(a));
+            if (net != scene_->paths.end() && c >= 0 && c < static_cast<int>(net->second.size())) {
+                net->second[c].blocked = b != 0;
+                return 0;
+            }
+        }
+        report("unknown path node " + std::to_string(c) + " of net " + std::to_string(a));
+        return 0;
+    }
+    // Team messages and marks on the map: no mission looked at sends them so far.
     message(op, a, b, c);
     return 0;
 }
@@ -235,7 +253,8 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
     for (const std::uint32_t actor : served)
         if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
     for (const std::uint32_t actor : destroyed) removed(actor, 1);
-    return boxes(player, world);
+    const bool taken = boxes(player, world);
+    return deliver(world) || taken;
 }
 
 }  // namespace fcop

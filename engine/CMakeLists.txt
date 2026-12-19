@@ -31,6 +31,8 @@ add_library(fcop_engine STATIC
   sim/combat.cpp sim/combat.h
   sim/effects.cpp sim/effects.h
   sim/enemies.cpp sim/enemies.h
+  sim/messages.cpp
+  sim/movers.cpp sim/movers.h
   sim/player.cpp sim/player.h
   sim/radio.cpp sim/radio.h
   sim/script.cpp sim/script.h

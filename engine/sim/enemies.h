@@ -22,6 +22,7 @@ struct EnemyWeapon {
     int search = 0;  // ticks until it looks for the player again
     int pause = 0;   // at least this long between two bursts
     bool seen = false;
+    bool off = false;  // until a script turns it on
 };
 
 struct Enemy {
@@ -38,6 +39,8 @@ struct Enemy {
     int from = -1, to = -1;
     float speed = 0, along = 0, height = 0;  // cells per second, cells, cells over the path
     bool follow_ground = false, may_return = false;
+    bool stopped = false;  // until a script lets it go
+    int goal = -1;         // the node a script sends it to
     bool sees_player() const;
 };
 
@@ -57,6 +60,9 @@ public:
     // (field 9): switch it on or off, or have it make one now. Returns how many spawners heard it.
     int enable(std::uint32_t who, bool group, bool on);
     int spawn_now(std::uint32_t who, bool group);
+    // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 30 weapons off (0) or on.
+    // false when the message means nothing to it.
+    bool order(std::uint32_t actor, int message, int value);
     // Writes where the movers are into their instances.
     void pose(Scene& scene) const;
 

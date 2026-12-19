@@ -184,7 +184,7 @@ Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.
 - Chunk `aRSL`: `u32` Nummer, dann je Steckplatz 4 Byte Typ (rückwärts, `NULL` = leer) und `u32` Nummer. Alle genannten `Cobj` gibt es in ihrer Datei.
 - `Csac` hat zusätzlich `tSAC`: `u32` Nummer, `i16` Abstand (Takte = Betrag × 5), `u16` gleichzeitig höchstens, bei +8 `u16` Flags (Bit 0 wartet auf ein Skript), `u16` insgesamt höchstens (Zählweise am Programm abgelesen).
 
-`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar (ab Bit 6), `i16` Osten, `i16` Süden und `i16` Höhe in 1/32 Zelle. Am Programm abgelesen: Bits 0 und 1 des `u32` sind Knotenflags.
+`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar (ab Bit 6), `i16` Osten, `i16` Süden und `i16` Höhe in 1/32 Zelle. Am Programm abgelesen: Bits 0 und 1 des `u32` sind Knotenflags, und Bit 1 des vierten `u16` sperrt den Knoten: niemand fährt ihn an, bis ein Skript ihn öffnet.
 
 Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Videobildschirm, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
 
@@ -446,7 +446,7 @@ Am Programm abgelesen.
 
 - **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `10` aus bis zur Nachricht 124), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist.
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
-- **Nachrichten:** 124 schaltet eine Box (1 an, 0 aus, sonst weg), 126 setzt die Wiederholungen des `Cfun`-Satzes a, 105 tut nichts. An Spawner: 70 ein oder aus, 71 jetzt einen erzeugen (nur wenn Platz und Vorrat da sind). Die übrigen (Türen, Lifte, Wegknoten, Marken) sammelt die Engine und schreibt jede einmal in die Ausgabe (`unhandled ...`).
+- **Nachrichten:** stehen im nächsten Abschnitt.
 
 Vermutet oder noch nicht nachgebaut:
 
@@ -454,6 +454,68 @@ Vermutet oder noch nicht nachgebaut:
 - Aktoren mit dem Flag `0x100000` führen Skript 2 nach eigenen Regeln aus (alle 300 Takte der nächste, bei Berührung), in `M2C` hat keiner ein solches Skript. Kontaktauslöser (Klassen 14 und 38) lösen noch nicht aus, `M2C` hat keine.
 - Das Box-Flag `04` hängt an einem Zustand des Spielers, der nicht verstanden ist. Die Engine beachtet es nicht.
 - Meint eine Box eine Aktornummer, nimmt die Engine jeden lebenden Aktor mit ihr, das Original den nächsten und wählt nur gelegentlich neu.
+
+### Nachrichten
+
+Am Programm abgelesen, nicht am laufenden Original nachgemessen. Belegt an `M2C` (`tests/test_movers.cpp`): die Mission sendet 7, 19, 30, 46, 50, 60, 61, 62, 63, 64, 65, 75, 80, 82, 97, 100 und 124, und jede davon hat unten eine Wirkung oder steht als offen da.
+
+Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern an ihre Ableger, 0x39 an alle mit der Gruppe (Klassenfeld 9). Die Engine stellt am Ende des Schritts zu, das Original im Schritt des Empfängers. 105, 124 und 126 und die Nachrichten an Spawner wirken sofort.
+
+| Nummer | Empfänger | Wirkung |
+|---|---|---|
+| 7 | Aktor auf Weg | fährt zum Knoten v seines Netzes: an jeder Kreuzung der Nachbar, der am weitesten dorthin zeigt |
+| 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
+| 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
+| 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1 |
+| 61 | alle | Aktor weg ohne Wrack, Skript 1 mit 0, bei v = 1 ohne Skript |
+| 62 | alle | Radarbyte v |
+| 63, 64 | alle mit Körper | 0 löscht, sonst setzt die Flags für unverwundbar (`0x1000080`) und kein Ziel (`0x20000`) |
+| 65 | alle mit Körper | Trefferpunkte v |
+| 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
+| 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
+| 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
+| 105 | | keine |
+| 124 | Box | 1 an, 0 aus, sonst weg |
+| 126 | `Cfun` | Wiederholungen des Satzes a |
+
+Die Skriptoperation 0x3B (Netz, 1 oder 0, Knoten) sperrt oder öffnet einen Knoten. Wer nirgends weiter kann, hält an und braucht 19.
+
+Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
+
+| Nummer | In `M2C` | Grund |
+|---|---|---|
+| 46 | Boss-Kanone | schaltet ein Anbauteil eines Turms (30) frei, Anbauteile sind nicht nachgebaut (FUT-5442) |
+| 50 | Schild des Bosses | startet eine Animationsspur, die Engine spielt nur die erste (FUT-5442) |
+| 97 | Spieler | wählt die Kameraansicht, `M2C` die 5, eine Zonenkamera. Die Engine hat keine Zonenkameras |
+| 100 | Boss-Untertasse | startet einen Effekt am Aktor (FUT-5442) |
+| 80 | Gegenstand (11) 115 | im Programm liest nur Klasse 25 die 80: ohne Wirkung auch im Original |
+| 19 | Szenerie 255 | ohne Weg: ohne Wirkung auch im Original |
+
+Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe. Teamnachrichten (0x3A) und die Operation für Kartenmarken (0x3E) sendet `M2C` nicht, sie bleiben offen.
+
+### Aufzüge und bewegte Gegenstände
+
+Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am Programm abgelesen.
+
+| Klasse | Offset | Inhalt |
+|---|---|---|
+| 10 | 16, 17 | `u8` Zahl der Halte, Starthalt + 1 |
+| 10 | 18, 24 | drei `i16` Höhen über Grund (1/512 Zelle), drei `i16` Wartezeiten (Takte = Wert × 256 / 218) |
+| 10 | 30, 32 | `i16` Tempo auf und ab (Positionen je Takt = Wert × 16 / 300) |
+| 10 | 36 | `u8` Flags: 1 oder 4 fährt nur mit dem Spieler darauf, 2 steht still |
+| 25 | 16, 17 | `u8` Art (1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 8 fährt gleich los |
+| 25 | 18, 20, 22 | Boden, `i16` Höhe darüber, `i16` Drehung |
+| 25 | 24, 28 | `i32` Weg (8192 je Zelle), `i32` Tempo (Positionen je Takt = Wert / 300) |
+
+Ein Gegenstand der Klasse 25 mit Aktorflag `0x40` steht dem Spieler im Weg und nimmt seinen Quader mit.
+
+Belegt an `M2C`: Tor 68 schiebt sich um 0,8 Zellen auf, Aufzug 61 kommt aus 2 Zellen herunter, Aufzug 658 trägt den Spieler 1 Zelle hoch.
+
+Vermutet oder noch nicht nachgebaut:
+
+- Auf einem Aufzug steht, wer höchstens 0,6 Zellen über seinem Boden ist, auch schwebend.
+- Wer nach der Fahrt stehen bleibt, wird nicht gleich zurückgebracht.
+- Die drehenden Arten (0, 4, 5) stehen still.
 
 ## Offen
 

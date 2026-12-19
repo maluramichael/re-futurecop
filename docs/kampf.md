@@ -52,7 +52,7 @@ Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
 - **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 14 (ohne 13) treffen sofort, Flächenschaden fällt bis zum Radius ab.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
-- **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
+- **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Gesperrte Knoten lassen sie aus, sind alle gesperrt, warten sie. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
 - **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
 
 ### Die Gegnerklassen von `M2C`
@@ -71,7 +71,7 @@ Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 | 28 | Mehrfachturm auf Weg | 1 | 1 | fertig |
 | 30 | Turm mit Zusatzteilen | 3 | 0 | **offen:** alle warten abgeschaltet auf ein Skript |
 
-Ein Skript startet weitere (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30). Offen bleiben die Skriptbefehle an einzelne Aktoren, Bosse, Tore und Schalter.
+Ein Skript startet weitere (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30). Skripte halten Aktoren an, schicken sie zu Knoten und schalten ihre Waffen (`formate.md`, Nachrichten). Offen bleiben die Bosse.
 
 ## Berührung und Tod
 

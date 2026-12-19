@@ -59,6 +59,7 @@ struct VideoScreen {
 struct PathNode {
     Vec3 at;
     int link[4] = {-1, -1, -1, -1};
+    bool blocked = false;  // nobody drives to it until a script opens it
 };
 
 // The box of a trigger (class 95): whoever it waits for runs its script on stepping in.

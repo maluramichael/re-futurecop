@@ -211,8 +211,10 @@ RE_TEST_DATA(enemy_path_turret_and_scripted_gun) {
     Range off;
     check(m2c.range(435, off), "act435");
     Game quiet(off, 5);
-    check(quiet.enemies.find(435) && quiet.enemies.find(435)->weapons.empty() && quiet.hits(300).empty(),
+    const fcop::Enemy* gun = quiet.enemies.find(435);
+    check(gun && !gun->weapons.empty() && gun->weapons[0].off && quiet.hits(300).empty(),
           "class 30 waits for its script");
+    check(quiet.enemies.order(435, 30, 1) && !quiet.hits(300).empty(), "message 30 turns it on");
 }
 
 // sac612: every 100 * 5 = 500 ticks a walker, 7 at once, 10 in all.

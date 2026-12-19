@@ -91,11 +91,8 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
                     instances.end());
     fresh_ = level_.scene;
     for (const fcop::Actor& a : fresh_.actors) {
-        const std::vector<fcop::Marker> marks = fcop::markers(a);
-        markers_.insert(markers_.end(), marks.begin(), marks.end());
         fcop::hud::Contact c;
         c.byte = fcop::radar_byte(a);
-        if (!(c.byte & 31)) continue;
         c.on_map = fcop::vitals(a).hit_points > 0;
         std::vector<fcop::Instance> own = fresh_.instances;
         own.insert(own.end(), fresh_.waiting.begin(), fresh_.waiting.end());
@@ -133,6 +130,7 @@ void Mission::start() {
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
     combat_ = std::make_unique<fcop::Combat>(level_.scene);
+    movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
     // ponytail: the world's boxes stand still, so what drives away leaves none behind and stops nobody.
@@ -147,9 +145,20 @@ void Mission::start() {
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
-    script_->start(level_.scene, *combat_, *enemies_, *radio_);
+    script_->start(level_.scene, *combat_, *enemies_, *movers_, *radio_);
+    read_radar();
     say_script();
     run_radio(0);
+}
+
+void Mission::read_radar() {
+    markers_.clear();
+    for (const fcop::Actor& a : level_.scene.actors) {
+        const std::vector<fcop::Marker> marks = fcop::markers(a);
+        markers_.insert(markers_.end(), marks.begin(), marks.end());
+        const auto found = shown_.find(a.number);
+        if (found != shown_.end()) found->second.byte = fcop::radar_byte(a);
+    }
 }
 
 void Mission::say_script() {
@@ -224,6 +233,7 @@ void Mission::step(unsigned buttons, int turn) {
     const fcop::View view = camera_.view;
     // A supply station holds the walker until it has served.
     const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
+    movers_->step(level_.scene, *world_, *combat_, player_);
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
@@ -242,8 +252,11 @@ void Mission::step(unsigned buttons, int turn) {
         destroyed_ = true;
         say_("destroyed actor " + std::to_string(gone));
     }
-    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(), supplies_->take_served()))
+    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(),
+                      supplies_->take_served())) {
         destroyed_ = true;
+        read_radar();
+    }
     say_script();
     camera_.step(player_, *world_, buttons);
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
@@ -293,7 +306,7 @@ fcop::hud::State Mission::hud_state() const {
     const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {
         // What a spawner made has its number plus a multiple of 0x10000.
         const auto found = shown_.find(actor & 0xFFFF);
-        if (found == shown_.end() || !seen.insert(actor).second) return;
+        if (found == shown_.end() || !(found->second.byte & 31) || !seen.insert(actor).second) return;
         fcop::hud::Contact c = found->second;
         c.east = place.t.x;
         c.south = -place.t.z;

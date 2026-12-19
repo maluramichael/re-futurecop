@@ -46,7 +46,7 @@ Layout layout_of(int kind) {
         case 27:
             return {36, -1, -1};
         case 25:
-            return {22, -1, -1};
+            return {22, 20, 18};
         case 32:
             return {28, -1, 16};
         default:
@@ -118,6 +118,7 @@ std::vector<PathNode> path_nodes(const Resource& r) {
                                        static_cast<std::uint32_t>(le16(e + 4) >> 6)};
         PathNode n;
         n.at = {cells(6), cells(10), -cells(8)};
+        n.blocked = (e[4] & 2) != 0;
         for (int k = 0; k < 4; ++k) n.link[k] = link[k] < count ? static_cast<int>(link[k]) : -1;
         out.push_back(n);
     }

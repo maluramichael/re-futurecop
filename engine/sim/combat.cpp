@@ -256,6 +256,16 @@ bool Combat::take_out(std::uint32_t actor, World& world) {
     return false;
 }
 
+Body* Combat::edit(std::uint32_t actor) {
+    for (Body& b : bodies_)
+        if (b.actor == actor && b.alive) return &b;
+    return nullptr;
+}
+
+void Combat::damage(std::uint32_t actor, int points, World& world) {
+    if (Body* b = edit(actor)) hurt(*b, points, world);
+}
+
 std::vector<EffectEvent> Combat::take_events() {
     std::vector<EffectEvent> out;
     out.swap(events_);
