@@ -21,10 +21,11 @@ struct Choice {
     int opponent[6] = {};                       // Precinct Assault: opponent level picked per arena, 0..9
 };
 
-// The mission container and loading picture of a choice (names in FCopLAPD/missions).
+// The mission container and loading picture of a choice (names in FCopLAPD/missions), and the film after its end.
 struct MissionFiles {
     const wchar_t* container;
     const wchar_t* loading_picture;
+    const char* film;
 };
 MissionFiles mission_files(const Choice& choice);
 

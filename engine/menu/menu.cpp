@@ -28,7 +28,7 @@ struct Mission {
     const wchar_t* container;
     const wchar_t* loading_picture;
     const char* briefing;
-    const char* after;  // film shown from the map once the mission is completed
+    const char* after;  // film shown when the mission is won, and again from the map
 };
 constexpr Mission kCrime[] = {{L"M2C", L"LdGrf", "brief1", "po_griff"},   {L"M3A", L"LdCuc", "brief2", "po_zuma"},
                               {L"M3B", L"LdMaw", "brief3", "po_walka"},   {L"OV", L"LdOV", "brief4", "po_venice"},
@@ -71,7 +71,7 @@ bool is_radio(int id) {
 
 MissionFiles mission_files(const Choice& c) {
     const Mission& m = c.crime_war ? kCrime[c.mission] : kArena[c.arena];
-    return {m.container, m.loading_picture};
+    return {m.container, m.loading_picture, m.after};
 }
 
 // A widget is as large as its picture, that of the pressed state when nothing is drawn otherwise.

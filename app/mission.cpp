@@ -17,6 +17,9 @@ constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kEarshot = 24;  // vermutet: cells, farther sounds are not played
+// ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
+// definition.
+constexpr int kAttachedTicks = 12 * fcop::kStepTicks;
 
 constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
 // The map scrolls up to 512 of these a tick, four position units of 8192 a cell each.
@@ -142,6 +145,8 @@ void Mission::start() {
     camera_.reset(player_, *world_);
     destroyed_ = true;
     dead_ = 0;
+    ticks_ = 0;
+    won_ = false;
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
@@ -211,6 +216,7 @@ void Mission::animate() {
 }
 
 void Mission::step(unsigned buttons, int turn) {
+    if (won_) return;
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
@@ -238,6 +244,11 @@ void Mission::step(unsigned buttons, int turn) {
     supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     combat_->step(held, player_, *world_);
+    if (ticks_ % kAttachedTicks == 0)
+        for (const auto& [actor, effect] : script_->attached()) {
+            const fcop::Body* body = combat_->body(actor);
+            if (body && body->alive) effects_->play({body->centre(), effect});
+        }
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::SoundStart& s : effects_->take_sounds()) {
@@ -262,11 +273,38 @@ void Mission::step(unsigned buttons, int turn) {
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
     if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
-    // Armour at zero: the mission begins again, there are no checkpoints.
-    if (player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) {
+    if (script_->outcome() == fcop::Outcome::Won) {
+        won_ = true;
+        say_("mission won");
+        return;
+    }
+    // Armour at zero or the scripts give up: the mission begins again, there are no checkpoints.
+    if ((player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) ||
+        script_->outcome() == fcop::Outcome::Lost) {
         start();
         say_("mission restarted");
     }
+}
+
+std::string Mission::state() const {
+    std::string out;
+    char line[96];
+    const auto add = [&](const char* format, auto... values) {
+        std::snprintf(line, sizeof(line), format, values...);
+        out += line;
+    };
+    const fcop::ScriptMachine& m = script_->machine();
+    for (int i = 0; i < fcop::ScriptMachine::kVariables; ++i) add("v%d ", m.variable(i));
+    for (int i = 0; i < fcop::ScriptMachine::kPointed; ++i) add("p%d ", m.pointed(i));
+    for (int i = 0; i < fcop::ScriptMachine::kFlags; ++i) add("f%d ", m.flag(i));
+    for (const fcop::Instance& i : level_.scene.instances)
+        add("\ni %u %u %d %.3f %.3f %.3f", i.actor, i.model, i.track, i.place.t.x, i.place.t.y, i.place.t.z);
+    for (const fcop::Actor& a : level_.scene.actors)
+        if (const fcop::Body* body = combat_->body(a.number))
+            add("\nb %u %d %u %d", a.number, body->vitals.hit_points, body->vitals.flags, body->alive ? 1 : 0);
+    for (const fcop::Enemy& e : enemies_->all()) add("\ne %u", e.actor);
+    add("\nplayer %.3f %.3f %.3f %d %.3f", player_.x, player_.y, player_.z, player_.heading, player_.health);
+    return out;
 }
 
 void Mission::scroll_map(unsigned buttons) {

@@ -315,8 +315,8 @@ struct Builder {
         const Model* body = model(a, 0, number);
         if (!body) return;
         put(number, here);
+        // The further models of class 30 are not mounted on it, they replace the body (sim/messages.cpp).
         const std::vector<std::size_t> extra = a.kind == 28   ? std::vector<std::size_t>{3, 4, 5, 6}
-                                               : a.kind == 30 ? std::vector<std::size_t>{2, 3, 4}
                                                : a.kind == 20 ? std::vector<std::size_t>{3}
                                                : a.kind == 32 ? std::vector<std::size_t>{2}
                                                               : std::vector<std::size_t>{};
@@ -691,7 +691,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
             const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
             place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
         }
-        add_model(out, model, place, time, eye);
+        add_frame(out, model, place, frame_at(model, i.track, time - i.since), time, eye);
     }
     if (animated) {
         // ponytail: the screens play in a loop, like every animation here; the original starts them by script.

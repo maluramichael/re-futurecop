@@ -137,3 +137,82 @@ RE_TEST_DATA(a_lift_of_mission_1_comes_down_when_called_and_carries_the_player_u
     }
     check(std::abs(s.player.y - from - 1) < 0.1f, "carried one cell up, " + std::to_string(s.player.y - from));
 }
+
+namespace {
+
+// A step with the actors of spawners, as the mission runs them.
+void live(Sim& s) {
+    s.enemies.step(s.scene, s.combat, s.player, s.world, s.triggers.spawns());
+    s.step();
+}
+
+// The first actor a spawner made.
+constexpr std::uint32_t copy_of(std::uint32_t spawner) {
+    return spawner + 0x10000;
+}
+
+std::uint32_t model_of(const Sim& s, std::uint32_t actor) {
+    for (const fcop::Instance& i : s.scene.instances)
+        if (i.actor == actor) return i.model;
+    return 0;
+}
+
+}  // namespace
+
+// The sub-boss: below half its armour the saucer shields itself, flies to its last node and crashes there.
+RE_TEST_DATA(the_saucer_of_mission_1_shields_itself_and_crashes_into_the_wall) {
+    const Mission1 m(game_dir);
+    Sim s(m);
+    s.enemies.spawn_now(462, false);
+    live(s);
+    const std::uint32_t saucer = copy_of(462);
+    check(s.combat.body(saucer) != nullptr, "the saucer is there");
+    s.combat.damage(saucer, 100, s.world);
+    live(s);
+    check(s.combat.body(saucer)->vitals.hit_points == 900, "no shield at 900");
+    s.combat.damage(saucer, 500, s.world);
+    live(s);
+    const fcop::Body* b = s.combat.body(saucer);
+    check(b->vitals.hit_points == 250 && (b->vitals.flags & 0x80), "below 500 it shields itself at 250");
+    int steps = 0;
+    while (s.combat.body(saucer)->alive && steps < 5000) {
+        live(s);
+        ++steps;
+    }
+    check(!s.combat.body(saucer)->alive, "the saucer is gone after " + std::to_string(steps) + " steps");
+    check(!s.combat.body(178)->alive, "and the wall it hit");
+}
+
+// The boss: the side towers lose their shield when the player is there, destroying both opens the dome and brings
+// the cannon, whose blades change colour as they are hit. Destroying the cannon ends the mission.
+RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
+    const Mission1 m(game_dir);
+    Sim s(m);
+    check(s.combat.body(110)->vitals.flags & 0x80, "the towers are shielded");
+    s.player.place(131.53f, -94.77f, 0, s.world);
+    live(s);
+    check(!(s.combat.body(110)->vitals.flags & 0x80) && !(s.combat.body(345)->vitals.flags & 0x80),
+          "no longer with the player before the observatory");
+    s.combat.damage(110, 10000, s.world);
+    live(s);
+    s.combat.damage(345, 10000, s.world);
+    for (int i = 0; i < 3; ++i) live(s);
+    const std::uint32_t cannon = copy_of(358), blades = copy_of(155);
+    check(s.combat.body(cannon) && s.combat.body(blades), "the cannon and its blades are there");
+    for (const fcop::Instance& i : s.scene.instances)
+        if (i.actor == 115) check(i.track == 1, "the dome opens");
+    check(model_of(s, blades) == 112, "blades whole");
+    for (const auto& [damage, model] : {std::pair<int, std::uint32_t>{300, 113}, {200, 114}, {100, 115}}) {
+        s.combat.damage(blades, damage, s.world);
+        live(s);
+        check(model_of(s, blades) == model, "blades turn to model " + std::to_string(model));
+    }
+    s.combat.damage(cannon, 10000, s.world);
+    live(s);
+    int steps = 0;
+    while (s.triggers.outcome() == fcop::Outcome::Running && steps < 1000) {
+        live(s);
+        ++steps;
+    }
+    check(s.triggers.outcome() == fcop::Outcome::Won && steps == 225, "won after six seconds, " + std::to_string(steps));
+}

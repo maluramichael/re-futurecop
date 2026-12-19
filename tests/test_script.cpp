@@ -159,10 +159,10 @@ struct Run {
 
 RE_TEST(a_trigger_box_fires_on_stepping_in) {
     Ground g;
-    // var[20] += 1, then message 101 (value 1, which the engine does not know) to the player and 61 to nobody
+    // var[20] += 1, then message 102 (value 1, which the engine does not know) to the player and 61 to nobody
     g.trigger(
         2, 0,
-        {small(1), small(20), 0x30, small(1), small(101), small(1), 0x38, small(9), small(61), small(1), 0x38, kEnd});
+        {small(1), small(20), 0x30, small(1), small(102), small(1), 0x38, small(9), small(61), small(1), 0x38, kEnd});
     g.trigger(3, fcop::kBoxStays, {small(1), small(21), 0x30, kEnd});
     g.trigger(4, fcop::kBoxOff, {small(0), 0x0C, kEnd});
     Run r(g);
@@ -174,11 +174,11 @@ RE_TEST(a_trigger_box_fires_on_stepping_in) {
     check(r.triggers.machine().variable(21) == 2, "one that stays fires every step");
     check(r.radio.idle(), "one that is off stays quiet");
     const auto& unhandled = r.triggers.unhandled();
-    check(unhandled.size() == 1 && unhandled[0].to == 1 && unhandled[0].message == 101 && unhandled[0].value == 1,
+    check(unhandled.size() == 1 && unhandled[0].to == 1 && unhandled[0].message == 102 && unhandled[0].value == 1,
           "the message without effect is kept");
     const std::vector<std::string> log = r.triggers.take_log();
     check(std::count(log.begin(), log.end(), "trigger box 2 entered by 1") == 1 &&
-              std::count(log.begin(), log.end(), "unhandled message 101 value 1 to 1") == 1 &&
+              std::count(log.begin(), log.end(), "unhandled message 102 value 1 to 1") == 1 &&
               std::count(log.begin(), log.end(), "message 61 to 9: nobody there") == 1,
           "all three are said");
 }

@@ -7,14 +7,15 @@
 namespace fcop {
 namespace {
 
-constexpr int kMarkClass = 35;
+constexpr int kMarkClass = 35, kStagedClass = 30;
 constexpr int kToGroup = 0x39;
 constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20;
 // Flags of an actor's body.
 constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 
 // The messages.
-constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
+constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kStage = 46, kAnimate = 50, kAttach = 100,
+              kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82;
 
 }  // namespace
@@ -91,6 +92,41 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         case kRemove:
             gone(target, value == 1 ? -1 : 0, world);
             changed = true;
+            return true;
+        case kStage: {
+            // The model of the body becomes the one of slot 0, 2, 3 or 4.
+            if (actor->kind != kStagedClass || value < 0 || value > 3) return false;
+            const std::size_t slot = value ? static_cast<std::size_t>(value) + 1 : 0;
+            if (slot >= actor->slots.size() || actor->slots[slot].type != "Cobj") return false;
+            const std::uint32_t model = actor->slots[slot].number;
+            if (!scene_->models.count(model)) return false;
+            const auto stage = [&](std::uint32_t number) {
+                for (const std::size_t s : {0, 2, 3, 4})
+                    if (s < actor->slots.size() && actor->slots[s].type == "Cobj" && actor->slots[s].number == number)
+                        return true;
+                return false;
+            };
+            for (Instance& i : scene_->instances)
+                if (i.actor == target && stage(i.model)) i.model = model;
+            changed = true;
+            return true;
+        }
+        case kAnimate: {
+            bool found = false;
+            for (Instance& i : scene_->instances) {
+                if (i.actor != target || value < 0) continue;
+                if (static_cast<std::size_t>(value) >= scene_->models.at(i.model).tracks.size()) continue;
+                i.track = value;
+                i.since = machine_.pointed(0) / 300.0f;
+                found = true;
+            }
+            return found;
+        }
+        case kAttach:
+            attached_.insert({target, value});
+            return true;
+        case kDetach:
+            attached_.erase({target, value});
             return true;
         case kRadar:
             if (actor->fields.size() <= kRadarField) return false;

@@ -212,6 +212,8 @@ void ScriptMachine::tick(int ticks) {
             if (t < 5) t = 0;
         }
     pointed_[0] += ticks;  // vermutet: the first pointed variable is the clock of the game
+    // The third one counts down to the end of the mission.
+    if (pointed_[2] > 0) pointed_[2] = std::max(0, pointed_[2] - ticks);
 }
 
 std::vector<std::string> ScriptMachine::take_errors() {

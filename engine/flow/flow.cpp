@@ -1,5 +1,6 @@
 #include "flow/flow.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace fcop {
@@ -34,6 +35,13 @@ void Flow::film_finished() {
     if (screen_ != Screen::Film) return;
     films_.erase(films_.begin());
     if (films_.empty()) screen_ = after_;
+}
+
+void Flow::mission_won() {
+    Choice& c = menu.choice;
+    // ponytail: only in memory until saving comes; arena wins need their opponent levels first.
+    if (c.crime_war) c.progress = std::max(c.progress, c.mission + 1);
+    play({mission_files(c).film}, Screen::Menu);
 }
 
 void Flow::quit() {

@@ -7,6 +7,8 @@ namespace fcop {
 namespace {
 
 constexpr int kPlayerClass = 1;
+// The pointed variable that ends the mission, and the variables that say how.
+constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17, kLostAnyway = 23;
 // Flags of an actor.
 constexpr int kUsesItself = 0x100000;  // runs its use script by its own rules, which are still missing
 constexpr int kSilentEnd = 0x8000000;  // its removal runs nothing
@@ -116,6 +118,13 @@ int Triggers::act(int op, int a, int b, int c) {
         if (b != 0) report("unknown property " + std::to_string(b) + " of actor " + std::to_string(a));
         if (b != 0 || !combat_) return 0;
         const Body* body = combat_->body(static_cast<std::uint32_t>(a));
+        // A script names a spawner: ask the copy that is there.
+        if (!body && enemies_)
+            for (const Enemy& e : enemies_->all()) {
+                if ((e.actor & 0xFFFF) != static_cast<std::uint32_t>(a)) continue;
+                body = combat_->body(e.actor);
+                if (body && body->alive) break;
+            }
         return body ? body->vitals.hit_points : 0;
     }
     if (op == 0x3C || op == 0x3D) {
@@ -245,7 +254,12 @@ void Triggers::timers() {
 bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& hits,
                     const std::vector<std::uint32_t>& destroyed, const std::vector<std::uint32_t>& fired,
                     const std::vector<std::uint32_t>& served) {
+    const int countdown = machine_.pointed(kEndCountdown);
     machine_.tick(kStepTicks);
+    if (countdown > 0 && machine_.pointed(kEndCountdown) == 0 && outcome_ == Outcome::Running)
+        outcome_ = machine_.variable(kLostAnyway) != 1 && machine_.variable(kDone) == machine_.variable(kNeeded)
+                       ? Outcome::Won
+                       : Outcome::Lost;
     timers();
     for (const Hit& hit : hits) run(hit.actor, kOnHit, hit.destroyed, player_);
     for (const std::uint32_t actor : fired)

@@ -3,6 +3,7 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "data/scripts.h"
@@ -28,6 +29,9 @@ struct Message {
     int op = 0, to = 0, message = 0, value = 0;
 };
 
+// How the mission stands: the scripts end it with a countdown, won when variable 16 has reached variable 17.
+enum class Outcome { Running, Won, Lost };
+
 class Triggers {
 public:
     // seed for the random numbers of a new game.
@@ -47,6 +51,9 @@ public:
               const std::vector<std::uint32_t>& destroyed, const std::vector<std::uint32_t>& fired,
               const std::vector<std::uint32_t>& served);
 
+    Outcome outcome() const { return outcome_; }
+    // The effects the scripts have hung on actors, as actor and effect.
+    const std::set<std::pair<std::uint32_t, int>>& attached() const { return attached_; }
     const ScriptMachine& machine() const { return machine_; }
     // Every message without effect once, in the order of their first appearance.
     const std::vector<Message>& unhandled() const { return unhandled_; }
@@ -85,6 +92,8 @@ private:
     std::vector<int> countdown_;
     std::vector<Message> queue_, unhandled_;
     std::set<std::uint32_t> gone_;  // taken out by a message
+    std::set<std::pair<std::uint32_t, int>> attached_;
+    Outcome outcome_ = Outcome::Running;
     std::set<std::tuple<int, int, int, int>> seen_;
     std::set<std::string> reported_;
     std::vector<std::string> log_;

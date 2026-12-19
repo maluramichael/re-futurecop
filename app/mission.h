@@ -55,6 +55,12 @@ public:
     void hold(unsigned buttons, int steps);
     bool walk_to(float x, float z);
     void place(float x, float z);
+    // The armour is gone: the next steps end in the restart. For scripts and tests.
+    void die() { player_.health = 0; }
+    // The scripts have ended the mission with success; it stands still from then on. A failed one begins again.
+    bool won() const { return won_; }
+    // The state the scripts, the gates and the actors are in, as text: equal for equal states.
+    std::string state() const;
     // Asks for a radio message by the name of its stream; false when the mission has none of that name.
     bool radio(const std::string& name);
     std::string where() const;
@@ -94,6 +100,7 @@ private:
     fcop::SceneMesh still_, moving_;
     bool original_;
     bool destroyed_ = false;  // still_ has to be built again
+    bool won_ = false;
     Say say_;
     // How radar and map show the actors of the file, by number.
     std::map<std::uint32_t, fcop::hud::Contact> shown_;

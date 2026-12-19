@@ -24,6 +24,8 @@ public:
     const std::string& film() const { return films_.front(); }
     // Call when the film ended or cannot be played.
     void film_finished();
+    // The mission of the menu's choice is won: it counts as completed, its film runs and the menu follows.
+    void mission_won();
 
     // Mouse in the coordinates of the 640x480 screen.
     void move(int x, int y);

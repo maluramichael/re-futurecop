@@ -39,6 +39,8 @@ struct Instance {
     int mount = -1;
     int moves = 0;   // of an enemy, built again every picture: 1 goes with its body, 2 also turns with its guns
     Transform home;  // place as it started, for those
+    int track = 0;   // the animation it plays, and the second of the mission it started
+    float since = 0;
 };
 
 // A textured rectangle laid on the ground or a wall (class 97), its corners in the world.

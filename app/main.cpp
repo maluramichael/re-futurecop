@@ -21,7 +21,7 @@
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
 //                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, none, joined with
 //                      +), goto <x> <z>, place <x> <z> (puts the walker there, also where no way leads),
-//                      radio <stream> (asks for that radio message) and where
+//                      radio <stream> (asks for that radio message), die (armour to zero) and where
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -182,6 +182,8 @@ struct Script {
             mission->place(east, north);
         } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
+        } else if (mission && line == "die") {
+            mission->die();
         } else if (mission && line == "where") {
             say(mission->where());
         } else if (camera &&
@@ -325,7 +327,8 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
         if (o.script.empty()) mission.update(static_cast<int>(now - last), inputs, !o.background);
         last = now;
         window.present();
-        if (o.quit) break;
+        // Without the menu there is nothing to go back to.
+        if (o.quit || mission.won()) break;
         if (!o.script.empty()) {
             const int result = script.step(window);
             if (result == 2) return fail(2, L"Script failed: " + o.script);
@@ -503,7 +506,9 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
                     if (result == 1) break;
                 }
                 Sleep(10);
-                continue;
+                if (!mission->won()) continue;
+                flow.mission_won();
+                last = GetTickCount();
             }
             // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.
             script.mission = nullptr;
