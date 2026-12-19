@@ -7,6 +7,8 @@
 
 #include "data/game_data.h"
 #include "data/menu_art.h"
+#include "data/mission_file.h"
+#include "data/speech.h"
 #include "menu/menu.h"
 #include "platform/window.h"
 #include "re/test.h"
@@ -290,4 +292,37 @@ RE_TEST(app_without_data_explains_itself) {
     check(code == 1, "exit code 1");
     check(text.find("No Future Cop data found") != std::string::npos && text.find("-data") != std::string::npos,
           "message on stderr: " + text);
+}
+
+// The dispatcher's window: the opening of mission 1 at a fixed tick, twice its size from (508, 380).
+RE_TEST_DATA(headless_shot_of_a_mission_shows_the_radio_picture) {
+    const std::wstring folder = fcop::test::exe_folder();
+    const std::wstring shot = folder + L"\\test-radio.bmp", script = folder + L"\\test-radio.txt";
+    DeleteFileW(shot.c_str());
+    FILE* f = _wfopen(script.c_str(), L"wb");
+    check(f != nullptr, "write the script");
+    if (!f) return;
+    // 8 steps of 8 ticks: 64 ticks, the third picture.
+    std::fprintf(f, "hold none 8\nshot %s\n", fcop::test::utf8(shot).c_str());
+    std::fclose(f);
+    std::string text;
+    const std::wstring data = fcop::test::full_path(fcop::test::wide(game_dir));
+    check(run_app(L"-data \"" + data + L"\" -level M2C -play -res 640x480 -script \"" + script + L"\"", text) == 0,
+          "exit 0: " + text);
+    check(text.find("radio 1_01_04") != std::string::npos, "the message is said: " + text);
+    const std::vector<fcop::SpeechClip> clips =
+        fcop::load_speech(fcop::load_mission(data + L"\\FCopLAPD\\missions\\M2C"));
+    fcop::Image image;
+    check(clips.size() > 3 && fcop::load_bmp(shot, image) && image.width == 640 && image.height == 480, "shot written");
+    if (clips.size() > 3 && clips[3].frames > 2 && image.pixels.size() == 640u * 480u) {
+        size_t wrong = 0;
+        for (int y = 0; y < 96; ++y)
+            for (int x = 0; x < 128; ++x) {
+                const uint32_t want = clips[3].picture[(2 * 48 + y / 2) * 64 + x / 2];
+                wrong += difference(image.pixels[(380 + y) * 640 + 508 + x], want) > 2;
+            }
+        check(wrong == 0, std::to_string(wrong) + " pixels differ from the third picture");
+    }
+    DeleteFileW(shot.c_str());
+    DeleteFileW(script.c_str());
 }

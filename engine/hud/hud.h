@@ -6,6 +6,7 @@
 #include "data/actors.h"
 #include "data/font.h"
 #include "data/mission_file.h"
+#include "data/speech.h"
 #include "data/terrain.h"
 #include "gfx/overlay.h"
 
@@ -49,6 +50,8 @@ struct State {
     // The reticle on the target and the line to it from the gun, in pixels of the frame.
     bool target = false, line = false;
     float target_x = 0, target_y = 0, gun_x = 0, gun_y = 0;
+    // The picture of the radio message on show, kVideoWidth x kVideoHeight, or nullptr.
+    const std::uint32_t* video = nullptr;
 };
 
 void draw(Overlay& out, const Art& art, const State& state, int width, int height);

@@ -7,6 +7,7 @@
 
 #include "data/mission_file.h"
 #include "data/model.h"
+#include "data/speech.h"
 
 // The ground of a mission: texture pages (Cbmp), pieces of 16x16 cells (Ctil) and the grid that places them (Cptc).
 // Layout in docs/formate.md.
@@ -23,7 +24,7 @@ struct TerrainVertex {
 constexpr int kTexturePages = 10;  // Cbmp 1 to 10; the ground uses the first eight, models all of them
 // The frames of the mission's first video (canm, 64x48) lie on further pages behind the Cbmp ones, 4 across.
 constexpr int kVideoPages = 2, kPages = kTexturePages + kVideoPages;
-constexpr int kVideoWidth = 64, kVideoHeight = 48, kVideoFramesPerPage = 20;
+constexpr int kVideoFramesPerPage = 20;
 constexpr int kTextureSize = 256;
 
 // Alpha of a texel: 0 see-through, kTexelBlend mixes half and half on a translucent face and is solid otherwise,

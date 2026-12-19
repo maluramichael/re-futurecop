@@ -46,23 +46,21 @@ std::uint32_t colour_of(std::uint32_t v) {
     return (wide((v >> 10) & 31) << 16) | (wide((v >> 5) & 31) << 8) | wide(v & 31);
 }
 
-// The first video of the speech streams: a count, 256 colours as in PX16, then the frames as indices.
+// The first video of the speech streams, on the pages behind the textures.
 void load_video(const MissionFile& mission, Terrain& out) {
-    constexpr std::size_t kHead = 4 + 256 * 2, kFrame = static_cast<std::size_t>(kVideoWidth) * kVideoHeight;
+    constexpr std::size_t kFrame = static_cast<std::size_t>(kVideoWidth) * kVideoHeight;
     for (const Stream& stream : mission.streams)
         for (const Resource& r : stream.resources) {
-            if (r.type != "canm" || r.data.size() < kHead) continue;
-            const std::size_t count = std::min<std::size_t>(
-                {u32(r.data.data()), (r.data.size() - kHead) / kFrame, kVideoPages * kVideoFramesPerPage});
+            std::vector<std::uint32_t> pixels;
+            if (r.type != "canm" || !decode_canm(r, pixels)) continue;
+            const std::size_t count = std::min<std::size_t>(pixels.size() / kFrame, kVideoPages * kVideoFramesPerPage);
             for (std::size_t f = 0; f < count; ++f) {
                 std::vector<std::uint32_t>& page = out.pages[kTexturePages + f / kVideoFramesPerPage];
                 page.resize(static_cast<std::size_t>(kTextureSize) * kTextureSize);
                 const std::size_t slot = f % kVideoFramesPerPage;
                 const std::size_t left = slot % 4 * kVideoWidth, top = slot / 4 * kVideoHeight;
-                for (std::size_t i = 0; i < kFrame; ++i) {
-                    const std::uint32_t v = u16(r.data.data() + 4 + r.data[kHead + f * kFrame + i] * 2);
-                    page[(top + i / kVideoWidth) * kTextureSize + left + i % kVideoWidth] = 0xFF000000 | colour_of(v);
-                }
+                for (std::size_t i = 0; i < kFrame; ++i)
+                    page[(top + i / kVideoWidth) * kTextureSize + left + i % kVideoWidth] = pixels[f * kFrame + i];
             }
             out.video_frames = static_cast<int>(count);
             return;

@@ -40,12 +40,16 @@ std::uint32_t map_colour(int byte) {
     return 0xFF000000 | (full(c >> 16) << 16) | (full((c >> 8) & 255) << 8) | full(c & 255);
 }
 
-// Places of the 640x480 picture in the frame: scaled to fit, at the left edge and at the top or the bottom.
+// Places of the 640x480 picture in the frame: scaled to fit, at the left edge (the radio window at the right one)
+// and at the top or the bottom.
 struct Frame {
-    float scale, height;
-    Frame(int width, int frame_height)
-        : scale(std::min(width / 640.0f, frame_height / 480.0f)), height(static_cast<float>(frame_height)) {}
+    float scale, width, height;
+    Frame(int frame_width, int frame_height)
+        : scale(std::min(frame_width / 640.0f, frame_height / 480.0f)),
+          width(static_cast<float>(frame_width)),
+          height(static_cast<float>(frame_height)) {}
     float x(float v) const { return v * scale; }
+    float right(float v) const { return width - (640 - v) * scale; }
     float top(float v) const { return v * scale; }
     float bottom(float v) const { return height - (480 - v) * scale; }
 };
@@ -157,6 +161,15 @@ void weapons(Overlay& out, const Art& art, const State& state, const Frame& f) {
     }
 }
 
+// The dispatcher at the bottom right: the picture twice its size from (508, 380).
+void radio(Overlay& out, const std::uint32_t* picture, const Frame& f) {
+    for (int y = 0; y < kVideoHeight; ++y)
+        for (int x = 0; x < kVideoWidth; ++x) {
+            const float left = 508 + 2.0f * x, top = 380 + 2.0f * y;
+            out.rect(f.right(left), f.bottom(top), f.right(left + 2), f.bottom(top + 2), picture[y * kVideoWidth + x]);
+        }
+}
+
 void reticle(Overlay& out, const State& state, const Frame& f) {
     const float s = f.scale;
     if (state.line) {
@@ -207,6 +220,7 @@ void draw(Overlay& out, const Art& art, const State& state, int width, int heigh
     radar(out, art, state, f);
     armour(out, state, f);
     weapons(out, art, state, f);
+    if (state.video) radio(out, state.video, f);
 }
 
 void draw_map(Overlay& out, const State& state, const MapView& view, int width, int height) {

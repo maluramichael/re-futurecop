@@ -1,6 +1,6 @@
 # Dateiformate (Windows-Fassung)
 
-Stand 18.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp`, `tests/test_terrain.cpp` oder `tests/test_model.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
+Stand 19.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp`, `tests/test_terrain.cpp`, `tests/test_model.cpp` oder `tests/test_radio.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
 
 ## Missionscontainer (`FCopLAPD/missions/*`)
 
@@ -66,12 +66,31 @@ Belegt:
 | Was | Format |
 |---|---|
 | Effekte `Cwav` | fertige RIFF-WAV, PCM mono, 16 Bit, 22050 Hz. Die Größe im RIFF-Kopf ist bei einigen um 2 zu klein |
-| Stimme `snds` | `u32` Byteanzahl, dann genau so viele Byte |
-| Funkbild `canm` | `u32` Bildzahl, 512 Byte, je Bild 3072 Byte |
+| Stimme `snds` | `u32` Byteanzahl, dann genau so viele Byte: PCM 8 Bit unsigned mono, 22050 Hz (Format und Rate am Programm abgelesen) |
+| Funkbild `canm` | `u32` Bildzahl, 256 Farben zu je 15 Bit (Rot oben), je Bild 3072 Byte für 64 x 48 Punkte |
 | Textur `Cbmp` | Chunks `CCB ` (76), `LkUp` (1032), `PX16` (8 + 256x256x2), `PLUT` (532) |
 | Menübilder `FCopLAPD/febmp.bin` | `u32` Anzahl (178), dann vollständige BMP-Dateien hintereinander |
 
-Vermutet: `snds` ist 8 Bit unsigned mono mit 22050 Hz. `MSIC` ist 8 Bit unsigned stereo mit etwa 14,2 kHz (genaue Rate offen). `canm` sind 64x48 Pixel mit einer Palette aus 256 x `u16` in den 512 Byte, die Anordnung der 3072 Byte ist offen (zeilenweise gelesen ergibt sich kein sauberes Bild). `PX16` ist ARGB1555, das Alpha setzt das Spiel zur Laufzeit. Die Filme `Video/*.mpg` sind MPEG-1.
+Vermutet: `MSIC` ist 8 Bit unsigned stereo mit etwa 14,2 kHz (genaue Rate offen). `PX16` ist ARGB1555, das Alpha setzt das Spiel zur Laufzeit. Die Filme `Video/*.mpg` sind MPEG-1.
+
+## Funkspruch: `snds` und `canm`
+
+Ein Strom ist ein Funkspruch: eine Stimme, bei manchen dazu ein Bild. Leser `engine/data/speech.cpp`, Abspielen `engine/sim/radio.cpp`.
+
+Belegt an allen 16 Dateien (`tests/test_radio.cpp`): 1098 `snds` und 83 `canm` gehen ohne Rest auf, die 35 verschiedenen Bildfolgen sind im Bild sauber.
+
+- **Bildanordnung:** Das Bild liegt so in der Datei, wie es in die Textur geht: 12 Zeilen zu 256 Byte, jede trägt die Bildzeilen y, y+12, y+24 und y+36 nebeneinander. Die Bildzeile y steht also an Zeile `4 * (y % 12) + y / 12` zu je 64 Byte. Am Programm bestätigt.
+- **`Ctos`:** Chunk `tTOS`, `u32` 1, `u32` Anzahl, je Strom 12 Byte, die ersten 4 sein Versatz im Teil der Ströme. Die Reihenfolge ist die der Datei. Skripte nennen einen Funkspruch mit dieser Nummer.
+
+Am Programm abgelesen:
+
+- Ein Bild steht 1/10 s. Nach dem letzten verschwindet das Fenster, auch wenn die Stimme noch läuft. Ohne `canm` gibt es kein Fenster.
+- Das Fenster ist das Bild in doppelter Größe (128 x 96) ab (508, 380) im Bild von 640 x 480. Im Original nicht im Bild verglichen: ohne Tonausgabe lädt es den Strom nicht.
+- Sprüche warten in einer Schlange zu höchstens acht.
+
+Am laufenden Original gesehen: Beim Start von Mission 1 verlangt es Strom 3 (`1_01_04`). Die Engine spielt ihn zum Einsatzbeginn. Die übrigen Sprüche stoßen Skripte an (FUT-5320).
+
+Nicht gefunden: eine Warnung bei wenig Panzerung. Keine der Stimmen der 16 Dateien und kein Geräusch sagt etwas dazu (mit lokaler Spracherkennung durchgesehen, nicht im Test), die Engine spielt dort deshalb keinen Spruch.
 
 ## Gelände
 
@@ -180,7 +199,7 @@ Offsets wie oben ab Byte 20 von `tACT`. Winkel: 4096 je Umdrehung, erst um die O
 - Bodenwahl (ein `i8`): 0 oberster Boden, 1 unterster, ab 2 der wievielte von unten, negativ keiner.
 - Decal (97): `u8` Flags (`0x02` halbtransparent, `0x10` addiert Licht und nimmt die Farbe), `u8` Textur-Nummer, ab 2 `i16` Höhe in 1/512 Zelle, Breite, Höhe, drei Winkel, `u8` Bodenwahl, 3 Byte Farbe. `Cdcs`: `u32` Anzahl, je 8 Byte u, v, Breite, Höhe, Seite, 2 offene Byte, Nummer. Belegt im Bild: Lage pixelgenau, additiver Dunst samt Farbreihenfolge.
 - Szenerie (96): Gier, Rollen, Nicken, Höhe, `u8` Bodenwahl, `u8` Flags (`0x40` Rollen gehört der Animation), Tempo, ab 11 Größe je Achse in 1/64. Belegt im Bild an den Bäumen beim Start.
-- Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt ein `canm` aus den Sprachströmen: `u32` Bildzahl, 256 Farben wie `PX16`, je Bild 64 × 48 Bytes. Am Programm abgelesen: das Original zeigt ihn nur, während ein Skript ein Video abspielt, mit einem Bild je 1/10 s (vermutet). Die Engine spielt das erste Video der Karte in Schleife. Nicht am Original gesehen, Mission 1 hat keinen.
+- Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt ein `canm` aus den Sprachströmen (Aufbau oben). Am Programm abgelesen: das Original zeigt ihn nur, während ein Skript ein Video abspielt, mit einem Bild je 1/10 s (vermutet). Die Engine spielt das erste Video der Karte in Schleife. Nicht am Original gesehen, Mission 1 hat keinen.
 - Neigung mit dem Boden (am Programm abgelesen): Türme (8, 33, 36) mit Bit 0 in Offset 48, Aktoren mit Weg (5, 6, 9) mit `0x100` oder `0x200` in Offset 32.
 
 ### Vergleich der Modelle und Aktoren mit dem Original

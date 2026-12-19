@@ -14,6 +14,10 @@ Alle Angaben gelten für ein Bild von 640 × 480. Die Engine skaliert sie in das
 | Verstärkte Schüsse | darüber, y 436 | gelb und orange im Wechsel, das Symbol blinkt |
 | Zielmarke | auf dem erfassten Ziel | vier grüne Ecken aus `Cbmp` 10 der Mission, dazu eine dunkelrote Linie von der Waffe |
 
+## Funkfenster
+
+Unten rechts das Bild des laufenden Funkspruchs, 128 x 96 ab (508, 380), ohne Spruch mit Bild ist dort nichts. Aufbau, Takt und Warteschlange stehen in `formate.md`. Zum Start von Mission 1 sagt die Zentrale `1_01_04`. Auf dem Kartenbildschirm ist das Fenster nicht zu sehen.
+
 ## Radar
 
 Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand zeigt nach Norden.

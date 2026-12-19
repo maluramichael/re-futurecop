@@ -18,6 +18,13 @@ constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kEarshot = 24;  // vermutet: cells, farther sounds are not played
 
+// What the dispatcher says as a mission begins. Seen in the running original for mission 1; the other missions ask
+// for theirs by script (FUT-5320).
+constexpr struct {
+    const wchar_t* mission;
+    const char* stream;
+} kOpening[] = {{L"M2C", "1_01_04"}};
+
 constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
 // The map scrolls up to 512 of these a tick, four position units of 8192 a cell each.
 constexpr int kScrollTop = 512;
@@ -53,6 +60,8 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
     const fcop::MissionFile global = fcop::load_mission(global_path);
     if (!global.error.empty()) return L"Cannot read " + global_path;
     if (!fcop::hud::load_art(global, out.art)) return L"Cannot read the displays from " + global_path;
+    out.name = name;
+    out.speech = fcop::load_speech(mission);
     out.effects = fcop::load_effects(global, mission);
     if (!out.effects.error.empty())
         return path + L": " + std::wstring(out.effects.error.begin(), out.effects.error.end());
@@ -134,6 +143,25 @@ void Mission::start() {
     camera_.reset(player_, *world_);
     destroyed_ = true;
     dead_ = 0;
+    // A new speaker cuts off what was being said.
+    speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
+    radio_ = std::make_unique<fcop::Radio>(level_.speech);
+    for (const auto& opening : kOpening)
+        if (!_wcsicmp(level_.name.c_str(), opening.mission)) radio_->play(opening.stream);
+    run_radio(0);
+}
+
+void Mission::run_radio(int ticks) {
+    if (const fcop::SpeechClip* clip = radio_->step(ticks)) {
+        speaker_->play(clip->voice, 0, 1);
+        say_("radio " + clip->name);
+    }
+}
+
+bool Mission::radio(const std::string& name) {
+    if (!radio_->play(name)) return false;
+    run_radio(0);
+    return true;
 }
 
 // The other actors as time goes on, and the player in its pose.
@@ -185,6 +213,7 @@ void Mission::step(unsigned buttons, int turn) {
         return;
     }
     ticks_ += fcop::kStepTicks;
+    run_radio(fcop::kStepTicks);
     const fcop::Form form = player_.form;
     const float health = player_.health;
     const fcop::View view = camera_.view;
@@ -247,6 +276,9 @@ fcop::hud::State Mission::hud_state() const {
     s.south = -player_.z;
     s.heading = player_.heading * kRadian;
     s.markers = markers_;
+    if (const int frame = radio_->frame(); frame >= 0)
+        s.video = radio_->current()->picture.data() +
+                  static_cast<std::size_t>(frame) * fcop::kVideoWidth * fcop::kVideoHeight;
 
     std::set<std::uint32_t> seen;
     const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {
@@ -367,6 +399,8 @@ std::string Mission::where() const {
         std::snprintf(line, sizeof(line), " map %.2f %.2f", map_east_, map_south_);
         out += line;
     }
+    if (const fcop::SpeechClip* clip = radio_->current())
+        out += " radio " + clip->name + " frame " + std::to_string(radio_->frame());
     if (const fcop::Body* target = combat_->target())
         out += " target " + std::to_string(target->actor) + " hp " + std::to_string(target->vitals.hit_points);
     return out;

@@ -7,6 +7,7 @@
 #include "data/effects.h"
 #include "data/game_data.h"
 #include "data/scene.h"
+#include "data/speech.h"
 #include "data/terrain.h"
 #include "hud/hud.h"
 #include "platform/sound.h"
@@ -17,6 +18,7 @@
 #include "sim/combat.h"
 #include "sim/enemies.h"
 #include "sim/player.h"
+#include "sim/radio.h"
 #include "sim/supplies.h"
 
 // One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
@@ -25,6 +27,8 @@ struct Level {
     fcop::Scene scene;
     fcop::EffectData effects;
     fcop::hud::Art art;  // the pictures of the displays
+    std::wstring name;   // of the mission file
+    std::vector<fcop::SpeechClip> speech;
 };
 // Empty when the mission could be loaded, else why not.
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out);
@@ -47,6 +51,8 @@ public:
     void hold(unsigned buttons, int steps);
     bool walk_to(float x, float z);
     void place(float x, float z);
+    // Asks for a radio message by the name of its stream; false when the mission has none of that name.
+    bool radio(const std::string& name);
     std::string where() const;
 
 private:
@@ -54,6 +60,8 @@ private:
     void step(unsigned buttons, int turn);
     void animate();
     void scroll_map(unsigned buttons);
+    // Lets the radio go on and starts the voice of a message that begins.
+    void run_radio(int ticks);
     // The frame: the mission with its displays, or the map.
     bool render(int width, int height);
     fcop::hud::State hud_state() const;
@@ -69,6 +77,8 @@ private:
     std::unique_ptr<fcop::Combat> combat_;
     std::unique_ptr<fcop::Effects> effects_;
     fcop::Voices voices_;
+    std::unique_ptr<fcop::Radio> radio_;
+    std::unique_ptr<fcop::Voices> speaker_;  // of the radio, apart from the effects
     std::unique_ptr<fcop::Supplies> supplies_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;

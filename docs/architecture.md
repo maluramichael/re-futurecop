@@ -55,6 +55,8 @@ Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt 
 
 Nach jedem Schritt des Spielers bewegt `Enemies` (`sim/enemies.cpp`) die Gegner und lässt sie schießen, dann rechnet `Combat` (`sim/combat.cpp`) Zielerfassung, Waffen, Geschosse und Berührung, beide ohne Fenster. `Supplies` (`sim/supplies.cpp`) führt Versorgungsstationen und Fundstücke. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
 
+Funksprüche führt `Radio` (`sim/radio.cpp`): Sprüche per Stromname anfordern, sie laufen nacheinander, die Anwendung spielt die Stimme über eine eigene `Voices` und gibt das Bild an die Anzeige.
+
 Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/effects.cpp`) macht daraus Partikel und Tonstarts, die Anwendung baut die Partikel als Dreiecke zur Kamera und spielt die Töne über `Voices` (`platform/sound.cpp`). Definitionen, Bilder und Töne kommen aus `GlblData` und der Mission (`data/effects.cpp`).
 
 ## Schalter
@@ -77,7 +79,7 @@ Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/
 | `-script <Datei>` | Eingaben aus der Datei abspielen und enden (schließt `-background` ein) |
 | `-shot <Datei.bmp>`, `-quit` | erstes Bild speichern bzw. nach dem ersten Bild enden |
 
-Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Im Einsatz kommen `hold <Tasten> <Schritte>` (`forward`, `back`, `left`, `right`, `jump`, `action`, `jinkleft`, `jinkright`, `transform`, `view`, `map`, `gun`, `heavy`, `special`, `target`, `none`, mit `+` verbunden), `goto <x> <z>` (Autopilot, ohne Sprünge), `place <x> <z>` (dorthin setzen) und `where` (Standort, Munition und verstärkte Schüsse der drei Waffen, Ausschnitt der offenen Karte, Kamera mit Lage, Gier, Nick und Ansicht, Ziel und dessen Trefferpunkte ausgeben) dazu. `hold` und `goto` rechnen ihre Schritte sofort, nicht in Echtzeit, und ein Skript liest weder Tastatur noch Gamepad. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
+Ein Skript hat je Zeile einen Befehl: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Im Einsatz kommen `hold <Tasten> <Schritte>` (`forward`, `back`, `left`, `right`, `jump`, `action`, `jinkleft`, `jinkright`, `transform`, `view`, `map`, `gun`, `heavy`, `special`, `target`, `none`, mit `+` verbunden), `goto <x> <z>` (Autopilot, ohne Sprünge), `place <x> <z>` (dorthin setzen), `radio <Strom>` (Funkspruch anfordern) und `where` (Standort, Munition und verstärkte Schüsse der drei Waffen, Ausschnitt der offenen Karte, Kamera mit Lage, Gier, Nick und Ansicht, Ziel und dessen Trefferpunkte ausgeben) dazu. `hold` und `goto` rechnen ihre Schritte sofort, nicht in Echtzeit, und ein Skript liest weder Tastatur noch Gamepad. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
 
 Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`, `controls`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`.
 
