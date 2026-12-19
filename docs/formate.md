@@ -466,6 +466,8 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 7 | Aktor auf Weg | fährt zum Knoten v seines Netzes: an jeder Kreuzung der Nachbar, der am weitesten dorthin zeigt |
 | 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
+| 46 | Aktor der Klasse 30 | Körper wird zum Modell aus Slot 0, 2, 3 oder 4 (v 0 bis 3): Schadensstufen, keine Anbauteile. `M2C`: Schildblätter 155, `Cobj` 112 bis 115 |
+| 50 | alle mit Modell | spielt Animationsspur v ihres Modells. `M2C`: Kuppel 115 (0 zu, 1 öffnet, 2 offen) |
 | 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1 |
 | 61 | alle | Aktor weg ohne Wrack, Skript 1 mit 0, bei v = 1 ohne Skript |
 | 62 | alle | Radarbyte v |
@@ -474,6 +476,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
 | 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
 | 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
+| 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse |
 | 105 | | keine |
 | 124 | Box | 1 an, 0 aus, sonst weg |
 | 126 | `Cfun` | Wiederholungen des Satzes a |
@@ -484,14 +487,17 @@ Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 
 | Nummer | In `M2C` | Grund |
 |---|---|---|
-| 46 | Boss-Kanone | schaltet ein Anbauteil eines Turms (30) frei, Anbauteile sind nicht nachgebaut (FUT-5442) |
-| 50 | Schild des Bosses | startet eine Animationsspur, die Engine spielt nur die erste (FUT-5442) |
 | 97 | Spieler | wählt die Kameraansicht, `M2C` die 5, eine Zonenkamera. Die Engine hat keine Zonenkameras |
-| 100 | Boss-Untertasse | startet einen Effekt am Aktor (FUT-5442) |
 | 80 | Gegenstand (11) 115 | im Programm liest nur Klasse 25 die 80: ohne Wirkung auch im Original |
 | 19 | Szenerie 255 | ohne Weg: ohne Wirkung auch im Original |
 
 Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe. Teamnachrichten (0x3A) und die Operation für Kartenmarken (0x3E) sendet `M2C` nicht, sie bleiben offen.
+
+### Ende des Einsatzes
+
+Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist und `var 23` nicht 1. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Nach dem Sieg spielt die Engine den Abschlussfilm der Karte und geht ins Menü, verloren beginnt der Einsatz von vorn.
+
+Vermutet: angehängte Effekte spielt die Engine alle 12 Schritte neu in der Mitte des Körpers.
 
 ### Aufzüge und bewegte Gegenstände
 

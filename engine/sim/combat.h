@@ -24,6 +24,8 @@ struct Weapon {
 };
 
 // An actor that stops shots.
+constexpr std::uint32_t kNoDirectDamage = 0x80;
+
 struct Body {
     std::uint32_t actor = 0;
     Bounds box = kNothing;
@@ -32,8 +34,9 @@ struct Body {
     bool touches = false;   // of a class that hurts and is hurt by touching
     bool touching = false;  // the player, since the last step
     bool alive = true;
-    int full = 0;    // hit points at the start
-    int column = 0;  // of its damage table, how badly it is hurt
+    bool open = false;  // an opened shell: shots pass through
+    int full = 0;       // hit points at the start
+    int column = 0;     // of its damage table, how badly it is hurt
     Vec3 centre() const;
 };
 

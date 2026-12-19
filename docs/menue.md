@@ -48,6 +48,5 @@ Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nu
 ## Offen
 
 - Laden, Speichern, Einstellungen, Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`).
-- Nach START gibt es noch keinen Einsatz, Esc führt zurück ins Menü.
-- Nach einem Einsatz spielt das Original den Abschlussfilm der Karte, das kommt mit dem Einsatz.
+- Nach einem gewonnenen Einsatz spielt die Engine den Abschlussfilm der Karte und geht ins Menü. Der Fortschritt gilt nur bis zum Beenden, Speichern fehlt.
 - Rechtehinweis, Ladebild und Filme sind nicht gegen das Original verglichen.

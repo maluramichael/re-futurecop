@@ -15,8 +15,8 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 
 // The messages.
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kStage = 46, kAnimate = 50, kAttach = 100,
-              kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
-              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82;
+              kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63, kNoTargetFlag = 64, kHitPoints = 65,
+              kMark = 75, kSlide = 80, kLift = 82;
 
 }  // namespace
 
@@ -118,6 +118,8 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
                 if (static_cast<std::size_t>(value) >= scene_->models.at(i.model).tracks.size()) continue;
                 i.track = value;
                 i.since = machine_.pointed(0) / 300.0f;
+                // vermutet: what takes no hit anyway and has opened, as the dome over the cannon, stops no shot.
+                if (body && (body->vitals.flags & kNoDirectDamage)) body->open = value > 0;
                 found = true;
             }
             return found;

@@ -201,6 +201,7 @@ RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
     check(s.combat.body(cannon) && s.combat.body(blades), "the cannon and its blades are there");
     for (const fcop::Instance& i : s.scene.instances)
         if (i.actor == 115) check(i.track == 1, "the dome opens");
+    check(s.combat.body(115)->open, "and stops no shot any more");
     check(model_of(s, blades) == 112, "blades whole");
     for (const auto& [damage, model] : {std::pair<int, std::uint32_t>{300, 113}, {200, 114}, {100, 115}}) {
         s.combat.damage(blades, damage, s.world);
@@ -214,5 +215,6 @@ RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
         live(s);
         ++steps;
     }
-    check(s.triggers.outcome() == fcop::Outcome::Won && steps == 225, "won after six seconds, " + std::to_string(steps));
+    check(s.triggers.outcome() == fcop::Outcome::Won && steps == 225,
+          "won after six seconds, " + std::to_string(steps));
 }

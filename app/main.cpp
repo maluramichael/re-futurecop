@@ -19,9 +19,10 @@
 //   -script <file>     play the inputs in the file and end (implies -background), one command per line:
 //                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
-//                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, none, joined with
-//                      +), goto <x> <z>, place <x> <z> (puts the walker there, also where no way leads),
-//                      radio <stream> (asks for that radio message), die (armour to zero) and where
+//                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, gun, heavy,
+//                      special, target, none, joined with +), goto <x> <z>, place <x> <z> (puts the walker there, also
+//                      where no way leads), radio <stream> (asks for that radio message), die (armour to zero) and
+//                      where
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.

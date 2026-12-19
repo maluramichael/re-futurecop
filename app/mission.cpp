@@ -279,8 +279,7 @@ void Mission::step(unsigned buttons, int turn) {
         return;
     }
     // Armour at zero or the scripts give up: the mission begins again, there are no checkpoints.
-    if ((player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) ||
-        script_->outcome() == fcop::Outcome::Lost) {
+    if ((player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) || script_->outcome() == fcop::Outcome::Lost) {
         start();
         say_("mission restarted");
     }

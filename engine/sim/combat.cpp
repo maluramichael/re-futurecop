@@ -10,7 +10,6 @@ constexpr int kPlayerClass = 1, kWeaponClass = 99;
 constexpr int kStartWeapons[kWeapons] = {0, 16, 32};  // Mini-Gun, Hellfire, mortar
 
 // Bits of an actor's flags.
-constexpr std::uint32_t kNoDirectDamage = 0x80;
 constexpr std::uint32_t kNoSplashDamage = 0x200080;
 constexpr std::uint32_t kNoTarget = 0x20005;
 
@@ -405,7 +404,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         on_player = first <= 1;
     } else {
         for (Body& b : bodies_) {
-            const float t = b.alive ? enters(shot.at, end, b.box) : 2;
+            const float t = b.alive && !b.open ? enters(shot.at, end, b.box) : 2;
             if (t < first) {
                 first = t;
                 struck = &b;

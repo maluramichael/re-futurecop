@@ -69,9 +69,18 @@ Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 | 26 | Läufer auf Weg (Fußvolk) | 6 und 3 Erzeuger | 8 | fertig |
 | 27 | Schütze, taucht auf und ab | 17 | 17 | schießt. **Offen:** das Auf- und Abtauchen wird nicht gezeigt |
 | 28 | Mehrfachturm auf Weg | 1 | 1 | fertig |
-| 30 | Turm mit Zusatzteilen | 3 | 0 | **offen:** alle warten abgeschaltet auf ein Skript |
+| 30 | Turm mit Schadensstufen (Boss) | 3 | 0 | fertig: alle warten abgeschaltet auf ein Skript |
 
-Ein Skript startet weitere (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30). Skripte halten Aktoren an, schicken sie zu Knoten und schalten ihre Waffen (`formate.md`, Nachrichten). Offen bleiben die Bosse.
+Ein Skript startet weitere (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30). Skripte halten Aktoren an, schicken sie zu Knoten und schalten ihre Waffen (`formate.md`, Nachrichten).
+
+## Die Bosse von Mission 1
+
+Alles kommt aus Skripten und Aktordaten. **Belegt** (`tests/test_movers.cpp`):
+
+- **Zwischenboss:** drei zerstörte Fahrzeuge des Erzeugers 117 bringen die Untertasse. Ab 900 Trefferpunkten schirmt sie sich ab, fliegt ihren Weg und zerschellt an der Mauer.
+- **Boss:** steht der Spieler vor der Sternwarte, verlieren die Türme 110 und 345 ihren Schutz. Sind beide weg, öffnet die Kuppel 115, Kanone 358 und Schildblätter 155 erscheinen. Die Blätter zeigen ihren Schaden in vier Stufen, der Tod der Kanone gewinnt den Einsatz nach 6 s.
+
+Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und sich per Nachricht 50 geöffnet hat, hält keine Schüsse mehr auf. Ohne diese Regel fängt der Quader der offenen Kuppel fast alles ab, was zur Kanone fliegt.
 
 ## Berührung und Tod
 
