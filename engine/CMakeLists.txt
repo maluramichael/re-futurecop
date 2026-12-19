@@ -6,6 +6,7 @@ add_library(fcop_engine STATIC
   data/game_data.cpp data/game_data.h
   data/actors.cpp data/actors.h
   data/chunks.h
+  data/effects.cpp data/effects.h
   data/menu_art.cpp data/menu_art.h
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
@@ -23,6 +24,7 @@ add_library(fcop_engine STATIC
   sim/autopilot.cpp sim/autopilot.h
   sim/chase_camera.cpp sim/chase_camera.h
   sim/combat.cpp sim/combat.h
+  sim/effects.cpp sim/effects.h
   sim/enemies.cpp sim/enemies.h
   sim/player.cpp sim/player.h
   sim/world.cpp sim/world.h

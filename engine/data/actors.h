@@ -44,6 +44,7 @@ struct Vitals {
     std::uint32_t flags = 0;
     int hit_points = 0;
     int team = 0;
+    int effects = 0;  // the number of its damage table (class 91)
 };
 Vitals vitals(const Actor& actor);
 
@@ -60,6 +61,8 @@ struct WeaponStats {
     float speed = 0;   // cells per second, the top speed when it accelerates
     float accel = 0;   // cells per second squared
     float range = 0;   // cells; of a lobbed shot the gravity in cells per second squared
+    // Effect definitions where the shot ends and where it leaves, and the sound code of firing.
+    int hit = 0, muzzle = 0, sound = 0;
 };
 WeaponStats weapon_stats(const Actor& actor, std::size_t offset);
 

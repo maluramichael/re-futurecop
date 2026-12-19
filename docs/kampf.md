@@ -16,7 +16,7 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Reichweite | 12 Zellen | 16 Zellen | Wurfbogen, Schwerkraft 6 Zellen/s² | Block +22 |
 
 - Feuern, solange die Taste gehalten wird. Ein Schritt sind 8 Takte zu 1/300 s.
-- Die Waffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse, Treffer und das Ziel.
+- Die Waffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse und das Ziel.
 
 ## Zielerfassung
 
@@ -33,6 +33,15 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 - Ein Aktor mit dem Flag `0x80` nimmt keinen direkten Schaden, mit `0x200080` auch keinen Flächenschaden.
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.
 - Der Spieler hat die 5000 Trefferpunkte seines Aktors und auf "normal" ein Viertel mehr.
+
+## Effekte, Töne und Wracks
+
+- Ein Schuss zeigt das Mündungsfeuer und spielt den Ton seiner Waffe, ein Treffer zeigt den Treffereffekt. Welche Nummern das sind, steht im Waffenblock (`formate.md`).
+- Ein Aktor mit Schadenstabelle zeigt ihre Effekte, wenn er unter 3/4, unter 1/2 und auf ein Viertel seiner Trefferpunkte fällt, und beim Tod. Ohne Tabelle bleibt nur die Explosion beim Tod.
+- Was von einem zerstörten Aktor bleibt, liegt an seiner Stelle und hält niemanden auf.
+- Höchstens 8 Töne laufen zugleich, je `Cwav` so viele, wie die Tontabelle erlaubt. Zu hören ist, was höchstens 24 Zellen entfernt ist (vermutet). Lautstärke und Richtung werden nicht nachgebildet.
+- Mit `-background` und `-script` wird kein Ton abgespielt. Jeder ausgelöste Ton steht als Zeile `sound <Code> wave <Nummer>` in der Ausgabe.
+- Höchstens 600 Partikel zugleich. Die Zufallszahlen haben einen festen Startwert, gleiche Eingaben geben gleiche Bilder.
 
 ## Gegner
 
@@ -89,7 +98,9 @@ Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der 
 
 ## Offen
 
-- Keine Explosionen, Wracks, Geschossmodelle, Töne und Anzeige (S7).
+- Keine Geschossmodelle und keine Anzeige (S7).
+- Schritte, Motoren, Sprache und Musik sind noch stumm.
+- Die Todesanimationen der Fußsoldaten werden nicht gezeigt, sie werden sofort zu ihrem Rest.
 - Die verstärkten Werte der Waffen werden gelesen, aber erst mit den Nachladestationen gebraucht (S7).
 - Die anderen zwölf Spielerwaffen und die Waffenwahl des Menüs wirken noch nicht (S7).
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.

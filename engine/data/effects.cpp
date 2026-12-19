@@ -1,0 +1,220 @@
+#include "data/effects.h"
+
+#include <algorithm>
+
+#include "data/chunks.h"
+
+namespace fcop {
+namespace {
+
+constexpr int kDamageClass = 91, kBankClass = 86;
+constexpr std::size_t kActorHeader = 20;  // as in front of the fields of every tACT
+
+// Times are 4.12 fixed point seconds, sizes are twice the program's length unit of 512 a cell.
+float seconds(int v) {
+    return v / 4096.0f;
+}
+float cells(int v) {
+    return v / 512.0f;
+}
+
+void take(const Actor& a, EffectData& out, int bank) {
+    if (a.kind == kDamageClass) {
+        DamageTable table;
+        // Five groups of four, one per kind of damage. vermutet: the first of the four others that names an effect
+        // counts, the group of every kind (the first) after them.
+        for (int column = 0; column < 4; ++column)
+            for (const int group : {1, 2, 3, 4, 0})
+                if (!table.effect[column]) table.effect[column] = a.u8(4 + group * 4 + column);
+        out.damage[a.u8(0)] = table;
+        return;
+    }
+    int id = 0;
+    EffectDef def;
+    if (effect_def(a, id, def)) out.defs[bank][id] = def;
+}
+
+void take_csfx(const Resource& r, EffectData& out) {
+    int bank = 0;
+    for (const Chunk& c : read_chunks(r.data)) {
+        if (c.tag != "tACT" || c.size <= kActorHeader) continue;
+        Actor a;
+        a.kind = c.data[4];
+        a.fields.assign(c.data + kActorHeader, c.data + c.size);
+        if (a.kind == kBankClass)
+            bank = a.u8(0) ? 1 : 0;
+        else
+            take(a, out, bank);
+    }
+}
+
+// PYDT: u32 types, per type {id, 0, frames, scale} and 8 bytes a frame. PYPL: per type u32 and 256 colours of 15
+// bit. PIX8: two pages of 256 x 256 indices.
+bool take_sprites(const Resource& r, EffectData& out) {
+    const std::vector<Chunk> chunks = read_chunks(r.data);
+    const Chunk types = find_chunk(chunks, "PYDT"), palettes = find_chunk(chunks, "PYPL"),
+                pixels = find_chunk(chunks, "PIX8");
+    constexpr std::size_t kPage = 256, kPalette = 4 + 256 * 2;
+    if (types.size < 4 || pixels.size < 2 * kPage * kPage) return false;
+    const std::size_t count = le32(types.data);
+    if (count > 256 || palettes.size < count * kPalette) return false;
+    std::size_t at = 4;
+    for (std::size_t n = 0; n < count; ++n) {
+        if (at + 4 > types.size) return false;
+        const int id = types.data[at], frames = types.data[at + 2];
+        if (at + 4 + static_cast<std::size_t>(frames) * 8 > types.size) return false;
+        const std::uint8_t* f = types.data + at + 4;
+        at += 4 + static_cast<std::size_t>(frames) * 8;
+        if (!frames) continue;
+        // ponytail: the first frame only; every type of the CD has one.
+        const std::size_t u = f[0], v = f[1], width = f[4], height = f[5], page = f[6];
+        if (page > 1 || u + width > kPage || v + height > kPage || !width || !height) return false;
+        Sprite s;
+        s.width = static_cast<int>(width);
+        s.height = static_cast<int>(height);
+        s.side = 1;
+        while (s.side < std::max(s.width, s.height)) s.side *= 2;
+        s.pixels.assign(static_cast<std::size_t>(s.side) * s.side, 0);
+        const std::uint8_t* colours = palettes.data + n * kPalette + 4;
+        for (std::size_t y = 0; y < height; ++y)
+            for (std::size_t x = 0; x < width; ++x) {
+                const std::uint32_t c = le16(colours + 2 * pixels.data[page * kPage * kPage + (v + y) * kPage + u + x]);
+                // Bit 15 marks mixing texels; without colour there is nothing to add.
+                if (c & 0x7FFF)
+                    s.pixels[y * s.side + x] =
+                        0xFF000000u | ((c >> 10 & 31) << 19) | ((c >> 5 & 31) << 11) | ((c & 31) << 3);
+            }
+        out.sprites[id] = std::move(s);
+    }
+    return true;
+}
+
+}  // namespace
+
+bool effect_def(const Actor& a, int& id, EffectDef& d) {
+    // Offsets of the program count from the start of the tACT content, 20 bytes before the class's fields.
+    const auto byte = [&a](int at) { return a.u8(at - kActorHeader); };
+    const auto word = [&a](int at) { return a.i16(at - kActorHeader); };
+    const auto rgb = [&byte](int at) {
+        return static_cast<std::uint32_t>((byte(at) << 16) | (byte(at + 1) << 8) | byte(at + 2));
+    };
+    if (a.fields.size() < 32) return false;
+    d = {};
+    d.kind = a.kind;
+    id = a.u8(0);
+    d.chain = a.u8(1);
+    d.sound = a.u8(2);
+    d.delay = a.i32(16) / 65536.0f;
+    switch (a.kind) {
+        case 87:  // a glow that changes colour in three steps
+            d.size = cells(word(0x34)) * 4;
+            d.from = rgb(0x38);
+            d.to = rgb(0x3b);
+            d.life = seconds(word(0x42) + word(0x44) + word(0x46));
+            break;
+        case 88:  // makes another effect again and again
+            d.child = byte(0x34);
+            d.count = byte(0x36);
+            d.every = byte(0x38) / 30.0f;
+            d.spread = cells(word(0x3e));
+            break;
+        case 89:  // sparks
+            d.count = byte(0x36);
+            d.from = rgb(0x3e);
+            d.to = rgb(0x41);
+            d.life = seconds(word(0x38) + word(0x3a) + word(0x3c));
+            d.size = 0.08f;
+            d.speed = 1.5f;
+            break;
+        case 90:  // debris
+            d.count = std::min(byte(0x49), 24);
+            d.from = 0xC07030;
+            d.to = 0x202020;
+            d.life = seconds(word(0x38) + word(0x3a));
+            d.size = 0.12f;
+            d.speed = 2;
+            break;
+        case 92:  // a ring that grows
+            d.count = 16;
+            d.from = rgb(0x42);
+            d.to = rgb(0x45);
+            d.life = 0.4f;
+            d.size = 0.15f;
+            d.speed = cells(word(0x34));
+            break;
+        case 93:  // one sprite
+            d.sprite = byte(0x34);
+            d.size = cells(std::max(word(0x36), 0x28)) * 2;  // the program draws no sprite narrower
+            d.speed = seconds(word(0x3c));
+            d.rise = seconds(word(0x3e));
+            d.from = rgb(0x41);
+            d.to = rgb(0x45);
+            d.life = seconds(word(0x48));
+            break;
+        case 94:  // a burst of points
+            d.count = std::clamp(word(0x34), 0, 40);
+            d.speed = cells(word(0x38));
+            d.life = seconds(word(0x44));
+            d.from = rgb(0x51);
+            d.to = rgb(0x54);
+            d.size = 0.08f;
+            break;
+        default:
+            return false;
+    }
+    return true;
+}
+
+// u16 version 4, u16 groups; per group {u16 key, u16 entries, u16 offset}; entries of 12 bytes: u16 id, u16 wave,
+// u8 volume, u8 most at once, u8, u8 bank, u8[4] codes.
+bool read_sound_table(const std::vector<std::uint8_t>& data, std::vector<SoundEntry>& out) {
+    constexpr std::size_t kEntry = 12;
+    if (data.size() < 4 || le16(data.data()) != 4) return false;
+    const std::size_t groups = le16(data.data() + 2);
+    if (4 + groups * 6 > data.size()) return false;
+    for (std::size_t g = 0; g < groups; ++g) {
+        const std::uint8_t* group = data.data() + 4 + g * 6;
+        const std::size_t count = le16(group + 2), offset = le16(group + 4);
+        if (offset + count * kEntry > data.size()) return false;
+        for (std::size_t n = 0; n < count; ++n) {
+            const std::uint8_t* e = data.data() + offset + n * kEntry;
+            for (int i = 0; i < 4; ++i)
+                if (e[8 + i])
+                    out.push_back({e[8 + i], e[7] == 1, static_cast<int>(le16(e + 2)), std::clamp<int>(e[5], 1, 4)});
+        }
+    }
+    return true;
+}
+
+const SoundEntry* EffectData::sound(int code, bool player) const {
+    const SoundEntry* other = nullptr;
+    for (const SoundEntry& s : sounds) {
+        if (s.code != code) continue;
+        if (s.player == player) return &s;
+        if (!other) other = &s;
+    }
+    return other;
+}
+
+EffectData load_effects(const MissionFile& global, const MissionFile& mission) {
+    EffectData out;
+    for (const MissionFile* file : {&global, &mission})
+        for (const Resource& r : file->resources) {
+            bool good = true;
+            if (r.type == "Csfx") take_csfx(r, out);
+            if (r.type == "Cshd") good = read_sound_table(r.data, out.sounds);
+            if (r.type == "Cpyr") good = take_sprites(r, out);
+            if (r.type == "Cwav") out.waves[static_cast<int>(r.number)] = r.data;
+            if (!good) {
+                out.error = r.type + " " + std::to_string(r.number) + " is damaged";
+                return out;
+            }
+        }
+    const ActorList actors = load_actors(mission);
+    // The mission's own effect actors go with the world's definitions.
+    for (const Actor& a : actors.actors)
+        if (a.kind > kBankClass && a.kind <= 94) take(a, out, 0);
+    return out;
+}
+
+}  // namespace fcop

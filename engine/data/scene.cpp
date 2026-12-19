@@ -341,6 +341,30 @@ std::uint32_t shade(std::uint32_t rgb, bool doubled, std::uint32_t alpha) {
 
 }  // namespace
 
+void leave_wreck(Scene& scene, std::uint32_t actor) {
+    // A spawner's copy has its actor's number in the low half (sim/enemies.cpp).
+    const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
+                                [actor](const Actor& a) { return a.number == (actor & 0xFFFF); });
+    if (a != scene.actors.end()) {
+        // aRSL names what is left of a model in the slot behind it: slot 0 the body, and of a turret also 2 and 4.
+        const std::size_t end = a->kind == 8 || a->kind == 33 || a->kind == 36 ? 6 : 2;
+        for (Instance& i : scene.instances) {
+            if (i.actor != actor) continue;
+            for (std::size_t slot = 0; slot + 1 < std::min(end, a->slots.size()); slot += 2) {
+                const ActorSlot &whole = a->slots[slot], &left = a->slots[slot + 1];
+                if (whole.type == "Cobj" && whole.number == i.model && left.type == "Cobj" &&
+                    scene.models.count(left.number)) {
+                    i = {left.number, ~0u, i.place};
+                    break;
+                }
+            }
+        }
+    }
+    scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(),
+                                         [actor](const Instance& i) { return i.actor == actor; }),
+                          scene.instances.end());
+}
+
 Transform stand(const Vec3& at, float heading) {
     Transform out;
     const float s = std::sin(heading), c = std::cos(heading);

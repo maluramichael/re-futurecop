@@ -4,7 +4,9 @@
 #include <d3d9.h>
 
 #include <array>
+#include <map>
 
+#include "data/effects.h"
 #include "data/scene.h"
 #include "data/terrain.h"
 #include "gfx/camera.h"
@@ -24,6 +26,9 @@ public:
     TerrainView(const TerrainView&) = delete;
     TerrainView& operator=(const TerrainView&) = delete;
 
+    // The textures of the particles, for SceneMesh::sprites.
+    void set_sprites(const std::map<int, Sprite>& sprites);
+
     // Clears the frame and draws the ground and, on it, the models; the caller presents.
     bool draw(int width, int height, const Camera& camera, const SceneMesh* still = nullptr,
               const SceneMesh* moving = nullptr) const;
@@ -34,6 +39,7 @@ private:
     IDirect3DDevice9* device_;
     const Terrain& terrain_;
     std::array<IDirect3DTexture9*, kPages> textures_ = {};
+    std::map<int, IDirect3DTexture9*> sprites_;
 };
 
 }  // namespace fcop

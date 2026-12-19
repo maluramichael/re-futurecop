@@ -3,9 +3,11 @@
 #include <string>
 #include <vector>
 
+#include "data/effects.h"
 #include "data/game_data.h"
 #include "data/scene.h"
 #include "data/terrain.h"
+#include "platform/sound.h"
 #include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "sim/autopilot.h"
@@ -18,6 +20,7 @@
 struct Level {
     fcop::Terrain terrain;
     fcop::Scene scene;
+    fcop::EffectData effects;
 };
 // Empty when the mission could be loaded, else why not.
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out);
@@ -55,6 +58,8 @@ private:
     fcop::Player player_;
     std::unique_ptr<fcop::Enemies> enemies_;
     std::unique_ptr<fcop::Combat> combat_;
+    std::unique_ptr<fcop::Effects> effects_;
+    fcop::Voices voices_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     bool original_;

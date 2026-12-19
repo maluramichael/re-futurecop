@@ -247,6 +247,43 @@ RE_TEST_DATA(mission_death_restarts_and_enemies_fall) {
     }
 }
 
+// M2C by script, a picture after 1, 3 and 9 steps of the mini-gun: shot, hit and explosion of actor 193.
+RE_TEST_DATA(mission_shot_hit_and_explosion_show_and_sound) {
+    const std::wstring folder = fcop::test::exe_folder();
+    const std::wstring file = folder + L"\\test-effects.txt";
+    const std::wstring shots[] = {folder + L"\\test-shot.bmp", folder + L"\\test-hit.bmp", folder + L"\\test-boom.bmp"};
+    FILE* f = _wfopen(file.c_str(), L"wb");
+    check(f != nullptr, "write the script");
+    if (!f) return;
+    const int steps[] = {1, 2, 6};
+    std::fputs("goto 139.0 -137.9\n", f);
+    for (int i = 0; i < 3; ++i) std::fprintf(f, "hold gun %d\nshot %ls\n", steps[i], shots[i].c_str());
+    std::fputs("quit\n", f);
+    std::fclose(f);
+    std::string text;
+    const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
+    const int code = run_app(L"-background -level M2C -play -data \"" + dir + L"\" -script \"" + file + L"\"", text);
+    DeleteFileW(file.c_str());
+    check(code == 0, "the run ends with 0: " + text);
+    size_t at = 0;
+    for (const char* line : {"sound 26 wave 63", "sound 22 wave 128", "destroyed actor 193"}) {
+        at = text.find(line, at);
+        check(at != std::string::npos, std::string("in this order: ") + line + "\n" + text);
+        if (at == std::string::npos) break;
+    }
+    std::string pictures[3];
+    for (int i = 0; i < 3; ++i) {
+        if (FILE* bmp = _wfopen(shots[i].c_str(), L"rb")) {
+            char buf[4096];
+            for (size_t n; (n = std::fread(buf, 1, sizeof(buf), bmp)) > 0;) pictures[i].append(buf, n);
+            std::fclose(bmp);
+        }
+        DeleteFileW(shots[i].c_str());
+        check(!pictures[i].empty(), "a picture was written");
+    }
+    check(pictures[0] != pictures[1] && pictures[1] != pictures[2], "the three moments look different");
+}
+
 RE_TEST(app_without_data_explains_itself) {
     std::string text;
     const int code = run_app(L"-background -data \"" + fcop::test::exe_folder() + L"\\no-such-folder\"", text);

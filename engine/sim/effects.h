@@ -1,0 +1,69 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+
+#include "data/effects.h"
+#include "data/scene.h"
+
+// The effects of a mission as time goes on: particles to draw and sounds to start. The same events give the same
+// pictures. Which definition a weapon or an actor uses is from the data, how a particle moves is the engine's own.
+namespace fcop {
+
+// Something that shows or sounds, as the combat reports it.
+struct EffectEvent {
+    Vec3 at;
+    int effect = 0;  // definition, 0 none
+    int bank = 0;
+    int sound = 0;        // sound code, 0 none
+    bool player = false;  // the sound is the player's side's
+    // Of an actor: its damage table and the column instead of an effect. column -1: not an actor.
+    int table = 0, column = -1;
+};
+
+struct Particle {
+    Vec3 at, way;  // way in cells per second
+    float age = 0, life = 0, size = 0, fall = 0;
+    std::uint32_t from = 0, to = 0;
+    int sprite = -1;
+};
+
+struct SoundStart {
+    int code = 0, wave = 0, most = 1;
+    Vec3 at;
+};
+
+class Effects {
+public:
+    // The data has to outlive the effects.
+    explicit Effects(const EffectData& data) : data_(data) {}
+    void play(const EffectEvent& event);
+    // One step of 8 ticks of 1/300 s.
+    void step();
+
+    const std::vector<Particle>& particles() const { return particles_; }
+    const EffectData& data() const { return data_; }
+    // The sounds started since the last call.
+    std::vector<SoundStart> take_sounds();
+
+private:
+    // A chain that waits, or a repeating definition.
+    struct Later {
+        Vec3 at;
+        int effect = 0, bank = 0, left = 1;
+        float wait = 0, every = 0, spread = 0;
+    };
+    void spawn(int bank, int effect, const Vec3& at, bool player, int depth);
+    void sound(int code, const Vec3& at, bool player);
+    float random();  // 0 to 1
+
+    const EffectData& data_;
+    std::vector<Particle> particles_;
+    std::vector<Later> later_;
+    std::vector<SoundStart> sounds_;
+    std::uint32_t seed_ = 1;
+};
+
+// The particles as they look from eye: sprites into out.sprites, points into the untextured light.
+void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye);
+
+}  // namespace fcop

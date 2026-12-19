@@ -65,7 +65,7 @@ ActorList load_actors(const MissionFile& mission) {
 }
 
 Vitals vitals(const Actor& a) {
-    return {static_cast<std::uint32_t>(a.i32(0)), a.i16(4), a.u8(8)};
+    return {static_cast<std::uint32_t>(a.i32(0)), a.i16(4), a.u8(8), a.u8(12)};
 }
 
 WeaponStats weapon_stats(const Actor& a, std::size_t at) {
@@ -87,6 +87,9 @@ WeaponStats weapon_stats(const Actor& a, std::size_t at) {
     const int accel = a.i16(at + 20) * 256 / 300;  // whole, as the program rounds it
     w.accel = accel / 16.0f * 300 * 300 / 8192;
     w.range = cells(a.i16(at + 22));
+    w.hit = a.u8(at + 26);
+    w.muzzle = a.u8(at + 27);
+    w.sound = a.u8(at + 28);
     return w;
 }
 

@@ -74,6 +74,10 @@ struct Scene {
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain);
 
+// An actor is destroyed: each of its models gives way to what is left of it, or goes. What is left stays where it is
+// and belongs to no actor any more.
+void leave_wreck(Scene& scene, std::uint32_t actor);
+
 // Turned so that the model's front (z) points to heading (radians from north to east), moved to at.
 Transform stand(const Vec3& at, float heading);
 
@@ -100,6 +104,7 @@ constexpr int kModelPages = kPages + 1;  // the last one holds the untextured fa
 struct SceneMesh {
     std::array<TerrainMesh, kModelPages> pages;  // solid and half blended
     std::array<std::vector<TerrainVertex>, kModelPages> add;
+    std::map<int, std::vector<TerrainVertex>> sprites;  // added light, by Cpyr sprite id
 };
 
 // A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.

@@ -54,6 +54,8 @@ Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt 
 
 Nach jedem Schritt des Spielers bewegt `Enemies` (`sim/enemies.cpp`) die Gegner und lässt sie schießen, dann rechnet `Combat` (`sim/combat.cpp`) Zielerfassung, Waffen, Geschosse und Berührung, beide ohne Fenster. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
 
+Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/effects.cpp`) macht daraus Partikel und Tonstarts, die Anwendung baut die Partikel als Dreiecke zur Kamera und spielt die Töne über `Voices` (`platform/sound.cpp`). Definitionen, Bilder und Töne kommen aus `GlblData` und der Mission (`data/effects.cpp`).
+
 ## Schalter
 
 `futurecop.exe` startet ohne Angaben mit den Daten aus seinem Ordner ins Menü.

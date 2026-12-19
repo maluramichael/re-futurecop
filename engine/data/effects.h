@@ -1,0 +1,73 @@
+#pragma once
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "data/actors.h"
+#include "data/mission_file.h"
+
+// What weapons and destroyed actors show and sound: the effect definitions (Csfx, and actors of classes 87 to 94),
+// the damage tables (class 91), the sound table (Cshd), the sounds (Cwav) and the particle sprites (Cpyr).
+// docs/formate.md says which of this is proven.
+namespace fcop {
+
+// One effect definition, as far as the engine reads it. Lengths in cells, times in seconds, colours 0xRRGGBB.
+struct EffectDef {
+    int kind = 0;      // class 87, 88, 89, 90, 92, 93 or 94
+    int chain = 0;     // the effect made after delay along with this one, 0 none
+    int sound = 0;     // sound code, 0 none
+    float delay = 0;   // of the chain
+    int sprite = -1;   // Cpyr sprite id (class 93), else flat points
+    int count = 1;     // particles; of class 88 how often it makes child
+    int child = 0;     // class 88
+    float every = 0;   // class 88: between two children
+    float spread = 0;  // class 88: how far around
+    float size = 0;    // across
+    float life = 0;
+    float speed = 0, rise = 0;  // cells per second
+    std::uint32_t from = 0, to = 0;
+};
+
+// Which effects an actor with this table shows: [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit points.
+struct DamageTable {
+    int effect[4] = {};
+};
+
+// One entry of the sound table: code plays Cwav number wave, at most `most` times at once.
+struct SoundEntry {
+    int code = 0;
+    bool player = false;  // the bank of the player's side
+    int wave = 0;
+    int most = 1;
+};
+
+struct Sprite {
+    int width = 0, height = 0;          // used part
+    int side = 0;                       // of the square texture, a power of two
+    std::vector<std::uint32_t> pixels;  // ARGB, side * side
+};
+
+constexpr int kEffectBanks = 2;  // 0 the world's definitions, 1 those the player's and the enemies' weapons use
+
+struct EffectData {
+    std::string error;
+    std::map<int, EffectDef> defs[kEffectBanks];
+    std::map<int, DamageTable> damage;
+    std::vector<SoundEntry> sounds;
+    std::map<int, std::vector<std::uint8_t>> waves;  // Cwav, RIFF WAV
+    std::map<int, Sprite> sprites;                   // by sprite id
+
+    // The first entry of this code, in the given bank if it has one. nullptr for a code nobody has.
+    const SoundEntry* sound(int code, bool player) const;
+};
+
+// The definition an actor or a tACT of Csfx holds. false for any other class.
+bool effect_def(const Actor& actor, int& id, EffectDef& out);
+// The entries of one Cshd resource. false when it is damaged.
+bool read_sound_table(const std::vector<std::uint8_t>& data, std::vector<SoundEntry>& out);
+
+// From GlblData and then the mission, which wins where both define a number.
+EffectData load_effects(const MissionFile& global, const MissionFile& mission);
+
+}  // namespace fcop

@@ -19,7 +19,6 @@ constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE8
 
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kShotTicks = 1500;  // ponytail: the original slows a shot down after this, here it ends
-constexpr int kMarkTicks = 60;
 
 // vermutet: where the shots leave the walker, and where the mortar aims without a target.
 constexpr float kMuzzleUp = 0.6f, kMuzzleAhead = 0.3f, kLobAhead = 6;
@@ -144,6 +143,7 @@ void Combat::add(const Actor& a, const Bounds& box) {
     body.actor = a.number;
     body.box = box;
     body.vitals = vitals(a);
+    body.full = body.vitals.hit_points;
     body.contact = a.i16(6);
     body.touches = can_touch(a.kind);
     bodies_.push_back(body);
@@ -182,10 +182,12 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     Vec3 at;
     if (hits_at_once(stats.type)) {
         const bool stopped = world.blocked(from, to, at);
-        marks_.push_back({stopped ? at : to, kMarkTicks});
+        events_.push_back({from, stats.muzzle, 1, stats.sound});
+        events_.push_back({stopped ? at : to, stats.hit});
         if (!stopped) wound(player, stats.damage);
         return;
     }
+    events_.push_back({from, stats.muzzle, 1, stats.sound});
     Shot shot;
     shot.stats = stats;
     shot.owner = owner;
@@ -209,6 +211,12 @@ const Body* Combat::body(std::uint32_t actor) const {
 std::vector<std::uint32_t> Combat::take_destroyed() {
     std::vector<std::uint32_t> out;
     out.swap(destroyed_);
+    return out;
+}
+
+std::vector<EffectEvent> Combat::take_events() {
+    std::vector<EffectEvent> out;
+    out.swap(events_);
     return out;
 }
 
@@ -240,10 +248,6 @@ void Combat::aim(unsigned pressed, const Player& player) {
 void Combat::step(unsigned buttons, Player& player, World& world) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
-    for (Mark& m : marks_) m.ticks -= kStepTicks;
-    marks_.erase(std::remove_if(marks_.begin(), marks_.end(), [](const Mark& m) { return m.ticks <= 0; }),
-                 marks_.end());
-
     const bool able = player.state != State::Dead && !player.transforming;
     if (able) aim(pressed, player);
     for (int slot = 0; slot < kWeapons; ++slot) {
@@ -274,11 +278,12 @@ void Combat::fire(int slot, Player& player, World& world) {
     const Vec3 ahead = forward_of(player);
     const Vec3 from = Vec3{player.x, player.y + kMuzzleUp, player.z} + ahead * kMuzzleAhead;
     const Body* locked = target();
+    events_.push_back({from, stats.muzzle, 1, stats.sound, true});
     if (hits_at_once(stats.type)) {
         const Vec3 end = locked ? locked->centre() : from + ahead * stats.range;
         Vec3 at;
         const bool stopped = world.blocked(from, end, at);
-        marks_.push_back({stopped ? at : end, kMarkTicks});
+        events_.push_back({stopped ? at : end, stats.hit});
         // Only the locked target is hurt, and only when the ground does not hide it.
         if (locked && !stopped) {
             if (stats.radius > 0)
@@ -352,7 +357,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     shot.at = struck || on_player ? shot.at + (end - shot.at) * first : end;
     const bool spent = !lobbed(stats.type) && shot.flown >= stats.range;
     if (!struck && !on_player && !stopped && !spent && shot.ticks < kShotTicks) return true;
-    marks_.push_back({shot.at, kMarkTicks});
+    events_.push_back({shot.at, stats.hit});
     if (stats.radius > 0)
         burst(shot.at, stats, shot.owner, player, world);
     else if (struck)
@@ -379,7 +384,20 @@ void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner
 void Combat::hurt(Body& body, int damage, World& world) {
     if (body.vitals.flags & kNoDirectDamage) return;
     body.vitals.hit_points -= damage;
-    if (body.vitals.hit_points >= 0) return;  // destroyed below zero, not at it
+    if (body.vitals.hit_points >= 0) {  // destroyed below zero, not at it
+        // Smoke and fire once each, as the hit points fall below 3/4, 1/2 and 1/4.
+        const int points = body.vitals.hit_points;
+        const int column = points <= body.full / 4      ? 3
+                           : points < body.full / 2     ? 2
+                           : points < body.full * 3 / 4 ? 1
+                                                        : 0;
+        if (column > body.column) {
+            body.column = column;
+            events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, column});
+        }
+        return;
+    }
+    events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, 0});
     body.alive = false;
     destroyed_.push_back(body.actor);
     world.remove(body.actor);

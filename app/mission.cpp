@@ -1,8 +1,10 @@
 #include "mission.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
+#include "core/background.h"
 #include "data/mission_file.h"
 #include "platform/controls.h"
 
@@ -13,8 +15,9 @@ constexpr std::size_t kYaw = 16;   // field of the player actor
 constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
+constexpr float kEarshot = 24;  // vermutet: cells, farther sounds are not played
 
-// ponytail: plain diamonds for the target, shots and hits until the effects and the HUD come.
+// ponytail: plain diamonds for the target and the shots in flight until the HUD and the shot models come.
 void diamond(fcop::SceneMesh& out, const fcop::Vec3& at, float size, std::uint32_t color) {
     std::vector<fcop::TerrainVertex>& list = out.pages[fcop::kTexturePages].solid;
     for (int face = 0; face < 8; ++face) {
@@ -39,6 +42,12 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
         return path + L": " + std::wstring(out.terrain.error.begin(), out.terrain.error.end());
     out.scene = fcop::build_scene(mission, out.terrain);
     if (!out.scene.error.empty()) return path + L": " + std::wstring(out.scene.error.begin(), out.scene.error.end());
+    const std::wstring global_path = game.root + L"\\missions\\GlblData";
+    const fcop::MissionFile global = fcop::load_mission(global_path);
+    if (!global.error.empty()) return L"Cannot read " + global_path;
+    out.effects = fcop::load_effects(global, mission);
+    if (!out.effects.error.empty())
+        return path + L": " + std::wstring(out.effects.error.begin(), out.effects.error.end());
     return {};
 }
 
@@ -49,7 +58,11 @@ bool Mission::has_player(const Level& level) {
 }
 
 Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say)
-    : window_(window), level_(std::move(level)), original_(original_controls), say_(say) {
+    : window_(window),
+      level_(std::move(level)),
+      voices_(fcop::background_mode()),
+      original_(original_controls),
+      say_(say) {
     // The first player actor is the one of a single player game; neither is drawn where the file puts it.
     std::vector<std::uint32_t> players;
     for (const fcop::Actor& a : level_.scene.actors)
@@ -65,6 +78,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
                     instances.end());
     fresh_ = level_.scene;
     view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain);
+    view_->set_sprites(level_.effects.sprites);
     start();
     animate();
     window_.set_scene(
@@ -84,6 +98,7 @@ void Mission::start() {
     // ponytail: the world's boxes stand still, so what drives away leaves none behind and stops nobody.
     for (const fcop::Enemy& e : enemies_->all())
         if (e.path && e.speed > 0) world_->remove(e.actor);
+    effects_ = std::make_unique<fcop::Effects>(level_.effects);
     player_ = fcop::Player{};
     player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
     camera_.reset(player_, *world_);
@@ -104,7 +119,7 @@ void Mission::animate() {
         diamond(moving_, {centre.x, target->box.high.y + 0.5f, centre.z}, 0.15f, 0xFFFFE000);
     }
     for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
-    for (const fcop::Mark& mark : combat_->marks()) diamond(moving_, mark.at, 0.12f, 0xFFFFFFFF);
+    fcop::add_particles(moving_, *effects_, camera_.camera());
     const auto slot = [&](std::size_t n) -> const fcop::Model* {
         if (n >= actor_.slots.size() || actor_.slots[n].type != "Cobj") return nullptr;
         const auto found = level_.scene.models.find(actor_.slots[n].number);
@@ -135,11 +150,16 @@ void Mission::step(unsigned buttons, int turn) {
     player_.step(buttons, *world_, turn);
     enemies_->step(level_.scene, *combat_, player_, *world_);
     combat_->step(buttons, player_, *world_);
+    effects_->step();
+    for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
+    for (const fcop::SoundStart& s : effects_->take_sounds()) {
+        say_("sound " + std::to_string(s.code) + " wave " + std::to_string(s.wave));
+        const auto wave = level_.effects.waves.find(s.wave);
+        if (wave != level_.effects.waves.end() && std::hypot(s.at.x - player_.x, s.at.z - player_.z) < kEarshot)
+            voices_.play(wave->second, s.wave, s.most);
+    }
     for (const std::uint32_t gone : combat_->take_destroyed()) {
-        auto& instances = level_.scene.instances;
-        instances.erase(std::remove_if(instances.begin(), instances.end(),
-                                       [gone](const fcop::Instance& i) { return i.actor == gone; }),
-                        instances.end());
+        fcop::leave_wreck(level_.scene, gone);
         destroyed_ = true;
         say_("destroyed actor " + std::to_string(gone));
     }

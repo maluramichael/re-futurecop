@@ -49,9 +49,10 @@ Typen und ihre Anzahl je Datei sind belegt, die Bedeutung ist vermutet, soweit n
 | `Cpyr` | Partikel (nur `GlblData`) |
 | `Cfnt` | Schrift (nur `GlblData`) |
 | `Cdcs` | Decals |
-| `Cshd`, `Csfx` | Tontabellen |
+| `Cshd` | Tontabelle: welcher `Cwav` zu welchem Toncode gehört |
+| `Csfx` | Effektdefinitionen (nur `GlblData`) |
 | `Ctos` | Sprachclips |
-| `Cwav` | Effekte |
+| `Cwav` | Geräusche |
 | `snds` | Ton eines Stroms |
 | `canm` | Funkbild eines Stroms |
 | `Cctr` | unbekannt |
@@ -262,6 +263,65 @@ Vermutet, nur im Bild geprüft:
 - Walker: Beine (Steckplatz 0), Cockpit (2) auf deren Anbaupunkt, Geschützgondel (3) an den Knochen 2 und 4 des Cockpits, Lichtleiste (4) und Pilot (5) am dritten Anbaupunkt.
 - Spawner mit Flag-Bit 0 warten auf ein Skript und werden nicht gestellt.
 
+## Effekte, Töne und Wracks
+
+Leser `engine/data/effects.cpp`, Verhalten `engine/sim/effects.cpp`, Tests `tests/test_effects.cpp` (an `GlblData` und `M2C`). Alle Zahlen little endian.
+
+### `Cpyr`: Partikelbilder
+
+Belegt: eine Ressource in `GlblData` mit drei Chunks.
+
+| Chunk | Inhalt |
+|---|---|
+| `PYDT` | `u32` Anzahl der Arten (8), je Art `u8` Nummer, `u8` 0, `u8` Bildzahl, `u8` offen, dann je Bild 8 Byte: u, v, 2 offen, Breite, Höhe, Seite, 1 offen |
+| `PYPL` | je Art `u32` (Nummer × 65536) und 256 Farben zu je 15 Bit, Rot in den oberen Bits |
+| `PIX8` | zwei Seiten zu 256 × 256 Farbindizes |
+
+Die Arten sind 1, 3, 5, 6, 7, 8, 10 und 11, jede mit einem Bild. Vermutet: Bit 15 einer Farbe markiert mischende Punkte, die Engine addiert alle Bilder wie Licht.
+
+### `Cshd`: Tontabelle
+
+Belegt an den Dateien: kein Chunk-Kopf. `u16` Version 4, `u16` Zahl der Gruppen, je Gruppe `u16` Schlüssel, `u16` Zahl der Einträge, `u16` Offset ab Anfang. Ein Eintrag hat 12 Bytes:
+
+| Offset | Inhalt |
+|---|---|
+| 0 | `u16` Platz zur Laufzeit |
+| 2 | `u16` Nummer des `Cwav` |
+| 4 | `u8` vermutet Lautstärke (7 oder 9) |
+| 5 | `u8` wie oft gleichzeitig (auf 1 bis 4 begrenzt) |
+| 6 | `u8` offen |
+| 7 | `u8` 1: der Ton der Spielerseite, sonst der Ton der Welt |
+| 8 | 4 × `u8` Toncodes, 0 keiner |
+
+Waffen und Effekte nennen nur den Toncode. Die Tabelle aus `GlblData` gilt überall, die einer Mission ergänzt sie (`M2C`: die Codes ihrer Gegner, `Cwav` ab 128). Vermutet: stehen mehrere Einträge zu einem Code, nimmt die Engine immer den ersten.
+
+`Cwav` sind 94 Geräusche in `GlblData` und 33 in `M2C`, alle PCM mono, 16 Bit, 22050 Hz.
+
+### `Csfx`: Effektdefinitionen
+
+Belegt: zwei Ressourcen in `GlblData`, jede eine Folge von `tACT`-Chunks wie bei Aktoren. Der erste Satz ist von der Klasse 86, sein erstes Byte nennt die Bank (0 oder 1). Die übrigen sind Definitionen der Klassen 87 bis 94. Bank 1 sind die Mündungsfeuer, Bank 0 Treffer und Explosionen. Die Effektaktoren einer Mission kommen zur Bank 0.
+
+Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer, 1 `u8` Folgeeffekt, 2 `u8` Toncode, 16 `i32` Verzögerung des Folgeeffekts (65536 je Sekunde).
+
+| Klasse | Effekt | Felder |
+|---|---|---|
+| 87 | Leuchten in drei Farbstufen | 32 `i16` Größe, 36 und 39 Farben, 46, 48, 50 `i16` Dauern |
+| 88 | ruft einen anderen Effekt wiederholt auf | 32 `u8` Effekt, 34 `u8` Anzahl, 36 `u8` Abstand (1/30 s), 42 `i16` Streuung |
+| 89 | Funken | 34 `u8` Anzahl, 36, 38, 40 `i16` Dauern, 42 Farbe, 45 Endfarbe |
+| 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
+| 91 | Schadenstabelle, siehe unten | |
+| 92 | wachsender Ring | 32 `i16` Tempo, 46 Farbe, 49 Endfarbe |
+| 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
+| 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |
+
+Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Engine daraus macht: Dauern zu 4096 je Sekunde, Längen zu 512 je Zelle, Farbfolge Rot, Grün, Blau, Zahl und Bahn der Punkte, Größe von Funken und Trümmern.
+
+### Waffen, Schadenstabellen, Wracks
+
+- Waffenblock (Klassen 98 und 99): Byte 26 Effekt beim Treffer, 27 Mündungsfeuer, 28 Toncode des Schusses. Belegt an `M2C`: der Test nennt für jede Waffe ihren `Cwav`. Die Gegnerwaffen 3, 5 und 7 haben den Code 0, sind also stumm.
+- Aktor, Klassenfeld 12 (`u8`): Nummer seiner Schadenstabelle. Klasse 91: Byte 0 Nummer, ab 4 fünf Gruppen zu 4 Effekten (eine je Schadensquelle): Tod, unter 3/4, unter 1/2, höchstens 1/4 der Trefferpunkte. Am Programm abgelesen: ohne Eintrag explodiert ein zerstörter Aktor mit Effekt 91. Vermutet: die Engine nimmt je Spalte den ersten Eintrag der Gruppen 1 bis 4 und 0.
+- `aRSL`: hinter jedem Modell steht sein Rest, `NULL` keiner. Belegt im Bild an `Cobj` 24, 45, 51 und 56 (Blutlache, Brandfleck, Ruine, ausgebranntes Gerippe). Bei Türmen (8, 33, 36) auch die Paare in den Slots 2/3 und 4/5.
+
 ## Offen
 
-Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, Tontabellen `Cshd`/`Csfx`, `LkUp` und die Kopffelder von `CCB `, Spielstand, Netzprotokoll, Menüdefinition.
+Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, die mit "offen" markierten Bytes in `Cpyr` und `Cshd`, `LkUp` und die Kopffelder von `CCB `, Spielstand, Netzprotokoll, Menüdefinition.

@@ -47,23 +47,34 @@ void draw_list(IDirect3DDevice9* device, const std::vector<TerrainVertex>& verti
                                 &vertices[at], sizeof(TerrainVertex));
 }
 
+// A square texture of ARGB texels, or nullptr.
+IDirect3DTexture9* create_texture(IDirect3DDevice9* device, int side, const std::vector<std::uint32_t>& texels) {
+    IDirect3DTexture9* texture = nullptr;
+    D3DLOCKED_RECT locked = {};
+    if (FAILED(device->CreateTexture(side, side, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr)))
+        return nullptr;
+    if (FAILED(texture->LockRect(0, &locked, nullptr, 0))) {
+        texture->Release();
+        return nullptr;
+    }
+    for (int y = 0; y < side; ++y)
+        std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch,
+                    &texels[static_cast<std::size_t>(y) * side], side * sizeof(std::uint32_t));
+    texture->UnlockRect(0);
+    return texture;
+}
+
 }  // namespace
 
 TerrainView::TerrainView(IDirect3DDevice9* device, const Terrain& terrain) : device_(device), terrain_(terrain) {
     for (int page = 0; page < kPages; ++page) {
         const std::vector<std::uint32_t>& texels = terrain.pages[page];
         if (texels.empty()) continue;
-        D3DLOCKED_RECT locked = {};
-        if (FAILED(device->CreateTexture(kTextureSize, kTextureSize, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
-                                         &textures_[page], nullptr)) ||
-            FAILED(textures_[page]->LockRect(0, &locked, nullptr, 0))) {
+        textures_[page] = create_texture(device, kTextureSize, texels);
+        if (!textures_[page]) {
             release();
             throw std::runtime_error("A texture of the ground could not be created.");
         }
-        for (int y = 0; y < kTextureSize; ++y)
-            std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch,
-                        &texels[static_cast<std::size_t>(y) * kTextureSize], kTextureSize * sizeof(std::uint32_t));
-        textures_[page]->UnlockRect(0);
     }
 }
 
@@ -75,6 +86,16 @@ void TerrainView::release() {
     for (IDirect3DTexture9*& texture : textures_) {
         if (texture) texture->Release();
         texture = nullptr;
+    }
+    for (const auto& sprite : sprites_) sprite.second->Release();
+    sprites_.clear();
+}
+
+void TerrainView::set_sprites(const std::map<int, Sprite>& sprites) {
+    for (const auto& [id, sprite] : sprites) {
+        IDirect3DTexture9* texture = create_texture(device_, sprite.side, sprite.pixels);
+        if (!texture) throw std::runtime_error("A texture of the effects could not be created.");
+        sprites_[id] = texture;
     }
 }
 
@@ -150,6 +171,15 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);  // light: beams and glows
     d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);   // the whole colour, whatever the texel's mixing bit
     models(D3DCMP_GREATEREQUAL, 1, true, Part::Add);
+    if (moving) {
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+        for (const auto& [id, vertices] : moving->sprites) {
+            const auto texture = sprites_.find(id);
+            if (texture == sprites_.end()) continue;
+            d->SetTexture(0, texture->second);
+            draw_list(d, vertices);
+        }
+    }
     d->SetTexture(0, nullptr);
     return SUCCEEDED(d->EndScene());
 }

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "data/scene.h"
+#include "sim/effects.h"
 #include "sim/player.h"
 #include "sim/world.h"
 
@@ -29,6 +30,8 @@ struct Body {
     bool touches = false;   // of a class that hurts and is hurt by touching
     bool touching = false;  // the player, since the last step
     bool alive = true;
+    int full = 0;    // hit points at the start
+    int column = 0;  // of its damage table, how badly it is hurt
     Vec3 centre() const;
 };
 
@@ -43,12 +46,6 @@ struct Shot {
 };
 
 constexpr int kAtPlayer = -2;
-
-// Where a shot ended, shown for a moment.
-struct Mark {
-    Vec3 at;
-    int ticks = 0;
-};
 
 class Combat {
 public:
@@ -67,7 +64,8 @@ public:
     const Body* body(std::uint32_t actor) const;
     const std::vector<Body>& bodies() const { return bodies_; }
     const std::vector<Shot>& shots() const { return shots_; }
-    const std::vector<Mark>& marks() const { return marks_; }
+    // What fired, hit and got hurt since the last call.
+    std::vector<EffectEvent> take_events();
     // The actors destroyed since the last call.
     std::vector<std::uint32_t> take_destroyed();
 
@@ -83,7 +81,7 @@ private:
     std::array<Weapon, kWeapons> weapons_;
     std::vector<Body> bodies_;
     std::vector<Shot> shots_;
-    std::vector<Mark> marks_;
+    std::vector<EffectEvent> events_;
     std::vector<std::uint32_t> destroyed_;
     int target_ = -1;
     int team_ = 0;

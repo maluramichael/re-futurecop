@@ -1,7 +1,12 @@
 #pragma once
 #include <windows.h>
 
+#include <mmsystem.h>
+
+#include <array>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace fcop {
 
@@ -21,6 +26,39 @@ public:
 
 private:
     HMODULE module_ = nullptr;
+};
+
+// The sounds of a WAV in memory, as far as they are played: PCM.
+struct Wave {
+    WAVEFORMATEX format = {};
+    const std::uint8_t* samples = nullptr;
+    std::uint32_t size = 0;
+};
+// false when the bytes are not a PCM WAV. The samples point into bytes.
+bool parse_wave(const std::vector<std::uint8_t>& bytes, Wave& out);
+
+// Several effect sounds at once.
+class Voices {
+public:
+    // Silent never opens a device: background mode.
+    explicit Voices(bool silent) : silent_(silent) {}
+    ~Voices();
+    Voices(const Voices&) = delete;
+    Voices& operator=(const Voices&) = delete;
+
+    // Starts the WAV unless `most` of this key play already or every voice is busy. The bytes have to stay until
+    // the voices are gone.
+    void play(const std::vector<std::uint8_t>& wav, int key, int most);
+
+private:
+    struct Voice {
+        HWAVEOUT out = nullptr;
+        WAVEHDR header = {};
+        WAVEFORMATEX format = {};
+        int key = 0;
+    };
+    std::array<Voice, 8> voices_;
+    bool silent_;
 };
 
 }  // namespace fcop
