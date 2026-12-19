@@ -44,10 +44,10 @@ struct ModelFace {
 struct ModelEffect {
     enum class Shape { Sprite, Line, Glow };
     Shape shape = Shape::Sprite;
-    ModelFace face;                // group, texture, colour and blending; vertex[0] and, for a line, vertex[1]
-    std::uint8_t radius[2] = {};   // sprite: half width and half height, line: half width at either end, glow: radius
-    std::uint8_t segments = 0;     // glow
-    std::uint32_t edge_color = 0;  // glow
+    ModelFace face;                 // group, texture, colour and blending; vertex[0] and, for a line, vertex[1]
+    std::uint8_t radius[2] = {};    // sprite: half width and half height, line: half width at either end, glow: radius
+    std::uint8_t segments = 0;      // glow
+    std::uint32_t edge_color = 0;   // glow
     std::uint32_t swing_color = 0;  // glow: with a speed, the middle colour swings between face.color and this one
     std::uint8_t speed = 0;
 };
