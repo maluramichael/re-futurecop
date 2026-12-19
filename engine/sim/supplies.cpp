@@ -6,8 +6,6 @@
 namespace fcop {
 namespace {
 
-// The bounding radius of the walker in the original, 4528 of 8192 position units a cell.
-constexpr float kWalkerRadius = 4528 / 8192.0f;
 constexpr int kServeTicks = 400;
 constexpr std::size_t kRestTrack = 0, kOpeningTrack = 1, kOpenTrack = 2, kClosingTrack = 3;
 
@@ -66,6 +64,12 @@ bool Supplies::serving() const {
                        [](const Station& s) { return s.state == Station::State::Serving; });
 }
 
+std::vector<std::uint32_t> Supplies::take_served() {
+    std::vector<std::uint32_t> out;
+    out.swap(served_);
+    return out;
+}
+
 void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat& combat) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
@@ -91,6 +95,7 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
                 if (alive && (pressed & kAction) && far < s.radius + kWalkerRadius && !serving()) {
                     combat.give(s.def.effects, s.def.amount, player);
                     enter(S::Serving);
+                    served_.push_back(s.actor);
                 }
                 break;
             case S::Serving:

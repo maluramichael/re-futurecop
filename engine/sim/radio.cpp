@@ -2,11 +2,11 @@
 
 namespace fcop {
 
-bool Radio::play(const std::string& name) {
+bool Radio::play(const std::string& name, bool first) {
     if (waiting_.size() >= kQueue) return false;
     for (const SpeechClip& clip : clips_)
         if (clip.name == name) {
-            waiting_.push_back(&clip);
+            waiting_.insert(first ? waiting_.begin() : waiting_.end(), &clip);
             return true;
         }
     return false;

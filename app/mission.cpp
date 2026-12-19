@@ -18,13 +18,6 @@ constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kEarshot = 24;  // vermutet: cells, farther sounds are not played
 
-// What the dispatcher says as a mission begins. Seen in the running original for mission 1; the other missions ask
-// for theirs by script (FUT-5320).
-constexpr struct {
-    const wchar_t* mission;
-    const char* stream;
-} kOpening[] = {{L"M2C", "1_01_04"}};
-
 constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
 // The map scrolls up to 512 of these a tick, four position units of 8192 a cell each.
 constexpr int kScrollTop = 512;
@@ -62,6 +55,9 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
     if (!fcop::hud::load_art(global, out.art)) return L"Cannot read the displays from " + global_path;
     out.name = name;
     out.speech = fcop::load_speech(mission);
+    out.scripts = fcop::load_scripts(mission);
+    if (!out.scripts.error.empty())
+        return path + L": " + std::wstring(out.scripts.error.begin(), out.scripts.error.end());
     out.effects = fcop::load_effects(global, mission);
     if (!out.effects.error.empty())
         return path + L": " + std::wstring(out.effects.error.begin(), out.effects.error.end());
@@ -101,7 +97,9 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
         c.byte = fcop::radar_byte(a);
         if (!(c.byte & 31)) continue;
         c.on_map = fcop::vitals(a).hit_points > 0;
-        for (const fcop::Instance& i : fresh_.instances) {
+        std::vector<fcop::Instance> own = fresh_.instances;
+        own.insert(own.end(), fresh_.waiting.begin(), fresh_.waiting.end());
+        for (const fcop::Instance& i : own) {
             if (i.actor != a.number) continue;
             // The box of the body, for the triangle on the map.
             fcop::Vec3 low{1e9f, 0, 1e9f}, high{-1e9f, 0, -1e9f};
@@ -129,6 +127,9 @@ Mission::~Mission() {
 // Everything as the mission begins: at first and after a death.
 void Mission::start() {
     level_.scene = fresh_;
+    // The script goes first: it decides which actors the mission has at all.
+    script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
+    script_->load(level_.scene);
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
     combat_ = std::make_unique<fcop::Combat>(level_.scene);
@@ -146,9 +147,13 @@ void Mission::start() {
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
-    for (const auto& opening : kOpening)
-        if (!_wcsicmp(level_.name.c_str(), opening.mission)) radio_->play(opening.stream);
+    script_->start(level_.scene, *combat_, *enemies_, *radio_);
+    say_script();
     run_radio(0);
+}
+
+void Mission::say_script() {
+    for (const std::string& line : script_->take_log()) say_(line);
 }
 
 void Mission::run_radio(int ticks) {
@@ -221,7 +226,7 @@ void Mission::step(unsigned buttons, int turn) {
     const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
-    enemies_->step(level_.scene, *combat_, player_, *world_);
+    enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     combat_->step(held, player_, *world_);
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
@@ -231,11 +236,15 @@ void Mission::step(unsigned buttons, int turn) {
         if (wave != level_.effects.waves.end() && std::hypot(s.at.x - player_.x, s.at.z - player_.z) < kEarshot)
             voices_.play(wave->second, s.wave, s.most);
     }
-    for (const std::uint32_t gone : combat_->take_destroyed()) {
+    const std::vector<std::uint32_t> wrecked = combat_->take_destroyed();
+    for (const std::uint32_t gone : wrecked) {
         fcop::leave_wreck(level_.scene, gone);
         destroyed_ = true;
         say_("destroyed actor " + std::to_string(gone));
     }
+    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(), supplies_->take_served()))
+        destroyed_ = true;
+    say_script();
     camera_.step(player_, *world_, buttons);
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));

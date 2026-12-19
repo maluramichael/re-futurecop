@@ -16,8 +16,10 @@ public:
     // The clips have to outlive the radio.
     explicit Radio(const std::vector<SpeechClip>& clips) : clips_(clips) {}
 
-    // false when the mission has no such stream or the queue is full.
-    bool play(const std::string& name);
+    // false when the mission has no such stream or the queue is full. first puts it ahead of those waiting.
+    bool play(const std::string& name, bool first = false);
+    // Nothing plays and nothing waits.
+    bool idle() const { return !current_ && waiting_.empty(); }
     // Lets time pass, in 1/300 s. Returns the message that began with this call, else nullptr.
     const SpeechClip* step(int ticks);
 

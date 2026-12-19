@@ -60,15 +60,16 @@ Enemies::Enemies(Scene& scene) {
         if (a.kind == kPlayerClass && team_ == 0) team_ = vitals(a).team;
     }
     for (const Actor& a : scene.actors) {
-        if (a.disabled || !acts(a.kind)) continue;
+        if (!acts(a.kind)) continue;
         std::vector<Instance> parts;
-        for (const Instance& i : scene.instances)
+        for (const Instance& i : a.disabled ? scene.waiting : scene.instances)
             if (i.actor == a.number) parts.push_back(i);
         if (parts.empty()) continue;
         if (a.spawner) {
             Spawner s{a, parts};
             for (const Instance& i : parts) enclose(s.box, scene.models.at(i.model), i.place);
             s.wait = a.spawn_every;
+            s.off = a.disabled;
             spawners_.push_back(std::move(s));
             auto& all = scene.instances;
             all.erase(std::remove_if(all.begin(), all.end(), [&](const Instance& i) { return i.actor == a.number; }),
@@ -248,32 +249,66 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world
     }
 }
 
-void Enemies::step(Scene& scene, Combat& combat, Player& player, const World& world) {
+template <class Fn>
+int Enemies::each_spawner(std::uint32_t who, bool group, Fn fn) {
+    int heard = 0;
+    for (Spawner& s : spawners_)
+        if (group ? static_cast<std::uint32_t>(s.actor.u8(9)) == who : s.actor.number == who) {
+            fn(s);
+            ++heard;
+        }
+    return heard;
+}
+
+int Enemies::enable(std::uint32_t who, bool group, bool on) {
+    return each_spawner(who, group, [on](Spawner& s) {
+        if (on && s.off) s.wait = 0;
+        s.off = !on;
+    });
+}
+
+int Enemies::spawn_now(std::uint32_t who, bool group) {
+    return each_spawner(who, group, [](Spawner& s) { ++s.asked; });
+}
+
+void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, const SpawnScript& script) {
+    Spawner& s = spawners_[n];
+    if (script.allowed && !script.allowed(s.actor.number)) return;
+    // A copy of the spawner's actor with a number no actor of a file has.
+    Actor made = s.actor;
+    made.number = s.actor.number + 0x10000u * static_cast<std::uint32_t>(++s.made);
+    std::vector<Instance> parts = s.parts;
+    for (Instance& i : parts) {
+        i.actor = made.number;
+        i.home = i.place;
+    }
+    Enemy e = make(scene, made, parts);
+    e.spawner = static_cast<int>(n);
+    for (Instance& i : parts) i.moves = 1;
+    scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
+    combat.add(made, s.box);
+    enemies_.push_back(std::move(e));
+    if (script.made) script.made(s.actor.number, made.number);
+}
+
+void Enemies::step(Scene& scene, Combat& combat, Player& player, const World& world, const SpawnScript& script) {
     for (std::size_t n = 0; n < spawners_.size(); ++n) {
         Spawner& s = spawners_[n];
-        if (s.made >= s.actor.spawn_total) continue;
-        const auto alive = std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
-            const Body* b = combat.body(e.actor);
-            return e.spawner == static_cast<int>(n) && b && b->alive;
-        });
-        if (alive >= s.actor.spawn_alive) continue;
+        const auto room = [&] {
+            if (s.made >= s.actor.spawn_total) return false;
+            const auto alive = std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
+                const Body* b = combat.body(e.actor);
+                return e.spawner == static_cast<int>(n) && b && b->alive;
+            });
+            return alive < s.actor.spawn_alive;
+        };
+        for (; s.asked > 0; --s.asked)
+            if (room()) spawn(n, scene, combat, script);
+        if (s.off || !room()) continue;
         s.wait -= kStepTicks;
         if (s.wait > 0) continue;
         s.wait += s.actor.spawn_every;
-        // A copy of the spawner's actor with a number no actor of a file has.
-        Actor made = s.actor;
-        made.number = s.actor.number + 0x10000u * static_cast<std::uint32_t>(++s.made);
-        std::vector<Instance> parts = s.parts;
-        for (Instance& i : parts) {
-            i.actor = made.number;
-            i.home = i.place;
-        }
-        Enemy e = make(scene, made, parts);
-        e.spawner = static_cast<int>(n);
-        for (Instance& i : parts) i.moves = 1;
-        scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
-        combat.add(made, s.box);
-        enemies_.push_back(std::move(e));
+        spawn(n, scene, combat, script);
     }
     for (Enemy& e : enemies_) {
         const Body* body = combat.body(e.actor);

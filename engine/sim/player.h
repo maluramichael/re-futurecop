@@ -26,6 +26,8 @@ enum Button : unsigned {
 constexpr int kStepTicks = 8;         // of 1/300 s
 constexpr int kTurn = 4096;           // a full turn of the heading
 constexpr float kHoverHeight = 0.5f;  // cells above the ground
+// The bounding radius of the walker in the original, 4528 of 8192 position units a cell.
+constexpr float kWalkerRadius = 4528 / 8192.0f;
 
 enum class Form { Walker, Hover };
 enum class State { Ground, Air, Windup, Duck, Landing, Dead };

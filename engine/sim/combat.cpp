@@ -197,6 +197,7 @@ void Combat::touch(Player& player, World& world) {
 
 void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player,
                    const World& world) {
+    fired_.push_back(owner);
     const Vec3 to{player.x, player.y + kMuzzleUp, player.z};
     Vec3 at;
     if (hits_at_once(stats.type)) {
@@ -231,6 +232,28 @@ std::vector<std::uint32_t> Combat::take_destroyed() {
     std::vector<std::uint32_t> out;
     out.swap(destroyed_);
     return out;
+}
+
+std::vector<Hit> Combat::take_hits() {
+    std::vector<Hit> out;
+    out.swap(hits_);
+    return out;
+}
+
+std::vector<std::uint32_t> Combat::take_fired() {
+    std::vector<std::uint32_t> out;
+    out.swap(fired_);
+    return out;
+}
+
+bool Combat::take_out(std::uint32_t actor, World& world) {
+    for (Body& b : bodies_)
+        if (b.actor == actor && b.alive) {
+            b.alive = false;
+            world.remove(actor);
+            return true;
+        }
+    return false;
 }
 
 std::vector<EffectEvent> Combat::take_events() {
@@ -409,6 +432,7 @@ void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner
 void Combat::hurt(Body& body, int damage, World& world) {
     if (body.vitals.flags & kNoDirectDamage) return;
     body.vitals.hit_points -= damage;
+    hits_.push_back({body.actor, body.vitals.hit_points < 0});
     if (body.vitals.hit_points >= 0) {  // destroyed below zero, not at it
         // Smoke and fire once each, as the hit points fall below 3/4, 1/2 and 1/4.
         const int points = body.vitals.hit_points;

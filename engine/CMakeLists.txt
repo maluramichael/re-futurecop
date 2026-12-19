@@ -12,6 +12,7 @@ add_library(fcop_engine STATIC
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
   data/scene.cpp data/scene.h
+  data/scripts.cpp data/scripts.h
   data/speech.cpp data/speech.h
   data/terrain.cpp data/terrain.h
   flow/flow.cpp flow/flow.h
@@ -32,6 +33,8 @@ add_library(fcop_engine STATIC
   sim/enemies.cpp sim/enemies.h
   sim/player.cpp sim/player.h
   sim/radio.cpp sim/radio.h
+  sim/script.cpp sim/script.h
+  sim/triggers.cpp sim/triggers.h
   sim/supplies.cpp sim/supplies.h
   sim/world.cpp sim/world.h
 )

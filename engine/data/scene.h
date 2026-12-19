@@ -61,12 +61,22 @@ struct PathNode {
     int link[4] = {-1, -1, -1, -1};
 };
 
+// The box of a trigger (class 95): whoever it waits for runs its script on stepping in.
+struct TriggerBox {
+    std::uint32_t actor = 0;
+    Vec3 centre, half;  // cells
+    int flags = 0;      // of the actor's flag byte, sim/triggers.h
+    int who = -1;       // -1 the player, else the actors with this number
+};
+
 struct Scene {
     std::string error;
     std::map<std::uint32_t, Model> models;                 // every Cobj of the mission
     std::map<std::uint32_t, std::vector<PathNode>> paths;  // every Cnet
     std::vector<Actor> actors;
     std::vector<Instance> instances;
+    std::vector<Instance> waiting;  // of the spawners that wait for a script: not in the world
+    std::vector<TriggerBox> triggers;
     std::vector<Decal> decals;
     std::vector<VideoScreen> screens;
     int video_frames = 0;

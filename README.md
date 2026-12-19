@@ -16,8 +16,9 @@ and intro films, the main screen with mode, players, zone, difficulty and weapon
 picture, then drops you into the chosen map. The X1-Alpha walks, jumps, ducks, transforms into the hover and collides
 with the ground and with objects. Its three start weapons lock on, fire and destroy, enemies move, shoot and spawn,
 with explosions and weapon sounds from the game data. Armour, ammunition, radar, map screen, supply stations and the
-radio messages work; at zero armour the mission starts again. Scripts and triggers are missing, so nothing opens, no
-boss appears and no mission ends. The weapon choice has no effect yet. Loading, saving, network games and preferences
+radio messages work; at zero armour the mission starts again. The mission scripts run: stepping into places and timed
+events bring radio messages and switch enemy spawners on. What they ask of doors, lifts and single actors is not done
+yet, so nothing opens, no boss appears and no mission ends. The weapon choice has no effect yet. Loading, saving, network games and preferences
 do nothing yet. Every map can be looked at with a free camera, with its buildings, turrets, vehicles and figures
 standing on the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag). The plan is
 in [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

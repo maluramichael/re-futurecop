@@ -44,7 +44,8 @@ World::World(const Terrain& terrain, const Scene& scene)
     }
     std::vector<std::pair<std::uint32_t, int>> kinds;
     kinds.reserve(scene.actors.size());
-    for (const Actor& a : scene.actors) kinds.emplace_back(a.number, a.kind);
+    for (const Actor& a : scene.actors)
+        if (!a.disabled) kinds.emplace_back(a.number, a.kind);
     std::sort(kinds.begin(), kinds.end());
     for (const Instance& i : scene.instances) {
         const auto found = std::lower_bound(kinds.begin(), kinds.end(), std::make_pair(i.actor, 0));

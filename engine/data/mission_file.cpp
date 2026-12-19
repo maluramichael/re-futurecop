@@ -70,6 +70,7 @@ struct Parser {
         if (!end) return fail("stream name without end");
         Stream stream;
         stream.name.assign(name, static_cast<const char*>(end));
+        stream.at = at;
         file.streams.push_back(std::move(stream));
         return true;
     }

@@ -7,6 +7,7 @@
 #include "data/effects.h"
 #include "data/game_data.h"
 #include "data/scene.h"
+#include "data/scripts.h"
 #include "data/speech.h"
 #include "data/terrain.h"
 #include "hud/hud.h"
@@ -20,6 +21,7 @@
 #include "sim/player.h"
 #include "sim/radio.h"
 #include "sim/supplies.h"
+#include "sim/triggers.h"
 
 // One mission as it is played: the ground, the actors, the X1-Alpha and the camera behind it.
 struct Level {
@@ -29,6 +31,7 @@ struct Level {
     fcop::hud::Art art;  // the pictures of the displays
     std::wstring name;   // of the mission file
     std::vector<fcop::SpeechClip> speech;
+    fcop::MissionScripts scripts;
 };
 // Empty when the mission could be loaded, else why not.
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out);
@@ -62,6 +65,8 @@ private:
     void scroll_map(unsigned buttons);
     // Lets the radio go on and starts the voice of a message that begins.
     void run_radio(int ticks);
+    // What the mission script did, for the developer log.
+    void say_script();
     // The frame: the mission with its displays, or the map.
     bool render(int width, int height);
     fcop::hud::State hud_state() const;
@@ -80,6 +85,7 @@ private:
     std::unique_ptr<fcop::Radio> radio_;
     std::unique_ptr<fcop::Voices> speaker_;  // of the radio, apart from the effects
     std::unique_ptr<fcop::Supplies> supplies_;
+    std::unique_ptr<fcop::Triggers> script_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     bool original_;

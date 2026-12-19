@@ -219,6 +219,13 @@ struct Builder {
         scene.screens.push_back(s);
     }
 
+    // Fields: half sizes east, south and up in 1024ths of a cell, the floor, flags, whom it waits for.
+    void trigger(const Actor& a, const Ground& ground) {
+        const auto half = [&](std::size_t at) { return a.i16(at) / 1024.0f; };
+        const float level = floor_level(ground, a, static_cast<std::int8_t>(a.u8(6)));
+        scene.triggers.push_back({a.number, {a.east, level, -a.south}, {half(0), half(4), half(2)}, a.u8(7), a.i16(8)});
+    }
+
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
     void scenery(const Actor& a, const Ground& ground) {
         std::uint32_t number = 0;
@@ -265,6 +272,7 @@ struct Builder {
     }
 
     void stand_actor(const Actor& a, const Ground& ground) {
+        if (a.kind == 95) return trigger(a, ground);
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);
@@ -486,8 +494,13 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     const Ground ground(terrain);
     scene.video_frames = terrain.video_frames;
     Builder builder{scene, decal_textures(mission)};
-    for (const Actor& a : scene.actors)
-        if (!a.disabled) builder.place(a, ground);
+    for (const Actor& a : scene.actors) {
+        const std::size_t first = scene.instances.size();
+        builder.place(a, ground);
+        if (!a.disabled) continue;
+        scene.waiting.insert(scene.waiting.end(), scene.instances.begin() + first, scene.instances.end());
+        scene.instances.erase(scene.instances.begin() + first, scene.instances.end());
+    }
     return scene;
 }
 

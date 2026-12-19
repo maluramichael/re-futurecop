@@ -38,6 +38,8 @@ public:
     void step(const Scene& scene, unsigned buttons, Player& player, Combat& combat);
     // A station has the player: it stands still until it is served.
     bool serving() const;
+    // The stations that began to serve since the last call.
+    std::vector<std::uint32_t> take_served();
     void draw(SceneMesh& out, const Scene& scene, float time, const Camera& eye) const;
 
     const std::vector<Station>& stations() const { return stations_; }
@@ -46,6 +48,7 @@ public:
 private:
     std::vector<Station> stations_;
     std::vector<Item> items_;
+    std::vector<std::uint32_t> served_;
     unsigned last_ = 0;
     int ticks_ = 0;
 };

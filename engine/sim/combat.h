@@ -52,6 +52,12 @@ constexpr int kAtPlayer = -2;
 // Where the player's shots start.
 Vec3 gun_point(const Player& player);
 
+// An actor that took damage in this step.
+struct Hit {
+    std::uint32_t actor = 0;
+    bool destroyed = false;
+};
+
 class Combat {
 public:
     // Weapons and hit points at the normal difficulty.
@@ -64,6 +70,8 @@ public:
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
     // An actor that came into the world later, and one that moved.
     void add(const Actor& actor, const Bounds& box);
+    // Takes a living actor out without wreck or effects. false when it has no living body.
+    bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
@@ -75,6 +83,9 @@ public:
     std::vector<EffectEvent> take_events();
     // The actors destroyed since the last call.
     std::vector<std::uint32_t> take_destroyed();
+    // Who got hurt and which enemies fired since the last call.
+    std::vector<Hit> take_hits();
+    std::vector<std::uint32_t> take_fired();
 
 private:
     void aim(unsigned pressed, const Player& player);
@@ -90,6 +101,8 @@ private:
     std::vector<Shot> shots_;
     std::vector<EffectEvent> events_;
     std::vector<std::uint32_t> destroyed_;
+    std::vector<Hit> hits_;
+    std::vector<std::uint32_t> fired_;
     int target_ = -1;
     int team_ = 0;
     float player_points_ = 1;

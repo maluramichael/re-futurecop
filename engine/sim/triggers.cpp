@@ -1,0 +1,241 @@
+#include "sim/triggers.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace fcop {
+namespace {
+
+constexpr int kPlayerClass = 1;
+// Flags of an actor.
+constexpr int kUsesItself = 0x100000;  // runs its use script by its own rules, which are still missing
+constexpr int kSilentEnd = 0x8000000;  // its removal runs nothing
+// Messages.
+constexpr int kBoxSwitch = 0x7C, kTimerRepeat = 0x7E, kNoMessage = 0x69;
+constexpr int kSpawnerSwitch = 70, kSpawnerNow = 71;
+
+// A spawner's actors carry its number with a count above it.
+std::uint32_t file_number(std::uint32_t actor) {
+    return actor & 0xFFFF;
+}
+
+}  // namespace
+
+Triggers::Triggers(const MissionScripts& scripts, unsigned seed)
+    : scripts_(scripts),
+      machine_([this](int op, int a, int b, int c) { return act(op, a, b, c); }, seed),
+      timers_(scripts.timers) {
+    unsigned random = seed;
+    for (const ScriptTimer& t : timers_) {
+        random = random * 1103515245u + 12345u;
+        countdown_.push_back(t.full || t.interval <= 0 ? t.interval : static_cast<int>((random >> 16) % t.interval));
+    }
+}
+
+void Triggers::report(const std::string& text) {
+    if (reported_.insert(text).second) log_.push_back(text);
+}
+
+std::vector<std::string> Triggers::take_log() {
+    for (const std::string& error : machine_.take_errors()) report(error);
+    std::vector<std::string> out;
+    out.swap(log_);
+    return out;
+}
+
+void Triggers::load(Scene& scene) {
+    std::set<std::uint32_t> left;
+    for (const Actor& a : scene.actors) {
+        const auto found = scripts_.actors.find(a.number);
+        if (a.spawner || found == scripts_.actors.end() || found->second.condition.empty()) continue;
+        if (!machine_.run(found->second.condition, 0, static_cast<int>(a.number))) left.insert(a.number);
+    }
+    const auto drop = [&](auto& list, auto number) {
+        list.erase(std::remove_if(list.begin(), list.end(), [&](const auto& x) { return left.count(number(x)) > 0; }),
+                   list.end());
+    };
+    drop(scene.actors, [](const Actor& a) { return a.number; });
+    drop(scene.instances, [](const Instance& i) { return i.actor; });
+    drop(scene.triggers, [](const TriggerBox& b) { return b.actor; });
+}
+
+void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Radio& radio) {
+    scene_ = &scene;
+    combat_ = &combat;
+    enemies_ = &enemies;
+    radio_ = &radio;
+    for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
+    for (const Actor& a : scene.actors) {
+        if (a.kind == kPlayerClass && player_ < 0) player_ = static_cast<int>(a.number);
+        const auto found = scripts_.actors.find(a.number);
+        if (!a.spawner && found != scripts_.actors.end() && !found->second.action.empty())
+            machine_.run(found->second.action, 0, static_cast<int>(a.number));
+    }
+}
+
+SpawnScript Triggers::spawns() {
+    SpawnScript out;
+    out.allowed = [this](std::uint32_t spawner) {
+        const auto found = scripts_.actors.find(spawner);
+        return found == scripts_.actors.end() || found->second.condition.empty() ||
+               machine_.run(found->second.condition, 0, static_cast<int>(spawner)) != 0;
+    };
+    out.made = [this](std::uint32_t spawner, std::uint32_t made) {
+        log_.push_back("spawned actor " + std::to_string(made) + " of spawner " + std::to_string(spawner));
+        const auto found = scripts_.actors.find(spawner);
+        if (found != scripts_.actors.end() && !found->second.action.empty())
+            machine_.run(found->second.action, 0, static_cast<int>(made));
+    };
+    return out;
+}
+
+int Triggers::radio(int op, std::size_t message) {
+    if (message >= scripts_.radio.size() || scripts_.radio[message].empty()) {
+        report("unknown radio message " + std::to_string(message));
+        return 0;
+    }
+    if (!radio_) return 0;
+    // 0x0C waits its turn, 0x0D and 0x0F go first, 0x0E only speaks into silence.
+    if (op == 0x0E && !radio_->idle()) return 0;
+    radio_->play(scripts_.radio[message], op == 0x0D || op == 0x0F);
+    return 1;
+}
+
+void Triggers::message(int op, int to, int what, int value) {
+    if (!seen_.insert({op, to, what, value}).second) return;
+    unhandled_.push_back({op, to, what, value});
+    log_.push_back("unhandled " + std::string(op_name(op)) + " " + std::to_string(what) + " value " +
+                   std::to_string(value) + " to " + std::to_string(to));
+}
+
+int Triggers::act(int op, int a, int b, int c) {
+    if (op >= 0x0C && op <= 0x0F) return radio(op, static_cast<std::size_t>(a));
+    if (op == 0x2F) {
+        // Property 0 is the only one the files ask for: the hit points.
+        if (b != 0) report("unknown property " + std::to_string(b) + " of actor " + std::to_string(a));
+        if (b != 0 || !combat_) return 0;
+        const Body* body = combat_->body(static_cast<std::uint32_t>(a));
+        return body ? body->vitals.hit_points : 0;
+    }
+    if (op == 0x3C || op == 0x3D) {
+        if (b != kSpawnerSwitch && b != kSpawnerNow) {
+            report("unknown spawner message " + std::to_string(b) + " to " + std::to_string(a));
+            return 0;
+        }
+        if (!enemies_) return 0;
+        const std::uint32_t who = static_cast<std::uint32_t>(a);
+        const bool group = op == 0x3D;
+        const int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
+        const std::string text = "spawner message " + std::to_string(b) + " value " + std::to_string(c) + " to " +
+                                 (group ? "group " : "") + std::to_string(a);
+        report(heard ? text : text + ": no such spawner");
+        return 0;
+    }
+    if (op == 0x38) {
+        if (b == kNoMessage) return 0;
+        if (b == kBoxSwitch) {
+            // 1 switches the box on, 0 off, anything else takes it away.
+            for (Box& box : boxes_) {
+                if (box.at.actor != static_cast<std::uint32_t>(a)) continue;
+                box.on = c == 1;
+                box.used = c != 0 && c != 1;
+                if (c == 1) box.inside = false;
+            }
+            return 0;
+        }
+        if (b == kTimerRepeat) {
+            if (a >= 0 && a < static_cast<int>(timers_.size()))
+                timers_[a].repeat = c;
+            else
+                report("unknown timer " + std::to_string(a));
+            return 0;
+        }
+    }
+    // Path nodes come as net, on or off, node; marks as id, kind, value: the same order as the messages.
+    message(op, a, b, c);
+    return 0;
+}
+
+int Triggers::flags_of(std::uint32_t actor) const {
+    for (const Actor& a : scene_->actors)
+        if (a.number == file_number(actor)) return static_cast<int>(vitals(a).flags);
+    return 0;
+}
+
+void Triggers::run(std::uint32_t actor, Slot slot, int argument, int other) {
+    const auto found = scripts_.actors.find(file_number(actor));
+    if (found == scripts_.actors.end()) return;
+    machine_.run(scripts_.code, found->second.slot[slot], static_cast<int>(actor), argument, other);
+}
+
+void Triggers::removed(std::uint32_t actor, int argument) {
+    if (!(flags_of(actor) & kSilentEnd)) run(actor, kOnRemoved, argument, -1);
+}
+
+bool Triggers::boxes(const Player& player, World& world) {
+    bool taken = false;
+    for (std::size_t n = 0; n < boxes_.size(); ++n) {
+        const TriggerBox box = boxes_[n].at;
+        if (!boxes_[n].on || boxes_[n].used) continue;
+        const auto in = [&box](const Vec3& at, float radius) {
+            return std::abs(at.x - box.centre.x) < box.half.x + radius &&
+                   std::abs(at.y - box.centre.y) < box.half.y + radius &&
+                   std::abs(at.z - box.centre.z) < box.half.z + radius;
+        };
+        int toucher = -1;
+        if (box.who < 0) {
+            if (player.state != State::Dead && in({player.x, player.y, player.z}, kWalkerRadius)) toucher = player_;
+        } else {
+            for (const Body& b : combat_->bodies()) {
+                if (!b.alive || file_number(b.actor) != static_cast<std::uint32_t>(box.who)) continue;
+                const Vec3 c = b.centre();
+                const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+                if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);
+            }
+        }
+        const bool entered = toucher >= 0 && !boxes_[n].inside;
+        boxes_[n].inside = toucher >= 0;
+        if (toucher < 0) continue;
+        if (entered)
+            log_.push_back("trigger box " + std::to_string(box.actor) + " entered by " + std::to_string(toucher));
+        if (!(box.flags & kBoxStays)) boxes_[n].used = true;
+        run(box.actor, kOnHit, 0, toucher);
+        if ((box.flags & kBoxTakes) && toucher != player_ && combat_->take_out(toucher, world)) {
+            auto& all = scene_->instances;
+            all.erase(std::remove_if(all.begin(), all.end(),
+                                     [toucher](const Instance& i) { return i.actor == std::uint32_t(toucher); }),
+                      all.end());
+            removed(toucher, 0);
+            taken = true;
+        }
+    }
+    return taken;
+}
+
+void Triggers::timers() {
+    for (std::size_t n = 0; n < timers_.size(); ++n) {
+        if (!timers_[n].repeat) continue;
+        countdown_[n] -= kStepTicks;
+        if (countdown_[n] >= 0) continue;
+        countdown_[n] += timers_[n].interval;
+        if (!machine_.run(scripts_.timer_code, timers_[n].condition)) continue;
+        machine_.run(scripts_.timer_code, timers_[n].action);
+        if (timers_[n].repeat > 0) --timers_[n].repeat;
+    }
+}
+
+bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& hits,
+                    const std::vector<std::uint32_t>& destroyed, const std::vector<std::uint32_t>& fired,
+                    const std::vector<std::uint32_t>& served) {
+    machine_.tick(kStepTicks);
+    timers();
+    for (const Hit& hit : hits) run(hit.actor, kOnHit, hit.destroyed, player_);
+    for (const std::uint32_t actor : fired)
+        if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
+    for (const std::uint32_t actor : served)
+        if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
+    for (const std::uint32_t actor : destroyed) removed(actor, 1);
+    return boxes(player, world);
+}
+
+}  // namespace fcop

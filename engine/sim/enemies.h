@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -40,12 +41,22 @@ struct Enemy {
     bool sees_player() const;
 };
 
+// What the mission script has to say to a spawn: whether it happens, and what follows it.
+struct SpawnScript {
+    std::function<bool(std::uint32_t spawner)> allowed;
+    std::function<void(std::uint32_t spawner, std::uint32_t made)> made;
+};
+
 class Enemies {
 public:
     // Marks the instances that move and takes the spawners' models out of the scene, so build this before Combat.
     explicit Enemies(Scene& scene);
     // One step, after the player's and before the combat's.
-    void step(Scene& scene, Combat& combat, Player& player, const World& world);
+    void step(Scene& scene, Combat& combat, Player& player, const World& world, const SpawnScript& script = {});
+    // The messages of a script to the spawner of this actor number, or with group to all spawners of that group
+    // (field 9): switch it on or off, or have it make one now. Returns how many spawners heard it.
+    int enable(std::uint32_t who, bool group, bool on);
+    int spawn_now(std::uint32_t who, bool group);
     // Writes where the movers are into their instances.
     void pose(Scene& scene) const;
 
@@ -58,7 +69,12 @@ private:
         std::vector<Instance> parts;
         Bounds box = kNothing;
         int wait = 0, made = 0;
+        bool off = false;  // waits for a script
+        int asked = 0;     // spawns a script asked for
     };
+    template <class Fn>
+    int each_spawner(std::uint32_t who, bool group, Fn fn);
+    void spawn(std::size_t n, Scene& scene, Combat& combat, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts) const;
     void move(Enemy& enemy, const World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);

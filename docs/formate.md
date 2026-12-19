@@ -1,6 +1,6 @@
 # Dateiformate (Windows-Fassung)
 
-Stand 19.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp`, `tests/test_terrain.cpp`, `tests/test_model.cpp` oder `tests/test_radio.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
+Stand 19.12.2026. **Belegt** heißt an den Dateien der eigenen CD geprüft und in `tests/test_formats.cpp`, `tests/test_mission_file.cpp`, `tests/test_terrain.cpp`, `tests/test_model.cpp`, `tests/test_radio.cpp` oder `tests/test_script.cpp` festgehalten. **Vermutet** heißt Vorwissen, das vor dem Gebrauch an den Dateien zu prüfen ist.
 
 ## Missionscontainer (`FCopLAPD/missions/*`)
 
@@ -25,7 +25,7 @@ Belegt an allen 16 Dateien. Der Leser ist `engine/data/mission_file.cpp`, er nim
 | Musik | ein `SWVR` mit Namen, danach `MSIC`-Blöcke |
 
 - `SWVR`: bei +16 `FILE`, ab +20 der Name, nullterminiert. Dahinter Reste.
-- `SHOC` mit Untertyp `SHDR` (Kopf einer Ressource): +24 Typ, +28 Nummer, +32 Datengröße. Die Bytes +20 und ab +36 sind offen, größere Köpfe (bis 104 Byte) tragen weitere Felder.
+- `SHOC` mit Untertyp `SHDR` (Kopf einer Ressource): +24 Typ, +28 Nummer, +32 Datengröße. Größere Köpfe (bis 104 Byte) tragen die Skripte eines Aktors (siehe Missionslogik), die übrigen Bytes sind offen.
 - `SHOC` mit Untertyp `SDAT`: Nutzdaten ab +20. Die `SDAT` folgen ihrem Kopf, aneinandergehängt ergeben sie genau die Datengröße. Dazwischen kann `FILL` liegen.
 - Ressourcen werden über (Typ, Nummer) angesprochen. Im Datenteil ist das Paar eindeutig, mit einer Ausnahme: `GlblData` hat zwei `Csfx` mit Nummer 1. In den Strömen wiederholt sich die Nummer je Strom.
 - `MSIC`: +16 `MSIC`, +20 `u16` Blockzahl, +22 `u16` Blocknummer, +24 `u32` Frames (12256), ab +28 je Frame 2 Byte.
@@ -44,14 +44,14 @@ Typen und ihre Anzahl je Datei sind belegt, die Bedeutung ist vermutet, soweit n
 | `Cptc` | Kartenraster |
 | `Cact`, `Csac` | Aktoren und Spawner |
 | `Cnet` | Wegenetz (gerichteter Graph) |
-| `Cfun` | Auslöser |
+| `Cfun` | zeitgesteuerte Skripte |
 | `RPNS` | Skripte (Bytecode, je Skript mit 0x00 beendet, Stapelmaschine) |
 | `Cpyr` | Partikel (nur `GlblData`) |
 | `Cfnt` | Schrift (nur `GlblData`) |
 | `Cdcs` | Decals |
 | `Cshd` | Tontabelle: welcher `Cwav` zu welchem Toncode gehört |
 | `Csfx` | Effektdefinitionen (nur `GlblData`) |
-| `Ctos` | Sprachclips |
+| `Ctos` | Tabelle der Funksprüche |
 | `Cwav` | Geräusche |
 | `snds` | Ton eines Stroms |
 | `canm` | Funkbild eines Stroms |
@@ -308,7 +308,7 @@ Vermutet, nur im Bild geprüft:
 - Drehung: Feld `i16`, 4096 je Umdrehung, 0 blickt nach Osten, ein Viertel weiter nach Süden. Versatz in den Klassenfeldern je Klasse in `engine/data/scene.cpp`. Belegt im Bild nur am Spielerwalker (blickt nach Norden). Klassen ohne Feld mit Weg blicken zum nächsten Knoten.
 - Höhe: oberster Boden unter dem Aktor, bei Bodenwahl 1 der unterste, dazu ein `i16`-Versatz (4096 = 8 Zellen).
 - Walker: Beine (Steckplatz 0), Cockpit (2) auf deren Anbaupunkt, Geschützgondel (3) an den Knochen 2 und 4 des Cockpits, Lichtleiste (4) und Pilot (5) am dritten Anbaupunkt.
-- Spawner mit Flag-Bit 0 warten auf ein Skript und werden nicht gestellt.
+- Spawner mit Flag-Bit 0 erzeugen erst, wenn ein Skript sie einschaltet.
 
 ## Effekte, Töne und Wracks
 
@@ -369,6 +369,92 @@ Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Eng
 - Aktor, Klassenfeld 12 (`u8`): Nummer seiner Schadenstabelle. Klasse 91: Byte 0 Nummer, ab 4 fünf Gruppen zu 4 Effekten (eine je Schadensquelle): Tod, unter 3/4, unter 1/2, höchstens 1/4 der Trefferpunkte. Am Programm abgelesen: ohne Eintrag explodiert ein zerstörter Aktor mit Effekt 91. Vermutet: die Engine nimmt je Spalte den ersten Eintrag der Gruppen 1 bis 4 und 0.
 - `aRSL`: hinter jedem Modell steht sein Rest, `NULL` keiner. Belegt im Bild an `Cobj` 24, 45, 51 und 56 (Blutlache, Brandfleck, Ruine, ausgebranntes Gerippe). Bei Türmen (8, 33, 36) auch die Paare in den Slots 2/3 und 4/5.
 
+## Missionslogik: `RPNS`, `SHDR`, `Cfun`, `Ctos`
+
+Leser `engine/data/scripts.cpp`, Stapelmaschine `engine/sim/script.cpp`, Auslöser `engine/sim/triggers.cpp`, Tests `tests/test_script.cpp`.
+
+### Wo der Code steht
+
+Belegt an allen 16 Dateien: 3658 Skripte lassen sich ohne unbekanntes Byte auflisten.
+
+- **`RPNS`:** eine Ressource je Datei, reiner Bytecode. Jedes Skript endet mit 0x00, ein Skript, das mit 0x00 beginnt, ist leer.
+- **`SHDR` eines Aktors** (Offsets ab Byte 20 des Chunks): bei 16, 20 und 24 je ein `u32` Offset in `RPNS` (Skripte 0, 1 und 2). Bei 28 und 32 die Längen zweier eingebetteter Skripte, ab 36 die Bedingung, direkt danach die Aktion.
+- **`Cfun`:** Chunk `tFUN` mit `u32` 1 und Sätzen zu 20 Byte (`i32` Wiederholungen, `i32` Abstand, `i32` Zähler, `u32` Bedingung, `u32` Aktion), Chunk `tEXT` mit `u32` 1 und dem Code, auf den die beiden Offsets zeigen.
+- **`Ctos`:** Chunk `tTOS` mit `u32` 1, `u32` Anzahl und je 12 Byte, das erste `u32` der Abstand eines `SWVR` vom ersten. Belegt an allen 15 Missionen: Spruch Nummer n ist der n-te Strom. In `M2C` sind es 57, Nummer 3 ist der erste Spruch der Mission.
+
+### Stapelmaschine
+
+Am Programm abgelesen. Der Stapel beginnt mit einer 1, bei manchen Auslösern liegt darüber die Nummer des anderen Aktors. Ergebnis ist der oberste Wert am Ende. Ein Byte mit gesetztem obersten Bit legt seine unteren 7 Bit ab (`push`). In der Schreibweise unten ist `b` der oberste Wert, `a` der darunter.
+
+| Code | Name | Wirkung |
+|---|---|---|
+| `00` | end | Ende |
+| `01 n` | push negative | legt -n-1 ab |
+| `02 n` | push byte | legt n+128 ab |
+| `03 h l` | push word | legt 16 Bit ab, hohes Byte zuerst |
+| `04 ....` | push long | legt 32 Bit ab, hohes Byte zuerst |
+| `05` | push argument | legt das Argument des Auslösers ab |
+| `08 n` | jump | springt n Byte ab der Stelle von n |
+| `09` | not | |
+| `0B` | random | b < 0: Zufall 0 bis -b-1, sonst die feste Zufallszahl b & 31 |
+| `0C` | radio | Funkspruch b anstellen |
+| `0D` | radio first | Funkspruch b vor die wartenden stellen |
+| `0E` | radio if idle | nur wenn nichts läuft oder wartet, legt 1 oder 0 ab |
+| `0F` | radio now | wie `0D`, legt 1 ab |
+| `10` | variable | Variable b lesen |
+| `11` | pointed variable | Zeigervariable b lesen |
+| `12` | timer | Timer b lesen (durch 5) |
+| `13` | flag | Flag b lesen |
+| `14 n` | jump if zero | b = 0: springt wie `08`, sonst weiter |
+| `15` bis `18` | increment variable, pointed variable, timer, flag | um 1 (Timer um 5), der Index bleibt liegen |
+| `19` bis `1C` | decrement ... | ebenso abwärts |
+| `1D`, `1E`, `1F`, `20` | set variable, pointed variable, timer, flag | Ziel b = a (Timer a × 5) |
+| `21`, `22` | equal, not equal | |
+| `23`, `24` | greater, greater or equal | a > b, a >= b |
+| `25`, `26` | less, less or equal | a < b, a <= b |
+| `27` bis `2B` | add, subtract, multiply, divide, modulo | a + b, a - b, ... |
+| `2C`, `2D` | and, or | logisch |
+| `2E` | return unless | a = 0: Ende mit b |
+| `2F` | property | Eigenschaft b von Aktor a (0 der eigene). Die Dateien fragen nur Eigenschaft 0, die Trefferpunkte |
+| `30` bis `33` | add to variable, pointed variable, timer, flag | Ziel b um a erhöhen (Timer a × 5), der Index bleibt liegen |
+| `34` bis `37` | subtract from ... | ebenso abwärts |
+| `38` | message | Nachricht a mit Wert b an einen Aktor (der unterste von drei Werten, 0 der eigene) |
+| `39`, `3A` | message to group, message to team | an alle mit Feld 9 beziehungsweise Team gleich diesem Wert |
+| `3B` | path node | Knoten eines Netzes an oder aus (Netz, an/aus, Knoten) |
+| `3C`, `3D` | spawner, spawner group | Nachricht an einen Spawner oder eine Gruppe (Feld 9) |
+| `3E` | map mark | Marke auf Karte und Radar |
+
+Die Vergleiche und Rechnungen lesen in Schreibreihenfolge. In den Dateien kommen 05, 09, 29, 2A, 2B, 2E, 31, 32, 35, 36 und 37 nicht vor, die Maschine kennt sie trotzdem. Jedes andere Byte meldet sie mit Nummer und bricht das Skript ab.
+
+**Speicher:** 57 Variablen, 4 Zeigervariablen (im Original Zeiger auf Werte des Spiels), 100 Flags, 32 Timer. Ein neues Spiel setzt `var 0` = 3, `var 4` = 4, `var 6` bis `9` zufällig unter 1000, `var 11`, `12`, `14`, `15` = 16, 32, 16, 32 (die gewählten Spielerwaffen). Alles andere ist 0, die Timer -10. Ein positiver Timer läuft in 1/300 s ab und bleibt bei 0.
+
+### Wann ein Skript läuft
+
+Am Programm abgelesen.
+
+| Skript | Läuft | Argument, anderer Aktor |
+|---|---|---|
+| Bedingung eines `Cact` | beim Laden, 0 lässt den Aktor weg | |
+| Aktion eines `Cact` | beim Laden, wenn er bleibt | |
+| Bedingung eines `Csac` | vor jedem Erzeugen, 0 verhindert es | |
+| Aktion eines `Csac` | nach dem Erzeugen, für den neuen Aktor | |
+| Skript 0 | Aktor nimmt Schaden | 1 bei tödlichem Treffer, der Spieler |
+| Skript 0 | Auslöserbox wird betreten | 0, wer sie betritt |
+| Skript 1 | Aktor ist weg (außer Flag `0x8000000`) | 1 zerstört, 0 von einer Box entfernt |
+| Skript 2 | Versorgungsstation bedient, Aktor feuert (beides nicht mit Flag `0x100000`) | 0, der Spieler |
+| `Cfun` | alle "Abstand" Takte: Bedingung, dann Aktion | 0 |
+
+- **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `10` aus bis zur Nachricht 124), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist.
+- **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
+- **Nachrichten:** 124 schaltet eine Box (1 an, 0 aus, sonst weg), 126 setzt die Wiederholungen des `Cfun`-Satzes a, 105 tut nichts. An Spawner: 70 ein oder aus, 71 jetzt einen erzeugen (nur wenn Platz und Vorrat da sind). Die übrigen (Türen, Lifte, Wegknoten, Marken) sammelt die Engine und schreibt jede einmal in die Ausgabe (`unhandled ...`).
+
+Vermutet oder noch nicht nachgebaut:
+
+- Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Was die anderen sind, ist offen.
+- Aktoren mit dem Flag `0x100000` führen Skript 2 nach eigenen Regeln aus (alle 300 Takte der nächste, bei Berührung), in `M2C` hat keiner ein solches Skript. Kontaktauslöser (Klassen 14 und 38) lösen noch nicht aus, `M2C` hat keine.
+- Das Box-Flag `04` hängt an einem Zustand des Spielers, der nicht verstanden ist. Die Engine beachtet es nicht.
+- Meint eine Box eine Aktornummer, nimmt die Engine jeden lebenden Aktor mit ihr, das Original den nächsten und wählt nur gelegentlich neu.
+
 ## Offen
 
-Die meisten übrigen Felder der Aktorklassen, Skript-Opcodes, die offenen Felder im `SHDR`, die mit "offen" markierten Bytes in `Cpyr` und `Cshd`, `LkUp` und die Kopffelder von `CCB `, Spielstand, Netzprotokoll, Menüdefinition.
+Die meisten übrigen Felder der Aktorklassen, die offenen Felder im `SHDR`, die mit "offen" markierten Bytes in `Cpyr` und `Cshd`, `LkUp` und die Kopffelder von `CCB `, Spielstand, Netzprotokoll, Menüdefinition.

@@ -53,25 +53,25 @@ Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 - **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 14 (ohne 13) treffen sofort, Flächenschaden fällt bis zum Radius ab.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
 - **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
-- **Erzeuger:** ein `Csac` ohne Skript setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt".
+- **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
 
 ### Die Gegnerklassen von `M2C`
 
-"Ohne Skript" sind die Aktoren, die beim Start da sind oder aus einem Erzeuger kommen, der auf kein Skript wartet.
+"Ohne Skript" sind die Aktoren, die beim Start da sind oder aus einem Erzeuger kommen, der auf kein Skript wartet. Die wartenden schalten die Auslöser der Mission ein.
 
 | Klasse | Was | Ohne Skript | davon schießen | Stand |
 |---|---|---|---|---|
 | 5 | Fahrzeug auf Weg | 20 (2 davon eigene) | 4 | fertig. 14 haben die Waffe abgeschaltet |
 | 6 | stehender Turm | 31 | 26 | fertig. 4 abgeschaltet, 1 zielt auf einen anderen Aktor |
 | 8 | Geschützturm | 9 | 9 | fertig |
-| 9 | Flugzeug | 0 | | **offen:** alle drei Erzeuger warten auf ein Skript |
+| 9 | Flugzeug | 0 | | alle drei Erzeuger warten auf ein Skript |
 | 20 | Turmfahrzeug auf Weg | 6 | 4 | fertig. 2 abgeschaltet |
 | 26 | Läufer auf Weg (Fußvolk) | 6 und 3 Erzeuger | 8 | fertig |
 | 27 | Schütze, taucht auf und ab | 17 | 17 | schießt. **Offen:** das Auf- und Abtauchen wird nicht gezeigt |
 | 28 | Mehrfachturm auf Weg | 1 | 1 | fertig |
 | 30 | Turm mit Zusatzteilen | 3 | 0 | **offen:** alle warten abgeschaltet auf ein Skript |
 
-Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30), Bosse, Tore, Schalter.
+Ein Skript startet weitere (7 der Klasse 5, 14 der 20, 17 der 26, 10 der 28, 1 der 30). Offen bleiben die Skriptbefehle an einzelne Aktoren, Bosse, Tore und Schalter.
 
 ## Berührung und Tod
 
@@ -92,6 +92,7 @@ Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der 
 - Klasse 27 schießt je Runde (beide Wartezeiten, Felder 46 und 48) eine Salve.
 - Wo die Daten keine Drehgeschwindigkeit nennen (20, 27, 28), 80 Grad je Sekunde. Fahrzeuge und Läufer zielen sofort.
 - Geschosse der Gegner treffen nur den Spieler, Gelände und Wände, auch ihr Flächenschaden trifft nur den Spieler. So schießen sie sich nicht gegenseitig ab.
+- Ein Erzeuger, den ein Skript einschaltet, setzt seine erste Kopie sofort.
 - Ein Erzeuger wartet vor der ersten Kopie ein volles Intervall (das Original würfelt bei positivem Intervall).
 - Eine Rakete endet spätestens nach 5 s. Das Original bremst sie ab dann.
 - Die Gamepad-Tasten zum Feuern (`steuerung.md`).

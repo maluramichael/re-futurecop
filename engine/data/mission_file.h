@@ -18,6 +18,7 @@ struct Resource {
 // A part of the file named by a SWVR chunk: speech (resources "snds", "canm") or music (MSIC samples).
 struct Stream {
     std::string name;
+    std::size_t at = 0;  // where its SWVR chunk stands in the file
     std::vector<Resource> resources;
     std::vector<std::uint8_t> samples;  // the MSIC blocks joined: unsigned 8 bit stereo
 };
