@@ -9,7 +9,7 @@ Graphics | Direct3D 9 window that fits a picture with black borders | window_sho
 Graphics | Loading picture from the CD | loading_picture_decodes_like_the_file,headless_shot_equals_the_loading_picture
 Graphics | Terrain and textures | terrain_piece_becomes_triangles,terrain_of_all_maps_loads,terrain_pictures_from_fixed_camera_points,level_switch_jumps_to_the_ground_of_a_mission
 Graphics | Models and animations | model_faces_skeleton_and_tracks,every_known_actor_class_has_a_name,models_and_actors_of_all_maps_load,scene_pictures_from_fixed_camera_points
-Graphics | Particle and weapon effects | -
+Graphics | Particle and weapon effects | effect_definition_reads_the_fields_of_its_class,effect_chain_repeats_and_waits,dead_actor_leaves_what_its_slots_name,mission_shot_hit_and_explosion_show_and_sound
 Graphics | Any resolution, integer scale, widescreen | -
 Graphics | Alt+Enter and borderless full screen | -
 Flow | Logos and intro video | -
@@ -26,13 +26,13 @@ Vehicle | Collision, jumping, falling, water | -
 Combat | Five gun weapons | -
 Combat | Five heavy weapons | -
 Combat | Five special weapons | -
-Combat | Automatic target lock | -
+Combat | Automatic target lock | targets_are_picked_straight_ahead
 Combat | Enemies and their behaviour | -
-Combat | Damage, armour and ammunition | -
-Combat | Reloaders and power-ups | -
+Combat | Damage, armour and ammunition | mini_gun_hits_at_once,hellfire_flies_and_reloads,mortar_is_lobbed_and_splashes,own_splash_hurts,shots_stop_at_walls_and_armour,touching_hurts_both,armour_at_zero_is_death,mission_death_restarts_and_enemies_fall
+Combat | Reloaders and power-ups | station_opens_serves_and_closes,station_far_away_stays_closed,ammunition_refills_one_slot,boosts_count_shots,items_are_taken_by_walking_in,supplies_of_every_map
 Interface | HUD | -
 Interface | Radar and map screen | -
-Interface | Radio messages | -
+Interface | Radio messages | radio_picture_rows_lie_four_to_a_line,radio_voice_is_8_bit_mono_wave,radio_messages_play_one_after_another,headless_shot_of_a_mission_shows_the_radio_picture
 Missions | Scripts and triggers | -
 Missions | Griffith Park | -
 Missions | Zuma Beach | -

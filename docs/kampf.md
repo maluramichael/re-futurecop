@@ -99,7 +99,7 @@ Ebenfalls offen und bei den Skripten: alles, was erst ein Skript startet (7 der 
 ## Offen
 
 - Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
-- Schritte, Motoren, Sprache und Musik sind noch stumm.
+- Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Die Todesanimationen der Fußsoldaten werden nicht gezeigt, sie werden sofort zu ihrem Rest.
 - Die anderen zwölf Spielerwaffen und die Waffenwahl des Menüs wirken noch nicht (S7).
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
