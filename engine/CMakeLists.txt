@@ -16,6 +16,7 @@ add_library(fcop_engine STATIC
   data/speech.cpp data/speech.h
   data/terrain.cpp data/terrain.h
   flow/flow.cpp flow/flow.h
+  flow/save.cpp flow/save.h
   gfx/camera.h
   gfx/image.cpp gfx/image.h
   gfx/overlay.h

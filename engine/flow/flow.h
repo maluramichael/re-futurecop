@@ -40,6 +40,13 @@ public:
     // The menu sound to play now, -1 none.
     int take_sound();
 
+    // What the Save and Load buttons write and read; empty: they do nothing.
+    std::wstring save_path;
+    // A message for the player, empty: none.
+    std::wstring take_message();
+    // The player asked for the preferences.
+    bool take_preferences();
+
     Menu menu;
 
 private:
@@ -56,6 +63,8 @@ private:
     Image still_;  // legal notice or loading picture
     int shown_ms_ = 0;
     int sound_ = -1;
+    std::wstring message_;
+    bool preferences_ = false;
 };
 
 }  // namespace fcop

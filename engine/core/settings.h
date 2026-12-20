@@ -3,17 +3,24 @@
 
 namespace fcop {
 
-// futurecop.ini next to the exe. Switches on the command line go before it, unattended runs do not read it.
+// futurecop.ini next to the exe, shared by the game, the launcher and the setup. Switches on the command line go
+// before it, unattended runs only take the data folder from it.
 struct Settings {
+    std::wstring data;  // folder with the game data, empty: the folder of the exe
     bool skip_intro = true;
     bool fullscreen = false;
     bool integer_scale = false;
     bool blur_borders = true;
     bool original_controls = false;  // the keys and buttons of the original instead of the modern ones
     int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
+    std::wstring launcher_args;      // more switches the launcher passes to the game
 };
 
 // A missing file is written with the defaults, so the player finds the keys. path must be a full path.
 Settings load_settings(const std::wstring& path);
+// Writes every value into the file; comments and unknown keys stay. false: the file cannot be written.
+bool save_settings(const std::wstring& path, const Settings& settings);
+// Only the data key, without creating the file; empty when not set.
+std::wstring data_folder(const std::wstring& path);
 
 }  // namespace fcop

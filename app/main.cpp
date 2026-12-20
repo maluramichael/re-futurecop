@@ -1,5 +1,5 @@
 // futurecop.exe [switches], started without any it uses the data next to it and opens the menu.
-//   -data <folder>     folder with the game data, default: the folder of the exe
+//   -data <folder>     folder with the game data, default: data= in futurecop.ini, else the folder of the exe
 //   -level <file>      developer: the ground of one mission file (M2C is the first) with a free camera: W A S D
 //                      move, E and Q up and down, arrows or left drag look around, Shift faster, Escape ends
 //   -model <number>    developer, with -level: only this model (Cobj) of the mission, at the origin; Enter or
@@ -15,8 +15,8 @@
 //   -windowed          in a window
 //   -integer           scale by whole numbers only
 //   -borders <kind>    blur or black
-//   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read
-//   -script <file>     play the inputs in the file and end (implies -background), one command per line:
+//   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read but for
+//   data= -script <file>     play the inputs in the file and end (implies -background), one command per line:
 //                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, # begins a
 //                      comment line, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
@@ -53,6 +53,7 @@
 #include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "re/log.h"
+#include "settings_dialog.h"
 
 namespace {
 
@@ -208,7 +209,7 @@ struct Script {
 };
 
 struct Options {
-    std::wstring data = exe_folder(), shot, script, borders, level;
+    std::wstring data, shot, script, borders, level;
     bool has_camera = false;
     int model = -1;
     float time = 0;
@@ -441,7 +442,20 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     return 0;
 }
 
-int run(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
+// The Preferences button. Unattended runs cannot answer a dialog.
+void preferences(const fcop::Window& window, fcop::Settings& settings, const std::wstring& ini) {
+    fcop::SettingsDialog state;
+    state.settings = settings;
+    state.exe_folder = exe_folder();
+    const HWND dlg = fcop::create_settings_dialog(window.handle(), state);
+    if (!dlg) return;
+    fcop::run_settings_dialog(dlg, window.handle());
+    if (state.result == fcop::DialogResult::Cancel) return;
+    settings = state.settings;
+    if (!fcop::save_settings(ini, settings)) say("cannot write " + utf8(ini));
+}
+
+int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     const std::wstring art_path = game.root + L"\\febmp.bin";
     fcop::MenuArt art;
     if (!fcop::load_menu_art(art_path, art) || art.size() < 177) return fail(1, L"Cannot read " + art_path);
@@ -464,6 +478,8 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
     };
     // An unattended run plays the start as the original does unless told otherwise.
     fcop::Flow flow(art, game.root, o.skip_intro || settings.skip_intro, confirm);
+    flow.save_path = exe_folder() + L"\\futurecop.sav";
+    const std::wstring ini = exe_folder() + L"\\futurecop.ini";
 
     fcop::Image picture;
     flow.compose(picture);
@@ -528,6 +544,15 @@ int run(const Options& o, const fcop::GameData& game, const fcop::Settings& sett
         const DWORD now = GetTickCount();
         flow.tick(static_cast<int>(now - last));
         last = now;
+        if (const std::wstring message = flow.take_message(); !message.empty()) {
+            say(utf8(message));
+            if (!o.background) MessageBoxW(window.handle(), message.c_str(), kTitle, MB_OK | MB_ICONINFORMATION);
+            last = GetTickCount();
+        }
+        if (flow.take_preferences() && !o.background) {
+            preferences(window, settings, ini);
+            last = GetTickCount();
+        }
         if (flow.screen() == fcop::Screen::Done) break;
 
         if (flow.screen() == fcop::Screen::Film) {
@@ -624,13 +649,17 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!parsed) return fail(2, L"Unknown option or bad value: " + bad);
     set_dpi_aware();
 
+    // -data, else the folder the launcher or setup wrote into futurecop.ini, else the folder of the exe.
+    const std::wstring ini = exe_folder() + L"\\futurecop.ini";
+    if (o.data.empty()) o.data = fcop::data_folder(ini);
+    if (o.data.empty()) o.data = exe_folder();
     const fcop::GameData game = fcop::find_game_data(o.data);
     if (!game.error.empty()) return fail(1, game.error);
     fcop::Settings settings;
     if (o.background)
         settings.skip_intro = false;
     else
-        settings = fcop::load_settings(exe_folder() + L"\\futurecop.ini");
+        settings = fcop::load_settings(ini);
 
     if (FAILED(CoInitialize(nullptr))) return fail(2, L"COM is not available.");
     int code = 2;

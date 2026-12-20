@@ -39,8 +39,9 @@ GameData find_game_data(const std::wstring& dir) {
     const std::wstring missions = root + L"\\missions\\";
     if (!is_dir(root + L"\\missions"))
         return {L"", L"No Future Cop data found in " + dir +
-                         L".\nStart futurecop.exe from the game folder or pass -data <folder>: the CD or an "
-                         L"installation with FCopLAPD\\missions."};
+                         L".\nChoose the folder in the launcher, start futurecop.exe from the game folder or pass "
+                         L"-data <folder>: the CD or "
+                         L"an installation with FCopLAPD\\missions."};
     for (const wchar_t* name : kMissions) {
         if (!is_file(missions + name))
             return {L"", L"The game data is incomplete: " + missions + name + L" is missing."};

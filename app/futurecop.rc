@@ -1,1 +1,2 @@
 1 ICON "futurecop.ico"
+#include "settings_dialog.rc"

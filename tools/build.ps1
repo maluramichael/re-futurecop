@@ -27,11 +27,11 @@ finally { $null = $gate.Release(); $gate.Dispose() }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/futurecop.exe", "app/Release/fcdump.exe", "tests/Release/futurecop_test.exe") {
+foreach ($exe in "app/Release/futurecop.exe", "app/Release/re-futurecop-launcher.exe", "app/Release/fcdump.exe", "tests/Release/futurecop_test.exe") {
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
-uv run --no-project python -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe")
+uv run --no-project python -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe") (Join-Path $bin "re-futurecop-launcher.exe")
 if ($LASTEXITCODE -ne 0) { throw "XP-Prüfung fehlgeschlagen" }
 Write-Host "gebaut: $bin/futurecop.exe, $bin/futurecop_test.exe"
 

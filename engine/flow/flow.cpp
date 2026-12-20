@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "flow/save.h"
+
 namespace fcop {
 namespace {
 
@@ -39,7 +41,7 @@ void Flow::film_finished() {
 
 void Flow::mission_won() {
     Choice& c = menu.choice;
-    // ponytail: only in memory until saving comes; arena wins need their opponent levels first.
+    // ponytail: kept until the player saves, as in the original; arena wins need their opponent levels first.
     if (c.crime_war) c.progress = std::max(c.progress, c.mission + 1);
     play({mission_files(c).film}, Screen::Menu);
 }
@@ -74,7 +76,17 @@ void Flow::apply(const MenuResult& r) {
         case MenuAction::Start:
             start();
             break;
-        // Load, save, network game and preferences belong to later steps (docs/plan.md).
+        case MenuAction::Save:
+            if (save_path.empty()) break;
+            message_ = save_game(save_path, menu.choice) ? L"Game saved." : L"The game could not be saved.";
+            break;
+        case MenuAction::Load:
+            if (!save_path.empty() && !load_game(save_path, menu.choice)) message_ = L"There is no valid saved game.";
+            break;
+        case MenuAction::Preferences:
+            preferences_ = true;
+            break;
+        // Network games belong to a later step (docs/plan.md).
         default:
             break;
     }
@@ -128,6 +140,14 @@ void Flow::compose(Image& out) const {
     } else {
         out = {kMenuWidth, kMenuHeight, std::vector<uint32_t>(static_cast<size_t>(kMenuWidth) * kMenuHeight, 0)};
     }
+}
+
+std::wstring Flow::take_message() {
+    return std::exchange(message_, {});
+}
+
+bool Flow::take_preferences() {
+    return std::exchange(preferences_, false);
 }
 
 int Flow::take_sound() {

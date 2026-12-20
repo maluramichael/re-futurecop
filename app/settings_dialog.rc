@@ -1,0 +1,28 @@
+// The settings dialog of the launcher and of the Preferences button of the game (settings_dialog.cpp).
+#include <windows.h>
+#include "settings_ids.h"
+
+IDD_SETTINGS DIALOGEX 0, 0, 300, 206
+STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-futurecop"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    LTEXT           "Game data (your CD or an installation of Future Cop: L.A.P.D.):", -1, 10, 8, 280, 10
+    EDITTEXT        IDC_DATA, 10, 20, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 236, 19, 54, 16
+    LTEXT           "", IDC_STATUS, 10, 38, 280, 18, SS_NOPREFIX
+    LTEXT           "Window size:", -1, 10, 62, 60, 10
+    COMBOBOX        IDC_WINSIZE, 74, 60, 90, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Borderless full screen (Alt+Enter)", IDC_FULLSCREEN, 172, 61, 120, 12
+    AUTOCHECKBOX    "Scale by whole numbers only", IDC_INTEGER, 10, 80, 140, 12
+    AUTOCHECKBOX    "Blurred borders", IDC_BLUR, 172, 80, 120, 12
+    AUTOCHECKBOX    "Skip legal notice, logo and intro", IDC_SKIPINTRO, 10, 96, 160, 12
+    LTEXT           "Controls:", -1, 10, 118, 60, 10
+    COMBOBOX        IDC_CONTROLS, 74, 116, 150, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "Extra switches (developers):", IDC_ARGS_LABEL, 10, 140, 120, 10
+    EDITTEXT        IDC_ARGS, 134, 138, 156, 14, ES_AUTOHSCROLL
+    LTEXT           "", IDC_NOTE, 10, 160, 280, 18
+    DEFPUSHBUTTON   "OK", IDOK, 118, 184, 56, 16
+    PUSHBUTTON      "Save", IDC_SAVE, 176, 184, 56, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 234, 184, 56, 16
+END
