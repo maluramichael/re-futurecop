@@ -14,6 +14,8 @@ Oder mit dem fertigen Programm, mit den Spieldaten im Ordner aus `-data`:
 futurecop.exe -data <Ordner> -level M2C -play -script tests/playthrough/01_griffith_park.route
 ```
 
+Der Test läuft im Release-Build und unter AddressSanitizer (etwa 45 s bzw. 2 min), nicht in der Leckprüfung: deren Debug-Build braucht für ihn über fünf Minuten.
+
 Beides läuft unsichtbar, ohne Ton und ohne Echtzeit. Das Programm endet mit 0, wenn der Einsatz gewonnen ist, sonst mit 2 und der Zeile, die nicht ging. Gleiche Eingaben geben den gleichen Lauf.
 
 Bilder für ein Video: eine Zeile `film <Schritte> <Ordner>` vor die Route setzen, dann liegt alle so viele Schritte ein BMP im Ordner. Aufnahmen sind Spieldaten und gehören nicht ins Repo.

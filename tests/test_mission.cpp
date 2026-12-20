@@ -68,6 +68,9 @@ RE_TEST(the_route_of_mission_1_holds_only_what_a_player_can_do) {
     }
 }
 
+// Not in the leak build: there the case runs twice without optimisation and takes over five minutes. The builds with
+// optimisation run it, the one with AddressSanitizer too.
+#ifndef _DEBUG
 RE_TEST_DATA(the_autopilot_wins_mission_1) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;
@@ -85,3 +88,4 @@ RE_TEST_DATA(the_autopilot_wins_mission_1) {
         }
     check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
 }
+#endif
