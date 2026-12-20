@@ -1,7 +1,7 @@
 # Builds futurecop.exe, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp) into .local/bin, checks them for
 # Windows XP and runs the tests in background mode.
-#   pwsh -File tools/build.ps1 [-NoTest] [-Data <game folder>] [-Filter <part of a test name>]
-param([switch]$NoTest, [string]$Data = "", [string]$Filter = "")
+#   pwsh -File tools/build.ps1 [-NoTest] [-Version <x.y.z>] [-Data <game folder>] [-Filter <part of a test name>]
+param([switch]$NoTest, [string]$Version = "", [string]$Data = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
 # Throttled: the machine is used on the side. Child processes inherit the priority.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
@@ -15,8 +15,10 @@ if (-not $Data) {
 $build = Join-Path $repo ".local/build-xp"
 $bin = Join-Path $repo ".local/bin"
 
-if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
-	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A Win32 -T v141_xp
+$configure = @()
+if ($Version) { $configure += "-DFUTURECOP_VERSION=$Version" }
+if ($configure -or -not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
+	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A Win32 -T v141_xp @configure
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
 # At most two heavy builds at a time on this machine, across projects (playbook section 1).
@@ -27,11 +29,11 @@ finally { $null = $gate.Release(); $gate.Dispose() }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/futurecop.exe", "app/Release/re-futurecop-launcher.exe", "app/Release/fcdump.exe", "tests/Release/futurecop_test.exe") {
+foreach ($exe in "app/Release/futurecop.exe", "app/Release/re-futurecop-launcher.exe", "app/Release/fcdump.exe", "setup/Release/re-futurecop-setup.exe", "tests/Release/futurecop_test.exe") {
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
-uv run --no-project python -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe") (Join-Path $bin "re-futurecop-launcher.exe")
+uv run --no-project python -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe") (Join-Path $bin "re-futurecop-launcher.exe") (Join-Path $bin "re-futurecop-setup.exe")
 if ($LASTEXITCODE -ne 0) { throw "XP-Prüfung fehlgeschlagen" }
 Write-Host "gebaut: $bin/futurecop.exe, $bin/futurecop_test.exe"
 

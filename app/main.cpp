@@ -46,6 +46,7 @@
 #include "data/mission_file.h"
 #include "data/scene.h"
 #include "data/terrain.h"
+#include "dialog.h"
 #include "flow/flow.h"
 #include "mission.h"
 #include "platform/film.h"
@@ -449,7 +450,7 @@ void preferences(const fcop::Window& window, fcop::Settings& settings, const std
     state.exe_folder = exe_folder();
     const HWND dlg = fcop::create_settings_dialog(window.handle(), state);
     if (!dlg) return;
-    fcop::run_settings_dialog(dlg, window.handle());
+    fcop::run_dialog(dlg, window.handle());
     if (state.result == fcop::DialogResult::Cancel) return;
     settings = state.settings;
     if (!fcop::save_settings(ini, settings)) say("cannot write " + utf8(ini));

@@ -1,0 +1,22 @@
+// Dialog and icon of re-futurecop-setup.exe. The programs it installs come from payload-<config>.rc.
+#include <windows.h>
+#include "setup_ids.h"
+
+1 ICON "../app/futurecop.ico"
+
+IDD_SETUP DIALOGEX 0, 0, 300, 170
+STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-futurecop Setup"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+    LTEXT           "re-futurecop is a new engine for Future Cop: L.A.P.D. (1998). It needs your own CD or installation of the game and does not change it.", -1, 10, 8, 280, 18
+    LTEXT           "Game data (your CD or an installation):", -1, 10, 32, 280, 10
+    EDITTEXT        IDC_GAME, 10, 44, 222, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 236, 43, 54, 16
+    LTEXT           "", IDC_STATUS, 10, 64, 280, 28, SS_NOPREFIX
+    LTEXT           "", IDC_TARGET, 10, 96, 280, 28, SS_NOPREFIX
+    AUTOCHECKBOX    "Create a desktop shortcut", IDC_DESKTOP, 10, 128, 280, 12
+    PUSHBUTTON      "Uninstall", IDC_UNINSTALL, 10, 148, 64, 16
+    DEFPUSHBUTTON   "Install", IDOK, 164, 148, 62, 16
+    PUSHBUTTON      "Close", IDCANCEL, 230, 148, 60, 16
+END

@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 
+#include <cstdio>
 #include <string>
 
 namespace fcop::test {
@@ -32,6 +33,35 @@ inline std::wstring full_path(const std::wstring& path) {
     wchar_t out[MAX_PATH] = {};
     GetFullPathNameW(path.c_str(), MAX_PATH, out, nullptr);
     return out;
+}
+
+// Runs a program of the build and waits for it, its stderr goes into text. Returns the exit code, -1 when it did not
+// start.
+inline int run_program(const std::wstring& exe, const std::wstring& args, std::string& text) {
+    const std::wstring log = exe_folder() + L"\\test-app.log";
+    SECURITY_ATTRIBUTES inherit = {sizeof(inherit), nullptr, TRUE};
+    const HANDLE out = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, nullptr);
+    STARTUPINFOW si = {sizeof(si)};
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = si.hStdError = out;
+    PROCESS_INFORMATION pi = {};
+    std::wstring line = L"\"" + exe + L"\" " + args;
+    DWORD code = static_cast<DWORD>(-1);
+    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        if (WaitForSingleObject(pi.hProcess, 60000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 99);
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    CloseHandle(out);
+    text.clear();
+    if (FILE* f = _wfopen(log.c_str(), L"rb")) {
+        char buf[512];
+        for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, n);
+        std::fclose(f);
+    }
+    DeleteFileW(log.c_str());
+    return static_cast<int>(code);
 }
 
 }  // namespace fcop::test

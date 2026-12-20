@@ -45,30 +45,7 @@ fcop::Image gradient(int w, int h) {
 
 // Runs futurecop.exe next to the test, its stderr goes into text. Returns the exit code, -1 when it did not start.
 int run_app(const std::wstring& args, std::string& text) {
-    const std::wstring log = fcop::test::exe_folder() + L"\\test-app.log";
-    SECURITY_ATTRIBUTES inherit = {sizeof(inherit), nullptr, TRUE};
-    const HANDLE out = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, nullptr);
-    STARTUPINFOW si = {sizeof(si)};
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdOutput = si.hStdError = out;
-    PROCESS_INFORMATION pi = {};
-    std::wstring line = L"\"" + fcop::test::exe_folder() + L"\\futurecop.exe\" " + args;
-    DWORD code = static_cast<DWORD>(-1);
-    if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        if (WaitForSingleObject(pi.hProcess, 60000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 99);
-        GetExitCodeProcess(pi.hProcess, &code);
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-    CloseHandle(out);
-    text.clear();
-    if (FILE* f = _wfopen(log.c_str(), L"rb")) {
-        char buf[512];
-        for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, n);
-        std::fclose(f);
-    }
-    DeleteFileW(log.c_str());
-    return static_cast<int>(code);
+    return fcop::test::run_program(fcop::test::exe_folder() + L"\\futurecop.exe", args, text);
 }
 
 }  // namespace

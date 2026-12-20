@@ -22,7 +22,5 @@ struct SettingsDialog {
 HWND create_settings_dialog(HWND owner, SettingsDialog& state);
 // What the controls show now.
 void read_settings_dialog(HWND dlg, Settings& settings);
-// Shows the dialog and waits for the player; the owner is disabled meanwhile.
-void run_settings_dialog(HWND dlg, HWND owner);
 
 }  // namespace fcop

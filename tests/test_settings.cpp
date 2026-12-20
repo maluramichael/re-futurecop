@@ -1,4 +1,4 @@
-// futurecop.ini, the saved game and the settings dialog.
+// futurecop.ini, the saved game, the settings dialog, the launcher and the setup.
 #include <windows.h>
 
 #include <cstdio>
@@ -8,6 +8,8 @@
 #include "data/menu_art.h"
 #include "flow/flow.h"
 #include "flow/save.h"
+#include "gfx/image.h"
+#include "menu/menu.h"
 #include "re/test.h"
 #include "settings_dialog.h"
 #include "settings_ids.h"
@@ -173,4 +175,74 @@ RE_TEST(settings_dialog_shows_and_returns_the_settings) {
     check(!IsWindow(dlg) && state.result == fcop::DialogResult::Save && state.settings.skip_intro &&
               !state.settings.original_controls,
           "Save returns what was picked");
+}
+
+RE_TEST(launcher_and_setup_windows_open_off_screen) {
+    const std::wstring here = fcop::test::exe_folder(), shot = here + L"\\test-window.bmp";
+    const std::wstring ini = here + L"\\futurecop.ini";
+    const bool had_ini = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
+    const std::wstring picture_args = L"-shot \"" + shot + L"\"";
+    for (const auto& [name, args] :
+         {std::pair<std::wstring, std::wstring>{L"\\re-futurecop-launcher.exe", picture_args},
+          {L"\\re-futurecop-setup.exe", picture_args + L" /testroot \"" + here + L"\\none\""}}) {
+        DeleteFileW(shot.c_str());
+        std::string text;
+        check(fcop::test::run_program(here + name, args, text) == 0, "ends with 0: " + text);
+        fcop::Image picture;
+        check(fcop::load_bmp(shot, picture) && picture.width > 300 && picture.height > 150, "a picture of the window");
+    }
+    DeleteFileW(shot.c_str());
+    if (!had_ini) DeleteFileW(ini.c_str());
+}
+
+RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_menu) {
+    const std::wstring here = fcop::test::exe_folder(), setup = here + L"\\re-futurecop-setup.exe";
+    const std::wstring root = here + L"\\test-setup", app = root + L"\\app", ini = app + L"\\futurecop.ini";
+    const std::wstring data = fcop::test::full_path(fcop::test::wide(game_dir));
+    const std::wstring test_root = L"/S /testroot \"" + root + L"\" ";
+    const auto there = [](const std::wstring& path) {
+        return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+    };
+    std::string text;
+    CreateDirectoryW(root.c_str(), nullptr);
+    // The log of the setup stays in the test folder.
+    wchar_t tmp[MAX_PATH] = {};
+    GetEnvironmentVariableW(L"TMP", tmp, MAX_PATH);
+    SetEnvironmentVariableW(L"TMP", root.c_str());
+
+    check(fcop::test::run_program(setup, test_root + L"/game \"" + root + L"\"", text) == 3 && !there(app),
+          "a folder without game data: nothing is installed");
+    check(fcop::test::run_program(setup, test_root + L"/desktop /game \"" + data + L"\"", text) == 0, "installs");
+    for (const wchar_t* file : {L"\\app\\futurecop.exe", L"\\app\\re-futurecop-launcher.exe",
+                                L"\\app\\re-futurecop-setup.exe", L"\\app\\LICENSE.txt", L"\\app\\NOTICE.txt",
+                                L"\\startmenu\\re-futurecop\\re-futurecop.lnk", L"\\desktop\\re-futurecop.lnk"})
+        check(there(root + file), "installed " + fcop::test::utf8(file));
+    check(fcop::data_folder(ini) == data, "the ini remembers the game data");
+
+    // Only the switches an unattended run needs, no -data: the folder comes from the ini.
+    const std::wstring shot = root + L"\\menu.bmp";
+    check(fcop::test::run_program(app + L"\\futurecop.exe", L"-skipintro -shot \"" + shot + L"\"", text) == 0,
+          "the installed game runs: " + text);
+    fcop::MenuArt art;
+    fcop::Image frame, menu;
+    check(fcop::load_menu_art(data + L"\\FCopLAPD\\febmp.bin", art), "febmp.bin");
+    if (art.size() >= 177) fcop::Menu(art).compose(menu);
+    check(fcop::load_bmp(shot, frame) && frame.pixels == menu.pixels, "it shows the main menu");
+
+    fcop::Settings mine = fcop::load_settings(ini);
+    mine.fullscreen = true;
+    fcop::save_settings(ini, mine);
+    check(fcop::test::run_program(setup, test_root + L"/game \"" + data + L"\"", text) == 0, "installs again");
+    check(fcop::load_settings(ini).fullscreen, "an update keeps the player's settings");
+
+    check(fcop::test::run_program(setup, test_root + L"/uninstall", text) == 0, "uninstalls");
+    check(!there(app + L"\\futurecop.exe") && !there(app + L"\\re-futurecop-setup.exe") &&
+              !there(root + L"\\desktop\\re-futurecop.lnk") && !there(root + L"\\startmenu\\re-futurecop"),
+          "programs and shortcuts are gone");
+    check(there(ini), "the settings stay");
+
+    SetEnvironmentVariableW(L"TMP", tmp);
+    for (const wchar_t* file : {L"\\app\\futurecop.ini", L"\\menu.bmp", L"\\re-futurecop-setup.log"})
+        DeleteFileW((root + file).c_str());
+    for (const wchar_t* dir : {L"\\app", L"\\startmenu", L"\\desktop", L""}) RemoveDirectoryW((root + dir).c_str());
 }

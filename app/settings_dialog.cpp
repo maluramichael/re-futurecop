@@ -1,18 +1,12 @@
 #include "settings_dialog.h"
 
 #include <commctrl.h>
-#include <objbase.h>
-#include <shlobj.h>
 
 #include <cwchar>
 
 #include "data/game_data.h"
+#include "dialog.h"
 #include "settings_ids.h"
-
-// Common controls 6 for the look of the system; the linker adds asInvoker by itself.
-#pragma comment(linker, \
-                "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' \
-version='6.0.0.0' processorArchitecture='x86' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 namespace fcop {
 namespace {
@@ -78,18 +72,6 @@ void fill(HWND dlg, const SettingsDialog& state) {
     check_data(dlg, state);
 }
 
-void browse(HWND dlg) {
-    BROWSEINFOW info = {};
-    info.hwndOwner = dlg;
-    info.lpszTitle = L"Choose your Future Cop CD or installation";
-    info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
-    PIDLIST_ABSOLUTE picked = SHBrowseForFolderW(&info);
-    if (!picked) return;
-    wchar_t path[MAX_PATH] = {};
-    if (SHGetPathFromIDListW(picked, path)) SetDlgItemTextW(dlg, IDC_DATA, path);
-    CoTaskMemFree(picked);
-}
-
 INT_PTR CALLBACK proc(HWND dlg, UINT message, WPARAM wp, LPARAM lp) {
     if (message == WM_INITDIALOG) {
         SetWindowLongPtrW(dlg, DWLP_USER, lp);
@@ -102,7 +84,9 @@ INT_PTR CALLBACK proc(HWND dlg, UINT message, WPARAM wp, LPARAM lp) {
     if (id == IDC_DATA && HIWORD(wp) == EN_CHANGE) {
         check_data(dlg, *state);
     } else if (id == IDC_BROWSE) {
-        browse(dlg);
+        std::wstring path;
+        if (browse_folder(dlg, L"Choose your Future Cop CD or installation", path))
+            SetDlgItemTextW(dlg, IDC_DATA, path.c_str());
     } else if (id == IDOK || id == IDC_SAVE || id == IDCANCEL) {
         // Enter reaches a disabled default button: without game data there is nothing to play.
         if (id == IDOK && !IsWindowEnabled(GetDlgItem(dlg, IDOK))) return TRUE;
@@ -139,27 +123,6 @@ void read_settings_dialog(HWND dlg, Settings& s) {
     const LPARAM size = SendDlgItemMessageW(dlg, IDC_WINSIZE, CB_GETITEMDATA, at, 0);
     s.width = LOWORD(size);
     s.height = HIWORD(size);
-}
-
-void run_settings_dialog(HWND dlg, HWND owner) {
-    if (owner) EnableWindow(owner, FALSE);
-    ShowWindow(dlg, SW_SHOWNORMAL);
-    SetFocus(GetDlgItem(dlg, IDOK));
-    MSG message;
-    while (IsWindow(dlg)) {
-        const BOOL got = GetMessageW(&message, nullptr, 0, 0);
-        if (got <= 0) {
-            if (got == 0) PostQuitMessage(static_cast<int>(message.wParam));  // the program's loop ends too
-            break;
-        }
-        if (IsDialogMessageW(dlg, &message)) continue;
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
-    }
-    if (owner) {
-        EnableWindow(owner, TRUE);
-        SetForegroundWindow(owner);
-    }
 }
 
 }  // namespace fcop
