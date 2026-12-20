@@ -130,11 +130,12 @@ RE_TEST(settings_file_is_written_once_and_read_back) {
 
 RE_TEST(mouse_arrives_in_picture_coordinates_at_any_window_size) {
     const fcop::Image picture{640, 480, std::vector<uint32_t>(640u * 480u, 0x808080)};
-    for (const bool integer : {false, true}) {
+    // The second size scales by less than 2, as on a small screen.
+    for (const auto& [width, integer] : {std::pair<int, bool>{1700, false}, {1700, true}, {1028, false}}) {
         fcop::WindowOptions options;
         options.integer_scale = integer;
         options.blur_borders = true;
-        fcop::Window window(L"test", 1700, 1000, picture, options);
+        fcop::Window window(L"test", width, width == 1700 ? 1000 : 749, picture, options);
         window.pump();
         window.take_input();
         for (const POINT want : {POINT{0, 0}, POINT{68, 32}, POINT{639, 479}}) {
@@ -148,6 +149,7 @@ RE_TEST(mouse_arrives_in_picture_coordinates_at_any_window_size) {
         }
         fcop::Image frame;
         check(window.capture(frame) && frame.width > 0, "capture");
+        if (width != 1700) continue;
         // 1700x1000 around 640x480: 2.08 fits, whole numbers give 2. The borders show the picture dimmed.
         const uint32_t side = frame.pixels[static_cast<size_t>(frame.height / 2) * frame.width + 5];
         const int grey = static_cast<int>(side & 0xFF);

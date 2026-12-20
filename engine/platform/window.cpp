@@ -150,10 +150,12 @@ re::Fit Window::fit() const {
     return re::fit(client.right, client.bottom, picture_.width, picture_.height, options_.integer_scale, 0, false);
 }
 
+// Both directions take the middle of a pixel: then a picture pixel comes back from its client pixel at every scale
+// of 1 and more, also between 1 and 2.
 POINT Window::to_client(int x, int y) const {
     const re::Fit f = fit();
-    return {static_cast<LONG>(std::floor(f.x + (x + 0.5f) * f.scale)),
-            static_cast<LONG>(std::floor(f.y + (y + 0.5f) * f.scale))};
+    return {static_cast<LONG>(std::ceil(f.x + (x + 0.5f) * f.scale)) - 1,
+            static_cast<LONG>(std::ceil(f.y + (y + 0.5f) * f.scale)) - 1};
 }
 
 // Draws into the back buffer. False while there is nothing to draw on (minimised, device lost).
@@ -256,8 +258,8 @@ std::vector<Input> Window::take_input() {
 
 void Window::add(Input::Type type, LPARAM position) {
     const re::Fit f = fit();
-    input_.push_back({type, static_cast<int>(std::floor(f.to_virtual_x(static_cast<float>(GET_X_LPARAM(position))))),
-                      static_cast<int>(std::floor(f.to_virtual_y(static_cast<float>(GET_Y_LPARAM(position)))))});
+    input_.push_back({type, static_cast<int>(std::floor(f.to_virtual_x(GET_X_LPARAM(position) + 0.5f))),
+                      static_cast<int>(std::floor(f.to_virtual_y(GET_Y_LPARAM(position) + 0.5f)))});
 }
 
 LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
