@@ -157,6 +157,11 @@ void Combat::move(std::uint32_t actor, const Vec3& by) {
         if (b.actor == actor) b.box = {b.box.low + by, b.box.high + by};
 }
 
+void Combat::shield(std::uint32_t actor, bool on) {
+    constexpr std::uint32_t kHidden = kNoDirectDamage | 1;
+    if (Body* b = edit(actor)) b->vitals.flags = on ? b->vitals.flags | kHidden : b->vitals.flags & ~kHidden;
+}
+
 // The boost counts shots and picking it up again fills it, it does not add up.
 void Combat::give(unsigned effects, int amount, Player& player) {
     if (effects & kArmour) player.health = amount < 0 ? 1.0f : std::min(1.0f, player.health + amount / player_points_);

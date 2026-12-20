@@ -73,6 +73,8 @@ public:
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
     // An actor that came into the world later, and one that moved.
     void add(const Actor& actor, const Bounds& box);
+    // A hidden actor takes no direct hit and is no target (flags 0x81), and loses both when it shows itself.
+    void shield(std::uint32_t actor, bool on);
     // Takes a living actor out without wreck or effects. false when it has no living body.
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);

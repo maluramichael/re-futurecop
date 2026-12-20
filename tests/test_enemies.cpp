@@ -69,6 +69,7 @@ struct Game {
     fcop::Combat combat;
     fcop::Player player;
     int steps = 0;
+    unsigned held = 0;  // the player's buttons
 
     // The player stands far cells east of an enemy at x 20.
     Game(Range& r, float away, float z = -32)
@@ -76,9 +77,9 @@ struct Game {
         player.place(20 + away, z, 0, world);
     }
     void step() {
-        player.step(0, world, 0);
+        player.step(held, world, 0);
         enemies.step(scene_, combat, player, world);
-        combat.step(0, player, world);
+        combat.step(held, player, world);
         ++steps;
     }
     void run(int n) {
@@ -100,11 +101,13 @@ struct Game {
 
 // The records of M2C the scenes are built from.
 struct Records {
+    fcop::MissionFile file;
     std::vector<fcop::Actor> all;
 
     explicit Records(const std::string& game_dir) {
         const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
-        all = fcop::load_actors(fcop::load_mission(root + L"\\missions\\M2C")).actors;
+        file = fcop::load_mission(root + L"\\missions\\M2C");
+        all = fcop::load_actors(file).actors;
     }
     const fcop::Actor* find(std::uint32_t number) const {
         for (const fcop::Actor& a : all)
@@ -191,9 +194,156 @@ RE_TEST_DATA(enemy_walker) {
     behaves(Records(game_dir), {182, 26, 3, 8, 5, 38, 150});
 }
 
-// Class 27, pop-up shooter with weapon 4: its waits 32 and 24 (1052 ticks) are longer than the reload of 16.
+// Class 27, pop-up shooter act202 with its model Cobj44 (slot 0), weapon 4. From M2C: fields 50 to 53 are 0, 1, 2, 3,
+// the tracks of the model for hidden, coming out, hiding and out. Tracks 1 and 2 run 8 frames of 30 ticks: 30 steps.
+// Fields 46 and 48 are 32 and 24: * 4096 / 218 = 601 and 450 ticks. Flags (field 32) are 0x44 without 0x20, so after
+// the first wait each may be up to half as long again. Reach 12 cells.
 RE_TEST_DATA(enemy_popup_shooter) {
-    behaves(Records(game_dir), {202, 27, 30, 12, 75, 139, 277});
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 44);
+    check(cobj != nullptr, "Cobj44 is in M2C");
+    if (!cobj) return;
+    const fcop::Model model = fcop::parse_model(cobj->data);
+
+    Range beyond, within;
+    check(m2c.range(202, beyond) && m2c.range(202, within), "act202 is in M2C");
+    beyond.scene.models[1] = within.scene.models[1] = model;
+    Game blind(beyond, 12.2f);
+    blind.run(400);
+    check(blind.combat.shots().empty() && blind.enemies.find(202)->popup.state == fcop::Hide::Down,
+          "it stays hidden beyond its reach");
+
+    Game g(within, 5);
+    const fcop::Enemy* e = g.enemies.find(202);
+    check(e && e->popup.on && !e->weapons.empty() && g.combat.body(202)->vitals.hit_points == 30,
+          "a pop-up with a gun and 30 hit points");
+    if (!e || !e->popup.on) return;
+    const auto track = [&] { return within.scene.instances.at(0).track; };
+    // Steps until it is in another state, and whether the player lost anything on the way.
+    const auto next = [&](int& steps) {
+        const fcop::Hide from = e->popup.state;
+        const int before = g.lost();
+        for (steps = 0; e->popup.state == from && steps < 400; ++steps) g.step();
+        return g.lost() > before;
+    };
+    int steps = 0;
+    check(track() == 0, "hidden shows track 0");
+    check(!next(steps) && steps == 76 && e->popup.state == fcop::Hide::Rising && track() == 1,
+          "out after 601 ticks: " + std::to_string(steps));
+    check(!next(steps) && steps == 30 && e->popup.state == fcop::Hide::Up && track() == 3,
+          "up after its 8 frames: " + std::to_string(steps));
+    const bool hit = next(steps);
+    check(hit, "it shoots while it is out");
+    check(steps >= 57 && steps <= 85 && e->popup.state == fcop::Hide::Ducking && track() == 2,
+          "stays out 450 to 674 ticks: " + std::to_string(steps));
+    next(steps);
+    check(steps == 30 && e->popup.state == fcop::Hide::Down && track() == 0, "hides again: " + std::to_string(steps));
+    g.run(40);  // what is still on its way arrives
+    check(!next(steps), "nothing from hiding");
+    check(steps + 40 >= 76 && steps + 40 <= 113, "hidden 601 to 900 ticks: " + std::to_string(steps + 40));
+}
+
+// The same actor with the offset the shooters of LAX1 have: up (field 42) 450 / 512 = 0.88 cells at field 44 = 614,
+// 614 * 16 / 300 = 32 units of 1/8192 cell a tick: 225 ticks, 29 steps. Flag 2 as in M4A1: no hit while hidden.
+RE_TEST_DATA(enemy_popup_shooter_that_moves_out) {
+    const Records m2c(game_dir);
+    Range r;
+    check(m2c.range(202, r), "act202");
+    fcop::Actor& a = r.scene.actors.back();
+    put16(a.fields, 32, 0x46);
+    put16(a.fields, 42, 450);
+    put16(a.fields, 44, 614);
+    Game g(r, 5);
+    const fcop::Enemy* e = g.enemies.find(202);
+    check(e && e->popup.on, "a pop-up");
+    if (!e) return;
+    const float low = g.combat.body(202)->centre().y;
+    g.run(1);
+    check((g.combat.body(202)->vitals.flags & 0x81) == 0x81, "no hit and no target while hidden");
+    for (int i = 0; i < 400 && e->popup.state != fcop::Hide::Rising; ++i) g.step();
+    int steps = 0;
+    for (; e->popup.state == fcop::Hide::Rising; ++steps) g.step();
+    g.enemies.pose(r.scene);
+    check(steps == 29, "29 steps to come out: " + std::to_string(steps));
+    check(std::abs(g.combat.body(202)->centre().y - low - 450 / 512.0f) < 0.01f &&
+              std::abs(r.scene.instances.at(0).place.t.y - 450 / 512.0f) < 0.01f,
+          "up by 0.88 cells, body and model");
+    check((g.combat.body(202)->vitals.flags & 0x81) == 0, "can be hit once out");
+}
+
+// A vehicle of the path turret kind (class 20, its box stands in the way like a standing one) on a straight path from
+// x 20 to 40: field 34 = 546 gives ((546 * 256) / 300 >> 4) = 29 units a tick, 1.06 cells a second. The walker heads
+// west (2048 of 4096).
+fcop::Actor driver(Range& r, int kind, std::uint32_t flags) {
+    fcop::Actor a = living(10, kind, flags, 1000, 0, 0);
+    a.slots = {{"Cobj", 1}, {"Cnet", 7}};
+    a.east = 20;
+    a.south = 32;
+    put16(a.fields, 34, 546);
+    fcop::PathNode from, to;
+    from.at = {20, 0, -32};
+    to.at = {40, 0, -32};
+    from.link[0] = 1;
+    to.link[0] = 0;
+    r.scene.paths[7] = {from, to};
+    return a;
+}
+
+RE_TEST(what_drives_stops_the_walker) {
+    Range r;
+    r.add(driver(r, 20, 0x81000));
+    Game g(r, 30);
+    g.run(375);  // ten seconds: at x 30.6
+    const fcop::Enemy* e = g.enemies.find(10);
+    check(e && std::abs(e->at.x - 30.6f) < 0.3f, "on its way");
+    if (!e) return;
+
+    // Where it started nothing stands any more.
+    g.player.place(22, -32, 2048, g.world);
+    g.held = fcop::kForward;
+    g.run(60);
+    check(g.player.x < 19, "walks over where it was: " + std::to_string(g.player.x));
+
+    // Into where it is now: from 4 cells ahead, towards each other.
+    g.player.place(e->at.x + 4, -32, 2048, g.world);
+    float closest = 100;
+    for (int i = 0; i < 150; ++i) {
+        g.step();
+        closest = std::min(closest, g.player.x - e->at.x);
+    }
+    check(closest > 0.5f, "stopped by it: " + std::to_string(closest));
+}
+
+// vermutet: it waits in front of the walker and drives on once the way is free.
+RE_TEST(what_drives_waits_in_front_of_the_walker) {
+    Range r;
+    r.add(driver(r, 20, 0x81000));
+    Game g(r, 5);  // standing at x 25
+    g.run(400);
+    const fcop::Enemy* e = g.enemies.find(10);
+    check(e != nullptr, "there");
+    if (!e) return;
+    const float waits = e->at.x;
+    check(g.player.x - waits > 0.3f && g.player.x == 25, "in front: " + std::to_string(g.player.x - waits));
+    g.player.place(25, -40, 2048, g.world);
+    g.run(100);
+    check(e->at.x > waits + 1, "drives on: " + std::to_string(e->at.x));
+}
+
+// A walker (class 26) is in the way only with flag 0x40, as the standing ones of the props (program).
+RE_TEST(a_walker_on_its_path_is_in_the_way_with_flag_0x40) {
+    for (const bool stops : {true, false}) {
+        Range r;
+        fcop::Actor a = driver(r, 26, stops ? 0x81040u : 0x81000u);
+        put16(a.fields, 34, 0);  // it stands on its node
+        r.add(a);
+        Game g(r, 3);
+        g.player.place(23, -32, 2048, g.world);
+        g.held = fcop::kForward;
+        g.run(60);
+        check(stops ? g.player.x > 20.5f : g.player.x < 19,
+              std::string(stops ? "stopped: " : "walked through: ") + std::to_string(g.player.x));
+    }
 }
 
 // Class 28, the one path turret of M2C that is there without a script: hit points 60, its guns on the slots 5 to 7.

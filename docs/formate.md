@@ -307,7 +307,7 @@ Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). W
 - Klassen 5, 6, 8, 9, 20, 26, 27 und 30: ein Block ab Offset 16. Klasse 28: je ein Block ab 64, 80 und 96 für die Türme auf den Steckplätzen 5 bis 7, das Byte 56 + i mit Bit 4 nimmt den Turm weg.
 - Wege (Klassen 5, 20, 26, 28), ab 32: `u16` Flags (1 darf umkehren, `0x10` folgt dem Boden), `i16` Tempo (Einheiten je Takt = (Wert × 256 / 300) / 16, 8192 sind eine Zelle), `i16` Höhe über den Knoten (Wert × 16 / 8192 Zellen).
 - Türme (6, 8, 30): 36 Blickrichtung, 40 Drehgeschwindigkeit (je Takt (Wert × 16 / 218) / 16 von 4096), 44 Flags (`0x20` begrenzt).
-- Klasse 27: 32 Flags (4 dreht sich zum Spieler), 46 und 48 zwei Wartezeiten (Wert × 4096 / 218 Takte).
+- Klasse 27: 32 Flags (1 wartet auf ein Skript, 2 versteckt ohne direkten Treffer, 4 dreht sich oben zum Spieler, 8 steht am Ausfahrziel platziert, der Versatz zählt dann rückwärts, `0x10` dreht sich oben um, `0x20` genaue Wartezeiten, `0x40` Radarzeichen), 38, 40, 42 Versatz nach Osten, Süden, oben (`i16`, Wert / 512 Zellen), 44 Tempo (`i16`, Wert × 16 / 300 Einheiten je Takt, 8192 sind eine Zelle), 46 und 48 Wartezeit unten und oben (Wert × 4096 / 218 Takte), 50 bis 54 die Animationsspuren versteckt, auftauchen, abtauchen, oben, Schuss (`u8`). Belegt an `M2C`: die Felder 46 bis 53, der Test lässt act202 auf- und abtauchen.
 
 Vermutet, nur im Bild geprüft:
 

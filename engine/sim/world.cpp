@@ -8,7 +8,7 @@ namespace {
 
 constexpr std::uint8_t kNotSolid = 0x40;
 
-// Actor classes that stand in the way, and those one stands on. Moving ones stay out until they move (S7).
+// Actor classes that stand in the way, and those one stands on.
 // vermutet: the original decides this per actor, not only by class.
 bool is_solid(int kind) {
     for (const int k : {6, 8, 11, 20, 28, 30, 31, 32, 33, 36})
@@ -35,6 +35,16 @@ Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {
 
 }  // namespace
 
+// A moving prop, a vehicle and a walker count as solid when they stop the player.
+bool World::stands_in_the_way(const Actor& a) {
+    const bool moving = a.kind == 5 || a.kind == 25 || a.kind == 26;
+    return is_solid(a.kind) || (moving && (vitals(a).flags & kStopsPlayer));
+}
+
+void World::add_solid(std::uint32_t actor, const Bounds& b) {
+    if (b.low.x <= b.high.x) add_box({b.low.x, b.low.z, b.high.x, b.high.z, b.low.y, b.high.y, actor});
+}
+
 World::World(const Terrain& terrain, const Scene& scene)
     : width_(terrain.width), depth_(terrain.depth), border_(terrain.border) {
     cells_.resize(static_cast<std::size_t>(width_) * depth_);
@@ -49,9 +59,7 @@ World::World(const Terrain& terrain, const Scene& scene)
     kinds.reserve(scene.actors.size());
     for (const Actor& a : scene.actors) {
         if (a.disabled) continue;
-        // A moving prop counts as solid when it stops the player.
-        const bool door = a.kind == 25 && (vitals(a).flags & kStopsPlayer);
-        kinds.emplace_back(a.number, door ? 11 : a.kind);
+        kinds.emplace_back(a.number, stands_in_the_way(a) ? 11 : a.kind);
     }
     std::sort(kinds.begin(), kinds.end());
     for (const Actor& a : scene.actors) {
@@ -76,7 +84,7 @@ World::World(const Terrain& terrain, const Scene& scene)
         } else if (is_solid(found->second)) {
             Bounds b = kNothing;
             enclose(b, model, i.place);
-            if (b.low.x <= b.high.x) add_box({b.low.x, b.low.z, b.high.x, b.high.z, b.low.y, b.high.y, i.actor});
+            add_solid(i.actor, b);
         }
     }
 }
@@ -291,6 +299,18 @@ void World::raise(std::uint32_t actor, float dy) {
             t.b.y += dy;
             t.c.y += dy;
         }
+}
+
+bool World::runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, float radius, float tall) const {
+    for (const Box& b : boxes_) {
+        if (b.actor != actor || b.high + by.y <= feet.y || b.low + by.y >= feet.y + tall) continue;
+        const auto gap = [&](float dx, float dz) {
+            return std::hypot(feet.x - std::clamp(feet.x, b.west + dx, b.east + dx),
+                              feet.z - std::clamp(feet.z, b.south + dz, b.north + dz));
+        };
+        if (gap(by.x, by.z) < radius && gap(by.x, by.z) < gap(0, 0)) return true;
+    }
+    return false;
 }
 
 void World::shift(std::uint32_t actor, const Vec3& by) {

@@ -20,6 +20,10 @@ public:
         Vec3 normal{0, 1, 0};
         std::uint32_t actor = 0;  // whose floor, 0 the ground's
     };
+    // Whether this actor's box is one of those one runs into.
+    static bool stands_in_the_way(const Actor& actor);
+    // The box of an actor that came into the world later.
+    void add_solid(std::uint32_t actor, const Bounds& box);
     // The highest floor at (x, z) that is not above top. false when there is none.
     bool floor(float x, float z, float top, Floor& out) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
@@ -41,6 +45,8 @@ public:
     // An actor's floors and boxes go along: up by dy, or anywhere with its box.
     void raise(std::uint32_t actor, float dy);
     void shift(std::uint32_t actor, const Vec3& by);
+    // Whether moving this actor's box by `by` brings it nearer than `radius` to whoever stands at `feet`.
+    bool runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, float radius, float tall) const;
 
     float width() const { return static_cast<float>(width_); }
     float depth() const { return static_cast<float>(depth_); }

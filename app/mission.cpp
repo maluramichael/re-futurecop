@@ -136,9 +136,6 @@ void Mission::start() {
     movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
-    // ponytail: the world's boxes stand still, so what drives away leaves none behind and stops nobody.
-    for (const fcop::Enemy& e : enemies_->all())
-        if (e.path && e.speed > 0) world_->remove(e.actor);
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
     player_ = fcop::Player{};
     player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
