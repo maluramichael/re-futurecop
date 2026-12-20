@@ -36,7 +36,19 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 ## Boden und Kollision
 
 - Jede Fläche des Geländes wählt mit zwei Bits eine von vier Bodenarten ihres Stücks (`formate.md`). An `M2C` kommen vor: 1 Wasser, 4 rutschig. Die Zuordnung 2 tödlich, 3 bis 5 rutschig stammt aus dem Programmcode.
-- Wandflächen halten auf, wenn sie höher als eine Stufe sind, auch nicht gezeichnete.
+- Wandflächen halten auf, wo sie die Höhe der Ecken des Körpers kreuzen, auch nicht gezeichnete.
+- Der Körper ist ein Kasten aus vier Ecken in Blickrichtung. Walker: seitlich 0,26, vorn 0,35, hinten 0,29 Zellen, geprüft 0,34 Zellen über den Füßen. Hover: seitlich 0,32, vorn 0,67, hinten 0,65 Zellen, geprüft 0,04 Zellen über ihm. Beim Umbau wächst der Kasten mit.
+- Nach jedem Schritt werden der Weg jeder Ecke und die vier Seiten gegen die Wände geprüft. Die Position wird nicht korrigiert: die Ecke steckt einen Schritt in der Wand, im nächsten Schritt kommt der Rückstoß.
+- Rückstoß: das Tempo entlang der Stoßrichtung fällt weg, vom Rest bleiben 7/8, dazu kommen je Achse 0x24000 von der Wand weg (1 Zelle/Schritt = 0x200000). Beim Hover, auf rutschigem Boden und in der Luft jeweils die Hälfte.
+- Wer eine Wand berührt, dreht sich im nächsten Schritt um bis zu 8 von 4096 auf die Richtung der Wand zu. Die Reibung des Hovers ist in diesem Schritt 0x6000 statt 0xCCC (von 0x10000).
+- Feste Aktoren zählen mit ihren Kästen wie vier Wände (vermutet, das Original prüft sie auf einem eigenen Weg).
+- Die Position rechnet wie das Original auf 1/8192 Zelle genau, abgerundet auf dessen Achsen (Osten, Süden).
+
+## Schritt zu Ende laufen
+
+- Ändert der Walker seine Bewegung (vorwärts, rückwärts, ausweichen, gehen), läuft die alte weiter, bis die Beinanimation an einer Stelle ist, an der er stehen kann. Das gilt auch beim Losfahren aus dem Drehen auf der Stelle. Ein Lauf braucht dafür bis etwa 30 Schritte.
+- Die Animationsspuren dafür stehen in den Spieldaten: jede Spur nennt neben der folgenden auch die, die beim Anhalten folgt (`formate.md`).
+- Sofort gilt die neue Eingabe, wenn alles losgelassen wird (auch Drehen) oder der Walker eine Wand berührt.
 - Stehende Aktoren (Türme, Figuren, Kisten, Tore) sind Quader um ihr Modell. Begehbare Aufbauten und Lifte zählen mit ihren Oberseiten als Boden.
 - Jede Karte hat rundum einen Streifen, den man sieht, aber nicht betreten kann (Breite in Kacheln zu 16 Zellen im Kopf von `Cptc`, an allen Einsätzen 4 oder 5). Davor bleibt eine Viertelzelle Abstand.
 
@@ -98,7 +110,8 @@ Während des Umbaus steht die Kamera an einem von acht Plätzen rund um den Walk
 | Zonenkameras: Betreten, Lage, Nordblick, Verlassen | stimmt überein, bis 0,03 Zellen |
 | Kamera beim Umbau | stimmt überein, bis 0,003 Zellen (beim gleichen Platz) |
 | Steigen der Kamera bei verdecktem Walker | weicht an einer Wand stark ab, offen |
-| Körperradius | angenähert: das Original rechnet mit einem Rechteck aus vier Ecken (Walker seitlich 0,26, vorn 0,35, hinten 0,29 Zellen; Hover 0,27 / 0,42 / 0,31), die Engine bleibt beim Kreis mit 0,3 bzw. 0,4 |
+| Kasten des Körpers, Wandkontakt | stimmt überein: höchstens 0,05 Zellen Abweichung, an einer Stelle für einen Schritt 0,11 |
+| Schritt zu Ende laufen | stimmt überein |
 
 Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 
@@ -131,5 +144,3 @@ Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamep
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Schadenszonen und Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.
-- Streift der Hover eine Wand, dreht das Original ihn mit; die Engine bremst nur. An der gemessenen Stelle hielt das Original 0,3 Zellen früher.
-- Lässt man im Lauf vorwärts los und dreht dabei weiter, läuft das Original noch den Schritt zu Ende (bis etwa 10 Schritte); die Engine bremst sofort.

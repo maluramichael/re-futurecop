@@ -16,7 +16,15 @@ constexpr float kStick = 0x333 / 8192.0f;             // the walker stays on gro
 constexpr float kHoverStick = 0xCC / 8192.0f;
 constexpr float kHead = 0x24C0 / 8192.0f;  // height of the walker
 constexpr float kDuckHead = 0.9f, kHoverHead = 0.8f;
-constexpr float kRadius = 0.3f, kHoverRadius = 0.4f;  // from the model's box of 0.52 x 0.64 cells
+// The box it collides with, read from the running original (512 to a cell): half the width, ahead, behind and the
+// height over the feet at which walls count. It grows along the transform.
+struct Body {
+    float side, front, back, up;
+};
+constexpr Body kWalkerBody{132 / 512.0f, 180 / 512.0f, 148 / 512.0f, 174 / 512.0f};
+constexpr Body kHoverBody{165 / 512.0f, 345 / 512.0f, 335 / 512.0f, 20 / 512.0f};
+constexpr float kBounce = 0x24000;  // thrown back off a wall, per axis
+constexpr int kWallTurn = 8;        // of 4096 per step along a touched wall
 
 // Speeds and forces, per step.
 constexpr float kRun = 0x18000, kWalk = 0xA000, kJink = 0x10000;
@@ -28,6 +36,7 @@ constexpr float kLeap = 0x40000, kBoost = 0x1CCCC;
 constexpr float kLandingSpeed = 0x50000;  // faster than this and the walker has to catch itself
 constexpr float kHoverAccel = 0x6666, kHoverSlowAccel = 0x3333, kHoverJink = 0x2000, kHoverSlowJink = 0x1000;
 constexpr float kHoverGrip = 0xCCC / 65536.0f, kHoverBrake = 0x2666 / 65536.0f;
+constexpr float kHoverWallGrip = 0x6000 / 65536.0f;
 constexpr float kHoverLimit = 0x92147;
 constexpr float kDiagonal = 0xB5 / 256.0f;
 
@@ -64,6 +73,22 @@ int axis(unsigned buttons, Button plus, Button minus) {
     return ((buttons & plus) != 0) - ((buttons & minus) != 0);
 }
 
+constexpr unsigned kAlong = kForward | kBack, kAside = kJinkRight | kJinkLeft;
+
+// The heading that follows the wall plane nearest, not the short way round: the original's tables.
+int along_wall(int plane, int heading) {
+    switch (plane) {
+        case 1:
+            return heading < 0x400 ? 0 : heading < 0xC01 ? 0x800 : 0x1000;
+        case 2:
+            return heading > 0x7FF ? 0xC00 : 0x400;
+        case 3:
+            return heading <= 0x1FF ? -1 : heading <= 0xA00 ? 0x600 : 0xE00;
+        default:
+            return heading < 0x600 ? 0x200 : heading < 0xE01 ? 0xA00 : 0x1000;
+    }
+}
+
 }  // namespace
 
 float fall_damage(float impact) {
@@ -87,6 +112,7 @@ void Player::step(unsigned buttons, const World& world, int turn) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     const int before = heading;
+    const std::array<Vec3, 4> box = body();
 
     if (transforming) {
         transform = std::clamp(transform + (form == Form::Walker ? kTransformStep : -kTransformStep), 0.0f, 1.0f);
@@ -103,13 +129,71 @@ void Player::step(unsigned buttons, const World& world, int turn) {
         state = State::Ground;
     }
 
-    if (form == Form::Walker)
+    if (form == Form::Walker) {
+        buttons = walking(buttons, turn);
         move_walker(buttons, world, transforming ? 0 : pressed, turn);
-    else
+    } else {
+        held_ = 0;
+        stopping_ = false;
         move_hover(buttons, turn);
+    }
     heading &= kTurn - 1;
-    collide(buttons, world);
-    animate(buttons, ((heading - before + kTurn * 3 / 2) % kTurn) - kTurn / 2);
+    collide(buttons, world, box);
+    animate(buttons, ((heading - before + kTurn * 3 / 2) % kTurn) - kTurn / 2, world);
+}
+
+unsigned Player::walking(unsigned buttons, int turn) {
+    if (state != State::Ground || transforming) {
+        held_ = 0;
+        stopping_ = false;
+        return buttons;
+    }
+    unsigned wanted = buttons & kAlong;
+    if (axis(buttons, kForward, kBack) == 0) wanted = axis(buttons, kJinkRight, kJinkLeft) ? buttons & kAside : 0;
+    if (wanted) wanted |= buttons & kAction;
+    const bool turning = axis(buttons, kRight, kLeft) != 0 || turn != 0;
+    if ((!wanted && !turning) || (contact_.plane && wanted != held_)) {  // at once
+        held_ = 0;
+        stopping_ = false;
+    } else if (wanted != held_ && base_ != kIdle) {
+        stopping_ = true;
+    }
+    if (!stopping_) {
+        held_ = wanted;
+        return buttons;
+    }
+    unsigned out = buttons & ~(kAlong | kAction);
+    if (!(held_ & kAlong)) out &= ~kAside;  // a jink next to forward or back still adds to it
+    return out | held_;
+}
+
+std::array<Vec3, 4> Player::body() const {
+    const auto at = [this](float walker, float hover) { return walker + (hover - walker) * transform; };
+    const float side = at(kWalkerBody.side, kHoverBody.side), front = at(kWalkerBody.front, kHoverBody.front),
+                back = at(kWalkerBody.back, kHoverBody.back), up = y + at(kWalkerBody.up, kHoverBody.up);
+    const float c = std::cos(heading * kRadian), s = std::sin(heading * kRadian);
+    const auto corner = [&](float ahead, float right) {
+        return Vec3{x + c * ahead - s * right, up, z - s * ahead - c * right};
+    };
+    return {corner(front, -side), corner(front, side), corner(-back, side), corner(-back, -side)};
+}
+
+void Player::strike() {
+    if (!contact_.plane) return;
+    heading +=
+        std::clamp(along_wall(contact_.plane, heading & (kTurn - 1)) - (heading & (kTurn - 1)), -kWallTurn, kWallTurn);
+    if (!contact_.x && !contact_.z) return;
+    // Half for the hover, half on slippery ground and half in the air.
+    float bounce = kBounce;
+    if (form == Form::Hover) bounce /= 2;
+    if (surface_ >= 3 && surface_ <= 5) bounce /= 2;
+    if (state == State::Air) bounce /= 2;
+    const float length = std::hypot(static_cast<float>(contact_.x), static_cast<float>(contact_.z));
+    const float nx = contact_.x / length, nz = contact_.z / length, into = vx * nx + vz * nz;
+    vx = (vx - into * nx) * 7 / 8 + contact_.x * bounce;
+    vz = (vz - into * nz) * 7 / 8 + contact_.z * bounce;
+    vy = vy * 7 / 8;
+    if (vy > 0x100) vy = 0;
 }
 
 void Player::move_walker(unsigned buttons, const World& world, unsigned pressed, int turn) {
@@ -126,13 +210,15 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
         const int most = 32 - ((speed * 32) >> 9);
         heading += axis(buttons, kRight, kLeft) * most + std::clamp(turn, -most, most);
     }
+    const float ux = vx, uz = vz;  // the grip works on the speed before a wall strikes back
+    strike();
 
     const bool run_jump = std::exchange(run_jump_, false) && state == State::Ground;
     if (!run_jump && state == State::Ground && !transforming) {
         if (action && (buttons & kJump)) {
             state = State::Duck;
         } else if (pressed & kJump) {
-            if (anim == kRunForward && !action) {  // the run goes on for this step
+            if (base_ == kRunForward && !stopping_ && !action) {  // the run goes on for this step
                 run_jump_ = true;
             } else {
                 // Onto something higher a cell ahead: straight up and then forward, else a leap forward.
@@ -143,6 +229,8 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
                 boost_ = !leap_ && rise <= 0x2333 / 8192.0f;
                 state = State::Windup;
                 timer_ = leap_ ? kLeapWindup : kJumpWindup;
+                vx = ux;
+                vz = uz;
                 return;  // the windup starts with this step
             }
         }
@@ -188,9 +276,9 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
         ax += normal_.x * force;
         az += normal_.z * force;
     }
-    vx += ax - vx * grip;
-    vz += az - vz * grip;
-    if (grounded && ax == 0 && az == 0 && std::hypot(vx, vz) < kStopped) vx = vz = 0;
+    vx += ax - ux * grip;
+    vz += az - uz * grip;
+    if (grounded && !contact_.plane && ax == 0 && az == 0 && std::hypot(vx, vz) < kStopped) vx = vz = 0;
 }
 
 void Player::move_hover(unsigned buttons, int turn) {
@@ -200,6 +288,8 @@ void Player::move_hover(unsigned buttons, int turn) {
     if (way == 0 || (way > 0) != (hover_turn_ > 0)) hover_turn_ = 0;
     hover_turn_ = std::clamp(hover_turn_ + 8 * way, -96, 96);
     heading += (hover_turn_ >> 1) + std::clamp(turn, -48, 48);
+    const float ux = vx, uy = vy, uz = vz;
+    strike();
 
     float forward = static_cast<float>(ahead) * (action ? kHoverSlowAccel : kHoverAccel);
     float right = static_cast<float>(side) * (action ? kHoverSlowJink : kHoverJink);
@@ -225,15 +315,16 @@ void Player::move_hover(unsigned buttons, int turn) {
     float grip = kHoverGrip;
     if (idle_ > 0x700) grip += (idle_ - 0x700) * (0x5334 / 256.0f) / 65536.0f;
     if (buttons & kJump) grip = std::max(grip, kHoverBrake);
+    if (contact_.plane) grip = kHoverWallGrip;
     const float lean = std::hypot(normal_.x, normal_.z);
     if (state != State::Air && lean > 0.25f) {
         const float force = std::pow(lean - 0.25f, 3.0f) * 32 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
         ax += normal_.x * force;
         az += normal_.z * force;
     }
-    vx += ax - vx * grip;
-    vz += az - vz * grip;
-    if (state != State::Air) vy += ay - vy * grip;
+    vx += ax - ux * grip;
+    vz += az - uz * grip;
+    if (state != State::Air) vy += ay - uy * grip;
     const float speed = std::hypot(vx, vz);
     if (speed > kHoverLimit) {
         vx *= kHoverLimit / speed;
@@ -241,7 +332,7 @@ void Player::move_hover(unsigned buttons, int turn) {
     }
 }
 
-void Player::collide(unsigned buttons, const World& world) {
+void Player::collide(unsigned buttons, const World& world, const std::array<Vec3, 4>& before) {
     const bool walker = form == Form::Walker;
     const float ox = x, oy = y, oz = z;
     if (state == State::Air)
@@ -249,15 +340,17 @@ void Player::collide(unsigned buttons, const World& world) {
     else if (walker)
         vy = 0;  // the hover keeps climbing as fast as the ground did
     const float edge = world.border() + 0.25f;
-    x = std::clamp(x + vx * kCells, edge, world.width() - edge);
+    // The original adds the speed without its last 8 bits, rounded down on its axes (east, south): a wall is hit
+    // on the same step only this way.
+    const auto moved = [](float speed) { return std::floor(speed / 256) * 256 * kCells; };
+    x = std::clamp(x + moved(vx), edge, world.width() - edge);
     y += vy * kCells;
-    z = std::clamp(z + vz * kCells, edge - world.depth(), -edge);
+    z = std::clamp(z - moved(-vz), edge - world.depth(), -edge);
+
+    // The place is not corrected: the next step throws the body back.
+    contact_ = world.strike(before, body());
 
     const float tall = !walker ? kHoverHead : state == State::Duck ? kDuckHead : kHead;
-    if (world.push(x, z, y, walker ? kRadius : kHoverRadius, kStepUp, tall, vx, vz)) {
-        vx *= 7 / 8.0f;
-        vz *= 7 / 8.0f;
-    }
 
     // The head against a floor above.
     World::Floor f;
@@ -321,7 +414,7 @@ void Player::collide(unsigned buttons, const World& world) {
     if (health <= 0) state = State::Dead;
 }
 
-void Player::animate(unsigned buttons, int turned) {
+void Player::animate(unsigned buttons, int turned, const World& world) {
     const bool action = (buttons & kAction) != 0;
     const int ahead = axis(buttons, kForward, kBack), side = axis(buttons, kJinkRight, kJinkLeft);
     int next = kIdle;
@@ -332,7 +425,7 @@ void Player::animate(unsigned buttons, int turned) {
     else if (state == State::Windup)
         next = leap_ ? kLeapAnim : kJumpAnim;
     else if (state == State::Air)
-        next = anim;  // a jump plays its own tracks on, a fall the ones it had
+        next = base_;  // a jump plays its own tracks on, a fall the ones it had
     else if (state == State::Duck)
         next = kDuckAnim;
     else if (state == State::Landing)
@@ -347,20 +440,36 @@ void Player::animate(unsigned buttons, int turned) {
         next = action ? kSlowJinkLeft : kJinkLeftAnim;
     else if (turned)
         next = turned > 0 ? kTurnRightAnim : kTurnLeftAnim;
-    if (next != anim) {
-        anim = next;
-        anim_ticks = 0;
-        return;
+    // anim is the track playing, base_ the one asked for: tracks follow each other in chains (a run is four).
+    const bool finishing = stopping_ && state == State::Ground && !run_jump_ && (held_ || turned);
+    if (!finishing) stopping_ = false;
+    if (next != base_ && !finishing) {
+        anim = base_ = next;
+        anim_ticks = 0;  // and counts in this step already
     }
     // The original counts by the speed, with a floor per movement; jumps, ducking and landing have a fixed pace.
     const int speed = static_cast<int>(std::sqrt(vx * vx + vy * vy + vz * vz)) >> 8;
-    if (state == State::Windup || state == State::Duck || state == State::Landing || anim == kJumpAnim ||
-        anim == kLeapAnim)
+    if (state == State::Windup || state == State::Duck || state == State::Landing || base_ == kJumpAnim ||
+        base_ == kLeapAnim)
         anim_ticks += 160;
-    else if (anim == kRunJumpAnim && state == State::Air)
+    else if (base_ == kRunJumpAnim && state == State::Air)
         anim_ticks += std::max(speed, 0x300);
     else
-        anim_ticks += std::max(speed, anim >= kSlowForward && anim <= kRunBack ? 256 : 30);
+        anim_ticks += std::max(speed, base_ >= kSlowForward && base_ <= kRunBack ? 256 : 30);
+    while (static_cast<std::size_t>(anim) < world.legs.size()) {
+        const Track& t = world.legs[static_cast<std::size_t>(anim)];
+        const int length = (std::abs(t.to - t.from) + 1) * static_cast<int>(t.frame_time);
+        if (!t.mode || t.end || length <= 0 || anim_ticks <= length) return;
+        const int after = finishing ? t.on_stop : t.next;
+        if (!after) break;  // the legs stand again, or the last picture stays
+        anim_ticks -= length;
+        anim = after;
+    }
+    if (!finishing) return;
+    anim = base_ = kIdle;
+    anim_ticks = 0;
+    held_ = 0;
+    stopping_ = false;
 }
 
 }  // namespace fcop

@@ -234,7 +234,7 @@ RE_TEST_DATA(mission_death_restarts_and_enemies_fall) {
     FILE* f = _wfopen(file.c_str(), L"wb");
     check(f != nullptr, "write the script");
     if (!f) return;
-    std::fputs("goto 134 -114\nhold none 3000\nwhere\ngoto 139.0 -137.9\nhold gun 20\nquit\n", f);
+    std::fputs("goto 134 -114\nhold none 3000\nwhere\ngoto 139.0 -137.9\nhold left 2\nhold gun 20\nquit\n", f);
     std::fclose(f);
     std::string text;
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
@@ -258,7 +258,7 @@ RE_TEST_DATA(mission_shot_hit_and_explosion_show_and_sound) {
     check(f != nullptr, "write the script");
     if (!f) return;
     const int steps[] = {1, 2, 6};
-    std::fputs("goto 139.0 -137.9\n", f);
+    std::fputs("goto 139.0 -137.9\nhold left 2\n", f);
     for (int i = 0; i < 3; ++i) std::fprintf(f, "hold gun %d\nshot %ls\n", steps[i], shots[i].c_str());
     std::fputs("quit\n", f);
     std::fclose(f);

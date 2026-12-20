@@ -68,6 +68,7 @@ struct Track {
     std::uint8_t next = 0, mode = 0, end = 0;
     std::uint16_t from = 0, to = 0;
     std::uint32_t frame_time = 0;  // 300 per second
+    std::uint8_t on_stop = 0;      // follows instead of next once the walker wants to do something else; 0 stands
 };
 
 // The box around one frame, as far as the game asks: its middle and the radius the trigger boxes are touched with.

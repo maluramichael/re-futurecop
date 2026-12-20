@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include <set>
 #include <string>
+#include <tuple>
 
 #include "data/mission_file.h"
 #include "data/scene.h"
@@ -39,7 +40,7 @@ void add_floor(fcop::Terrain& t, float west, float south, float east, float nort
 void add_wall(fcop::Terrain& t, float x, float south, float north, float height) {
     fcop::GroundFace f;
     f.corners = 4;
-    f.plane = 1;
+    f.plane = 2;
     f.v[0] = {x, 0, south};
     f.v[1] = {x, 0, north};
     f.v[2] = {x, height, north};
@@ -80,7 +81,8 @@ RE_TEST(walker_runs_and_turns_with_the_numbers_of_the_original) {
     check(near_to(p.x, 4 + 0x18000 / 2097152.0f, 1e-5f), "the first step is one push of 0x18000");
     // Speed after n steps is 0x40000 * (1 - 0.625^n), so it runs an eighth of a cell per step.
     hold(p, w, fcop::kForward, 39);
-    check(near_to(p.x, 4 + 4.7917f) && near_to(p.z, -16), "40 steps east");
+    // Each step adds the speed without its last 8 bits, rounded down, as the original does.
+    check(near_to(p.x, 4 + 4.7887f, 0.001f) && near_to(p.z, -16), "40 steps east");
     check(near_to(p.vx, 0x40000, 1), "full speed");
     const int before = p.heading;
     p.step(fcop::kForward | fcop::kRight, w);
@@ -159,8 +161,13 @@ RE_TEST(walls_and_edges_hold_the_walker) {
     const fcop::World w(t, fcop::Scene{});
     fcop::Player p;
     p.place(4, -16, 0, w);
-    hold(p, w, fcop::kForward, 80);
-    check(near_to(p.x, 7.7f), "0.3 cells in front of the wall");
+    float farthest = 0;
+    for (int i = 0; i < 80; ++i) {
+        p.step(fcop::kForward, w);
+        farthest = std::max(farthest, p.x);
+    }
+    check(farthest > 8 - 180 / 512.0f && farthest < 8 - 180 / 512.0f + 0.15f && p.x < farthest,
+          "bounces off with its front");
 
     fcop::Terrain rimmed = flat();
     rimmed.border = 4;
@@ -179,6 +186,108 @@ RE_TEST(walls_and_edges_hold_the_walker) {
     check(p.x < 8 && p.x > 7.9f && p.y == 1, "slow walking stops at the edge");
     hold(p, drop, fcop::kForward, 60);
     check(p.x > 8 && p.y == 0, "running goes over it");
+}
+
+// The sizes and numbers below are those of the original, read from its memory step by step.
+RE_TEST(body_is_a_box_of_four_corners) {
+    fcop::Terrain t = flat();
+    add_wall(t, 8, -32, 0, 2);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    // Northwards along the wall the side counts, eastwards into it the front, westwards out of it the back.
+    const auto touched = [&](fcop::Form form, float x, int heading) {
+        p.place(x, -16, heading, w);
+        p.form = form;
+        p.transform = form == fcop::Form::Hover ? 1.0f : 0.0f;
+        p.y = p.transform * fcop::kHoverHeight;
+        p.step(0, w);
+        p.step(0, w);
+        return p.x != x;
+    };
+    for (const auto& [form, side, front, back] :
+         {std::tuple{fcop::Form::Walker, 132, 180, 148}, std::tuple{fcop::Form::Hover, 165, 345, 335}}) {
+        const auto at = [](int units) { return 8 - units / 512.0f; };
+        check(!touched(form, at(side + 3), 3072) && touched(form, at(side - 3), 3072), "side");
+        check(!touched(form, at(front + 3), 0) && touched(form, at(front - 3), 0), "front");
+        check(!touched(form, at(back + 3), 2048) && touched(form, at(back - 3), 2048), "back");
+    }
+}
+
+RE_TEST(a_wall_throws_the_body_back) {
+    fcop::Terrain t = flat();
+    add_wall(t, 8, -32, 0, 2);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    for (const auto& [form, bounce, x] :
+         {std::tuple{fcop::Form::Walker, 147456.0f, 7.6f}, std::tuple{fcop::Form::Hover, 73728.0f, 7.28f}}) {
+        p.place(x, -16, 0, w);
+        p.form = form;
+        p.transform = form == fcop::Form::Hover ? 1.0f : 0.0f;
+        p.y = p.transform * fcop::kHoverHeight;
+        p.vx = 0x40000;
+        p.step(0, w);
+        const float u = p.vx;
+        check(u > 0 && p.x + (form == fcop::Form::Hover ? 345 : 180) / 512.0f > 8, "the place is not corrected");
+        p.step(0, w);
+        // The speed into the wall is gone, the push is added, and the grip works on the old speed: 0x6000 of
+        // 0x10000, for the hover only on this step.
+        check(near_to(p.vx, -bounce - u * 0.375f, 2), "thrown back: " + std::to_string(p.vx));
+    }
+    // Along the wall seven eighths stay.
+    p.place(8 - 130 / 512.0f, -16, 3072, w);
+    p.vz = 0x40000;
+    p.step(0, w);
+    const float u = p.vz;
+    p.step(0, w);
+    check(near_to(p.vz, u * (0.875f - 0.375f), 2), "keeps 7/8 along the wall");
+}
+
+RE_TEST(a_grazed_wall_turns_the_body_along_it) {
+    fcop::Terrain t = flat();
+    add_wall(t, 8, -32, 0, 2);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    for (const fcop::Form form : {fcop::Form::Walker, fcop::Form::Hover}) {
+        p.place(form == fcop::Form::Walker ? 7.62f : 7.42f, -16, 3400, w);
+        p.form = form;
+        p.transform = form == fcop::Form::Hover ? 1.0f : 0.0f;
+        p.y = p.transform * fcop::kHoverHeight;
+        p.step(0, w);
+        p.step(0, w);
+        check(p.heading == 3392, "8 of 4096 towards north: " + std::to_string(p.heading));
+    }
+}
+
+RE_TEST(walker_finishes_its_step) {
+    const fcop::Terrain t = flat();
+    fcop::World w(t, fcop::Scene{});
+    // A run (track 8) of four frames of 4000 that stops through track 1.
+    w.legs.resize(16);
+    w.legs[8] = {8, 2, 0, 0, 3, 4000, 1};
+    w.legs[1] = {0, 2, 0, 4, 7, 4000, 0};
+    fcop::Player p;
+    const auto run = [&] {
+        p.place(4, -16, 0, w);
+        hold(p, w, fcop::kForward, 20);
+    };
+    run();
+    hold(p, w, fcop::kRight, 1);
+    check(p.vx > 0 && std::hypot(p.vx, p.vz) > 0x3F000, "forward goes on while turning");
+    int more = 1;
+    for (; more < 40 && p.anim != 0 && p.anim != 15; ++more) p.step(fcop::kRight, w);
+    check(more > 20 && more < 35, "to the end of the cycle and through the stopping track: " + std::to_string(more));
+    hold(p, w, fcop::kRight, 20);
+    check(p.vx == 0 && p.vz == 0, "then it stands");
+
+    run();
+    p.step(0, w);
+    check(p.vx < 0x40000 * 0.7f && p.anim == 0, "letting go of everything stops at once");
+
+    run();
+    p.step(fcop::kBack, w);
+    check(p.vx > 0x3F000 && p.anim == 8, "back waits for the cycle too");
+    hold(p, w, fcop::kBack, 45);
+    check(p.vx < 0, "and comes after it");
 }
 
 RE_TEST(hover_transforms_glides_and_crosses_water) {
@@ -373,6 +482,9 @@ RE_TEST_DATA(first_mission_from_the_start_to_the_first_gate) {
     const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
     const fcop::Scene scene = fcop::build_scene(mission, terrain);
     const fcop::World world(terrain, scene);
+    check(world.legs.size() > 41 && world.legs[8].next == 38 && world.legs[8].on_stop == 42 &&
+              world.legs[41].next == 38 && world.legs[41].on_stop == 42,
+          "the legs' run cycle and the track it stops through");
 
     const fcop::Actor* start = nullptr;
     for (const fcop::Actor& a : scene.actors)

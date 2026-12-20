@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -21,9 +22,16 @@ public:
     };
     // The highest floor at (x, z) that is not above top. false when there is none.
     bool floor(float x, float z, float top, Floor& out) const;
-    // Pushes an upright cylinder (feet at y) out of walls and solid actors and takes the speed into them away.
-    // Edges lower than step do not count. true when it touched something.
-    bool push(float& x, float& z, float y, float radius, float step, float tall, float& vx, float& vz) const;
+    // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
+    bool touches(float x, float z, float y, float radius, float step, float tall) const;
+    // What the body's box ran into. x, z: which way it is thrown back, plane: how the last wall found lies (as
+    // GroundFace::plane), 0 touched nothing.
+    struct Contact {
+        int x = 0, z = 0, plane = 0;
+    };
+    // The box of four corners moving from from to to, as the original tests it: the way of each corner and the four
+    // sides against walls and solid actors. A corner's y is the height that is tested.
+    Contact strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const;
     // Whether the ground hides to from from (for the camera).
     bool hidden(const Vec3& from, const Vec3& to) const;
     // Whether ground or a wall is in the way of a shot from from to to; at is where it hits.
@@ -38,6 +46,9 @@ public:
     float depth() const { return static_cast<float>(depth_); }
     float border() const { return static_cast<float>(border_); }
 
+    // The animation tracks of the player's legs: the walker finishes the running one before it changes its step.
+    std::vector<Track> legs;
+
 private:
     struct Triangle {
         Vec3 a, b, c;
@@ -46,6 +57,7 @@ private:
     };
     struct Wall {
         float ax, az, bx, bz, a_low, a_high, b_low, b_high;
+        int plane;
     };
     struct Box {
         float west, south, east, north, low, high;
@@ -59,6 +71,8 @@ private:
     void add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor = 0);
     void add_wall(const GroundFace& face);
     void add_box(const Box& box);
+    // The plane of the first wall the way from a to b crosses, at is where; 0 none.
+    int crossed(const Vec3& a, const Vec3& b, Vec3& at) const;
     // The cells a rectangle touches.
     template <class Fn>
     void over(float west, float south, float east, float north, Fn fn);

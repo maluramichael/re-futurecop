@@ -43,8 +43,7 @@ Autopilot::Autopilot(const World& world, float from_x, float from_z, float to_x,
             if (!world.floor(p.x, p.z, height[at] + kUp, f) || f.height < height[at] - kDrop || f.surface == 1 ||
                 f.surface == 2)
                 continue;
-            float x = p.x, z = p.z, vx = 0, vz = 0;
-            if (world.push(x, z, std::max(f.height, height[at]), kBody, kUp, 1.1f, vx, vz)) continue;
+            if (world.touches(p.x, p.z, std::max(f.height, height[at]), kBody, kUp, 1.1f)) continue;
             before[to] = at;
             height[to] = f.height;
             open.push_back(to);
@@ -65,8 +64,10 @@ unsigned Autopilot::buttons(const Player& player) {
     unsigned out = 0;
     if (off > 20) out |= kRight;
     if (off < -20) out |= kLeft;
-    // Run when roughly on course, walk the last bit of a sharp turn.
-    if (std::abs(off) < 160) out |= kForward;
+    // Run when roughly on course. For a sharp turn let go of everything: the walker stops at once only then,
+    // turning with forward released it finishes its step first.
+    if (std::abs(off) < 160) return out | kForward;
+    if (player.vx != 0 || player.vz != 0) return 0;
     return out;
 }
 

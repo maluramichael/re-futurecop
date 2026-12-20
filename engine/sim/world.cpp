@@ -54,6 +54,12 @@ World::World(const Terrain& terrain, const Scene& scene)
         kinds.emplace_back(a.number, door ? 11 : a.kind);
     }
     std::sort(kinds.begin(), kinds.end());
+    for (const Actor& a : scene.actors) {
+        if (a.kind != 1 || a.slots.empty()) continue;
+        const auto found = scene.models.find(a.slots[0].number);
+        if (found != scene.models.end()) legs = found->second.tracks;
+        break;
+    }
     for (const Instance& i : scene.instances) {
         const auto found = std::lower_bound(kinds.begin(), kinds.end(), std::make_pair(i.actor, 0));
         if (found == kinds.end() || found->first != i.actor) continue;
@@ -113,7 +119,7 @@ void World::add_wall(const GroundFace& f) {
             }
         }
     if (far <= 0) return;
-    Wall w{f.v[from].x, f.v[from].z, f.v[to].x, f.v[to].z, 1e9f, -1e9f, 1e9f, -1e9f};
+    Wall w{f.v[from].x, f.v[from].z, f.v[to].x, f.v[to].z, 1e9f, -1e9f, 1e9f, -1e9f, f.plane};
     for (int i = 0; i < f.corners; ++i) {
         const bool near_a =
             std::hypot(f.v[i].x - w.ax, f.v[i].z - w.az) <= std::hypot(f.v[i].x - w.bx, f.v[i].z - w.bz);
@@ -154,56 +160,82 @@ bool World::floor(float x, float z, float top, Floor& out) const {
     return found;
 }
 
-bool World::push(float& x, float& z, float y, float radius, float step, float tall, float& vx, float& vz) const {
-    bool touched = false;
-    // Out along (nx, nz) by distance, and no more speed into the obstacle.
-    const auto out = [&](float nx, float nz, float distance) {
-        x += nx * distance;
-        z += nz * distance;
-        const float into = vx * nx + vz * nz;
-        if (into < 0) {
-            vx -= into * nx;
-            vz -= into * nz;
-        }
-        touched = true;
-    };
-    // Twice, for corners.
-    for (int pass = 0; pass < 2; ++pass) {
-        const Cell* c = cell(x, z);
-        if (!c) break;
-        for (const std::uint32_t i : c->walls) {
-            const Wall& w = walls_[i];
-            const float dx = w.bx - w.ax, dz = w.bz - w.az;
-            const float t = std::clamp(((x - w.ax) * dx + (z - w.az) * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
-            const float low = w.a_low + (w.b_low - w.a_low) * t, high = w.a_high + (w.b_high - w.a_high) * t;
-            if (high <= y + step || low >= y + tall) continue;
-            const float ox = x - (w.ax + dx * t), oz = z - (w.az + dz * t), d = std::hypot(ox, oz);
-            if (d >= radius || d <= 1e-5f) continue;
-            out(ox / d, oz / d, radius - d);
-        }
-        for (const std::uint32_t i : c->boxes) {
-            const Box& b = boxes_[i];
-            if (b.high <= y + step || b.low >= y + tall) continue;
-            const float ox = x - std::clamp(x, b.west, b.east), oz = z - std::clamp(z, b.south, b.north);
-            const float d = std::hypot(ox, oz);
-            if (d >= radius) continue;
-            if (d > 1e-5f) {
-                out(ox / d, oz / d, radius - d);
-                continue;
-            }
-            // Inside: out through the nearest side.
-            const float sides[4] = {x - b.west, b.east - x, z - b.south, b.north - z};
-            const int side = static_cast<int>(std::min_element(sides, sides + 4) - sides);
-            out(side == 0   ? -1.0f
-                : side == 1 ? 1.0f
-                            : 0,
-                side == 2   ? -1.0f
-                : side == 3 ? 1.0f
-                            : 0,
-                sides[side] + radius);
-        }
+bool World::touches(float x, float z, float y, float radius, float step, float tall) const {
+    const Cell* c = cell(x, z);
+    if (!c) return false;
+    for (const std::uint32_t i : c->walls) {
+        const Wall& w = walls_[i];
+        const float dx = w.bx - w.ax, dz = w.bz - w.az;
+        const float t = std::clamp(((x - w.ax) * dx + (z - w.az) * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
+        const float low = w.a_low + (w.b_low - w.a_low) * t, high = w.a_high + (w.b_high - w.a_high) * t;
+        if (high <= y + step || low >= y + tall) continue;
+        if (std::hypot(x - (w.ax + dx * t), z - (w.az + dz * t)) < radius) return true;
     }
-    return touched;
+    for (const std::uint32_t i : c->boxes) {
+        const Box& b = boxes_[i];
+        if (b.high <= y + step || b.low >= y + tall) continue;
+        if (std::hypot(x - std::clamp(x, b.west, b.east), z - std::clamp(z, b.south, b.north)) < radius) return true;
+    }
+    return false;
+}
+
+int World::crossed(const Vec3& a, const Vec3& b, Vec3& at) const {
+    const float dx = b.x - a.x, dz = b.z - a.z;
+    float first = 2;
+    int plane = 0;
+    const auto test = [&](const Wall& w) {
+        const float wx = w.bx - w.ax, wz = w.bz - w.az, across = dx * wz - dz * wx;
+        if (std::abs(across) < 1e-9f) return;
+        const float s = ((w.ax - a.x) * wz - (w.az - a.z) * wx) / across;
+        const float u = ((w.ax - a.x) * dz - (w.az - a.z) * dx) / across;
+        if (s < 0 || s > 1 || u < 0 || u > 1 || s >= first) return;
+        const float y = a.y + (b.y - a.y) * s;
+        if (y >= w.a_high + (w.b_high - w.a_high) * u || y <= w.a_low + (w.b_low - w.a_low) * u) return;
+        first = s;
+        plane = w.plane;
+        at = {a.x + dx * s, y, a.z + dz * s};
+    };
+    for (int x = static_cast<int>(std::floor(std::min(a.x, b.x))); x <= std::floor(std::max(a.x, b.x)); ++x)
+        for (int z = static_cast<int>(std::floor(std::min(a.z, b.z))); z <= std::floor(std::max(a.z, b.z)); ++z) {
+            const Cell* c = cell(x + 0.5f, z + 0.5f);
+            if (!c) continue;
+            for (const std::uint32_t i : c->walls) test(walls_[i]);
+            // vermutet: the original tests actors on its own path; here their boxes count as four walls.
+            for (const std::uint32_t i : c->boxes) {
+                const Box& o = boxes_[i];
+                test({o.west, o.south, o.east, o.south, o.low, o.high, o.low, o.high, 1});
+                test({o.west, o.north, o.east, o.north, o.low, o.high, o.low, o.high, 1});
+                test({o.west, o.south, o.west, o.north, o.low, o.high, o.low, o.high, 2});
+                test({o.east, o.south, o.east, o.north, o.low, o.high, o.low, o.high, 2});
+            }
+        }
+    return plane;
+}
+
+World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const {
+    float cx = 0, cz = 0;
+    for (const Vec3& p : to) {
+        cx += p.x / 4;
+        cz += p.z / 4;
+    }
+    Contact out;
+    unsigned seen = 0;
+    // The sides first and the last one first, as the original goes through its hits: each kind of wall counts once.
+    for (int i = 7; i >= 0; --i) {
+        Vec3 at;
+        const int plane = i >= 4 ? crossed(to[i - 4], to[(i - 3) % 4], at) : crossed(from[i], to[i], at);
+        if (!plane || (seen & (1u << plane))) continue;
+        seen |= 1u << plane;
+        out.plane = plane;
+        // Across the wall planes: east-west, north-south and the two diagonals.
+        constexpr int kAcross[4][2] = {{0, 1}, {1, 0}, {1, -1}, {1, 1}};
+        const int nx = kAcross[plane - 1][0], nz = kAcross[plane - 1][1];
+        const float side = (cx - at.x) * nx + (cz - at.z) * nz;
+        const int way = (side > 0) - (side < 0);
+        out.x += way * nx;
+        out.z += way * nz;
+    }
+    return out;
 }
 
 bool World::hidden(const Vec3& from, const Vec3& to) const {

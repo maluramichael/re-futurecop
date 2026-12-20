@@ -47,7 +47,7 @@ struct Player {
     bool transforming = false;
     float health = 1;
     int anim = 0;        // animation track of the legs
-    int anim_ticks = 0;  // since it began
+    int anim_ticks = 0;  // within it
 
     // Standing on the highest floor at (x, z).
     void place(float east, float north, int towards, const World& world);
@@ -57,9 +57,19 @@ struct Player {
 private:
     void move_walker(unsigned buttons, const World& world, unsigned pressed, int turn);
     void move_hover(unsigned buttons, int turn);
-    void collide(unsigned buttons, const World& world);
-    void animate(unsigned buttons, int turned);
+    void collide(unsigned buttons, const World& world, const std::array<Vec3, 4>& before);
+    void animate(unsigned buttons, int turned, const World& world);
+    // The buttons the walker's legs act on: a new step only begins when the running one is over.
+    unsigned walking(unsigned buttons, int turn);
+    // The box it collides with.
+    std::array<Vec3, 4> body() const;
+    // Turns along a wall touched in the last step and takes the speed into it away.
+    void strike();
 
+    World::Contact contact_;  // of the last step
+    unsigned held_ = 0;       // the direction and pace the legs are walking
+    bool stopping_ = false;   // they finish their step
+    int base_ = 0;            // the track asked for, anim follows its chain
     unsigned last_ = 0;
     int timer_ = 0;
     bool leap_ = false, boost_ = false, run_jump_ = false;

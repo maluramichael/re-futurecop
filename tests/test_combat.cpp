@@ -239,10 +239,7 @@ RE_TEST(destroyed_actors_leave_the_world) {
     Range r;
     r.turret(10, 8, 0, 3);
     Game g(r);
-    const auto stopped = [&] {
-        float x = 12, z = -16, vx = 0, vz = 0;
-        return g.world.push(x, z, 0, 0.3f, 0.4f, 1, vx, vz);
-    };
+    const auto stopped = [&] { return g.world.touches(12, -16, 0, 0.3f, 0.4f, 1); };
     check(stopped(), "the turret stands in the way");
     g.hold(fcop::kGun, 4);
     check(!g.alive(10) && !stopped(), "gone once destroyed");
