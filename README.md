@@ -47,7 +47,8 @@ the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arr
 You need your own CD of the game, or an installation that contains `FCopLAPD\missions` and `FCopLAPD.exe` (the `Video`
 folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and later with Direct3D 9.
 
-1. Build `re-futurecop-setup.exe` yourself (below), or take it from a release once there is one.
+1. Download `re-futurecop-setup.exe` from the
+   [latest release](https://github.com/maluramichael/re-futurecop/releases/latest), or build it yourself (below).
 2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
    changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
    start ("More info", "Run anyway").
