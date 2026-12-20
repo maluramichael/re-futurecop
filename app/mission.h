@@ -69,6 +69,8 @@ private:
     void start();
     void step(unsigned buttons, int turn);
     void animate();
+    // Of the radio message on show, or nullptr.
+    const std::uint32_t* radio_picture() const;
     // A model of the player actor, nullptr when the mission has none in that slot.
     const fcop::Model* model(std::size_t slot) const;
     int legs_frame(const fcop::Model& legs) const;

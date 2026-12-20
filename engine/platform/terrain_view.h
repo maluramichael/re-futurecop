@@ -31,6 +31,9 @@ public:
     // The textures of the particles, for SceneMesh::sprites.
     void set_sprites(const std::map<int, Sprite>& sprites);
 
+    // The picture on the video screens, kVideoWidth x kVideoHeight 0xAARRGGBB.
+    void set_video(const std::uint32_t* picture);
+
     // Clears the frame and draws the ground, on it the models, and over both the flat overlay in pixels of the
     // frame; the caller presents.
     bool draw(int width, int height, const Camera& camera, const SceneMesh* still = nullptr,

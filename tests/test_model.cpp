@@ -8,6 +8,7 @@
 #include "data/chunks.h"
 #include "data/mission_file.h"
 #include "data/scene.h"
+#include "data/speech.h"
 #include "data/terrain.h"
 #include "platform/terrain_view.h"
 #include "platform/window.h"
@@ -401,21 +402,50 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
     check(now.pixels != later.pixels, "something moves");
 }
 
-// Class 34 is a screen for the mission's video; the first mission has none, M4A1 has eight.
-RE_TEST_DATA(screens_play_the_video) {
+// Class 34 is a screen for the radio video; the first mission has none, M4A1 has eight.
+RE_TEST_DATA(screens_show_only_the_radio_picture) {
     const std::wstring root = game_root(game_dir);
     fcop::TileShapes shapes;
     if (!fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes)) return check(false, "face shapes");
     const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M4A1");
     const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
-    check(terrain.video_frames == 30, "the video has its frames: " + std::to_string(terrain.video_frames));
     const fcop::Scene scene = fcop::build_scene(mission, terrain);
     check(scene.screens.size() == 8, "M4A1 has its screens: " + std::to_string(scene.screens.size()));
-    const auto frame = [&](float time) {
-        const fcop::SceneMesh mesh = fcop::scene_mesh(scene, true, time, {});
-        return mesh.pages[fcop::kTexturePages].solid.size() + mesh.pages[fcop::kTexturePages + 1].solid.size() * 1000;
+    // Screen 444 from close by, looking north at it.
+    const fcop::Camera camera{84, 3, -76, 0, 0};
+    fcop::SceneMesh mesh = fcop::scene_mesh(scene, true, 0, camera);
+    check(mesh.pages[fcop::kVideoPage].solid.empty(), "no screen without a radio picture");
+
+    const std::vector<fcop::SpeechClip> clips = fcop::load_speech(mission);
+    const fcop::SpeechClip* clip = nullptr;
+    for (const fcop::SpeechClip& c : clips)
+        if (c.frames > 9 && !clip) clip = &c;
+    if (!clip) return check(false, "M4A1 has a radio video");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    fcop::TerrainView view(window.device(), terrain);
+    const fcop::SceneMesh still = fcop::scene_mesh(scene, false, 0, camera);
+    const std::wstring out = fcop::test::exe_folder() + L"\\test-scene";
+    CreateDirectoryW(out.c_str(), nullptr);
+    const auto picture = [&](const wchar_t* name) {
+        window.set_scene([&](int width, int height) { return view.draw(width, height, camera, &still, &mesh); });
+        fcop::Image frame;
+        check(window.capture(frame), "drawn");
+        window.set_scene({});
+        check(fcop::save_bmp(out + L"\\" + name, frame), "saved");
+        return frame;
     };
-    const std::size_t early = frame(0), late = frame(2.5f);
-    check(early >= 8 * 6 && early < 1000 && late == early * 1000,
-          "the frames come from both pages: " + std::to_string(early) + " " + std::to_string(late));
+    const fcop::Image off = picture(L"m4a1-screen-off.bmp");
+    view.set_video(clip->picture.data() + static_cast<std::size_t>(9) * fcop::kVideoWidth * fcop::kVideoHeight);
+    fcop::add_screens(mesh, scene);
+    const fcop::Image on = picture(L"m4a1-screen-on.bmp");
+    std::size_t changed = 0;
+    for (std::size_t i = 0; i < on.pixels.size() && i < off.pixels.size(); ++i)
+        changed += on.pixels[i] != off.pixels[i];
+    // Two cells wide at four cells distance.
+    check(changed > 10000, "the screen lights up: " + std::to_string(changed));
+    size_t two_sided = 0;
+    for (const fcop::VideoScreen& s : scene.screens) two_sided += s.two_sided;
+    check(mesh.pages[fcop::kVideoPage].solid.size() == (scene.screens.size() + two_sided) * 6,
+          "two triangles a side: " + std::to_string(mesh.pages[fcop::kVideoPage].solid.size()));
 }

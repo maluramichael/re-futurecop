@@ -47,7 +47,7 @@ Wasser, laufende und animierte Texturen: `build_terrain` merkt sich je bewegter 
 
 `parse_model` liest ein `Cobj`, `load_actors` die `Cact` und `Csac`. `build_scene` stellt die Aktoren auf das Gelände: Höhe aus den Bodendreiecken, Drehung aus den Aktorfeldern oder dem Wegenetz, mehrteilige Aktoren (Walker, Türme) an den Anbaupunkten. `scene_mesh` rechnet daraus Dreieckslisten je Texturseite auf der CPU, getrennt nach stehenden Modellen (einmal) und bewegten (je Bild). `TerrainView` zeichnet sie zusammen mit dem Gelände.
 
-Dazu kommen die Decals, die Videobildschirme und die Effektflächen der Modelle (zur Kamera gedreht, deshalb bekommt `scene_mesh` die Kamera). Beleuchtete Flächen werden je Ecke auf der CPU gerechnet, Rückseiten der Modelle fallen weg.
+Dazu kommen die Decals und die Effektflächen der Modelle (zur Kamera gedreht, deshalb bekommt `scene_mesh` die Kamera). Beleuchtete Flächen werden je Ecke auf der CPU gerechnet, Rückseiten der Modelle fallen weg.
 
 ## Einsatz
 
@@ -55,7 +55,7 @@ Hinter dem Ladebild liest die Anwendung die gewählte Missionsdatei und beginnt 
 
 Nach jedem Schritt des Spielers bewegt `Enemies` (`sim/enemies.cpp`) die Gegner und lässt sie schießen, dann rechnet `Combat` (`sim/combat.cpp`) Zielerfassung, Waffen, Geschosse und Berührung, beide ohne Fenster. `Supplies` (`sim/supplies.cpp`) führt Versorgungsstationen und Fundstücke. Zerstörte Aktoren nimmt es aus `World`, die Anwendung aus der Szene. Regeln in `kampf.md`.
 
-Funksprüche führt `Radio` (`sim/radio.cpp`): Sprüche per Stromname anfordern, sie laufen nacheinander, die Anwendung spielt die Stimme über eine eigene `Voices` und gibt das Bild an die Anzeige.
+Funksprüche führt `Radio` (`sim/radio.cpp`): Sprüche per Stromname anfordern, sie laufen nacheinander, die Anwendung spielt die Stimme über eine eigene `Voices` und gibt das Bild an die Anzeige und an die Videobildschirme der Welt (`add_screens`, `TerrainView::set_video`).
 
 Die Missionslogik führt `Triggers` (`sim/triggers.cpp`) mit der Stapelmaschine `ScriptMachine` (`sim/script.cpp`): Ladebedingungen der Aktoren, Auslöserboxen, Zeitgeber, Schaden, Zerstörung und Versorgung starten Skripte, diese rufen Funksprüche und Spawner und schicken Nachrichten an Aktoren (`sim/messages.cpp`). Aufzüge und Tore bewegt `Movers` (`sim/movers.cpp`), vor dem Schritt des Spielers. Was geschieht, steht in der Ausgabe (`trigger box ...`, `spawner message ...`, `spawned actor ...`, `unhandled ...`).
 

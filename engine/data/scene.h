@@ -50,7 +50,7 @@ struct Decal {
     Vec3 corner[4];  // as the four uv of the face: top left, top right, bottom right, bottom left
 };
 
-// A screen of class 34 that plays the mission's video, its corners in the world like those of a decal.
+// A screen of class 34 that shows the picture of the running radio message, its corners like those of a decal.
 struct VideoScreen {
     std::uint32_t actor = 0;
     bool two_sided = false;
@@ -82,7 +82,6 @@ struct Scene {
     std::vector<TriggerBox> triggers;
     std::vector<Decal> decals;
     std::vector<VideoScreen> screens;
-    int video_frames = 0;
 };
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain);
@@ -131,6 +130,8 @@ std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal);
 bool is_animated(const Model& model);
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye);
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye);
+// The video screens, only for the time a radio picture is on show (TerrainView::set_video).
+void add_screens(SceneMesh& out, const Scene& scene);
 // The instances that move (animated) or the ones that stand still, as they look from eye after time seconds.
 SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye);
 

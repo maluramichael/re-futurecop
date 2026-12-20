@@ -132,6 +132,17 @@ void TerrainView::set_sprites(const std::map<int, Sprite>& sprites) {
     }
 }
 
+void TerrainView::set_video(const std::uint32_t* picture) {
+    const RECT area = {0, 0, kVideoWidth, kVideoHeight};
+    D3DLOCKED_RECT locked = {};
+    IDirect3DTexture9* texture = textures_[kVideoPage];
+    if (!texture || FAILED(texture->LockRect(0, &locked, &area, 0))) return;
+    for (int y = 0; y < kVideoHeight; ++y)
+        std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch,
+                    picture + static_cast<std::size_t>(y) * kVideoWidth, kVideoWidth * sizeof(std::uint32_t));
+    texture->UnlockRect(0);
+}
+
 // Flat triangles in pixels of the frame, over everything.
 void TerrainView::draw_overlay(const Overlay& overlay) const {
     struct Screen {

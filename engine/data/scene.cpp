@@ -213,9 +213,11 @@ struct Builder {
         VideoScreen s;
         s.actor = a.number;
         s.two_sided = a.u8(28) & 1;
+        // A hair in front of the wall behind it, or the two show through each other.
+        const Vec3 lift = turn_original({0, 0, 1 / 256.0f}, a.i16(20), a.i16(22), a.i16(24));
         for (int i = 0; i < 4; ++i) {
             const Vec3 p = turn_original(local[i], a.i16(20), a.i16(22), a.i16(24));
-            s.corner[i] = {at.x + p.z, at.y + p.y, at.z - p.x};
+            s.corner[i] = {at.x + p.z + lift.z, at.y + p.y + lift.y, at.z - p.x - lift.x};
         }
         scene.screens.push_back(s);
     }
@@ -496,7 +498,6 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     }
     scene.actors = std::move(list.actors);
     const Ground ground(terrain);
-    scene.video_frames = terrain.video_frames;
     Builder builder{scene, decal_textures(mission)};
     for (const Actor& a : scene.actors) {
         const std::size_t first = scene.instances.size();
@@ -675,13 +676,12 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
 
 namespace {
 
-void add_screen(SceneMesh& out, const VideoScreen& s, int frame) {
-    const int slot = frame % kVideoFramesPerPage, left = slot % 4 * kVideoWidth, top = slot / 4 * kVideoHeight;
-    const int right = left + kVideoWidth - 1, bottom = top + kVideoHeight - 1;
-    const int uv[4][2] = {{left, top}, {right, top}, {right, bottom}, {left, bottom}};
+void add_screen(SceneMesh& out, const VideoScreen& s) {
+    const int right = kVideoWidth - 1, bottom = kVideoHeight - 1;
+    const int uv[4][2] = {{0, 0}, {right, 0}, {right, bottom}, {0, bottom}};
     ModelFace face;
     face.corners = 4;
-    face.page = kTexturePages + frame / kVideoFramesPerPage;
+    face.page = kVideoPage;
     TerrainVertex v[4];
     for (int i = 0; i < 4; ++i) {
         const std::uint8_t at[2] = {static_cast<std::uint8_t>(uv[i][0]), static_cast<std::uint8_t>(uv[i][1])};
@@ -694,6 +694,10 @@ void add_screen(SceneMesh& out, const VideoScreen& s, int frame) {
 }
 
 }  // namespace
+
+void add_screens(SceneMesh& out, const Scene& scene) {
+    for (const VideoScreen& s : scene.screens) add_screen(out, s);
+}
 
 SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye) {
     SceneMesh out;
@@ -711,14 +715,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
         }
         add_frame(out, model, place, frame_at(model, i.track, time - i.since), time, eye);
     }
-    if (animated) {
-        // ponytail: the screens play in a loop, like every animation here; the original starts them by script.
-        if (scene.video_frames > 0) {
-            const int frame = static_cast<int>(time * 10) % scene.video_frames;  // one every 30 of 300 ticks a second
-            for (const VideoScreen& s : scene.screens) add_screen(out, s, frame);
-        }
-        return out;
-    }
+    if (animated) return out;
     for (const Decal& d : scene.decals) {
         TerrainVertex v[4];
         for (int i = 0; i < 4; ++i) v[i] = vertex(d.corner[i], vertex_color(d.face, d.face.color), d.face.uv[i]);

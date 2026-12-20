@@ -177,6 +177,7 @@ void Mission::run_radio(int ticks) {
 bool Mission::radio(const std::string& name) {
     if (!radio_->play(name)) return false;
     run_radio(0);
+    animate();
     return true;
 }
 
@@ -205,6 +206,10 @@ void Mission::animate() {
     for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
     fcop::add_particles(moving_, *effects_, camera_.camera());
     supplies_->draw(moving_, level_.scene, time, camera_.camera());
+    if (const std::uint32_t* picture = radio_picture()) {
+        view_->set_video(picture);
+        fcop::add_screens(moving_, level_.scene);
+    }
     const fcop::Model *legs = model(0), *cockpit = model(2);
     if (!legs) return;
     const int legs_shown = legs_frame(*legs);
@@ -338,6 +343,12 @@ void Mission::scroll_map(unsigned buttons) {
         std::clamp(map_south_, low + kMapInsideSouth, std::max(low + kMapInsideSouth, south - kMapInsideSouth));
 }
 
+const std::uint32_t* Mission::radio_picture() const {
+    const int frame = radio_->frame();
+    if (frame < 0) return nullptr;
+    return radio_->current()->picture.data() + static_cast<std::size_t>(frame) * fcop::kVideoWidth * fcop::kVideoHeight;
+}
+
 fcop::hud::State Mission::hud_state() const {
     fcop::hud::State s;
     s.ticks = ticks_ + map_ticks_;
@@ -347,9 +358,7 @@ fcop::hud::State Mission::hud_state() const {
     s.south = -player_.z;
     s.heading = player_.heading * kRadian;
     s.markers = markers_;
-    if (const int frame = radio_->frame(); frame >= 0)
-        s.video = radio_->current()->picture.data() +
-                  static_cast<std::size_t>(frame) * fcop::kVideoWidth * fcop::kVideoHeight;
+    s.video = radio_picture();
 
     std::set<std::uint32_t> seen;
     const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {

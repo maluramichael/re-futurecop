@@ -201,7 +201,7 @@ Offsets wie oben ab Byte 20 von `tACT`. Winkel: 4096 je Umdrehung, erst um die O
 - Bodenwahl (ein `i8`): 0 oberster Boden, 1 unterster, ab 2 der wievielte von unten, negativ keiner.
 - Decal (97): `u8` Flags (`0x02` halbtransparent, `0x10` addiert Licht und nimmt die Farbe), `u8` Textur-Nummer, ab 2 `i16` Höhe in 1/512 Zelle, Breite, Höhe, drei Winkel, `u8` Bodenwahl, 3 Byte Farbe. `Cdcs`: `u32` Anzahl, je 8 Byte u, v, Breite, Höhe, Seite, 2 offene Byte, Nummer. Belegt im Bild: Lage pixelgenau, additiver Dunst samt Farbreihenfolge.
 - Szenerie (96): Gier, Rollen, Nicken, Höhe, `u8` Bodenwahl, `u8` Flags (`0x40` Rollen gehört der Animation), Tempo, ab 11 Größe je Achse in 1/64. Belegt im Bild an den Bäumen beim Start.
-- Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt ein `canm` aus den Sprachströmen (Aufbau oben). Am Programm abgelesen: das Original zeigt ihn nur, während ein Skript ein Video abspielt, mit einem Bild je 1/10 s (vermutet). Die Engine spielt das erste Video der Karte in Schleife. Nicht am Original gesehen, Mission 1 hat keinen.
+- Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt das Bild des laufenden Funkspruchs, dasselbe wie das Funkfenster. Ohne laufendes Video ist er nicht zu sehen. Belegt an `M4A1` (`tests/test_model.cpp`): acht Bildschirme, mit Funkbild lesbar und richtig herum (im Bild geprüft). Am Programm abgelesen, nicht am Original gesehen (Mission 1 hat keinen): das Original zeigt ihn nur während eines Videos, mit demselben Einzelbild wie das Fenster. Die Engine hebt ihn um 1/256 Zelle von der Wand ab, sonst flimmern beide ineinander.
 - Neigung mit dem Boden (am Programm abgelesen): Türme (8, 33, 36) mit Bit 0 in Offset 48, Aktoren mit Weg (5, 6, 9) mit `0x100` oder `0x200` in Offset 32.
 
 ### Vergleich der Modelle und Aktoren mit dem Original
@@ -227,7 +227,7 @@ Offen:
 
 - Gegner, die erst ein Skript in die Welt setzt, fehlen.
 - Türme zielen im Original auf Gegner, hier stehen sie in ihrer Grundstellung.
-- Videobildschirme sind nicht Bild gegen Bild geprüft: Mission 1 hat keinen, und ohne Ton lädt das Original im Prüfaufbau keinen Sprachstrom, also auch kein Video.
+- Videobildschirme sind nicht gegen das Original im Bild geprüft: Mission 1 hat keinen, und ohne Ton lädt das Original im Prüfaufbau keinen Sprachstrom, also auch kein Video.
 
 ### Felder lebender Aktoren
 

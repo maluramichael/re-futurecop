@@ -216,7 +216,7 @@ const char* class_name(int kind) {
         case 33:
             return "turret of three parts";
         case 34:
-            return "cloth sheet";
+            return "video screen";
         case 35:
             return "map markers";
         case 36:
