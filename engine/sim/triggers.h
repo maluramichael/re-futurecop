@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 #include <tuple>
@@ -22,8 +23,11 @@ namespace fcop {
 // Flags of a trigger box.
 constexpr int kBoxTakes = 0x01;   // takes out who steps in, unless it is the player
 constexpr int kBoxStays = 0x02;   // fires every step while somebody is in, else only once
+constexpr int kBoxAction = 0x04;  // only in the step the action key goes down
 constexpr int kBoxOff = 0x10;     // until a script switches it on
 constexpr int kBoxCamera = 0x40;  // the zone cameras hold while the player stands in it
+// Only a contact trigger: runs its use script when a message switches it on.
+constexpr int kContactRunsOnSwitch = 0x20;
 
 // A message of a script, and in unhandled() one that had no effect.
 struct Message {
@@ -46,11 +50,12 @@ public:
     void start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, Radio& radio);
     // For Enemies::step: the spawn condition and what follows a spawn.
     SpawnScript spawns();
-    // One step, after the combat's: timers, timed events, trigger boxes, what happened to actors in this step and
-    // the messages sent since the last one. true when the scene changed: an actor left it, or a mark on the map did.
+    // One step, after the combat's: timers, timed events, self-running use scripts, trigger boxes, what happened to
+    // actors in this step and the messages sent since the last one. action: the key went down in this step. true when
+    // the scene changed: an actor left it, or a mark on the map did.
     bool step(const Player& player, World& world, const std::vector<Hit>& hits,
               const std::vector<std::uint32_t>& destroyed, const std::vector<std::uint32_t>& fired,
-              const std::vector<std::uint32_t>& served);
+              const std::vector<std::uint32_t>& served, bool action = false);
 
     Outcome outcome() const { return outcome_; }
     // A camera box that is still there holds the player, switched on or not. Height does not count.
@@ -76,9 +81,12 @@ private:
     void run(std::uint32_t actor, Slot slot, int argument, int other);
     void report(const std::string& text);  // once
     int flags_of(std::uint32_t actor) const;
+    // Class and flags as the file has them; 0 and 0 for a number without an actor.
+    std::pair<int, int> about(std::uint32_t actor) const;
     void removed(std::uint32_t actor, int argument);
-    bool boxes(const Player& player, World& world);
+    bool boxes(const Player& player, World& world, bool action);
     void timers();
+    void self_use(const Player& player);
     // sim/messages.cpp
     bool deliver(World& world);
     std::vector<std::uint32_t> targets(const Message& m) const;
@@ -96,7 +104,8 @@ private:
     std::vector<ScriptTimer> timers_;
     std::vector<int> countdown_;
     std::vector<Message> queue_, unhandled_;
-    std::set<std::uint32_t> gone_;  // taken out by a message
+    std::set<std::uint32_t> gone_;                        // taken out by a message
+    std::map<std::uint32_t, std::pair<int, int>> about_;  // number to class and flags
     std::set<std::pair<std::uint32_t, int>> attached_;
     Outcome outcome_ = Outcome::Running;
     std::set<std::tuple<int, int, int, int>> seen_;
@@ -104,6 +113,8 @@ private:
     std::vector<std::string> log_;
     int player_ = -1;  // its actor number
     int view_ = -1;
+    int self_use_ = 0;        // ticks until the next actor runs its use script on its own
+    std::uint32_t self_ = 0;  // the one that did last
 };
 
 }  // namespace fcop

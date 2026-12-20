@@ -64,12 +64,16 @@ struct PathNode {
     bool blocked = false;  // nobody drives to it until a script opens it
 };
 
-// The box of a trigger (class 95): whoever it waits for runs its script on stepping in.
+// How a contact trigger knows whom it waits for; a box has none of these.
+constexpr int kByClass = 1, kByActor = 2;
+
+// The box of a trigger: whoever it waits for runs its script on stepping in (class 95) or on touching it (class 14).
 struct TriggerBox {
     std::uint32_t actor = 0;
     Vec3 centre, half;  // cells
     int flags = 0;      // of the actor's flag byte, sim/triggers.h
-    int who = -1;       // -1 the player, else the actors with this number
+    int who = -1;       // of a box -1 the player, else the actors with this number; of a contact what match says
+    int match = 0;      // of a contact trigger kByClass, kByActor or one the engine does not know, 0 a box
 };
 
 struct Scene {

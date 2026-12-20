@@ -17,6 +17,8 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kStage = 46, kAnimate = 50, kAttach = 100,
               kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63, kNoTargetFlag = 64, kHitPoints = 65,
               kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97;
+// Only contact triggers hear these: whom they wait for, how they know them, off and on.
+constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 
 }  // namespace
 
@@ -72,6 +74,24 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         return true;
     };
     switch (message) {
+        case kContactValue:
+        case kContactMatch:
+        case kContactSwitch: {
+            bool found = false;
+            for (Box& box : boxes_) {
+                if (!box.at.match || box.at.actor != target) continue;
+                found = true;
+                if (message == kContactValue)
+                    box.at.who = value;
+                else if (message == kContactMatch)
+                    box.at.match = value ? value : -1;  // 0 would make a box of it
+                else
+                    box.on = value != 0;
+                if (message == kContactSwitch && value && (box.at.flags & kContactRunsOnSwitch))
+                    run(target, kOnUse, 0, -1);
+            }
+            return found;
+        }
         case kSelectView:
             if (static_cast<int>(target) != player_) return false;
             view_ = value;

@@ -10,11 +10,16 @@ constexpr int kPlayerClass = 1;
 // The pointed variable that ends the mission, and the variables that say how.
 constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17, kLostAnyway = 23;
 // Flags of an actor.
-constexpr int kUsesItself = 0x100000;  // runs its use script by its own rules, which are still missing
+constexpr int kUsesItself = 0x100000;  // runs its use script on its own, not when it fires or serves
 constexpr int kSilentEnd = 0x8000000;  // its removal runs nothing
 // Messages.
 constexpr int kBoxSwitch = 0x7C, kTimerRepeat = 0x7E, kNoMessage = 0x69;
 constexpr int kSpawnerSwitch = 70, kSpawnerNow = 71;
+// Every second the nearest actor that uses itself runs its script, if it is close enough to the player. The neutral
+// turrets of Precinct Assault wait to be taken over instead. Effects, scenery and definitions are no actors here.
+constexpr int kSelfUseTicks = 300, kTurretClass = 36, kLastActorClass = 38;
+constexpr float kSelfUseCells = 17;
+constexpr int kNeverByNumber = 21;  // a contact trigger that waits for a number passes over this class
 
 // A spawner's actors carry its number with a count above it.
 std::uint32_t file_number(std::uint32_t actor) {
@@ -70,6 +75,7 @@ void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& mov
     for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
     for (const Actor& a : scene.actors) {
         if (a.kind == kPlayerClass && player_ < 0) player_ = static_cast<int>(a.number);
+        about_.emplace(a.number, std::pair<int, int>{a.kind, static_cast<int>(vitals(a).flags)});
         const auto found = scripts_.actors.find(a.number);
         if (!a.spawner && found != scripts_.actors.end() && !found->second.action.empty())
             machine_.run(found->second.action, 0, static_cast<int>(a.number));
@@ -146,7 +152,7 @@ int Triggers::act(int op, int a, int b, int c) {
         if (b == kBoxSwitch) {
             // 1 switches the box on, 0 off, anything else takes it away.
             for (Box& box : boxes_) {
-                if (box.at.actor != static_cast<std::uint32_t>(a)) continue;
+                if (box.at.match || box.at.actor != static_cast<std::uint32_t>(a)) continue;
                 box.on = c == 1;
                 box.used = c != 0 && c != 1;
                 if (c == 1) box.inside = false;
@@ -183,10 +189,13 @@ int Triggers::act(int op, int a, int b, int c) {
     return 0;
 }
 
+std::pair<int, int> Triggers::about(std::uint32_t actor) const {
+    const auto found = about_.find(file_number(actor));
+    return found == about_.end() ? std::pair<int, int>{} : found->second;
+}
+
 int Triggers::flags_of(std::uint32_t actor) const {
-    for (const Actor& a : scene_->actors)
-        if (a.number == file_number(actor)) return static_cast<int>(vitals(a).flags);
-    return 0;
+    return about(actor).second;
 }
 
 void Triggers::run(std::uint32_t actor, Slot slot, int argument, int other) {
@@ -199,7 +208,7 @@ void Triggers::removed(std::uint32_t actor, int argument) {
     if (!(flags_of(actor) & kSilentEnd)) run(actor, kOnRemoved, argument, -1);
 }
 
-bool Triggers::boxes(const Player& player, World& world) {
+bool Triggers::boxes(const Player& player, World& world, bool action) {
     bool taken = false;
     for (std::size_t n = 0; n < boxes_.size(); ++n) {
         const TriggerBox box = boxes_[n].at;
@@ -209,24 +218,34 @@ bool Triggers::boxes(const Player& player, World& world) {
                    std::abs(at.y - box.centre.y) < box.half.y + radius &&
                    std::abs(at.z - box.centre.z) < box.half.z + radius;
         };
+        const auto wanted = [&](int number) {
+            if (box.match == kByClass) return about(number).first == box.who;
+            if (box.match == kByActor) return number == box.who && about(number).first != kNeverByNumber;
+            return !box.match && number == (box.who < 0 ? player_ : box.who);
+        };
         int toucher = -1;
-        if (box.who < 0 || box.who == player_) {
+        if (wanted(player_)) {
             if (player.state != State::Dead && in({player.x, player.y, player.z}, player.radius)) toucher = player_;
-        } else {
-            for (const Body& b : combat_->bodies()) {
-                if (!b.alive || file_number(b.actor) != static_cast<std::uint32_t>(box.who)) continue;
-                const Vec3 c = b.centre();
-                const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
-                if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);
-            }
+        }
+        for (const Body& b : combat_->bodies()) {
+            const int number = static_cast<int>(file_number(b.actor));
+            if (!b.alive || number == player_ || !wanted(number)) continue;
+            const Vec3 c = b.centre();
+            const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+            if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);
         }
         const bool entered = toucher >= 0 && !boxes_[n].inside;
         boxes_[n].inside = toucher >= 0;
         if (toucher < 0) continue;
         if (entered)
-            log_.push_back("trigger box " + std::to_string(box.actor) + " entered by " + std::to_string(toucher));
+            log_.push_back((box.match ? "contact trigger " : "trigger box ") + std::to_string(box.actor) +
+                           " entered by " + std::to_string(toucher));
+        // A box asks only the player for the key, a contact trigger asks for it whoever touches.
+        if ((box.flags & kBoxAction) && !action && (box.match || toucher == player_)) continue;
         if (!(box.flags & kBoxStays)) boxes_[n].used = true;
-        run(box.actor, kOnHit, 0, toucher);
+        // A contact trigger that does not stay goes without running anything but its removal script.
+        const bool gives_up = box.match && !(box.flags & kBoxStays);
+        if (!gives_up) run(box.actor, kOnHit, 0, toucher);
         if ((box.flags & kBoxTakes) && toucher != player_ && combat_->take_out(toucher, world)) {
             auto& all = scene_->instances;
             all.erase(std::remove_if(all.begin(), all.end(),
@@ -235,8 +254,49 @@ bool Triggers::boxes(const Player& player, World& world) {
             removed(toucher, 0);
             taken = true;
         }
+        if (gives_up) gone(box.actor, 1, world);
+        taken = taken || gives_up;
     }
     return taken;
+}
+
+void Triggers::self_use(const Player& player) {
+    self_use_ -= kStepTicks;
+    if (self_use_ > 0) return;
+    self_use_ = kSelfUseTicks;
+    std::uint32_t nearest = 0;
+    float least = kSelfUseCells;
+    bool found = false;
+    int broken = 0;  // the script's argument: hit points below zero
+    const auto look = [&](std::uint32_t actor, const Vec3& at, int points) {
+        const float east = std::abs(at.x - player.x), south = std::abs(at.z - player.z);
+        const float far = std::max(east, south) + std::min(east, south) / 2;
+        if (far >= least) return;
+        least = far;
+        nearest = actor;
+        found = true;
+        broken = points < 0;
+    };
+    const auto uses_itself = [&](std::uint32_t actor) {
+        const auto [kind, flags] = about(actor);
+        return kind <= kLastActorClass && kind != kTurretClass && (flags & kUsesItself);
+    };
+    for (const Actor& a : scene_->actors) {
+        if (a.spawner || gone_.count(a.number) || !uses_itself(a.number)) continue;
+        const Body* body = combat_->body(a.number);
+        if (!body)
+            look(a.number, {a.east, 0, -a.south}, vitals(a).hit_points);
+        else if (body->alive)
+            look(a.number, body->centre(), body->vitals.hit_points);
+    }
+    for (const Enemy& e : enemies_->all()) {
+        const Body* body = combat_->body(e.actor);
+        if (body && body->alive && uses_itself(e.actor)) look(e.actor, body->centre(), body->vitals.hit_points);
+    }
+    if (!found) return;
+    if (nearest != self_) log_.push_back("actor " + std::to_string(nearest) + " runs its use script on its own");
+    self_ = nearest;
+    run(nearest, kOnUse, broken, -1);
 }
 
 bool Triggers::camera_zone(const Player& player) const {
@@ -263,7 +323,7 @@ void Triggers::timers() {
 
 bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& hits,
                     const std::vector<std::uint32_t>& destroyed, const std::vector<std::uint32_t>& fired,
-                    const std::vector<std::uint32_t>& served) {
+                    const std::vector<std::uint32_t>& served, bool action) {
     const int countdown = machine_.pointed(kEndCountdown);
     machine_.tick(kStepTicks);
     if (countdown > 0 && machine_.pointed(kEndCountdown) == 0 && outcome_ == Outcome::Running)
@@ -271,13 +331,14 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
                        ? Outcome::Won
                        : Outcome::Lost;
     timers();
+    self_use(player);
     for (const Hit& hit : hits) run(hit.actor, kOnHit, hit.destroyed, player_);
     for (const std::uint32_t actor : fired)
         if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
     for (const std::uint32_t actor : served)
         if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
     for (const std::uint32_t actor : destroyed) removed(actor, 1);
-    const bool taken = boxes(player, world);
+    const bool taken = boxes(player, world, action);
     return deliver(world) || taken;
 }
 

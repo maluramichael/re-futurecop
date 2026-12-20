@@ -232,6 +232,15 @@ struct Builder {
             {a.number, {cut(a.east), level, -cut(a.south)}, {half(0), half(4), half(2)}, a.u8(7), a.i16(8)});
     }
 
+    // Fields behind the ones every actor has: radius, floor, flags, how it knows whom it waits for and that value.
+    void contact(const Actor& a, const Ground& ground) {
+        const float radius = a.i16(16) / 512.0f;
+        const float level = floor_level(ground, a, a.i16(18));
+        if (a.u8(21) == 0) return;  // waits for nobody
+        scene.triggers.push_back(
+            {a.number, {a.east, level, -a.south}, {radius, radius, radius}, a.u8(20), a.i16(22), a.u8(21)});
+    }
+
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
     void scenery(const Actor& a, const Ground& ground) {
         std::uint32_t number = 0;
@@ -279,6 +288,7 @@ struct Builder {
 
     void stand_actor(const Actor& a, const Ground& ground) {
         if (a.kind == 95) return trigger(a, ground);
+        if (a.kind == 14) return contact(a, ground);
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);

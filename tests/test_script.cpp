@@ -2,8 +2,11 @@
 #include <string>
 #include <vector>
 
+#include "data/actors.h"
 #include "data/mission_file.h"
+#include "data/scene.h"
 #include "data/scripts.h"
+#include "data/terrain.h"
 #include "re/test.h"
 #include "sim/script.h"
 #include "sim/triggers.h"
@@ -149,9 +152,9 @@ struct Run {
           radio(clips) {
         triggers.start(g.scene, combat, enemies, movers, radio);
     }
-    void step(float x) {
+    void step(float x, bool action = false) {
         player.place(x, -32, 0, world);
-        triggers.step(player, world, {}, {}, {}, {});
+        triggers.step(player, world, {}, {}, {}, {}, action);
     }
 };
 
@@ -247,4 +250,131 @@ RE_TEST_DATA(every_script_of_every_mission_file_lists_without_an_unknown_byte) {
             check(s.radio.size() == 57 && s.radio[3] == "1_01_04" && s.timers.size() == 19, "what mission 1 holds");
     }
     check(scripts == 3658 && radios == 1098, "scripts " + std::to_string(scripts) + " radio " + std::to_string(radios));
+}
+
+namespace {
+
+// A contact trigger at (20, -32) with its use and removal scripts: var[20], var[21] and var[22] count the runs of the
+// three slots, var[23] keeps the argument of the removal.
+void contact(Ground& g, std::uint32_t number, int flags, int match, int value) {
+    g.trigger(number, 0, {});
+    g.scene.actors.back().kind = 14;
+    g.scene.triggers.back() = {number, {20, 0, -32}, {1, 1, 1}, flags, value, match};
+    const auto add = [&](int slot, const fcop::Code& code) {
+        g.scripts.actors[number].slot[slot] = static_cast<std::uint32_t>(g.scripts.code.size());
+        g.scripts.code.insert(g.scripts.code.end(), code.begin(), code.end());
+    };
+    add(fcop::kOnHit, {small(1), small(20), 0x30, kEnd});
+    add(fcop::kOnRemoved, {small(1), small(21), 0x30, 0x05, small(23), 0x1D, kEnd});
+    add(fcop::kOnUse, {small(1), small(22), 0x30, kEnd});
+}
+
+}  // namespace
+
+RE_TEST(a_box_that_asks_for_the_action_key_waits_for_it) {
+    Ground g;
+    g.trigger(2, fcop::kBoxAction, {small(1), small(20), 0x30, kEnd});
+    Run r(g);
+    r.step(20);
+    check(r.triggers.machine().variable(20) == 0, "nothing without the key");
+    r.step(20, true);
+    r.step(20, true);
+    check(r.triggers.machine().variable(20) == 1, "with it the box fires, and once");
+}
+
+RE_TEST(a_contact_trigger_runs_its_script_or_goes) {
+    Ground g;
+    contact(g, 2, fcop::kBoxStays, fcop::kByClass, 1);
+    contact(g, 3, 0, fcop::kByActor, 1);
+    contact(g, 4, fcop::kBoxStays, fcop::kByClass, 20);  // waits for a class that is not there
+    Run r(g);
+    r.step(20);
+    r.step(20);
+    check(r.triggers.machine().variable(20) == 2, "one that stays runs its contact script every step");
+    check(r.triggers.machine().variable(21) == 1 && r.triggers.machine().variable(23) == 1,
+          "one that does not goes once, running its removal script with 1 and no contact script");
+}
+
+RE_TEST(messages_switch_a_contact_trigger_and_change_whom_it_waits_for) {
+    Ground g;
+    contact(g, 2, fcop::kBoxStays | fcop::kBoxOff | fcop::kContactRunsOnSwitch, fcop::kByActor, 9);
+    // Messages to actor 2: wait for class (121) 1 (120), then on (122).
+    g.trigger(3, 0,
+              {small(2), small(121), small(1), 0x38, small(2), small(120), small(1), 0x38, small(2), small(122),
+               small(1), 0x38, kEnd});
+    g.scene.triggers.back().centre = {40, 0, -32};
+    Run r(g);
+    r.step(20);
+    check(r.triggers.machine().variable(20) == 0, "off and waiting for somebody else");
+    r.step(40);
+    check(r.triggers.machine().variable(22) == 1, "switching it on runs its use script");
+    r.step(20);
+    check(r.triggers.machine().variable(20) == 1 && r.triggers.unhandled().empty(), "now it waits for the player");
+}
+
+RE_TEST(the_nearest_actor_that_uses_itself_runs_its_script_every_second) {
+    Ground g;
+    // var[20 + n] counts the runs of actor 2 + n: east 20, 30, 45 (too far) and a neutral turret next to the player.
+    const float east[] = {20, 30, 45, 1};
+    for (int n = 0; n < 4; ++n) {
+        fcop::Actor a;
+        a.number = 2 + n;
+        a.kind = n == 3 ? 36 : 34;
+        a.east = east[n];
+        a.south = 32;
+        a.fields.assign(16, 0);
+        a.fields[2] = 0x10;  // flags 0x100000
+        g.scene.actors.push_back(a);
+        if (g.scripts.code.empty()) g.scripts.code = {kEnd};
+        g.scripts.actors[a.number].slot = {0, 0, static_cast<std::uint32_t>(g.scripts.code.size())};
+        const fcop::Code code{small(1), small(20 + n), 0x30, kEnd};
+        g.scripts.code.insert(g.scripts.code.end(), code.begin(), code.end());
+    }
+    Run r(g);
+    const auto ran = [&r](int n) { return r.triggers.machine().variable(20 + n); };
+    r.step(5);
+    check(ran(0) == 1 && ran(1) == 0, "the nearest, at once");
+    for (int i = 0; i < 37; ++i) r.step(5);
+    check(ran(0) == 1, "not again within a second");
+    r.step(5);
+    check(ran(0) == 2, "but after it");
+    for (int i = 0; i < 38; ++i) r.step(30);
+    check(ran(1) == 1 && ran(0) == 2, "the nearest is chosen anew each time");
+    check(ran(2) == 0 && ran(3) == 0, "none farther than 17 cells, and no neutral turret");
+}
+
+RE_TEST_DATA(the_contact_triggers_of_the_mission_files) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    int contacts = 0, attached = 0, never = 0, silent = 0;
+    for (const char* name : kMissions) {
+        const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\" + fcop::test::wide(name));
+        const fcop::MissionScripts s = fcop::load_scripts(mission);
+        for (const fcop::Actor& a : fcop::load_actors(mission).actors) {
+            if (a.kind != 14 && a.kind != 38) continue;
+            (a.kind == 14 ? contacts : attached)++;
+            never += (a.u8(20) & 0x09) != 0;
+            const auto found = s.actors.find(a.number);
+            const auto empty = [&s](std::uint32_t at) { return at >= s.code.size() || !s.code[at]; };
+            silent += a.kind == 38 &&
+                      (found == s.actors.end() ||
+                       (empty(found->second.slot[0]) && empty(found->second.slot[1]) && empty(found->second.slot[2])));
+        }
+    }
+    check(contacts == 150 && attached == 9, "contacts " + std::to_string(contacts) + " " + std::to_string(attached));
+    check(silent == attached, "no attached hit box has a script");
+    check(never == 0, "no file takes the toucher out or slows it down");
+
+    fcop::TileShapes shapes;
+    check(fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes), "face shapes");
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M1A1");
+    const fcop::Scene scene = fcop::build_scene(mission, fcop::build_terrain(mission, shapes));
+    bool seen = false;
+    for (const fcop::TriggerBox& t : scene.triggers) {
+        if (t.actor != 68) continue;
+        seen = true;
+        check(t.match == fcop::kByClass && t.who == 1 && t.flags == (fcop::kBoxStays | fcop::kBoxAction),
+              "actor 68 of M1A1 waits for the player and the action key");
+        check(t.half.x == 614 / 512.0f && t.half.y == t.half.x, "with its radius on every axis");
+    }
+    check(seen, "it is in the scene");
 }

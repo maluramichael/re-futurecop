@@ -282,8 +282,8 @@ void Mission::step(unsigned buttons, int turn) {
         camera_.centre_up = b.centre.y;
         camera_.centre_ahead = b.centre.z;
     }
-    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(),
-                      supplies_->take_served())) {
+    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(), supplies_->take_served(),
+                      (pressed & fcop::kAction) != 0)) {
         destroyed_ = true;
         read_radar();
     }

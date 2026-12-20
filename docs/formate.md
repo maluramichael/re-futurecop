@@ -448,17 +448,25 @@ Am Programm abgelesen.
 | Skript 0 | Auslöserbox wird betreten | 0, wer sie betritt |
 | Skript 1 | Aktor ist weg (außer Flag `0x8000000`) | 1 zerstört, 0 von einer Box entfernt |
 | Skript 2 | Versorgungsstation bedient, Aktor feuert (beides nicht mit Flag `0x100000`) | 0, der Spieler |
+| Skript 2 | Aktor mit Flag `0x100000`, von allein jede Sekunde | 1 bei Trefferpunkten unter 0, keiner |
+| Skript 0 | bleibender Kontaktauslöser wird berührt | 0, wer ihn berührt |
+| Skript 1 | einmaliger Kontaktauslöser wird berührt | 1, keiner |
+| Skript 2 | Nachricht schaltet einen Kontaktauslöser mit Flag `20` ein | 0, keiner |
 | `Cfun` | alle "Abstand" Takte: Bedingung, dann Aktion | 0 |
 
-- **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `10` aus bis zur Nachricht 124, `40` Kamerabereich: solange die Box noch da ist, egal ob an, und der Spieler waagrecht darin steht, gelten die Zonenkameras), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist. Die Mitte nach Osten und Süden merkt sich das Spiel abgeschnitten auf 1/32 Zelle (im Speicher des laufenden Spiels gesehen).
+- **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `04` der Spieler löst nur in dem Schritt aus, in dem die Aktionstaste nach unten geht, sonst bleibt die Box bestehen, `10` aus bis zur Nachricht 124, `40` Kamerabereich: solange die Box noch da ist, egal ob an, und der Spieler waagrecht darin steht, gelten die Zonenkameras), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist. Die Mitte nach Osten und Süden merkt sich das Spiel abgeschnitten auf 1/32 Zelle (im Speicher des laufenden Spiels gesehen).
+- **Kontaktauslöser (Klasse 14):** die Klassenfelder beginnen wie bei jedem Aktor mit 16 Byte Flags, Trefferpunkte und Team, dann 16 Radius (Wert / 512 Zellen, auf allen Achsen), 18 die Bodenebene (wie Feld 6 der Box), 20 Flags, 21 woran er sein Gegenüber erkennt (1 Aktorklasse, 2 Aktornummer), 22 der Wert dazu. Flags: `01` entfernt das Gegenüber, `02` bleibt und führt bei jeder Berührung Skript 0 aus (ohne `02` verschwindet er bei der ersten und führt nur Skript 1 aus), `04` nur im Schritt der Aktionstaste, `08` bremst, `10` aus, `20` führt beim Einschalten Skript 2 aus. **Belegt** (`tests/test_script.cpp`): 150 Kontaktauslöser in den Dateien, keiner mit `01` oder `08`. `M1A1` Aktor 68 wartet auf den Spieler und die Aktionstaste.
+- **Angehängte Trefferboxen (Klasse 38):** nur `M3B` hat welche, 9 Stück. **Belegt:** alle ihre Skripte sind leer, die Engine legt sie nicht an.
+- **Von allein laufende Skripte (Flag `0x100000`):** alle 300 Takte, zuerst im ersten Schritt, führt von den lebenden Aktoren mit diesem Flag der nächste am Spieler Skript 2 aus, sofern er näher als 17 Zellen ist (waagrecht, längere Achse plus halbe kürzere). Die neutralen Türme (Klasse 36) sind ausgenommen. In `M4A1` sind das unter anderem die Bildschirme (34).
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
 - **Nachrichten:** stehen im nächsten Abschnitt.
 
 Vermutet oder noch nicht nachgebaut:
 
 - Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Was die anderen sind, ist offen.
-- Aktoren mit dem Flag `0x100000` führen Skript 2 nach eigenen Regeln aus (alle 300 Takte der nächste, bei Berührung), in `M2C` hat keiner ein solches Skript. Kontaktauslöser (Klassen 14 und 38) lösen noch nicht aus, `M2C` hat keine.
-- Das Box-Flag `04` hängt an einem Zustand des Spielers, der nicht verstanden ist. Die Engine beachtet es nicht.
+- Offen: die neutralen Türme von Precinct Assault (Klasse 36) führen Skript 2 aus, wenn man sie mit der Aktionstaste übernimmt. Die Übernahme ist nicht gebaut.
+- Vermutet: die Berührung eines Kontaktauslösers ist wie bei der Box gerechnet. Das Original meldet sie beim Zusammenstoß bewegter Körper, ein stehender Körper löst dort womöglich nicht erneut aus.
+- Offen: ein Kontaktauslöser kann auch nach Byte, Team oder Teammaske warten (Feld 21 = 3 bis 8), keine Datei nutzt das, die Engine kennt nur 1 und 2.
 - Meint eine Box eine Aktornummer, nimmt die Engine jeden lebenden Aktor mit ihr, das Original den nächsten und wählt nur gelegentlich neu.
 
 ### Nachrichten
@@ -485,6 +493,8 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 97 | Spieler | wählt die Kameraansicht v (0 standard bis 6 zone north, `steuerung.md`). `M2C`: 5, die Zonenkamera |
 | 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse |
 | 105 | | keine |
+| 120, 121 | Kontaktauslöser | ändert den Wert (Feld 22) oder die Art (Feld 21), an der er sein Gegenüber erkennt |
+| 122 | Kontaktauslöser | 0 aus, sonst an (mit Flag `20` läuft dabei Skript 2) |
 | 124 | Box | 1 an, 0 aus, sonst weg |
 | 126 | `Cfun` | Wiederholungen des Satzes a |
 
