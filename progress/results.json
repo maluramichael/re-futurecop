@@ -1,5 +1,7 @@
 {
  "cases": [
+  "a_box_that_asks_for_the_action_key_waits_for_it",
+  "a_contact_trigger_runs_its_script_or_goes",
   "a_film_reports_its_end",
   "a_grazed_wall_turns_the_body_along_it",
   "a_lift_of_mission_1_comes_down_when_called_and_carries_the_player_up",
@@ -60,6 +62,7 @@
   "menu_new_game_state_and_clicks",
   "menu_pictures_of_the_cd",
   "menu_sounds_are_in_the_exe_of_the_cd",
+  "messages_switch_a_contact_trigger_and_change_whom_it_waits_for",
   "mini_gun_hits_at_once",
   "missing_film_is_refused",
   "mission_death_restarts_and_enemies_fall",
@@ -107,6 +110,8 @@
   "terrain_piece_becomes_triangles",
   "terrain_water_and_textures_move",
   "the_autopilot_wins_mission_1",
+  "the_contact_triggers_of_the_mission_files",
+  "the_nearest_actor_that_uses_itself_runs_its_script_every_second",
   "the_route_of_mission_1_holds_only_what_a_player_can_do",
   "the_saucer_of_mission_1_shields_itself_and_crashes_into_the_wall",
   "timed_events_repeat_as_often_as_said",
