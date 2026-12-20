@@ -133,8 +133,8 @@ bool make_link(const std::wstring& dir) {
 }
 
 void set_value(HKEY key, const wchar_t* name, const std::wstring& value) {
-    RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
-                   static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+    const DWORD bytes = (static_cast<DWORD>(value.size()) + 1) * 2;  // UTF-16 with the zero at the end
+    RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()), bytes);
 }
 
 void set_number(HKEY key, const wchar_t* name, DWORD value) {
@@ -243,7 +243,7 @@ void remove_own_copy() {
 
 // The folder an earlier install remembered, else a drive with the CD.
 std::wstring find_game_folder() {
-    const std::wstring earlier = fcop::data_folder(g_layout.install_dir + L"\\futurecop.ini");
+    std::wstring earlier = fcop::data_folder(g_layout.install_dir + L"\\futurecop.ini");
     if (!earlier.empty()) return earlier;
     const DWORD drives = GetLogicalDrives();
     for (int i = 2; i < 26; ++i) {  // from C:, floppy drives stay quiet

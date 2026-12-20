@@ -12,29 +12,29 @@ Graphics | Models and animations | model_faces_skeleton_and_tracks,every_known_a
 Graphics | Particle and weapon effects | effect_definition_reads_the_fields_of_its_class,effect_chain_repeats_and_waits,dead_actor_leaves_what_its_slots_name,mission_shot_hit_and_explosion_show_and_sound
 Graphics | Any resolution, integer scale, widescreen | -
 Graphics | Alt+Enter and borderless full screen | -
-Flow | Logos and intro video | -
+Flow | Logos and intro video | every_film_of_the_game_decodes,a_film_reports_its_end,start_to_mission_with_player_inputs
 Flow | Main menu with menu music | -
-Flow | Zone selection on the city map | -
-Flow | Briefing video | -
+Flow | Zone selection on the city map | menu_new_game_state_and_clicks,every_mission_of_the_menu_has_its_files
+Flow | Briefing video | every_film_of_the_game_decodes,start_to_mission_with_player_inputs
 Flow | Weapon selection | -
 Flow | Mission end banner and video | -
-Vehicle | X1-Alpha walker | -
-Vehicle | X1-Alpha hover | -
-Vehicle | Transforming | -
-Vehicle | Camera modes | -
-Vehicle | Collision, jumping, falling, water | -
+Vehicle | X1-Alpha walker | walker_runs_and_turns_with_the_numbers_of_the_original,walker_finishes_its_step
+Vehicle | X1-Alpha hover | hover_transforms_glides_and_crosses_water,hover_follows_a_slope_and_flies_off_the_crest
+Vehicle | Transforming | hover_transforms_glides_and_crosses_water,camera_cuts_to_a_place_around_the_transform
+Vehicle | Camera modes | camera_turns_and_climbs_slowly,camera_stands_behind_and_changes_its_view,camera_of_a_zone_is_flat_and_ends_with_it
+Vehicle | Collision, jumping, falling, water | walls_and_edges_hold_the_walker,a_wall_throws_the_body_back,a_grazed_wall_turns_the_body_along_it,walker_jumps_ducks_and_takes_fall_damage,what_drives_stops_the_walker
 Combat | Five gun weapons | -
 Combat | Five heavy weapons | -
 Combat | Five special weapons | -
 Combat | Automatic target lock | targets_are_picked_straight_ahead
-Combat | Enemies and their behaviour | -
+Combat | Enemies and their behaviour | enemy_vehicle,enemy_turret,enemy_gun_turret,enemy_carrier,enemy_walker,enemy_popup_shooter,enemy_path_turret_and_scripted_gun,enemy_spawner,walkers_follow_their_path_and_stop_to_shoot
 Combat | Damage, armour and ammunition | mini_gun_hits_at_once,hellfire_flies_and_reloads,mortar_is_lobbed_and_splashes,own_splash_hurts,shots_stop_at_walls_and_armour,touching_hurts_both,armour_at_zero_is_death,mission_death_restarts_and_enemies_fall
 Combat | Reloaders and power-ups | station_opens_serves_and_closes,station_far_away_stays_closed,ammunition_refills_one_slot,boosts_count_shots,items_are_taken_by_walking_in,supplies_of_every_map
-Interface | HUD | -
+Interface | HUD | displays_read_from_the_files
 Interface | Radar and map screen | -
 Interface | Radio messages | radio_picture_rows_lie_four_to_a_line,radio_voice_is_8_bit_mono_wave,radio_messages_play_one_after_another,headless_shot_of_a_mission_shows_the_radio_picture
-Missions | Scripts and triggers | -
-Missions | Griffith Park | -
+Missions | Scripts and triggers | script_machine_calculates_and_remembers,a_trigger_box_fires_on_stepping_in,a_script_switches_a_box_on_and_loads_only_what_its_condition_allows,timed_events_repeat_as_often_as_said,every_script_of_every_mission_file_lists_without_an_unknown_byte
+Missions | Griffith Park | the_autopilot_wins_mission_1,the_route_of_mission_1_holds_only_what_a_player_can_do
 Missions | Zuma Beach | -
 Missions | La Brea Tar Pits | -
 Missions | Venice Beach | -
@@ -47,12 +47,12 @@ Precinct Assault | Bases, points and unit production | -
 Precinct Assault | AI opponent | -
 Precinct Assault | All arenas including the hidden map | -
 Audio | Music | -
-Audio | Sound effects and voices | -
-Game | Save and load | -
-Game | Settings and key bindings | -
+Audio | Sound effects and voices | sound_table_picks_the_bank_and_clamps,effect_sounds_of_the_first_mission,radio_messages_play_one_after_another
+Game | Save and load | saved_game_comes_back_and_a_broken_one_is_refused,save_and_load_buttons_keep_the_progress
+Game | Settings and key bindings | settings_are_saved_and_keep_what_the_player_wrote,settings_dialog_shows_and_returns_the_settings,keys_of_both_layouts
 Game | Gamepad | -
 Game | Two player co-op and versus | -
 Game | Cheats and unlockables | -
-Extras | Launcher | -
-Extras | Installer | -
-Extras | Autopilot playthrough | -
+Extras | Launcher | launcher_and_setup_windows_open_off_screen,settings_dialog_shows_and_returns_the_settings
+Extras | Installer | setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_menu
+Extras | Autopilot playthrough | the_autopilot_wins_mission_1,the_route_of_mission_1_holds_only_what_a_player_can_do

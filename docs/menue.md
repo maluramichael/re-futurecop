@@ -47,6 +47,6 @@ Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nu
 
 ## Offen
 
-- Laden, Speichern, Einstellungen, Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`).
-- Nach einem gewonnenen Einsatz spielt die Engine den Abschlussfilm der Karte und geht ins Menü. Der Fortschritt gilt nur bis zum Beenden, Speichern fehlt.
+- Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`). Speichern, Laden und Preferences: `installer.md`.
+- Nach einem gewonnenen Einsatz spielt die Engine den Abschlussfilm der Karte und geht ins Menü. Der Fortschritt bleibt erst mit "Save game" über das Beenden hinaus erhalten, wie im Original.
 - Rechtehinweis, Ladebild und Filme sind nicht gegen das Original verglichen.

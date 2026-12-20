@@ -10,6 +10,9 @@ A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). It reads the data
 The repository contains no original code from disc, no game files and no disc images. The screenshots are taken with this
 engine and show art of the original game, which belongs to its owners.
 
+<!-- status:start -->
+<!-- status:end -->
+
 ## Screenshots
 
 <!-- gallery:start -->
@@ -21,33 +24,43 @@ engine and show art of the original game, which belongs to its owners.
 
 ## Status
 
-Early work: the first mission can be won. `futurecop.exe` runs the start of the game: logo
-and intro films, the main screen with mode, players, zone, difficulty and weapons, briefing films and the loading
-picture, then drops you into the chosen map. The X1-Alpha walks, jumps, ducks, transforms into the hover and collides
-with the ground and with objects. Its three start weapons lock on, fire and destroy, enemies move, shoot and spawn,
-with explosions and weapon sounds from the game data. Armour, ammunition, radar, map screen, supply stations and the
-radio messages work; at zero armour the mission starts again. The mission scripts run: stepping into places and timed
-events bring radio messages and switch enemy spawners on, its two bosses appear and destroying the cannon of the
-observatory wins it. An autopilot plays it from the start to the victory with player inputs only and no help, though
-it takes a shortcut past the switches of the original's way ([docs/durchspielen.md](docs/durchspielen.md), German).
-The weapon choice has no effect yet. Loading, saving, network games and preferences
-do nothing yet. Every map can be looked at with a free camera, with its buildings, turrets, vehicles and figures
-standing on the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag). The plan is
-in [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
+Early work: the first mission can be won. The game starts like the original (logo and intro films, main screen with
+mode, players, zone, difficulty and weapons, briefing films, loading picture) and drops you into the chosen map. The
+X1-Alpha walks, jumps, ducks, transforms into the hover and collides with the ground and with objects. Its three start
+weapons lock on, fire and destroy, enemies move, shoot and spawn, with explosions and weapon sounds from the game
+data. Armour, ammunition, radar, map screen, supply stations and the radio messages work; at zero armour the mission
+starts again. The mission scripts run: stepping into places and timed events bring radio messages and switch enemy
+spawners on, its two bosses appear and destroying the cannon of the observatory wins it. An autopilot plays it from
+the start to the victory with player inputs only and no help, though it takes a shortcut past the switches of the
+original's way ([docs/durchspielen.md](docs/durchspielen.md), German). Saving, loading and the preferences work.
 
-## Run
+Not there yet: the other seven missions, Precinct Assault, music, an effect of the weapon choice and network games.
+Every map can already be looked at with a free camera, with its buildings, turrets, vehicles and figures standing on
+the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag). The plan is in
+[docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
 
-`futurecop.exe` expects the game data in its own folder or in the folder given with `-data <folder>`: your CD, or an
-installation that contains `FCopLAPD\missions` and `FCopLAPD.exe`, with the `Video` folder of the CD for the films. It runs on Windows XP
-SP3 and later with Direct3D 9.
+## Install and run
 
-The legal notice, logo and intro are skipped by default; set `skip_intro=0` in `futurecop.ini` (created next to the
-program on first start) to see them. Alt+Enter toggles borderless full screen, Esc or a click skips a film.
+You need your own CD of the game, or an installation that contains `FCopLAPD\missions` and `FCopLAPD.exe` (the `Video`
+folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and later with Direct3D 9.
+
+1. Build `re-futurecop-setup.exe` yourself (below), or take it from a release once there is one.
+2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
+   changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
+   start ("More info", "Run anyway").
+3. Start "re-futurecop" from the Start menu. The launcher has the settings and the Play button.
+
+Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from
+its own folder. Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
+
+The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to
+the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in
+`futurecop.sav` next to the program.
 
 ## Controls
 
-Modern keys by default. `controls=original` in `futurecop.ini` (or `-controls original`) gives the keys the game shipped
-with. A gamepad works too.
+Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give
+the keys the game shipped with. A gamepad works too.
 
 | Action | Modern | Original |
 |---|---|---|
@@ -71,7 +84,7 @@ Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https:
 
     pwsh -File tools/build.ps1
 
-The executables end up in `.local/bin`.
+The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`.
 
 ## License
 

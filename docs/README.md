@@ -10,5 +10,7 @@
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
 | [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze, Precinct Assault, Cheats |
+| [installer.md](installer.md) | Setup, Launcher, Spielstand, Release |
+| [progress.md](progress.md) | Fortschritt je Bereich, aus den Testfällen erzeugt |
 | [spieldaten.md](spieldaten.md) | Was auf der CD liegt |
 | [formate.md](formate.md) | Dateiformate, belegt und vermutet |

@@ -8,8 +8,9 @@ Abhängigkeiten zeigen nur nach unten.
 
 | Ordner | Aufgabe | Hängt ab von |
 |---|---|---|
-| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben, Einsatz spielen (`mission.cpp`). `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
-| `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild | `menu`, `gfx` |
+| `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben, Einsatz spielen (`mission.cpp`). `re-futurecop-launcher.exe` und der Einstellungsdialog (`installer.md`). `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
+| `setup` | `re-futurecop-setup.exe` (`installer.md`) | `engine`, Dialoghilfen aus `app` |
+| `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild. Spielstand (`save.cpp`) | `menu`, `gfx` |
 | `engine/menu` | Hauptbildschirm: Zustand, Treffer, Zeichnen. Ohne Fenster | `data`, `gfx` |
 | `engine/sim` | X1-Alpha, Kollision, Verfolgerkamera, Autopilot in festen Schritten, ohne Fenster (`steuerung.md`) | `data`, `gfx` |
 | `engine/hud` | Anzeige, Radar und Karte als Flächen über dem Bild, ohne Fenster (`anzeige.md`) | `data`, `gfx` |
@@ -63,7 +64,7 @@ Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/
 
 ## Schalter
 
-`futurecop.exe` startet ohne Angaben mit den Daten aus seinem Ordner ins Menü.
+`futurecop.exe` startet ohne Angaben ins Menü, mit den Daten aus `data=` in `futurecop.ini`, sonst aus seinem Ordner.
 
 | Schalter | Wirkung |
 |---|---|
@@ -83,7 +84,7 @@ Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/
 
 Ein Skript hat je Zeile einen Befehl, `#` beginnt eine Kommentarzeile: `wait <ms>`, `click <x> <y>` (Bildkoordinaten), `key escape|enter|space`, `shot <Datei.bmp>`, `quit`, mit `-level` auch `camera <x> <y> <z> <Gier> <Nick>`. Im Einsatz kommen `hold <Tasten> <Schritte>` (`forward`, `back`, `left`, `right`, `jump`, `action`, `jinkleft`, `jinkright`, `transform`, `view`, `map`, `gun`, `heavy`, `special`, `target`, `none`, mit `+` verbunden), `goto <x> <z>` (Autopilot mit Gehen und Springen), `kill <Aktor>` (hindrehen und schießen, bis er weg ist), `won` (scheitert ohne Sieg), `film <Schritte> <Ordner>` (ab hier alle so viele Schritte ein Bild), `place <x> <z>` (dorthin setzen), `radio <Strom>` (Funkspruch anfordern) und `where` (Standort, Munition und verstärkte Schüsse der drei Waffen, Ausschnitt der offenen Karte, Kamera mit Lage, Gier, Nick und Ansicht, Ziel und dessen Trefferpunkte ausgeben) dazu. `hold`, `goto` und `kill` rechnen ihre Schritte sofort, nicht in Echtzeit, und ein Skript liest weder Tastatur noch Gamepad. Klicks und Tasten gehen als dieselben Fensternachrichten ins Programm wie die des Spielers.
 
-Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`, `controls`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`.
+Ohne Hintergrundmodus liest das Programm `futurecop.ini` neben der EXE und legt sie beim ersten Start mit den Vorgaben an (`data`, `skip_intro`, `window`, `width`, `height`, `integer_scale`, `borders`, `controls`, `launcher_args`). Die Kommandozeile geht vor. Im Hintergrundmodus zählt nur die Kommandozeile, auch `-skipintro`; aus der Datei wird dann nur `data` gelesen, ohne sie anzulegen.
 
 Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Ausgabe oder Skript gescheitert. `FUTURECOP_BACKGROUND=1` wirkt wie `-background`, Meldungen gehen dann nach stderr und in den Debugger-Ausgabestrom.
 
@@ -92,6 +93,8 @@ Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Aus
 | Befehl | Wirkung |
 |---|---|
 | `pwsh -File tools/build.ps1` | Build mit v141_xp nach `.local/bin`, XP-Prüfung, Tests (`-NoTest` ohne) |
+| `pwsh -File tools/build-setup.ps1` | Setup bauen, Tests ohne Spieldaten, wie in CI (`installer.md`) |
+| `uv run --no-project python -I tools/progress.py --record` | letzten vollen Testlauf in Kurve, Tabelle und README übernehmen |
 | `pwsh -File tools/check.ps1` | Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, ohne Spieldaten |
 | `pwsh -File tools/check.ps1 -Full` | dazu Leckprüfung, beides mit den Spieldaten aus `.local/game` |
 | `pwsh -File tools/shots.ps1` | Galerie im README neu aufnehmen (`docs/images/shots.txt`, braucht Spieldaten und Build; `-Check` prüft nur) |
