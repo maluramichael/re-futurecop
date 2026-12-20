@@ -1,5 +1,5 @@
-# Builds futurecop.exe, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp) into .local/bin, checks them for
-# Windows XP and runs the tests in background mode.
+# Builds futurecop.exe, the launcher, the setup, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp)
+# into .local/bin, checks what a player gets for Windows XP and runs the tests in background mode.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Version <x.y.z>] [-Data <game folder>] [-Filter <part of a test name>]
 param([switch]$NoTest, [string]$Version = "", [string]$Data = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
@@ -33,7 +33,10 @@ foreach ($exe in "app/Release/futurecop.exe", "app/Release/re-futurecop-launcher
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }
-uv run --no-project python -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe") (Join-Path $bin "re-futurecop-launcher.exe") (Join-Path $bin "re-futurecop-setup.exe")
+# uv here, the plain python of the runner in CI.
+$python = if (Get-Command uv -ErrorAction SilentlyContinue) { "uv", "run", "--no-project", "python" } else { , "python" }
+$rest = @($python | Select-Object -Skip 1)
+& $python[0] @rest -I (Join-Path $PSScriptRoot "xp_check.py") (Join-Path $bin "futurecop.exe") (Join-Path $bin "re-futurecop-launcher.exe") (Join-Path $bin "re-futurecop-setup.exe")
 if ($LASTEXITCODE -ne 0) { throw "XP-Prüfung fehlgeschlagen" }
 Write-Host "gebaut: $bin/futurecop.exe, $bin/futurecop_test.exe"
 
