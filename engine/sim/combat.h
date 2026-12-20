@@ -25,6 +25,8 @@ struct Weapon {
 
 // An actor that stops shots.
 constexpr std::uint32_t kNoDirectDamage = 0x80;
+// Bits of an actor's flags that keep the player's lock off it.
+constexpr std::uint32_t kNoTarget = 0x20005;
 
 struct Body {
     std::uint32_t actor = 0;

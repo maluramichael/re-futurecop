@@ -1,0 +1,42 @@
+# Mission 1 (M2C) from the start to the victory, with what a player can do and nothing else.
+# docs/durchspielen.md says what each part is for. Coordinates are cells, east and north.
+
+# South: the fence by the start, then the generator whose chain opens the way north.
+goto 119 -128
+kill 92
+goto 76.6 -121
+kill 166
+hold none 300
+
+# Armour, then north and east. Another station on the way.
+goto 72.1 -124.5
+hold none 30
+hold action 8
+hold none 60
+goto 76.6 -109
+goto 76.6 -77
+goto 99.8 -79.5
+hold none 30
+hold action 8
+hold none 60
+
+# Down to the observatory, with a last repair before it.
+goto 109.1 -87
+goto 114.2 -101.2
+hold none 30
+hold action 8
+hold none 60
+goto 121 -103
+goto 122.5 -81.5
+
+# Standing before the observatory takes the shields off both towers.
+goto 131.3 -95
+kill 345
+goto 123.5 -108.7
+kill 110
+
+# The cannon cannot be locked on: rockets, fired at the top of a jump from the pit before it.
+goto 130 -108
+kill 358
+hold none 300
+won

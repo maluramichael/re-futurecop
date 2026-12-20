@@ -17,12 +17,14 @@
 //   -borders <kind>    blur or black
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read
 //   -script <file>     play the inputs in the file and end (implies -background), one command per line:
-//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, with -level
+//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, # begins a
+//                      comment line, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
 //                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, gun, heavy,
-//                      special, target, none, joined with +), goto <x> <z>, place <x> <z> (puts the walker there, also
-//                      where no way leads), radio <stream> (asks for that radio message), die (armour to zero) and
-//                      where
+//                      special, target, none, joined with +), goto <x> <z>, kill <actor> (turns, locks on and fires
+//                      until it is gone), won (fails unless the mission is won), place <x> <z> (puts the walker there,
+//                      also where no way leads), radio <stream> (asks for that radio message), die (armour to zero),
+//                      film <steps> <folder> (from here on a picture every so many steps into the folder) and where
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -107,35 +109,12 @@ SIZE default_size() {
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
 }
 
-// "forward+jump" as buttons; false on an unknown name.
-bool parse_buttons(const std::string& names, unsigned& out) {
-    static const std::map<std::string, unsigned> kNames = {
-        {"none", 0},
-        {"forward", fcop::kForward},
-        {"back", fcop::kBack},
-        {"right", fcop::kRight},
-        {"left", fcop::kLeft},
-        {"jump", fcop::kJump},
-        {"action", fcop::kAction},
-        {"jinkright", fcop::kJinkRight},
-        {"jinkleft", fcop::kJinkLeft},
-        {"transform", fcop::kTransform},
-        {"view", fcop::kView},
-        {"gun", fcop::kGun},
-        {"heavy", fcop::kHeavy},
-        {"special", fcop::kSpecial},
-        {"target", fcop::kTarget},
-        {"map", fcop::kMapKey},
-    };
-    out = 0;
-    std::size_t from = 0;
-    for (std::size_t to; from <= names.size(); from = to + 1) {
-        to = std::min(names.find('+', from), names.size());
-        const auto found = kNames.find(names.substr(from, to - from));
-        if (found == kNames.end()) return false;
-        out |= found->second;
-    }
-    return true;
+// A path as a script file spells it.
+std::wstring wide(const char* text) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+    std::wstring out(n > 0 ? n - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, text, -1, out.data(), n);
+    return out;
 }
 
 struct Script {
@@ -161,28 +140,43 @@ struct Script {
         return true;
     }
 
+    // Every so many steps of the mission a picture into the folder, numbered from 0.
+    void film(fcop::Window& window, const std::wstring& folder, int every) {
+        const std::wstring into = full_path(folder);
+        mission->film(
+            [&window, into, number = 0]() mutable {
+                wchar_t name[16];
+                swprintf_s(name, L"\\%06d.bmp", number++);
+                fcop::Image frame;
+                if (window.capture(frame)) fcop::save_bmp(into + name, frame);
+            },
+            every);
+    }
+
     // Runs the next command through the same messages the player's mouse and keys send. 0 go on, 1 end, 2 error.
     int step(fcop::Window& window) {
         if (GetTickCount() < wait_until) return 0;
-        while (!lines.empty() && lines.front().empty()) lines.pop_front();
+        while (!lines.empty() && (lines.front().empty() || lines.front()[0] == '#')) lines.pop_front();
         if (lines.empty()) return 1;
         const std::string line = lines.front();
         lines.pop_front();
         int x = 0, y = 0;
         char word[64] = {};
         float east = 0, north = 0;
-        unsigned buttons = 0;
         if (line == "quit") return 1;
         fcop::Camera c;
-        if (mission && std::sscanf(line.c_str(), "hold %63s %d", word, &x) == 2) {
-            if (!parse_buttons(word, buttons)) return 2;
-            mission->hold(buttons, x);
-        } else if (mission && std::sscanf(line.c_str(), "goto %f %f", &east, &north) == 2) {
-            if (!mission->walk_to(east, north)) return 2;
+        if (mission && (line.rfind("hold ", 0) == 0 || line.rfind("goto ", 0) == 0 || line.rfind("kill ", 0) == 0 ||
+                        line == "won")) {
+            if (!mission->command(line)) {
+                say("failed: " + line + " " + mission->where());
+                return 2;
+            }
         } else if (mission && std::sscanf(line.c_str(), "place %f %f", &east, &north) == 2) {
             mission->place(east, north);
         } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
+        } else if (mission && std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {
+            film(window, wide(line.c_str() + y), x);
         } else if (mission && line == "die") {
             mission->die();
         } else if (mission && line == "where") {
@@ -204,11 +198,8 @@ struct Script {
             if (!vk) return 2;
             PostMessageW(window.handle(), WM_KEYDOWN, vk, 0);
         } else if (line.rfind("shot ", 0) == 0) {
-            const int n = MultiByteToWideChar(CP_UTF8, 0, line.c_str() + 5, -1, nullptr, 0);
-            std::wstring path(n > 0 ? n - 1 : 0, L'\0');
-            if (n > 1) MultiByteToWideChar(CP_UTF8, 0, line.c_str() + 5, -1, path.data(), n);
             fcop::Image frame;
-            if (!window.capture(frame) || !fcop::save_bmp(full_path(path), frame)) return 2;
+            if (!window.capture(frame) || !fcop::save_bmp(full_path(wide(line.c_str() + 5)), frame)) return 2;
         } else {
             return 2;
         }

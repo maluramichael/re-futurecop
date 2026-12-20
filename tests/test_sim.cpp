@@ -504,12 +504,16 @@ RE_TEST_DATA(first_mission_from_the_start_to_the_first_gate) {
 
     // The gate (Cobj 67) stands at 116.1 / -128, a vehicle in front of it.
     p.place(start->east, -start->south, start->i16(16), world);
-    fcop::Autopilot pilot(world, p.x, p.z, 121.5f, -128);
-    check(pilot.found(), "a way without jumping");
+    // The moves are tried on a copy, so playing them back ends at the same spot.
+    const std::vector<fcop::Move> way = fcop::find_way(world, p, 121.5f, -128, 0.75f);
+    check(!way.empty(), "a way to the gate");
     int steps = 0;
-    for (; steps < 3000 && !pilot.arrived(); ++steps) p.step(pilot.buttons(p), world);
-    hold(p, world, 0, 30);
-    check(pilot.arrived() && near_to(p.x, 121.5f, 0.5f) && near_to(p.z, -128, 0.5f) && p.health == 1,
+    for (const fcop::Move& move : way)
+        fcop::perform(move, p, [&](unsigned buttons, int turn) {
+            p.step(buttons, world, turn);
+            ++steps;
+        });
+    check(near_to(p.x, 121.5f, 0.75f) && near_to(p.z, -128, 0.75f) && p.health == 1,
           "before the gate after " + std::to_string(steps) + " steps, at " + std::to_string(p.x) + " " +
               std::to_string(p.z));
 }

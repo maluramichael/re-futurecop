@@ -11,14 +11,16 @@ The repository contains no original code from disc, no game assets and no disc i
 
 ## Status
 
-Early work: the first mission can be fought in, but not finished yet. `futurecop.exe` runs the start of the game: logo
+Early work: the first mission can be won. `futurecop.exe` runs the start of the game: logo
 and intro films, the main screen with mode, players, zone, difficulty and weapons, briefing films and the loading
 picture, then drops you into the chosen map. The X1-Alpha walks, jumps, ducks, transforms into the hover and collides
 with the ground and with objects. Its three start weapons lock on, fire and destroy, enemies move, shoot and spawn,
 with explosions and weapon sounds from the game data. Armour, ammunition, radar, map screen, supply stations and the
 radio messages work; at zero armour the mission starts again. The mission scripts run: stepping into places and timed
-events bring radio messages and switch enemy spawners on. What they ask of doors, lifts and single actors is not done
-yet, so nothing opens, no boss appears and no mission ends. The weapon choice has no effect yet. Loading, saving, network games and preferences
+events bring radio messages and switch enemy spawners on, its two bosses appear and destroying the cannon of the
+observatory wins it. An autopilot plays it from the start to the victory with player inputs only and no help, though
+it takes a shortcut past the switches of the original's way ([docs/durchspielen.md](docs/durchspielen.md), German).
+The weapon choice has no effect yet. Loading, saving, network games and preferences
 do nothing yet. Every map can be looked at with a free camera, with its buildings, turrets, vehicles and figures
 standing on the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag). The plan is
 in [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

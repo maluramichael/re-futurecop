@@ -2,73 +2,117 @@
 
 #include <algorithm>
 #include <cmath>
-#include <deque>
+#include <queue>
+#include <set>
+#include <tuple>
 
 namespace fcop {
 namespace {
 
-constexpr int kPerCell = 2;        // grid points per cell and direction
-constexpr float kBody = 0.45f;     // a little more than the walker, to keep off the walls
-constexpr float kUp = 0.4f;        // the step the walker takes without a jump
-constexpr float kDrop = 2.0f;      // falls that far without harm
-constexpr float kReached = 0.25f;  // cells
+enum Kind { kShortWalk, kWalk, kJumpStanding, kRunAndJump, kKinds };
+
+constexpr float kShort = 0.45f, kLong = 1.8f;  // cells a walk move holds forward
+constexpr int kMostSteps = 160;                // a move that has not come to rest by then is no use
+constexpr int kRunUp = 12;                     // steps of running before the jump button
+constexpr std::size_t kMostTried = 30000;      // places
+// What a place costs: the steps to get there plus this much per cell still to go. More than the walker needs (about
+// eight), so it heads for the goal and only looks around when something is in the way.
+constexpr float kPerCellLeft = 30;
+constexpr int kJumpCost = 40;  // walking is preferred
 
 }  // namespace
 
-// Breadth first over a grid of half cells.
-Autopilot::Autopilot(const World& world, float from_x, float from_z, float to_x, float to_z) {
-    const int w = static_cast<int>(world.width()) * kPerCell, d = static_cast<int>(world.depth()) * kPerCell;
-    const auto point = [](int col, int row) { return Vec3{(col + 0.5f) / kPerCell, 0, -(row + 0.5f) / kPerCell}; };
-    const auto index = [w, d](float x, float z) {
-        const int col = std::clamp(static_cast<int>(x * kPerCell), 0, w - 1);
-        const int row = std::clamp(static_cast<int>(-z * kPerCell), 0, d - 1);
-        return row * w + col;
-    };
-    const int start = index(from_x, from_z), goal = index(to_x, to_z);
-    std::vector<int> before(static_cast<std::size_t>(w) * d, -1);
-    std::vector<float> height(before.size(), 0);
-    World::Floor f;
-    if (!world.floor(from_x, from_z, 1e9f, f)) return;
-    before[start] = start;
-    height[start] = f.height;
-    std::deque<int> open{start};
-    while (!open.empty() && before[goal] < 0) {
-        const int at = open.front();
-        open.pop_front();
-        const int col = at % w, row = at / w;
-        for (const auto [dc, dr] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
-            const int c = col + dc, r = row + dr, to = r * w + c;
-            if (c < 0 || c >= w || r < 0 || r >= d || before[to] >= 0) continue;
-            const Vec3 p = point(c, r);
-            if (!world.floor(p.x, p.z, height[at] + kUp, f) || f.height < height[at] - kDrop || f.surface == 1 ||
-                f.surface == 2)
-                continue;
-            if (world.touches(p.x, p.z, std::max(f.height, height[at]), kBody, kUp, 1.1f)) continue;
-            before[to] = at;
-            height[to] = f.height;
-            open.push_back(to);
-        }
-    }
-    if (before[goal] < 0) return;
-    for (int at = goal; at != start; at = before[at]) way_.push_back(point(at % w, at / w));
-    std::reverse(way_.begin(), way_.end());
+int turn_to(int heading, int wanted) {
+    const int off = ((wanted - heading) % kTurn + kTurn * 3 / 2) % kTurn - kTurn / 2;
+    return std::clamp(off, -32, 32);
 }
 
-unsigned Autopilot::buttons(const Player& player) {
-    // Past every point already close enough.
-    while (next_ < way_.size() && std::hypot(way_[next_].x - player.x, way_[next_].z - player.z) < kReached) ++next_;
-    if (arrived()) return 0;
-    const float dx = way_[next_].x - player.x, dz = way_[next_].z - player.z;
-    const int wanted = static_cast<int>(std::lround(std::atan2(-dz, dx) * kTurn / (2 * 3.14159265f)));
-    const int off = ((wanted - player.heading) % kTurn + kTurn * 3 / 2) % kTurn - kTurn / 2;
-    unsigned out = 0;
-    if (off > 20) out |= kRight;
-    if (off < -20) out |= kLeft;
-    // Run when roughly on course. For a sharp turn let go of everything: the walker stops at once only then,
-    // turning with forward released it finishes its step first.
-    if (std::abs(off) < 160) return out | kForward;
-    if (player.vx != 0 || player.vz != 0) return 0;
-    return out;
+int heading_to(const Player& player, float x, float z) {
+    const float angle = std::atan2(player.z - z, x - player.x);
+    return static_cast<int>(std::lround(angle * kTurn / (2 * 3.14159265f))) & (kTurn - 1);
+}
+
+void perform(const Move& move, const Player& player, const Stepper& step) {
+    for (int i = 0; i < kTurn / 32 && turn_to(player.heading, move.heading); ++i)
+        step(0, turn_to(player.heading, move.heading));
+    const float x = player.x, z = player.z;
+    bool released = false;
+    for (int i = 0; i < kMostSteps; ++i) {
+        const bool airborne = player.state == State::Air || player.state == State::Windup;
+        unsigned buttons = 0;
+        if (move.kind == kShortWalk || move.kind == kWalk) {
+            released = released || std::hypot(player.x - x, player.z - z) >= (move.kind == kWalk ? kLong : kShort);
+            if (!released) buttons = kForward;
+        } else if (move.kind == kJumpStanding) {
+            if (i == 0)
+                buttons = kJump;
+            else if (player.state != State::Ground)
+                buttons = kForward;
+        } else {
+            if (i < kRunUp)
+                buttons = kForward;
+            else if (i < kRunUp + 2)
+                buttons = kForward | kJump;
+            else if (airborne)
+                buttons = kForward;
+        }
+        step(buttons, 0);
+        if (player.state == State::Dead || player.form != Form::Walker || player.transforming) return;
+        if (i > kRunUp + 2 && !buttons && player.state == State::Ground && player.vx == 0 && player.vz == 0) return;
+    }
+}
+
+std::vector<Move> find_way(const World& world, const Player& from, float x, float z, float reach) {
+    struct Place {
+        Player player;
+        Move move;  // that led here
+        int before, cost;
+    };
+    const auto key = [](const Player& p) {
+        return std::make_tuple(static_cast<int>(p.x * 2), static_cast<int>(-p.z * 2),
+                               static_cast<int>(std::lround(p.y * 2)));
+    };
+    std::vector<Place> places{{from, {}, -1, 0}};
+    std::set<std::tuple<int, int, int>> seen{key(from)};
+    std::priority_queue<std::pair<float, int>> open;  // cheapest first: the cost is negative
+    open.push({0.f, 0});
+    std::vector<Move> way;
+    while (!open.empty() && places.size() < kMostTried) {
+        const int at = -open.top().second;
+        open.pop();
+        if (std::hypot(places[at].player.x - x, places[at].player.z - z) < reach) {
+            for (int i = at; places[i].before >= 0; i = places[i].before) way.push_back(places[i].move);
+            std::reverse(way.begin(), way.end());
+            break;
+        }
+        // The eight ways of the compass and the one straight to the goal.
+        const int straight = heading_to(places[at].player, x, z);
+        bool clear[9] = {};  // the walk that way got through
+        for (int kind = 0; kind < kKinds; ++kind)
+            for (int direction = 0; direction <= 8; ++direction) {
+                // Jumping is for where walking does not get through.
+                if (kind >= kJumpStanding && clear[direction]) continue;
+                Player p = places[at].player;
+                Move move{kind, direction < 8 ? direction * (kTurn / 8) : straight, {}};
+                int steps = 0;
+                perform(move, p, [&](unsigned buttons, int turn) {
+                    p.step(buttons, world, turn);
+                    ++steps;
+                });
+                // Falls that hurt, water and deadly ground are no way.
+                if (p.state != State::Ground || p.form != Form::Walker || p.transforming || p.health < from.health)
+                    continue;
+                if (kind == kWalk && std::hypot(p.x - places[at].player.x, p.z - places[at].player.z) > kLong - 0.1f)
+                    clear[direction] = true;
+                if (!seen.insert(key(p)).second) continue;
+                move.end = {p.x, p.y, p.z};
+                const int cost = places[at].cost + steps + (kind >= kJumpStanding ? kJumpCost : 0);
+                const float total = cost + kPerCellLeft * std::hypot(p.x - x, p.z - z);
+                open.push({-total, -static_cast<int>(places.size())});
+                places.push_back({p, move, at, cost});
+            }
+    }
+    return way;
 }
 
 }  // namespace fcop

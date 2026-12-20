@@ -6,6 +6,7 @@
 | [architecture.md](architecture.md) | Aufbau der Engine, Schalter, Bauen und Prüfen |
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |
 | [steuerung.md](steuerung.md) | X1-Alpha: Bewegung, Kamera, Kollision, Tasten |
+| [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Route durch den ersten Einsatz, Lücken |
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
 | [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze, Precinct Assault, Cheats |

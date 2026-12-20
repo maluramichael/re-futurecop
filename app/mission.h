@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -50,10 +51,20 @@ public:
 
     // Plays ms of real time with what the player holds; devices false leaves keyboard and gamepad alone (scripts).
     void update(int ms, const std::vector<fcop::Input>& inputs, bool devices);
-    // For scripts: holds buttons for a number of steps, or lets the autopilot walk to a place. Both run at once, not
-    // in real time. false when there is no way there.
+    // For scripts: holds buttons for a number of steps, lets the autopilot walk to a place or destroy an actor. All
+    // run at once, not in real time, and use nothing a player has not. false when there is no way there, the actor is
+    // not to be had or the mission began again.
     void hold(unsigned buttons, int steps);
     bool walk_to(float x, float z);
+    bool destroy(std::uint32_t actor);
+    // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "kill <actor>" or "won". Those are all a player
+    // can do; false for anything else and when the command did not come to its end.
+    bool command(const std::string& line);
+    // Calls picture after every so many steps of the commands above, with the frame ready to be captured.
+    void film(std::function<void()> picture, int every) {
+        picture_ = std::move(picture);
+        every_ = every;
+    }
     void place(float x, float z);
     // The armour is gone: the next steps end in the restart. For scripts and tests.
     void die() { player_.health = 0; }
@@ -68,6 +79,8 @@ public:
 private:
     void start();
     void step(unsigned buttons, int turn);
+    // A step of a command, filmed.
+    void act(unsigned buttons, int turn);
     void animate();
     // Of the radio message on show, or nullptr.
     const std::uint32_t* radio_picture() const;
@@ -120,4 +133,7 @@ private:
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
     int drag_from_ = 0, drag_ = 0;
     bool dragging_ = false;
+    int restarts_ = 0;
+    std::function<void()> picture_;
+    int every_ = 1, filmed_ = 0;
 };

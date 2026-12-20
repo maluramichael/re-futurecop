@@ -11,7 +11,6 @@ constexpr int kStartWeapons[kWeapons] = {0, 16, 32};  // Mini-Gun, Hellfire, mor
 
 // Bits of an actor's flags.
 constexpr std::uint32_t kNoSplashDamage = 0x200080;
-constexpr std::uint32_t kNoTarget = 0x20005;
 
 // Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked.
 constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE804 / 65536.0f;
