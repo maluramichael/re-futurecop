@@ -210,8 +210,8 @@ bool Triggers::boxes(const Player& player, World& world) {
                    std::abs(at.z - box.centre.z) < box.half.z + radius;
         };
         int toucher = -1;
-        if (box.who < 0) {
-            if (player.state != State::Dead && in({player.x, player.y, player.z}, kWalkerRadius)) toucher = player_;
+        if (box.who < 0 || box.who == player_) {
+            if (player.state != State::Dead && in({player.x, player.y, player.z}, player.radius)) toucher = player_;
         } else {
             for (const Body& b : combat_->bodies()) {
                 if (!b.alive || file_number(b.actor) != static_cast<std::uint32_t>(box.who)) continue;
@@ -237,6 +237,16 @@ bool Triggers::boxes(const Player& player, World& world) {
         }
     }
     return taken;
+}
+
+bool Triggers::camera_zone(const Player& player) const {
+    for (const Box& box : boxes_) {
+        if (!(box.at.flags & kBoxCamera) || box.used) continue;
+        if (std::abs(player.x - box.at.centre.x) <= box.at.half.x + player.radius &&
+            std::abs(player.z - box.at.centre.z) <= box.at.half.z + player.radius)
+            return true;
+    }
+    return false;
 }
 
 void Triggers::timers() {

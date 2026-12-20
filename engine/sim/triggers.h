@@ -20,9 +20,10 @@
 namespace fcop {
 
 // Flags of a trigger box.
-constexpr int kBoxTakes = 0x01;  // takes out who steps in, unless it is the player
-constexpr int kBoxStays = 0x02;  // fires every step while somebody is in, else only once
-constexpr int kBoxOff = 0x10;    // until a script switches it on
+constexpr int kBoxTakes = 0x01;   // takes out who steps in, unless it is the player
+constexpr int kBoxStays = 0x02;   // fires every step while somebody is in, else only once
+constexpr int kBoxOff = 0x10;     // until a script switches it on
+constexpr int kBoxCamera = 0x40;  // the zone cameras hold while the player stands in it
 
 // A message of a script, and in unhandled() one that had no effect.
 struct Message {
@@ -52,6 +53,10 @@ public:
               const std::vector<std::uint32_t>& served);
 
     Outcome outcome() const { return outcome_; }
+    // A camera box that is still there holds the player, switched on or not. Height does not count.
+    bool camera_zone(const Player& player) const;
+    // The camera view a script has asked for since the last call, -1 none.
+    int take_view() { return std::exchange(view_, -1); }
     // The effects the scripts have hung on actors, as actor and effect.
     const std::set<std::pair<std::uint32_t, int>>& attached() const { return attached_; }
     const ScriptMachine& machine() const { return machine_; }
@@ -98,6 +103,7 @@ private:
     std::set<std::string> reported_;
     std::vector<std::string> log_;
     int player_ = -1;  // its actor number
+    int view_ = -1;
 };
 
 }  // namespace fcop

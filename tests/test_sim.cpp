@@ -261,10 +261,17 @@ RE_TEST(camera_stands_behind_and_changes_its_view) {
     check(near_to(c.yaw, 90, 0.1f) && near_to(c.pitch, -29, 0.1f), "standard: behind, 29 degrees down");
     check(near_to(c.y, 6.75f, 0.01f) && c.x < 8, "6.75 cells up, west of the player");
 
+    camera.in_zone = true;
     for (int view = 1; view <= fcop::kViews; ++view) {
         camera.step(p, w, fcop::kView);
         camera.step(p, w, 0);
         check(static_cast<int>(camera.view) == view % fcop::kViews, "the key walks through the views");
+    }
+    camera.in_zone = false;
+    for (int view = 1; view <= 5; ++view) {
+        camera.step(p, w, fcop::kView);
+        camera.step(p, w, 0);
+        check(static_cast<int>(camera.view) == view % 5, "outside a camera box the zone views are left out");
     }
     camera.view = fcop::View::North;
     for (int i = 0; i < 200; ++i) camera.step(p, w, 0);
@@ -279,6 +286,66 @@ RE_TEST(camera_stands_behind_and_changes_its_view) {
     camera.view = fcop::View::Standard;
     camera.reset(p, canyon);
     check(camera.camera().y > 10, "higher when the ground hides the player");
+}
+
+// Numbers measured on the running original.
+RE_TEST(camera_of_a_zone_is_flat_and_ends_with_it) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 0, w);
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+    camera.in_zone = true;
+    camera.select(5);
+    for (int i = 0; i < 200; ++i) camera.step(p, w, 0);
+    fcop::Camera c = camera.camera();
+    check(near_to(c.pitch, -255 * 360 / 4096.0f, 0.01f), "22 degrees down");
+    check(near_to(c.y, 2.713f, 0.01f) && near_to(16 - c.x, 3.817f, 0.01f), "low and close behind");
+
+    p.heading = 1024;
+    camera.select(6);
+    for (int i = 0; i < 200; ++i) camera.step(p, w, 0);
+    check(near_to(std::remainder(camera.camera().yaw, 360.0f), 0, 0.5f), "the second one looks north");
+
+    camera.in_zone = false;
+    camera.step(p, w, 0);
+    check(camera.view == fcop::View::Standard, "leaving the box gives the standard view");
+}
+
+RE_TEST(camera_cuts_to_a_place_around_the_transform) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 3072, w);
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+
+    // The first step of a transform in the original, place 9.
+    p.y = -12208 / 8192.0f;
+    p.transforming = true;
+    p.transform = 1280 / 65536.0f;
+    camera.centre_up = 2944 / 8192.0f;
+    camera.centre_ahead = 256 / 8192.0f;
+    camera.shot = 9;
+    camera.step(p, w, 0);
+    const fcop::Camera c = camera.camera();
+    check(near_to(c.pitch, -45, 0.01f) && near_to(c.y, 4.935f, 0.005f), "45 degrees down from 4.9 cells");
+    check(near_to(16 - c.x, 4.298f, 0.01f) && near_to(c.z + 16 - camera.centre_ahead, 4.298f, 0.01f),
+          "to the side, measured from the middle of the model");
+
+    p.transforming = false;
+    camera.step(p, w, 0);
+    check(camera.shot == 0 && std::abs(camera.camera().yaw - c.yaw) < 20, "it eases back from there");
+
+    p.y = 0;  // on the floor again, or nothing sees him
+    p.transforming = true;
+    p.transform = 0.5f;
+    camera.step(p, w, 0);
+    const int taken = camera.shot;
+    check(taken >= 9 && taken <= 16, "a place is taken by chance");
+    camera.step(p, w, 0);
+    check(camera.shot == taken, "and held");
 }
 
 RE_TEST(keys_of_both_layouts) {

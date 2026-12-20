@@ -18,6 +18,18 @@ struct Preset {
 // From the lowest view up: the one asked for and the two it climbs to when the ground hides the player.
 constexpr Preset kBehind[] = {{330, 2, 0}, {530, 0, 1}, {930, 2, 1}};
 constexpr Preset kSky[] = {{430, 2.5f, 0}, {930, 2, 1}, {930, 2, 1}};
+// Flat over the shoulder. It does not rise when the ground hides the player.
+constexpr Preset kZone = {255, 2.75f, 0};
+constexpr float kZoneZoom = 300, kNearZoom = 256;
+
+// The places of the transform camera: yaw from the heading, pitch down, height.
+struct Shot {
+    int yaw;
+    float pitch, height;
+};
+constexpr int kFirstShot = 9;
+constexpr Shot kShots[] = {{1536, 512, 5.5f}, {2560, 512, 5.5f}, {3584, 512, 5.5f}, {512, 512, 5.5f},
+                           {512, 768, 4.5f},  {1536, 768, 4.5f}, {2560, 768, 4.5f}, {-512, 768, 4.5f}};
 
 // Height of the camera for a pitch, in cells.
 float rise(float pitch) {
@@ -40,12 +52,12 @@ float ease(float now, float target, float most) {
 }  // namespace
 
 const char* view_name(View view) {
-    static constexpr const char* kNames[] = {"standard", "near", "north", "north near", "sky"};
+    static constexpr const char* kNames[] = {"standard", "near", "north", "north near", "sky", "zone", "zone north"};
     return kNames[static_cast<int>(view)];
 }
 
 ChaseCamera::Aim ChaseCamera::aim(const Player& player, int level) const {
-    const Preset& p = (view == View::Sky ? kSky : kBehind)[level];
+    const Preset& p = zone() ? kZone : (view == View::Sky ? kSky : kBehind)[level];
     return {north() ? kNorth : static_cast<float>(player.heading), p.pitch, p.height, p.ahead};
 }
 
@@ -64,8 +76,30 @@ Vec3 ChaseCamera::eye(const Player& player, const Aim& a) const {
             target.z + std::sin(y) * (back - in * std::cos(p))};
 }
 
+Vec3 ChaseCamera::centre(const Player& player) const {
+    const float h = player.heading * kRadian;
+    return {player.x + std::cos(h) * centre_ahead, player.y + centre_up, player.z - std::sin(h) * centre_ahead};
+}
+
+// Placed from the middle of the model, and straight from its height instead of the followed one.
+Vec3 ChaseCamera::shot_eye(const Player& player, int number) const {
+    const Shot& s = kShots[number - kFirstShot];
+    const Vec3 c = centre(player);
+    const float y = (player.heading + s.yaw) * kRadian, p = s.pitch * kRadian;
+    const float up = s.height + c.y / 2;
+    const float back = std::abs(std::cos(p) / std::sin(p) * (up - (c.y - player.transform * kHoverLower)));
+    return {c.x - std::cos(y) * back, up, c.z + std::sin(y) * back};
+}
+
+void ChaseCamera::select(int number) {
+    if (number < 0 || number >= kViews) return;
+    view = static_cast<View>(number);
+    level_ = blocked_ = 0;
+}
+
 void ChaseCamera::reset(const Player& player, const World& world) {
-    zoom_ = view == View::Near || view == View::NorthNear ? 256.0f : 0;
+    zoom_ = zone() ? kZoneZoom : moves_in() ? kNearZoom : 0;
+    shot = 0;
     height_ = player.y;
     rising_ = 0;
     level_ = blocked_ = 0;
@@ -73,7 +107,7 @@ void ChaseCamera::reset(const Player& player, const World& world) {
     at_ = eye(player, now_);
     // Starting out of sight starts high.
     const Vec3 body{player.x, player.y + 1, player.z};
-    while (level_ < 2 && world.hidden(body, at_)) {
+    while (!zone() && level_ < 2 && world.hidden(body, at_)) {
         now_ = aim(player, ++level_);
         at_ = eye(player, now_);
     }
@@ -95,16 +129,40 @@ void ChaseCamera::follow_height(float y) {
 }
 
 void ChaseCamera::step(const Player& player, const World& world, unsigned buttons) {
-    if (buttons & ~last_ & kView) view = static_cast<View>((static_cast<int>(view) + 1) % kViews);
+    if (buttons & ~last_ & kView) select((static_cast<int>(view) + 1) % kViews);
     last_ = buttons;
-    const bool near = view == View::Near || view == View::NorthNear;
-    zoom_ = std::clamp(zoom_ + (near ? kStepTicks : -kStepTicks), 0.0f, 256.0f);
+    if (zone() && !in_zone) view = View::Standard;
     follow_height(player.y);
+
+    if (!player.transforming || player.transform <= 0 || player.transform >= 1) {
+        shot = 0;
+    } else if (shot == 0) {
+        // The first from a random one on that sees the player.
+        random_ = random_ * 1103515245u + 12345u;
+        const int first = static_cast<int>(random_ >> 16);
+        shot = -1;
+        for (int i = 0; i < 8 && shot < 0; ++i) {
+            const int number = kFirstShot + (first + i) % 8;
+            if (!world.hidden(centre(player), shot_eye(player, number))) shot = number;
+        }
+    }
+    if (shot > 0) {
+        // It cuts there and holds; zoom and the point looked at wait, and the way back eases from here.
+        const Shot& s = kShots[shot - kFirstShot];
+        now_.yaw = static_cast<float>(player.heading + s.yaw);
+        now_.pitch = s.pitch;
+        at_ = shot_eye(player, shot);
+        return;
+    }
+    if (moves_in() || zone())
+        zoom_ = std::min(zoom_ + kStepTicks, zone() ? kZoneZoom : kNearZoom);
+    else
+        zoom_ = std::max(zoom_ - kStepTicks, 0.0f);
 
     // The lowest view that sees the player, after a short wait.
     const Vec3 body{player.x, player.y + 1, player.z};
     int want = 0;
-    while (want < 2 && world.hidden(body, eye(player, aim(player, want)))) ++want;
+    while (!zone() && want < 2 && world.hidden(body, eye(player, aim(player, want)))) ++want;
     blocked_ = want == level_ ? 0 : blocked_ + 1;
     if (blocked_ > kHidden) {
         level_ = want;

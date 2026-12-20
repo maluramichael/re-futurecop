@@ -198,6 +198,13 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
             std::vector<float> sizes(le32(c.data + 4));
             for (std::size_t i = 0; i < sizes.size(); ++i) sizes[i] = le16(c.data + 8 + i * 2) * kUnit;
             radius_sets.emplace_back(le32(c.data), std::move(sizes));
+        } else if (c.tag == "3DBB") {  // u32 sets, u32 count, count x 8 x i16: middle, half sizes, radius
+            if (c.size >= 8 && le32(c.data + 4) <= (c.size - 8) / 16)
+                for (std::uint32_t i = 0; i < le32(c.data + 4); ++i) {
+                    const std::uint8_t* p = c.data + 8 + i * 16;
+                    const auto cells = [p](int at) { return static_cast<std::int16_t>(le16(p + at)) / 512.0f; };
+                    model.bounds.push_back({{cells(0), cells(2), cells(4)}, cells(12)});
+                }
         } else if (c.tag == "3DRF") {
             if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";
             std::vector<std::uint32_t>* order = le32(c.data) == 1   ? &vertex_order

@@ -92,13 +92,37 @@ RE_TEST_DATA(every_message_of_mission_1_has_an_effect_or_is_listed_as_open) {
     }
     for (const fcop::ScriptTimer& t : m.scripts.timers) scan(m.scripts.timer_code, t.action);
     // With an effect (105, 124 and 126: trigger boxes and timers), and open in docs/formate.md.
-    const std::set<int> handled{7, 19, 30, 60, 61, 62, 63, 64, 65, 75, 80, 82, 105, 124, 126}, open{46, 50, 97, 100};
+    const std::set<int> handled{7, 19, 30, 60, 61, 62, 63, 64, 65, 75, 80, 82, 97, 105, 124, 126}, open{46, 50, 100};
     std::string all;
     for (const int n : sent) {
         all += std::to_string(n) + " ";
         check(handled.count(n) || open.count(n), "message " + std::to_string(n) + " is neither handled nor listed");
     }
     check(sent.count(82) && sent.count(80) && sent.count(60) && sent.count(61), "sent: " + all);
+}
+
+RE_TEST_DATA(walking_onto_the_car_park_of_mission_1_switches_to_the_zone_camera) {
+    const Mission1 m(game_dir);
+    Sim sim(m);
+    const auto walk = [&](float z) {
+        sim.player.x = 135;
+        sim.player.y = 0;
+        sim.player.z = z;
+        sim.step();
+        return sim.triggers.take_view();
+    };
+    check(walk(-127) == -1 && !sim.triggers.camera_zone(sim.player), "south of it");
+    check(walk(-126) == 5 && sim.triggers.camera_zone(sim.player), "the box asks for view 5");
+    check(walk(-127) == -1 && !sim.triggers.camera_zone(sim.player), "out again");
+    // The box that fired is gone, the second one waits for the other player and keeps the zone.
+    check(walk(-126) == -1 && sim.triggers.camera_zone(sim.player), "it asks only once");
+
+    // 3DBB of the legs, the frame the hover ends in.
+    const fcop::Model& legs = m.scene.models.at(18);
+    check(legs.bounds.size() == 371 && std::abs(legs.bounds[358].centre.z + 165 / 512.0f) < 1e-4f &&
+              std::abs(legs.bounds[358].centre.y - 88 / 512.0f) < 1e-4f &&
+              std::abs(legs.bounds[0].radius - fcop::kWalkerRadius) < 1e-4f,
+          "the middle and the radius of the model per frame");
 }
 
 RE_TEST_DATA(destroying_what_guards_it_opens_the_gate_of_mission_1) {

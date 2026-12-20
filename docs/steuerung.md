@@ -42,7 +42,7 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 
 ## Kamera
 
-Die Kameratasten gehen der Reihe nach durch fünf Ansichten:
+Die Kameratasten gehen der Reihe nach durch die Ansichten. Die beiden Zonenkameras gibt es nur, solange der Walker in einem Kamerabereich steht, sonst folgt auf sky wieder standard:
 
 | Ansicht | Lage |
 |---|---|
@@ -51,6 +51,8 @@ Die Kameratasten gehen der Reihe nach durch fünf Ansichten:
 | north | feste Blickrichtung nach Norden |
 | north near | wie north, näher heran |
 | sky | 38 Grad, 11,6 Zellen hoch |
+| zone | 22 Grad, 2,7 Zellen hoch, 3,8 Zellen hinter dem Walker |
+| zone north | wie zone, feste Blickrichtung nach Norden |
 
 - Gier und Nick nähern sich dem Ziel viermal je Schritt um 1/32 des Rests, höchstens 32 bzw. 16 Einheiten je Schritt. Der Punkt, auf den die Kamera schaut, wandert mit fester Geschwindigkeit.
 - Die Höhe folgt wie eine ungedämpfte Feder, die mit der dritten Potenz des Abstands zieht. Unter 1/32 Zelle je Schritt bewegt sie sich nicht, kleine Höhenunterschiede bleiben stehen.
@@ -62,7 +64,13 @@ Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde au
 
 Die Tasten führen zu keiner Ansicht von der Seite. Fest ausgerichtet sind nur north und north near (die dritte und vierte der fünf). Die Kameratabelle des Programms enthält je Ansicht zusätzlich eine um eine Vierteldrehung versetzte Lage. Im Programmcode wählt die Kamera sie nie an, und in den Aufzeichnungen kam sie nicht vor. Vermutet: Wer von Seitenansichten spricht, meint die Nordansichten, die beim Lauf nach Osten oder Westen von der Seite zeigen.
 
-Dazu kommen zwei Kameras, die das Spiel selbst einschaltet, solange der Walker in bestimmten Auslösebereichen steht (flacher, 22 Grad, eine davon mit Blick nach Norden). Die Engine hat sie noch nicht.
+### Zonenkameras
+
+Bestimmte Auslöserboxen (Flag `0x40`, `formate.md`) sind Kamerabereiche, in Einsatz 1 der Parkplatz nördlich vom Start. Beim Betreten schickt das Skript der Box die Nachricht 97 und wählt damit die Zonenkamera. Sie steigt nicht, wenn das Gelände den Walker verdeckt. Wer den Bereich verlässt, landet bei standard. In Einsatz 1 ist die Box nach dem Feuern weg: beim zweiten Betreten schaltet nichts um, die Kameratasten erreichen die Zonenansichten aber wieder, weil eine zweite Box (für den zweiten Spieler) den Bereich offen hält.
+
+### Umbau
+
+Während des Umbaus steht die Kamera an einem von acht Plätzen rund um den Walker (schräg in 45 Grad Abstand, 45 Grad nach unten in 5,5 Zellen Höhe oder 67,5 Grad in 4,5 Zellen). Das Spiel würfelt den ersten und nimmt von dort an den ersten, von dem aus das Gelände den Walker nicht verdeckt. Die Kamera springt ohne Fahrt dorthin und gleitet nach dem Umbau zurück. Gemessen wird von der Mitte des Modells im jeweiligen Animationsbild (`3DBB`).
 
 ## Abgleich mit dem Original
 
@@ -87,9 +95,12 @@ Dazu kommen zwei Kameras, die das Spiel selbst einschaltet, solange der Walker i
 | Schwenken der Kamera | korrigiert |
 | Nachführen der Kamerahöhe | korrigiert (Feder) |
 | Kamera beim Hover | korrigiert |
+| Zonenkameras: Betreten, Lage, Nordblick, Verlassen | stimmt überein, bis 0,03 Zellen |
+| Kamera beim Umbau | stimmt überein, bis 0,003 Zellen (beim gleichen Platz) |
+| Steigen der Kamera bei verdecktem Walker | weicht an einer Wand stark ab, offen |
 | Körperradius | angenähert: das Original rechnet mit einem Rechteck aus vier Ecken (Walker seitlich 0,26, vorn 0,35, hinten 0,29 Zellen; Hover 0,27 / 0,42 / 0,31), die Engine bleibt beim Kreis mit 0,3 bzw. 0,4 |
 
-Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante, Steigen der verdeckten Kamera.
+Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 
 ## Tasten
 
@@ -114,11 +125,11 @@ Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamep
 
 ## Offen
 
+- Verdeckt eine Wand den Walker, steigt die Kamera anders als im Original: an einer Stelle in `M2C` (Ansicht north near, Walker etwa bei x 134,85, z -126,7) bis 15 Zellen Abstand über rund 220 Schritte. Vermutet: der Sichttest der Engine ist gröber.
 - `controls.txt` des Spiels wird nicht gelesen.
 - Fahrzeuge, fahrende Plattformen und bewegte Aktoren stehen still bzw. halten nicht auf, Lifte fahren nicht (S8).
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Schadenszonen und Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.
-- Die beiden Kameras der Auslösebereiche und die Kamerafahrt beim Umbau fehlen.
 - Streift der Hover eine Wand, dreht das Original ihn mit; die Engine bremst nur. An der gemessenen Stelle hielt das Original 0,3 Zellen früher.
 - Lässt man im Lauf vorwärts los und dreht dabei weiter, läuft das Original noch den Schritt zu Ende (bis etwa 10 Schritte); die Engine bremst sofort.

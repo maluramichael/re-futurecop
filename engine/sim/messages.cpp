@@ -16,7 +16,7 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 // The messages.
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kStage = 46, kAnimate = 50, kAttach = 100,
               kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63, kNoTargetFlag = 64, kHitPoints = 65,
-              kMark = 75, kSlide = 80, kLift = 82;
+              kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97;
 
 }  // namespace
 
@@ -72,6 +72,10 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         return true;
     };
     switch (message) {
+        case kSelectView:
+            if (static_cast<int>(target) != player_) return false;
+            view_ = value;
+            return true;
         case kGoToNode:
         case kGoOrStop:
         case kSwitchWeapons:

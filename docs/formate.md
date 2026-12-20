@@ -171,7 +171,8 @@ Vermutet:
 - `AnmD`: Art 0 hält das erste Bild, Ende 0 springt zur nächsten Spur, 1 läuft hin und her, 2 bleibt stehen. Die Engine spielt bei Aktoren die erste Spur, bei den Beinen des Spielers die Spur der Bewegung, jeweils samt den Nachfolgern. Spuren dürfen im Kreis aufeinander folgen (der Lauf des Walkers).
 - `3DTA` (UV-Animation): `u32` Anzahl, je 16 Byte: Bildzahl, bei +4 `u16` Dauer (Einheit 0,001652 s), bei +8 Offset der uv-Sätze, bei +12 Offset des `3DTL`-Eintrags + 4. Dahinter je Bild vier uv-Paare.
 - Effektflächen (`3DRL`: `u32` 3, Anzahl, Radien als `i16` je Bild): Billboard und Leuchtscheibe stehen an einem Vertex mit zwei Radien zum Betrachter, eine Linie verbindet zwei Vertices. Eine Leuchtscheibe blendet von der Mittenfarbe zur Randfarbe und addiert Licht, beide Farben doppelt und je Kanal gekappt. Scheibe, Linie und Billboard sind im Bild gegen das Original geprüft (unten).
-- `3DMI`-Skalierung und `3DBB` sind offen bzw. ungenutzt.
+- `3DBB` (Kasten je Animationsbild): `u32` 1, Anzahl, je 16 Byte acht `i16`: Mitte (x, y, z), halbe Größen, Radius (alle / 512 Zellen), ein offener Wert. Mitte und Radius sind an den Beinen des Walkers am Original gemessen: mit dem Radius berührt er Auslöserboxen, um die Mitte steht die Umbaukamera.
+- `3DMI`-Skalierung ist offen.
 
 ### Licht
 
@@ -449,7 +450,7 @@ Am Programm abgelesen.
 | Skript 2 | Versorgungsstation bedient, Aktor feuert (beides nicht mit Flag `0x100000`) | 0, der Spieler |
 | `Cfun` | alle "Abstand" Takte: Bedingung, dann Aktion | 0 |
 
-- **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `10` aus bis zur Nachricht 124), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist.
+- **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `10` aus bis zur Nachricht 124, `40` Kamerabereich: solange die Box noch da ist, egal ob an, und der Spieler waagrecht darin steht, gelten die Zonenkameras), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist. Die Mitte nach Osten und Süden merkt sich das Spiel abgeschnitten auf 1/32 Zelle (im Speicher des laufenden Spiels gesehen).
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
 - **Nachrichten:** stehen im nächsten Abschnitt.
 
@@ -464,7 +465,7 @@ Vermutet oder noch nicht nachgebaut:
 
 Am Programm abgelesen, nicht am laufenden Original nachgemessen. Belegt an `M2C` (`tests/test_movers.cpp`): die Mission sendet 7, 19, 30, 46, 50, 60, 61, 62, 63, 64, 65, 75, 80, 82, 97, 100 und 124, und jede davon hat unten eine Wirkung oder steht als offen da.
 
-Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern an ihre Ableger, 0x39 an alle mit der Gruppe (Klassenfeld 9). Die Engine stellt am Ende des Schritts zu, das Original im Schritt des Empfängers. 105, 124 und 126 und die Nachrichten an Spawner wirken sofort.
+Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern an ihre Ableger, 0x39 an alle mit der Gruppe (Klassenfeld 9). Die Engine stellt am Ende des Schritts zu, das Original im Schritt des Empfängers. Die neue Kameraansicht (97) gilt wie im Original erst im folgenden Schritt. 105, 124 und 126 und die Nachrichten an Spawner wirken sofort.
 
 | Nummer | Empfänger | Wirkung |
 |---|---|---|
@@ -481,6 +482,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
 | 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
 | 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
+| 97 | Spieler | wählt die Kameraansicht v (0 standard bis 6 zone north, `steuerung.md`). `M2C`: 5, die Zonenkamera |
 | 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse |
 | 105 | | keine |
 | 124 | Box | 1 an, 0 aus, sonst weg |
@@ -492,7 +494,6 @@ Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 
 | Nummer | In `M2C` | Grund |
 |---|---|---|
-| 97 | Spieler | wählt die Kameraansicht, `M2C` die 5, eine Zonenkamera. Die Engine hat keine Zonenkameras |
 | 80 | Gegenstand (11) 115 | im Programm liest nur Klasse 25 die 80: ohne Wirkung auch im Original |
 | 19 | Szenerie 255 | ohne Weg: ohne Wirkung auch im Original |
 

@@ -224,7 +224,10 @@ struct Builder {
     void trigger(const Actor& a, const Ground& ground) {
         const auto half = [&](std::size_t at) { return a.i16(at) / 1024.0f; };
         const float level = floor_level(ground, a, static_cast<std::int8_t>(a.u8(6)));
-        scene.triggers.push_back({a.number, {a.east, level, -a.south}, {half(0), half(4), half(2)}, a.u8(7), a.i16(8)});
+        // The game keeps the middle in 32nds of a cell, cut off.
+        const auto cut = [](float v) { return std::floor(v * 32) / 32; };
+        scene.triggers.push_back(
+            {a.number, {cut(a.east), level, -cut(a.south)}, {half(0), half(4), half(2)}, a.u8(7), a.i16(8)});
     }
 
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.

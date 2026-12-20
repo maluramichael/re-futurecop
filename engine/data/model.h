@@ -70,6 +70,12 @@ struct Track {
     std::uint32_t frame_time = 0;  // 300 per second
 };
 
+// The box around one frame, as far as the game asks: its middle and the radius the trigger boxes are touched with.
+struct FrameBound {
+    Vec3 centre;
+    float radius = 0;
+};
+
 struct Model {
     std::string error;                       // empty when the model was understood
     int frames = 1;                          // of the skeleton or the morph animation
@@ -83,6 +89,7 @@ struct Model {
     std::array<int, 4> mounts = {-1, -1, -1, -1};   // vertex numbers where other models sit
     std::vector<std::array<Vec3, 4>> mount_tracks;  // 3DHS: the mounts per frame as the file has them
     std::vector<Track> tracks;
+    std::vector<FrameBound> bounds;  // 3DBB, per frame
     std::vector<UvAnimation> uv_animations;
 };
 

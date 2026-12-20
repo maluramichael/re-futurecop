@@ -184,6 +184,20 @@ bool Mission::radio(const std::string& name) {
 }
 
 // The other actors as time goes on, and the player in its pose.
+const fcop::Model* Mission::model(std::size_t slot) const {
+    if (slot >= actor_.slots.size() || actor_.slots[slot].type != "Cobj") return nullptr;
+    const auto found = level_.scene.models.find(actor_.slots[slot].number);
+    return found == level_.scene.models.end() ? nullptr : &found->second;
+}
+
+// Walking: the track of the state. Transforming: along the transform track, the hover is its last frame.
+int Mission::legs_frame(const fcop::Model& legs) const {
+    if (player_.transform <= 0 || kLegsTransform >= legs.tracks.size())
+        return fcop::frame_at(legs, player_.anim, player_.anim_ticks / 300.0f);
+    const fcop::Track& t = legs.tracks[kLegsTransform];
+    return t.from + static_cast<int>((t.to - t.from) * player_.transform);
+}
+
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
     fcop::animate_terrain(level_.terrain, time);
@@ -193,25 +207,15 @@ void Mission::animate() {
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
     fcop::add_particles(moving_, *effects_, camera_.camera());
-    const auto slot = [&](std::size_t n) -> const fcop::Model* {
-        if (n >= actor_.slots.size() || actor_.slots[n].type != "Cobj") return nullptr;
-        const auto found = level_.scene.models.find(actor_.slots[n].number);
-        return found == level_.scene.models.end() ? nullptr : &found->second;
-    };
     supplies_->draw(moving_, level_.scene, time, camera_.camera());
-    const fcop::Model *legs = slot(0), *cockpit = slot(2);
+    const fcop::Model *legs = model(0), *cockpit = model(2);
     if (!legs) return;
-    // Walking: the track of the state. Transforming: along the transform track, the hover is its last frame.
-    int legs_frame = fcop::frame_at(*legs, player_.anim, player_.anim_ticks / 300.0f);
-    if (player_.transform > 0 && kLegsTransform < legs->tracks.size()) {
-        const fcop::Track& t = legs->tracks[kLegsTransform];
-        legs_frame = t.from + static_cast<int>((t.to - t.from) * player_.transform);
-    }
+    const int legs_shown = legs_frame(*legs);
     const int cockpit_frame = cockpit ? static_cast<int>((cockpit->frames - 1) * player_.transform) : 0;
     const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
-    for (const fcop::Part& part : fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame, cockpit_frame))
+    for (const fcop::Part& part : fcop::walker_parts(level_.scene, actor_, place, heading, legs_shown, cockpit_frame))
         fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
 }
 
@@ -263,13 +267,24 @@ void Mission::step(unsigned buttons, int turn) {
         destroyed_ = true;
         say_("destroyed actor " + std::to_string(gone));
     }
+    // The box around the legs in this frame: its radius touches the trigger boxes, its middle holds the camera.
+    const fcop::Model* legs = model(0);
+    if (legs && !legs->bounds.empty()) {
+        const fcop::FrameBound& b =
+            legs->bounds[std::min(static_cast<std::size_t>(legs_frame(*legs)), legs->bounds.size() - 1)];
+        player_.radius = b.radius;
+        camera_.centre_up = b.centre.y;
+        camera_.centre_ahead = b.centre.z;
+    }
     if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(),
                       supplies_->take_served())) {
         destroyed_ = true;
         read_radar();
     }
     say_script();
+    camera_.in_zone = script_->camera_zone(player_);
     camera_.step(player_, *world_, buttons);
+    camera_.select(script_->take_view());  // a message arrives for the next step
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
     if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");

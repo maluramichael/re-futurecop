@@ -42,7 +42,8 @@ struct Player {
     int heading = 0;  // 0 east, a quarter turn further south
     Form form = Form::Walker;
     State state = State::Ground;
-    float transform = 0;  // 0 walker, 1 hover
+    float transform = 0;           // 0 walker, 1 hover
+    float radius = kWalkerRadius;  // of the model in this frame, what the trigger boxes are touched with
     bool transforming = false;
     float health = 1;
     int anim = 0;        // animation track of the legs

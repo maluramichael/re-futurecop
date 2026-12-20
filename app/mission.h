@@ -69,6 +69,9 @@ private:
     void start();
     void step(unsigned buttons, int turn);
     void animate();
+    // A model of the player actor, nullptr when the mission has none in that slot.
+    const fcop::Model* model(std::size_t slot) const;
+    int legs_frame(const fcop::Model& legs) const;
     void scroll_map(unsigned buttons);
     // Lets the radio go on and starts the voice of a message that begins.
     void run_radio(int ticks);
