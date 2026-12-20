@@ -1,0 +1,5 @@
+# name | caption | frame of the autopilot run (tests/playthrough/01_griffith_park.route, one picture every 150 steps)
+start       | Griffith Park: the walker next to a turret            | 2
+generator   | The generator that keeps the way north closed         | 10
+combat      | Fire fight above the toxic basins                     | 32
+observatory | Arriving at the observatory, where the last boss waits | 70

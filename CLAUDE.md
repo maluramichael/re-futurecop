@@ -1,6 +1,6 @@
 # re-futurecop
 
-Eigene C++-Engine für Future Cop: L.A.P.D. (PC, 1998). Sie liest die Spieldaten der eigenen Kopie: keine Assets und keine Images im Repo, die Engine übernimmt keinen Code aus der Original-EXE.
+Eigene C++-Engine für Future Cop: L.A.P.D. (PC, 1998). Sie liest die Spieldaten der eigenen Kopie: keine Spieldateien und keine Images im Repo (Ausnahme: ab und zu Screenshots der eigenen Engine in `docs/images`, `tools/shots.ps1`), die Engine übernimmt keinen Code aus der Original-EXE.
 
 Lokales (Rechner, Pfade, Board) steht in `CLAUDE.local.md` und `.local/machine.json`, beides nicht eingecheckt.
 

@@ -7,7 +7,17 @@
 <!-- links:end -->
 
 A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). It reads the data files of your own copy of the game.
-The repository contains no original code from disc, no game assets and no disc images.
+The repository contains no original code from disc, no game files and no disc images. The screenshots are taken with this
+engine and show art of the original game, which belongs to its owners.
+
+## Screenshots
+
+<!-- gallery:start -->
+| | |
+|---|---|
+| ![Griffith Park: the walker next to a turret](docs/images/start.jpg)<br>Griffith Park: the walker next to a turret | ![The generator that keeps the way north closed](docs/images/generator.jpg)<br>The generator that keeps the way north closed |
+| ![Fire fight above the toxic basins](docs/images/combat.jpg)<br>Fire fight above the toxic basins | ![Arriving at the observatory, where the last boss waits](docs/images/observatory.jpg)<br>Arriving at the observatory, where the last boss waits |
+<!-- gallery:end -->
 
 ## Status
 

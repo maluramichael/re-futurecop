@@ -94,6 +94,7 @@ Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Aus
 | `pwsh -File tools/build.ps1` | Build mit v141_xp nach `.local/bin`, XP-Prüfung, Tests (`-NoTest` ohne) |
 | `pwsh -File tools/check.ps1` | Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, ohne Spieldaten |
 | `pwsh -File tools/check.ps1 -Full` | dazu Leckprüfung, beides mit den Spieldaten aus `.local/game` |
+| `pwsh -File tools/shots.ps1` | Galerie im README neu aufnehmen (`docs/images/shots.txt`, braucht Spieldaten und Build; `-Check` prüft nur) |
 
 Tests mit Spieldaten (`RE_TEST_DATA`) werden ohne `.local/game` übersprungen. Worktrees nehmen die Daten des Hauptarbeitsbaums.
 
