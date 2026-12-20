@@ -54,6 +54,8 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 
 ## Kamera
 
+Bildöffnung senkrecht 26,4 Grad, in jeder Ansicht gleich: das Programm projiziert mit einer Brennweite von 1024 Pixeln auf 480 Zeilen. Am Start und an einer Versorgungsstation von Einsatz 1 zeigt die Engine damit denselben Ausschnitt wie das Original.
+
 Die Kameratasten gehen der Reihe nach durch die Ansichten. Die beiden Zonenkameras gibt es nur, solange der Walker in einem Kamerabereich steht, sonst folgt auf sky wieder standard:
 
 | Ansicht | Lage |

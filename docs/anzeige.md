@@ -58,6 +58,7 @@ Mission 1 (`M2C`), Original im Software-Renderer 640 × 480 gegen die Engine ohn
 
 Gleich:
 
+- Ausschnitt am Start und an der Station (Bildöffnung 26,4 Grad, `steuerung.md`), Zielmarke und Ziellinie am ersten Ziel.
 - Anzeige beim Start: Panzerungsbalken, Symbole, 7500, 181, 31.
 - Radar: Scheibe, Nordstrich, rote Punkte, gelbes Stationsdreieck, das nach der Benutzung verschwindet.
 - Karte: Ausschnitt, Gelände, Dreiecke, Übersicht.
@@ -65,7 +66,6 @@ Gleich:
 
 Unterschiede:
 
-- Die Spielkamera der Engine hat 60 Grad Bildöffnung, das Original etwa 26,4. Gleicher Standort und Blick, die Engine zeigt rund 2,5-mal so viel Breite.
 - Der blaue Ring an der Station fehlt, und sie ist stumm. Geschosse sind kleine Rauten.
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
 - Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.

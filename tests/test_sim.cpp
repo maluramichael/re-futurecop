@@ -369,6 +369,7 @@ RE_TEST(camera_stands_behind_and_changes_its_view) {
     fcop::Camera c = camera.camera();
     check(near_to(c.yaw, 90, 0.1f) && near_to(c.pitch, -29, 0.1f), "standard: behind, 29 degrees down");
     check(near_to(c.y, 6.75f, 0.01f) && c.x < 8, "6.75 cells up, west of the player");
+    check(near_to(240 / std::tan(c.fov * fcop::kDegrees / 2), 1024, 0.5f), "the focal length of the original");
 
     camera.in_zone = true;
     for (int view = 1; view <= fcop::kViews; ++view) {

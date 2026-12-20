@@ -10,6 +10,8 @@ constexpr float kRadian = 2 * 3.14159265f / kTurn;
 constexpr float kNorth = -1024;                  // as a heading
 constexpr int kHidden = 15;                      // steps out of sight before the view rises (0x78 ticks)
 constexpr float kHoverLower = 0x1500 / 8192.0f;  // the point looked at sinks by this as hover
+// The original projects with a focal length of 1024 pixels on its 480 lines, the same in every view.
+constexpr float kFieldOfView = 26.381f;  // vertical
 
 struct Preset {
     float pitch, height, ahead;
@@ -181,7 +183,7 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
 }
 
 Camera ChaseCamera::camera() const {
-    return {at_.x, at_.y, at_.z, 90 + now_.yaw * 360 / kTurn, -now_.pitch * 360 / kTurn};
+    return {at_.x, at_.y, at_.z, 90 + now_.yaw * 360 / kTurn, -now_.pitch * 360 / kTurn, kFieldOfView};
 }
 
 }  // namespace fcop
