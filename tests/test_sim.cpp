@@ -398,6 +398,51 @@ RE_TEST(camera_stands_behind_and_changes_its_view) {
     check(camera.camera().y > 10, "higher when the ground hides the player");
 }
 
+// A wall hides the walker like the ground does, and the view rises 16 steps after the one that changed the view.
+RE_TEST(camera_rises_behind_a_wall) {
+    fcop::Terrain t = flat();
+    add_wall(t, 12, -32, 0, 5);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 0, w);
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+    check(camera.camera().y > 10, "starts high behind a wall");
+
+    p.place(9, -16, 0, w);
+    camera.reset(p, w);
+    check(near_to(camera.camera().y, 6.75f, 0.01f), "low in the open");
+    p.place(16, -16, 0, w);
+    camera.step(p, w, fcop::kView);
+    const float level = camera.camera().pitch;
+    for (int i = 1; i <= 15; ++i) {
+        camera.step(p, w, 0);
+        check(camera.camera().pitch == level, "waits 15 steps after the view changed");
+    }
+    camera.step(p, w, 0);
+    check(camera.camera().pitch != level, "and rises in the 16th");
+}
+
+// Recorded on the running original: the walker stands at the south edge of the car park of M2C, view north near. A
+// wall behind it hides it from the first two places, so the camera climbs to the steepest one.
+RE_TEST_DATA(camera_climbs_over_a_wall_of_the_first_mission) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M2C");
+    fcop::TileShapes shapes;
+    check(mission.error.empty() && fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes), "M2C and the shapes");
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    const fcop::World world(terrain, fcop::build_scene(mission, terrain));
+    fcop::Player p;
+    p.place(134.69f, -126.54f, 3072, world);
+    fcop::ChaseCamera camera;
+    camera.select(static_cast<int>(fcop::View::NorthNear));
+    camera.reset(p, world);
+    for (int i = 0; i < 300; ++i) camera.step(p, world, 0);
+    const fcop::Camera c = camera.camera();
+    check(near_to(c.y, 18.792f, 0.05f) && near_to(c.z, -128.623f, 0.05f) && near_to(c.pitch, -81.7f, 0.1f),
+          "80 degrees down from 18.8 cells, as the original");
+}
+
 // Numbers measured on the running original.
 RE_TEST(camera_of_a_zone_is_flat_and_ends_with_it) {
     const fcop::Terrain t = flat();

@@ -108,7 +108,7 @@ void ChaseCamera::reset(const Player& player, const World& world) {
     now_ = aim(player, 0);
     at_ = eye(player, now_);
     // Starting out of sight starts high.
-    const Vec3 body{player.x, player.y + 1, player.z};
+    const Vec3 body = centre(player);
     while (!zone() && level_ < 2 && world.hidden(body, at_)) {
         now_ = aim(player, ++level_);
         at_ = eye(player, now_);
@@ -131,7 +131,8 @@ void ChaseCamera::follow_height(float y) {
 }
 
 void ChaseCamera::step(const Player& player, const World& world, unsigned buttons) {
-    if (buttons & ~last_ & kView) select((static_cast<int>(view) + 1) % kViews);
+    const bool changed = buttons & ~last_ & kView;
+    if (changed) select((static_cast<int>(view) + 1) % kViews);
     last_ = buttons;
     if (zone() && !in_zone) view = View::Standard;
     follow_height(player.y);
@@ -162,10 +163,11 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
         zoom_ = std::max(zoom_ - kStepTicks, 0.0f);
 
     // The lowest view that sees the player, after a short wait.
-    const Vec3 body{player.x, player.y + 1, player.z};
+    const Vec3 body = centre(player);
     int want = 0;
     while (!zone() && want < 2 && world.hidden(body, eye(player, aim(player, want)))) ++want;
-    blocked_ = want == level_ ? 0 : blocked_ + 1;
+    // The step that changes the view does not count: the original resets its clock after it has run.
+    blocked_ = want == level_ || changed ? 0 : blocked_ + 1;
     if (blocked_ > kHidden) {
         level_ = want;
         blocked_ = 0;

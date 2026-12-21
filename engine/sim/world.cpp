@@ -246,6 +246,21 @@ World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<V
     return out;
 }
 
+// Whether the way from last to at crosses a wall of the cell at a height between its edges.
+bool World::crosses_wall(const Cell& c, const Vec3& last, const Vec3& at) const {
+    for (const std::uint32_t k : c.walls) {
+        const Wall& w = walls_[k];
+        const float dx = at.x - last.x, dz = at.z - last.z, wx = w.bx - w.ax, wz = w.bz - w.az;
+        const float across = dx * wz - dz * wx;
+        if (std::abs(across) < 1e-9f) continue;
+        const float s = ((w.ax - last.x) * wz - (w.az - last.z) * wx) / across;
+        const float u = ((w.ax - last.x) * dz - (w.az - last.z) * dx) / across;
+        if (s < 0 || s > 1 || u < 0 || u > 1) continue;
+        if (at.y < w.a_high + (w.b_high - w.a_high) * u && at.y > w.a_low + (w.b_low - w.a_low) * u) return true;
+    }
+    return false;
+}
+
 bool World::hidden(const Vec3& from, const Vec3& to) const {
     constexpr int kSamples = 32;
     for (int i = 2; i <= kSamples; ++i) {
@@ -253,6 +268,17 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
         const float y = from.y + (to.y - from.y) * t;
         Floor f;
         if (floor(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 1e9f, f) && f.height > y) return true;
+    }
+    // Walls hide too.
+    const float length = std::hypot(to.x - from.x, to.z - from.z);
+    const int pieces = static_cast<int>(length / 0.1f) + 1;
+    Vec3 last = from;
+    for (int i = 1; i <= pieces; ++i) {
+        const float t = static_cast<float>(i) / pieces;
+        const Vec3 at{from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t};
+        const Cell* c = cell(at.x, at.z);
+        if (c && crosses_wall(*c, last, at)) return true;
+        last = at;
     }
     return false;
 }
@@ -269,16 +295,7 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
         // A floor between the height before and the one now; bridges further up do not count.
         Floor f;
         if (floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
-        for (const std::uint32_t k : c->walls) {
-            const Wall& w = walls_[k];
-            const float dx = at.x - last.x, dz = at.z - last.z, wx = w.bx - w.ax, wz = w.bz - w.az;
-            const float across = dx * wz - dz * wx;
-            if (std::abs(across) < 1e-9f) continue;
-            const float s = ((w.ax - last.x) * wz - (w.az - last.z) * wx) / across;
-            const float u = ((w.ax - last.x) * dz - (w.az - last.z) * dx) / across;
-            if (s < 0 || s > 1 || u < 0 || u > 1) continue;
-            if (at.y < w.a_high + (w.b_high - w.a_high) * u && at.y > w.a_low + (w.b_low - w.a_low) * u) return true;
-        }
+        if (crosses_wall(*c, last, at)) return true;
         last = at;
     }
     return false;

@@ -72,7 +72,7 @@ Die Kameratasten gehen der Reihe nach durch die Ansichten. Die beiden Zonenkamer
 - Die Höhe folgt wie eine ungedämpfte Feder, die mit der dritten Potenz des Abstands zieht. Unter 1/32 Zelle je Schritt bewegt sie sich nicht, kleine Höhenunterschiede bleiben stehen.
 - Beim Hover liegt der Blickpunkt 0,66 Zellen tiefer, die Kamera steht dadurch weiter hinten.
 
-Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde auf 47 oder 82 Grad und kommt zurück, sobald die Sicht frei ist.
+Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde auf 47 oder 82 Grad und kommt zurück, sobald die Sicht frei ist. Die Sicht wird von der Mitte des Modells (0,37 Zellen über den Füßen) zum Auge geprüft, gegen Bodenflächen und gegen Wände (Höhe zwischen Unter- und Oberkante). Nach einem Wechsel der Ansicht zählt der Schritt mit der Taste nicht mit: der Anstieg beginnt im 16. Schritt danach. Belegt in `M2C` (Ansicht north near, Walker am Südrand des Parkplatzes, Wand dahinter): 480 Schritte gegen eine Aufzeichnung des Originals, höchstens 0,02 Zellen Abweichung, Test `camera_climbs_over_a_wall_of_the_first_mission`. Vermutet, nicht geprüft: Das Original kürzt den Strahl bei hohem Auge und lässt Treffer auf manchen Oberflächen durch. Beides ist nicht umgesetzt und in dieser Aufzeichnung ohne Wirkung.
 
 ### Seitenansichten
 
@@ -111,7 +111,7 @@ Während des Umbaus steht die Kamera an einem von acht Plätzen rund um den Walk
 | Kamera beim Hover | korrigiert |
 | Zonenkameras: Betreten, Lage, Nordblick, Verlassen | stimmt überein, bis 0,03 Zellen |
 | Kamera beim Umbau | stimmt überein, bis 0,003 Zellen (beim gleichen Platz) |
-| Steigen der Kamera bei verdecktem Walker | weicht an einer Wand stark ab, offen |
+| Steigen der Kamera bei verdecktem Walker | stimmt überein: höchstens 0,02 Zellen an einer Wand in `M2C` (Wände zählen, Sicht von der Modellmitte) |
 | Kasten des Körpers, Wandkontakt | stimmt überein: höchstens 0,05 Zellen Abweichung, an einer Stelle für einen Schritt 0,11 |
 | Schritt zu Ende laufen | stimmt überein |
 
@@ -140,7 +140,6 @@ Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamep
 
 ## Offen
 
-- Verdeckt eine Wand den Walker, steigt die Kamera anders als im Original: an einer Stelle in `M2C` (Ansicht north near, Walker etwa bei x 134,85, z -126,7) bis 15 Zellen Abstand über rund 220 Schritte. Vermutet: der Sichttest der Engine ist gröber.
 - `controls.txt` des Spiels wird nicht gelesen.
 - Fahrzeuge, fahrende Plattformen und bewegte Aktoren stehen still bzw. halten nicht auf, Lifte fahren nicht (S8).
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
