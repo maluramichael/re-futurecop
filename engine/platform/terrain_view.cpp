@@ -37,6 +37,8 @@ D3DMATRIX projection_matrix(int width, int height, float fov, float ortho) {
         flat.m[2][2] = 1 / (kFar - kNear);
         flat.m[3][2] = -kNear / (kFar - kNear);
         flat.m[3][3] = 1;
+        flat.m[3][0] = -1.0f / width;  // half a pixel, see below
+        flat.m[3][1] = 1.0f / height;
         return flat;
     }
     const float scale = 1.0f / std::tan(fov * kDegrees / 2);
@@ -46,6 +48,10 @@ D3DMATRIX projection_matrix(int width, int height, float fov, float ortho) {
     m.m[2][2] = kFar / (kFar - kNear);
     m.m[2][3] = 1;
     m.m[3][2] = -kNear * kFar / (kFar - kNear);
+    // Direct3D 9 puts the centre of pixel i at i, the original (and the maths here) at i + 0.5: without half a pixel
+    // back and up, an edge between two faces lands on the wrong row and shows the edge texel of the face above.
+    m.m[2][0] = -1.0f / width;
+    m.m[2][1] = 1.0f / height;
     return m;
 }
 

@@ -50,6 +50,8 @@ Wasser, laufende und animierte Texturen: `build_terrain` merkt sich je bewegter 
 
 `parse_model` liest ein `Cobj`, `load_actors` die `Cact` und `Csac`. `build_scene` stellt die Aktoren auf das Gelände: Höhe aus den Bodendreiecken, Drehung aus den Aktorfeldern oder dem Wegenetz, mehrteilige Aktoren (Walker, Türme) an den Anbaupunkten. `scene_mesh` rechnet daraus Dreieckslisten je Texturseite auf der CPU, getrennt nach stehenden Modellen (einmal) und bewegten (je Bild). `TerrainView` zeichnet sie zusammen mit dem Gelände.
 
+Texturkoordinaten der Modelle sind Texelkanten (`floor(u)`), die des Geländes Texelmitten. Die Projektion rückt das Bild um ein halbes Pixel, weil Direct3D 9 die Mitte von Pixel i bei i setzt, das Original bei i + 0,5: sonst zeigte die unterste Zeile einer Fläche über einer Naht die helle Randzeile ihrer Textur (FUT-5477, Hausfront in M2C unter der Lampe, Bild mit `-camera 116,6,-149.92,0,-29,26.4`).
+
 Dazu kommen die Decals und die Effektflächen der Modelle (zur Kamera gedreht, deshalb bekommt `scene_mesh` die Kamera). Beleuchtete Flächen werden je Ecke auf der CPU gerechnet, Rückseiten der Modelle fallen weg.
 
 ## Einsatz

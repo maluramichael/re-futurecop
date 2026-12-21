@@ -133,6 +133,32 @@ RE_TEST_DATA(level_switch_jumps_to_the_ground_of_a_mission) {
           "a model the mission does not have: " + text);
 }
 
+// FUT-5477: the house front below the lamp in M2C had a light row where two faces meet (Direct3D 9 pixel centres, a
+// bright last texel row of the face above); without it the row is not brighter than both its neighbours.
+RE_TEST_DATA(no_light_row_between_two_faces_of_a_house_front) {
+    const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
+    const std::wstring shot = fcop::test::exe_folder() + L"\\test-seam.bmp";
+    DeleteFileW(shot.c_str());
+    std::string text;
+    check(run_app(L"-data \"" + dir + L"\" -level M2C -camera 116,6,-149.92,0,-29,26.4 -res 640x480 -shot \"" + shot +
+                      L"\"",
+                  text) == 0,
+          "the picture: " + text);
+    fcop::Image frame;
+    check(fcop::load_bmp(shot, frame) && frame.width == 640 && frame.height == 480, "a picture of the house front");
+    if (frame.width == 640 && frame.height == 480) {
+        const auto light = [&](int x, int y) {
+            const std::uint32_t p = frame.pixels[static_cast<std::size_t>(y) * 640 + x];
+            return static_cast<int>(p >> 16 & 255) + static_cast<int>(p >> 8 & 255) + static_cast<int>(p & 255);
+        };
+        int brighter = 0;
+        for (int x = 330; x < 386; ++x)
+            if (light(x, 164) > std::max(light(x, 163), light(x, 165)) + 30) ++brighter;
+        check(brighter < 15, "row 164 is not a light line: " + std::to_string(brighter) + " of 56 columns");
+    }
+    DeleteFileW(shot.c_str());
+}
+
 // The whole way from the start of the program to the start of the first mission, driven only by clicks and keys.
 RE_TEST_DATA(start_to_mission_with_player_inputs) {
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));

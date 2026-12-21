@@ -552,8 +552,11 @@ const std::uint8_t* uv_of(const Model& model, const ModelFace& face, float time)
     return &face.uv[0][0];
 }
 
+// A model's texture coordinates are texel edges (a texel is hit at floor(u)), unlike the ground's texel centres. With
+// the half pixel in projection_matrix this keeps the face above a seam from picking up its last, bright texel row
+// (FUT-5477).
 TerrainVertex vertex(const Vec3& p, std::uint32_t color, const std::uint8_t* uv) {
-    return {p.x, p.y, p.z, color, (uv[0] + 0.5f) / kTextureSize, (uv[1] + 0.5f) / kTextureSize};
+    return {p.x, p.y, p.z, color, uv[0] / static_cast<float>(kTextureSize), uv[1] / static_cast<float>(kTextureSize)};
 }
 
 Vec3 along(const Vec3& p, const Vec3& a, float s, const Vec3& b = {}, float t = 0) {
