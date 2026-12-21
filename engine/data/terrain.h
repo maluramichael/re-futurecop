@@ -35,6 +35,15 @@ struct TerrainMesh {
     std::vector<TerrainVertex> solid, translucent;
 };
 
+// The vertices one piece of the map put into one list of one page: a run of the list and the box around it, so a
+// view can skip what the camera does not see.
+struct TerrainChunk {
+    std::uint8_t page = 0;
+    bool translucent = false;
+    std::uint32_t first = 0, count = 0;  // vertices
+    float lo[3] = {}, hi[3] = {};
+};
+
 // A face of the ground as the movement sees it, drawn or not.
 struct GroundFace {
     Vec3 v[4];
@@ -68,6 +77,7 @@ struct Terrain {
     std::array<TerrainMesh, kTexturePages> meshes;         // by texture page
     std::size_t pieces = 0, faces = 0;                     // placed pieces and their faces
     std::vector<MovingVertex> moving;
+    std::vector<TerrainChunk> chunks;        // by piece, runs of the lists of meshes
     std::vector<std::uint32_t> waves;        // the different water effects (SLFX) of the map
     std::vector<std::uint8_t> frame_texels;  // u, v pairs of the animated textures
 };

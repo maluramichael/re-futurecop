@@ -40,6 +40,8 @@ Start und Menü im Einzelnen: `menue.md`.
 
 `build_terrain` macht aus `Cptc`, `Ctil` und `Cbmp` einer Mission Dreieckslisten je Texturseite, getrennt nach deckend und halbtransparent. `TerrainView` zeichnet sie mit der Festfunktions-Pipeline und Tiefenpuffer, die Vertexfarbe mit `MODULATE2X` wie im Original (0x80 neutral). Einheit ist die Zelle: x nach Osten, y nach oben, z nach Norden.
 
+Das Gelände hat im ersten Einsatz rund 600000 Vertices. Deshalb rechnet die Grafikkarte die Vertices (Direct3D mit Hardware-Vertexverarbeitung, nur ohne sie auf der CPU: das kostete 200 ms je Bild, FUT-5562), und `build_terrain` merkt sich je Stück der Karte und Liste einen Lauf mit Hüllquader (`Terrain::chunks`). `TerrainView` zeichnet nur die Läufe, deren Quader im Sichtfeld liegen (an der Startstelle von M2C rund 3 % der Vertices), benachbarte Läufe in einem Aufruf. Das Bild bleibt gleich, geprüft mit zehn Kameras mit und ohne Auswahl.
+
 Wasser, laufende und animierte Texturen: `build_terrain` merkt sich je bewegter Ecke, was sich an ihr ändert, `animate_terrain` setzt für den Zeitpunkt nur Texturkoordinaten und Farbe dieser Ecken neu (auf der CPU, je Bild). Alles andere bleibt unberührt.
 
 `-level M2C` springt ohne Menü in eine Missionsdatei mit freier Kamera: W A S D bewegen, E und Q hoch und runter, Pfeiltasten oder Ziehen mit der linken Maustaste drehen, Shift schneller, Esc beendet. Die Ausgabe nennt Zahl der Modelle und Aktoren und zählt die Aktoren je Klasse, unbekannte Klassen als `unknown`.

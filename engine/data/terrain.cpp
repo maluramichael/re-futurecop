@@ -288,6 +288,11 @@ const char* add_tile(Terrain& out, const TileShapes& shapes, const Piece& p, std
 const char* add_piece(Terrain& out, const TileShapes& shapes, const Resource& r, int east, int south) {
     Piece p;
     if (const char* bad = open_piece(r, p)) return bad;
+    std::size_t before[kTexturePages][2];
+    for (int page = 0; page < kTexturePages; ++page) {
+        before[page][0] = out.meshes[page].solid.size();
+        before[page][1] = out.meshes[page].translucent.size();
+    }
     for (int cell = 0; cell < 256; ++cell) {
         const std::uint32_t entry = u16(p.sect + 0x3C4 + cell * 2);
         const std::size_t first = entry >> 6, count = entry & 0x3F;
@@ -297,6 +302,24 @@ const char* add_piece(Terrain& out, const TileShapes& shapes, const Resource& r,
                 return bad;
     }
     ++out.pieces;
+    // Every list got the piece's faces in one run.
+    for (int page = 0; page < kTexturePages; ++page)
+        for (int list = 0; list < 2; ++list) {
+            const std::vector<TerrainVertex>& vertices = list ? out.meshes[page].translucent : out.meshes[page].solid;
+            if (vertices.size() == before[page][list]) continue;
+            TerrainChunk chunk;
+            chunk.page = static_cast<std::uint8_t>(page);
+            chunk.translucent = list == 1;
+            chunk.first = static_cast<std::uint32_t>(before[page][list]);
+            chunk.count = static_cast<std::uint32_t>(vertices.size() - before[page][list]);
+            for (int axis = 0; axis < 3; ++axis) chunk.lo[axis] = chunk.hi[axis] = (&vertices[chunk.first].x)[axis];
+            for (std::size_t i = chunk.first; i < vertices.size(); ++i)
+                for (int axis = 0; axis < 3; ++axis) {
+                    chunk.lo[axis] = std::min(chunk.lo[axis], (&vertices[i].x)[axis]);
+                    chunk.hi[axis] = std::max(chunk.hi[axis], (&vertices[i].x)[axis]);
+                }
+            out.chunks.push_back(chunk);
+        }
     return nullptr;
 }
 

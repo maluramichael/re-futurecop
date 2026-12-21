@@ -49,11 +49,51 @@ D3DMATRIX projection_matrix(int width, int height, float fov, float ortho) {
     return m;
 }
 
-void draw_list(IDirect3DDevice9* device, const std::vector<TerrainVertex>& vertices) {
+struct Frustum {
+    float plane[6][4];
+};
+
+// The six planes of what view and projection show (row vectors, depth 0 to 1), each with its inside facing positive.
+Frustum frustum_of(const D3DMATRIX& view, const D3DMATRIX& projection) {
+    float m[4][4];
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j) {
+            m[i][j] = 0;
+            for (int k = 0; k < 4; ++k) m[i][j] += view.m[i][k] * projection.m[k][j];
+        }
+    Frustum f;
+    for (int i = 0; i < 4; ++i) {
+        f.plane[0][i] = m[i][3] + m[i][0];
+        f.plane[1][i] = m[i][3] - m[i][0];
+        f.plane[2][i] = m[i][3] + m[i][1];
+        f.plane[3][i] = m[i][3] - m[i][1];
+        f.plane[4][i] = m[i][2];
+        f.plane[5][i] = m[i][3] - m[i][2];
+    }
+    return f;
+}
+
+bool sees(const Frustum& f, const TerrainChunk& c) {
+    for (const auto& p : f.plane) {
+        // The corner furthest in the direction of the plane's inside; if it is outside, the whole box is.
+        const float x = p[0] >= 0 ? c.hi[0] : c.lo[0], y = p[1] >= 0 ? c.hi[1] : c.lo[1],
+                    z = p[2] >= 0 ? c.hi[2] : c.lo[2];
+        if (p[0] * x + p[1] * y + p[2] * z + p[3] < 0) return false;
+    }
+    return true;
+}
+
+// count vertices from first on.
+void draw_list(IDirect3DDevice9* device, const std::vector<TerrainVertex>& vertices, std::size_t first,
+               std::size_t count) {
     constexpr std::size_t kBatch = 20000;  // triangles, below every device's limit
-    for (std::size_t at = 0; at < vertices.size(); at += kBatch * 3)
-        device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, static_cast<UINT>(std::min((vertices.size() - at) / 3, kBatch)),
+    for (std::size_t at = first; at < first + count; at += kBatch * 3)
+        device->DrawPrimitiveUP(D3DPT_TRIANGLELIST, static_cast<UINT>(std::min((first + count - at) / 3, kBatch)),
                                 &vertices[at], sizeof(TerrainVertex));
+}
+
+void draw_list(IDirect3DDevice9* device, const std::vector<TerrainVertex>& vertices) {
+    draw_list(device, vertices, 0, vertices.size());
 }
 
 // A square texture of ARGB texels, or nullptr.
@@ -191,6 +231,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height, camera.fov, camera.ortho);
     d->SetTransform(D3DTS_VIEW, &view);
     d->SetTransform(D3DTS_PROJECTION, &projection);
+    const Frustum view_frustum = frustum_of(view, projection);
     d->SetFVF(kVertexFormat);
     d->SetRenderState(D3DRS_LIGHTING, FALSE);
     d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
@@ -217,9 +258,22 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
         d->SetRenderState(D3DRS_ZWRITEENABLE, !blend);
         for (int page = 0; page < kTexturePages; ++page) {
-            const TerrainMesh& mesh = terrain_.meshes[page];
+            const std::vector<TerrainVertex>& list =
+                translucent ? terrain_.meshes[page].translucent : terrain_.meshes[page].solid;
             d->SetTexture(0, textures_[page]);
-            draw_list(d, translucent ? mesh.translucent : mesh.solid);
+            // The pieces in view, neighbours in one call.
+            std::size_t from = 0, to = 0;
+            const auto flush = [&] {
+                if (to > from) draw_list(d, list, from, to - from);
+                from = to = 0;
+            };
+            for (const TerrainChunk& chunk : terrain_.chunks) {
+                if (chunk.page != page || chunk.translucent != translucent || !sees(view_frustum, chunk)) continue;
+                if (to > from && to != chunk.first) flush();
+                if (to == from) from = chunk.first;
+                to = chunk.first + chunk.count;
+            }
+            flush();
         }
     };
     // Models show their front only, as in the original; their faces without a texture take the vertex colour.

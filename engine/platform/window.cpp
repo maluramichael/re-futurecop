@@ -94,10 +94,19 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
     params_.EnableAutoDepthStencil = TRUE;  // for scenes
     params_.AutoDepthStencilFormat = D3DFMT_D24X8;
     d3d_ = Direct3DCreate9(D3D_SDK_VERSION);
+    // The ground sends some 600000 vertices a frame: the card transforms them where it can, the CPU does only
+    // on a card without it (software vertex processing took 200 ms a frame, FUT-5562).
     const auto create = [this] {
-        return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hwnd_,
-                                            D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
-                                            &device_));
+        D3DCAPS9 caps = {};
+        const bool hardware = d3d_->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps) == D3D_OK &&
+                              (caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT);
+        for (const DWORD vertices : {D3DCREATE_HARDWARE_VERTEXPROCESSING, D3DCREATE_SOFTWARE_VERTEXPROCESSING}) {
+            if (vertices == D3DCREATE_HARDWARE_VERTEXPROCESSING && !hardware) continue;
+            if (SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, hwnd_,
+                                             vertices | D3DCREATE_FPU_PRESERVE, &params_, &device_)))
+                return true;
+        }
+        return false;
     };
     bool created = d3d_ && create();
     if (d3d_ && !created) {

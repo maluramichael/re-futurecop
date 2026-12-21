@@ -293,6 +293,26 @@ RE_TEST_DATA(terrain_pictures_at_two_times) {
         }
         check(changed > t.moving.size() / 2 && elsewhere == 0, label + " changes only what moves");
 
+        // The runs of the chunks tile every list, and each box holds its vertices (what a view skips must not show).
+        std::array<std::size_t, fcop::kTexturePages * 2> covered = {};
+        bool boxes = true;
+        for (const fcop::TerrainChunk& c : t.chunks) {
+            const auto& list = c.translucent ? t.meshes[c.page].translucent : t.meshes[c.page].solid;
+            std::size_t& next = covered[c.page * 2 + c.translucent];
+            boxes = boxes && c.first == next && c.count > 0 && c.first + c.count <= list.size() && c.count % 3 == 0;
+            next = c.first + c.count;
+            for (std::size_t i = c.first; boxes && i < c.first + c.count; ++i)
+                for (int axis = 0; axis < 3; ++axis) {
+                    const float v = (&list[i].x)[axis];
+                    boxes = boxes && v >= c.lo[axis] && v <= c.hi[axis];
+                }
+        }
+        for (int i = 0; i < fcop::kTexturePages * 2; ++i) {
+            const auto& list = i % 2 ? t.meshes[i / 2].translucent : t.meshes[i / 2].solid;
+            boxes = boxes && covered[i] == list.size();
+        }
+        check(boxes, label + " chunks cover the lists and hold their vertices");
+
         // Above the first water face, looking straight down.
         const fcop::MovingVertex* first = nullptr;
         for (const fcop::MovingVertex& m : t.moving)
