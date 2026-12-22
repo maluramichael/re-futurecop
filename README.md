@@ -11,7 +11,7 @@ The repository contains no original code from disc, no game files and no disc im
 engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
-**Features: 28 of 53 (53 %).** Data 2/2, Graphics 4/7, Flow 3/6, Vehicle 5/5, Combat 4/7, Interface 2/3, Missions 2/10, Precinct Assault 0/3, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-20 15:53, details in [docs/progress.md](docs/progress.md).
+**Features: 30 of 53 (57 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 5/7, Interface 2/3, Missions 2/10, Precinct Assault 0/3, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-22 21:23, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
