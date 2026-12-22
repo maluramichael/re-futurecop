@@ -48,8 +48,8 @@ void lightning(List& list, const Beam& beam, unsigned seed, const Vec3& eye, con
         seed = seed * 1103515245u + 12345u;
         return ((seed >> 16) & 0x7FFF) / 16383.5f - 1;
     };
-    const float far = length(beam.to - beam.from);
-    const int pieces = std::clamp(static_cast<int>(far * 2.5f), 3, 24);
+    const float span = length(beam.to - beam.from);
+    const int pieces = std::clamp(static_cast<int>(span * 2.5f), 3, 24);
     Vec3 last = beam.from;
     for (int n = 1; n <= pieces; ++n) {
         Vec3 next = beam.from + (beam.to - beam.from) * (static_cast<float>(n) / pieces);
