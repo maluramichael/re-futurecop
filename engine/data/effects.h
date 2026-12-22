@@ -35,6 +35,11 @@ struct EffectDef {
     float start = 0, end = 0, swell = 0, width = 0, fade = 0;
     int repeats = 1;
     std::uint32_t from = 0, to = 0;
+    // Of a picture (class 93): it goes along with what it was made at, else it stays where that was.
+    bool follows = false;
+    // Class 87 changes from -> to -> last -> black, each over its own time; life is their sum.
+    std::uint32_t last = 0;
+    float stages[3] = {};
 };
 
 // Which effects an actor with this table shows: [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit points.

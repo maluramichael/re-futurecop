@@ -43,7 +43,7 @@ bool Combat::set_off() {
     if (last == shots_.end()) return false;
     const bool shell = lobbed(last->stats.type);
     for (Shot& s : shots_)
-        if (s.id && s.gravity > 0 && lobbed(s.stats.type) == shell) s.over = true;
+        if (!s.owner && s.gravity > 0 && lobbed(s.stats.type) == shell) s.over = true;
     return true;
 }
 
@@ -53,10 +53,11 @@ void Combat::split(const Shot& shot) {
     for (int n = 0; n < kPieces; ++n) {
         Shot piece = shot;
         piece.stats.type = kShellType;
-        piece.id = shot.owner ? 0 : ++shots_fired_;
+        piece.id = ++shots_fired_;
         piece.way = piece.way + Vec3{(chance() - (n & 1 ? 0 : 1)) * kScatter, chance() + n,
                                      (chance() - (n & 2 ? 0 : 1)) * kScatter};
-        events_.push_back({shot.at, shot.stats.muzzle, 1});
+        events_.push_back({shot.at, shot.stats.muzzle, shot.owner ? 0 : 1});
+        events_.back().shot = piece.id;
         pieces_.push_back(piece);
     }
 }

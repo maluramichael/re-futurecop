@@ -16,7 +16,7 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Reichweite | 12 Zellen | 16 Zellen | Wurfbogen, Schwerkraft 6 Zellen/s² | Block +22 |
 
 - Feuern, solange die Taste gehalten wird (Ausnahme: Special 33 und 36). Ein Schritt sind 8 Takte zu 1/300 s.
-- Die Startwaffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Nur die Geschosse des Special-Platzes haben ihr Modell, die übrigen sind kleine Rauten. Das Ziel zeigt die Zielmarke (`anzeige.md`).
+- Die Startwaffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Das Ziel zeigt die Zielmarke (`anzeige.md`).
 
 ## Waffenwahl
 
@@ -111,6 +111,16 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.
 - Der Spieler hat die 5000 Trefferpunkte seines Aktors und auf "normal" ein Viertel mehr.
 
+## Geschosse im Bild
+
+Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effects.cpp`.
+
+- **Modell:** ein fliegender Schuss zeigt das Modell aus Steckplatz 0 seiner Waffe (Klasse 98 und 99), verstärkt das aus Steckplatz 3. Die Vorderseite zeigt in Flugrichtung; Granaten, Minen und Mörsergeschosse bleiben dabei waagerecht. Schüsse, die sofort treffen (Mini-Gun), Schild, Strahl und Waffe 35 haben keines. Belegt an allen Karten, die Nummern an `M2C` (Test `weapons_name_the_models_of_their_shots`).
+- **Bild am Schuss:** ein Bild aus der Folge des Mündungsfeuers (Klasse 93) fliegt nur mit dem Flag `0x100` mit: bei der Flare ja, beim Mörser nicht, dort bleibt es als Rauch am Walker (im laufenden Original ebenso). In der Engine gilt das für das Licht der Bogenschüsse.
+- **Drall:** mit Flag 8 der Waffe (Spieler) oder Block-Flag `0x2000` (Gegner) dreht sich der Schuss um seine Flugrichtung, 64 von 4096 je Takt. Am Programm abgelesen, nicht im Bild verglichen.
+- **Schweif:** führt die Folge des Mündungsfeuers zu einem Leuchten (Klasse 87) mit Punktabstand, zieht der Schuss daran ein Band hinter sich her: additiv, in der Mitte die Farbe des Leuchtens, an den Rändern schwarz. Nach dem Ende des Schusses verblasst es (Test `shots_draw_the_trail_of_their_muzzle_effect`, Mörser in `M2C`).
+- Rakete, Mörsergranate und ein Turmschuss in Mission 1 sind mit dem laufenden Original verglichen. Abweichung: den wachsenden Ring an der Mündung (Klasse 92) zeichnet die Engine als einzelne Quadrate.
+
 ## Effekte, Töne und Wracks
 
 - Ein Schuss zeigt das Mündungsfeuer und spielt den Ton seiner Waffe, ein Treffer zeigt den Treffereffekt. Welche Nummern das sind, steht im Waffenblock (`formate.md`).
@@ -185,7 +195,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
 - Ohne Ziel werfen Mörser, Flare und Granate 6 Zellen weit.
 - Der Radius, mit dem ein Aktor die Mine auslöst, ist der des Quaders um sein Modell. Boden bis eine halbe Zelle über Mine oder Granate gilt als der, auf dem sie rollen.
-- Von den beiden Farben der Druckwelle liegt die erste oben. Das Licht, das mit Mörser und Flare fliegt, hat 0,25 Zellen Radius. Die gesprungene Mine dreht sich um die Hochachse.
+- Von den beiden Farben der Druckwelle liegt die erste oben. Das Licht, das mit der Flare fliegt, hat 0,25 Zellen Radius. Die gesprungene Mine dreht sich um die Hochachse.
 - Flamme und Schild berühren einen Aktor, wenn sie seinen Quader erreichen. Das Original rechnet mit einem Radius je Aktor.
 - Die K-9 Drone bezahlt mit den Trefferpunkten vor dem Biss. Im Original hängt das an der Reihenfolge der Aktoren. Das nächste Ziel sucht sie nur vor dem Walker.
 - Der Strahl trifft, wer mit seinem Quader so nah an ihm steht, wie er am fernen Ende dick ist. Das Original rechnet mit einem Radius je Aktor. Seine Helligkeit ist an einer Aufnahme gemessen.
@@ -207,11 +217,11 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 ## Offen
 
-- Geschossmodelle nur im Special-Platz (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
+- Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
-- Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor, die Drehung der verstärkten Raketen (Flag 8) fehlt. Torpedo, Raketen und Drohne sind wie alle Geschosse Rauten. Der Strahl zerstört keine Aktoren, die kein Körper sind.
+- Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
 - Die Flammen der Gegner (Art 14) treffen noch sofort. Sofortschüsse der Gegner hält der Schild nicht auf.

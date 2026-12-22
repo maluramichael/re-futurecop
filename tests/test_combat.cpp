@@ -970,3 +970,84 @@ RE_TEST_DATA(start_weapons_in_every_map) {
     }
     check(others > 0, "weapon definitions of class 98: " + std::to_string(others));
 }
+
+// The shot in flight is the model of slot 0 of the weapon definition, powered that of slot 3. Guns that hit at once,
+// the shield, the beam and the bombs of 35 have none. Every map numbers them anew; the numbers here are those of
+// mission 1.
+RE_TEST_DATA(weapons_name_the_models_of_their_shots) {
+    struct Models {
+        int id;
+        int normal, powered;
+    };
+    constexpr Models kModels[] = {{0, 0, 0},      {1, 0, 0},      {2, 0, 0},      {3, 0, 0},      {5, 0, 0},
+                                  {16, 131, 131}, {18, 0, 0},     {19, 132, 133}, {20, 134, 135}, {21, 136, 136},
+                                  {32, 137, 137}, {33, 134, 135}, {34, 138, 139}, {35, 0, 0},     {36, 140, 140}};
+    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    for (const wchar_t* name : kMaps) {
+        const std::string map = fcop::test::utf8(name);
+        const fcop::MissionFile mission = fcop::load_mission(missions + name);
+        std::set<int> models;
+        for (const fcop::Resource& r : mission.resources)
+            if (r.type == "Cobj") models.insert(static_cast<int>(r.number));
+        int found = 0;
+        for (const fcop::Actor& a : fcop::load_actors(mission).actors) {
+            fcop::PlayerWeapon w;
+            if (fcop::player_weapon(a, w)) {
+                for (const Models& m : kModels) {
+                    if (m.id != w.id) continue;
+                    ++found;
+                    const std::string what = map + " weapon " + std::to_string(w.id) + ": " +
+                                             std::to_string(w.normal.model) + " " + std::to_string(w.powered.model);
+                    check(map != "M2C" || (w.normal.model == m.normal && w.powered.model == m.powered), what);
+                    check((w.normal.model != 0) == (m.normal != 0) && (w.powered.model != 0) == (m.powered != 0),
+                          what + " has models");
+                    check((!m.normal || models.count(w.normal.model)) && (!m.powered || models.count(w.powered.model)),
+                          what + " is in the map");
+                }
+                continue;
+            }
+            // Everybody else's weapon that shoots something which flies has a model too.
+            int id = 0;
+            fcop::WeaponStats stats;
+            if (!fcop::weapon_def(a, id, stats) || !stats.model) continue;
+            check(models.count(stats.model), map + " weapon " + std::to_string(id) + " model is in the map");
+        }
+        check(found == 15, map + " definitions " + std::to_string(found));
+    }
+}
+
+// The mortar of the player in mission 1: its muzzle effect 140 leads to the glow 141, which draws a purple ribbon
+// behind the shell, a point every 614 / 512 cells, and fades once the shell is gone.
+RE_TEST_DATA(shots_draw_the_trail_of_their_muzzle_effect) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::EffectData data =
+        fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
+    const fcop::EffectDef& glow = data.defs[1].at(141);
+    check(glow.kind == 87 && glow.gap == 614 / 512.0f && glow.from == 0x60407F && glow.to == 0x180040 &&
+              glow.stages[0] == 0.25f,
+          "effect 141");
+    // The picture before it stays at the gun, that of the flare goes along with the shell.
+    check(!data.defs[1].at(140).follows && data.defs[1].at(151).follows, "which picture follows");
+    fcop::Effects effects(data);
+    fcop::EffectEvent flash;
+    flash.effect = 140;
+    flash.bank = 1;
+    flash.shot = 7;
+    effects.play(flash);
+    float x = 0;
+    for (int i = 0; i < 60; ++i) {
+        effects.step();
+        x += 0.25f;
+        effects.follow(7, {x, 0, 0}, {1, 0, 0});
+    }
+    check(effects.trails().size() == 1 && effects.trails()[0].shot == 7, "one trail");
+    const fcop::Trail& t = effects.trails()[0];
+    check(t.head.x == x && t.points.size() >= 3, "points " + std::to_string(t.points.size()));
+    const float apart = t.points.back().at.x - t.points[t.points.size() - 2].at.x;
+    check(std::abs(apart - glow.gap) < 0.001f, "a gap apart: " + std::to_string(apart));
+    check(t.points.front().age < glow.life && t.points.front().age > t.points.back().age, "the old ones are gone");
+    for (int i = 0; i < 40; ++i) effects.step();
+    check(effects.trails().empty(), "faded after the shot");
+}

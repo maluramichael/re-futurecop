@@ -113,10 +113,11 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
             return EffectDef{};
         auto found = effects->defs[1].find(s.muzzle);
-        // With a shell flies the first picture of the chain.
+        // With a shell flies the first picture of the chain, if it is one that goes along.
         for (int n = 0; flies && n < 4 && found != effects->defs[1].end() && found->second.kind != 93; ++n)
             found = effects->defs[1].find(found->second.chain);
-        return found == effects->defs[1].end() ? EffectDef{} : found->second;
+        const bool none = found == effects->defs[1].end() || (flies && !found->second.follows);
+        return none ? EffectDef{} : found->second;
     };
     const auto half = [&scene](int model, float otherwise) {
         const auto found = scene.models.find(static_cast<std::uint32_t>(model));
@@ -229,14 +230,14 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     Vec3 at;
     if (hits_at_once(stats.type)) {
         const bool stopped = world.blocked(from, to, at);
-        events_.push_back({from, stats.muzzle, 1, stats.sound});
+        events_.push_back({from, stats.muzzle, 0, stats.sound});
         events_.push_back({stopped ? at : to, stats.hit});
         if (!stopped) wound(player, stats.damage);
         return;
     }
-    events_.push_back({from, stats.muzzle, 1, stats.sound});
     Shot shot;
     shot.stats = stats;
+    shot.id = ++shots_fired_;
     shot.owner = owner;
     shot.at = shot.start = from;
     if (lobbed(stats.type) || stats.type == kGrenadeType) {
@@ -248,6 +249,8 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         if (stats.type == 2) shot.target = kAtPlayer;  // homing
     }
+    events_.push_back({from, stats.muzzle, 0, stats.sound});
+    events_.back().shot = shot.id;
     shots_.push_back(shot);
 }
 
@@ -432,6 +435,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     shot.stats = stats;
     shot.at = shot.start = from;
     shot.id = ++shots_fired_;
+    events_.back().shot = shot.id;  // the muzzle effect goes with the shot
     if (weapon.stats.flags & kOnce) remote_ = shot.id;
     shot.half = powered ? weapon.powered_half : weapon.half;
     shot.fuse = stats.fuse;

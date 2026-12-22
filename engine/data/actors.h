@@ -64,7 +64,7 @@ struct WeaponStats {
     float accel = 0;  // cells per second squared
     float range = 0;  // cells; of a lobbed shot the gravity in cells per second squared
     int fuse = 0;     // of a mine or grenade, ticks
-    int model = 0;    // Cobj number of the player's shot, 0 none
+    int model = 0;    // Cobj number of the shot in flight, 0 none
     // Effect definitions where the shot ends and where it leaves, and the sound code of firing.
     int hit = 0, muzzle = 0, sound = 0;
     int kind = 0;  // of the damage, foot soldiers die by it: below 2 bullets, 8 electric

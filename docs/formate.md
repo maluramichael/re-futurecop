@@ -240,7 +240,7 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 | 6 | `i16` | Kontaktschaden | Programm |
 | 8 | `u8` | Team, der Spieler hat 31 | Programm |
 
-Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell, bei Klasse 99 Steckplatz 3 das verstärkte (Test `special_weapon_effects_and_models`).
+Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell, bei Klasse 99 Steckplatz 3 das verstärkte (Test `special_weapon_effects_and_models`). Das Mündungsfeuer hängt am Geschoss: beim Spieler aus Bank 1, bei Gegnern aus Bank 0.
 
 - Belegt: die Längen 32 und 68 an allen 15 Karten, `GlblData` hat keine. Jede Karte hat dieselben 15 Spielerwaffen (Nummern 0, 1, 2, 3, 5, 16, 18 bis 21, 32 bis 36), Platz = Nummer / 16.
 - Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) Heavy-Waffen (18 bis 21) und Special-Waffen (33 bis 36) sind an allen Karten gleich.
@@ -359,7 +359,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 
 | Klasse | Effekt | Felder |
 |---|---|---|
-| 87 | Leuchten in drei Farbstufen | 32 `i16` Größe, 36 und 39 Farben, 46, 48, 50 `i16` Dauern |
+| 87 | Leuchten in drei Farbstufen, am Geschoss ein Schweif | 32 `i16` Größe, 34 `i16` Zuwachs, 36, 39, 42 Farben, 46, 48, 50 `i16` Dauern, 52 `i16` Abstand der Schweifpunkte, 58 `i16` Tempo |
 | 88 | ruft einen anderen Effekt wiederholt auf | 32 `u8` Effekt, 34 `u8` Anzahl, 36 `u8` Abstand (1/30 s), 42 `i16` Streuung |
 | 89 | Funken | 34 `u8` Anzahl, 36, 38, 40 `i16` Dauern, 42 Farbe, 45 Endfarbe |
 | 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |

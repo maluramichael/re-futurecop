@@ -15,6 +15,7 @@ constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aim
 
 // Flags of a gun block.
 constexpr int kOnlyAhead = 0x807;         // fires only when it faces the target
+constexpr int kSpinningShots = 0x2000;    // the shots turn around the way they fly
 constexpr int kOff = 0x100;               // until a script turns it on
 constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
 
@@ -232,6 +233,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         if (!at_player || vitals(a).team == team_) return;
         w.off = (w.block.flags & kOff) != 0;
         w.stats = found->second;
+        if (w.block.flags & kSpinningShots) w.stats.flags |= combat_math::kSpins;
         w.burst = w.stats.burst;
         w.timer = w.stats.delay;
         e.weapons.push_back(w);

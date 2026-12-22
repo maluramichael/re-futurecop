@@ -123,6 +123,30 @@ void ray(List& list, const Ray& r, const Vec3& eye) {
 
 }  // namespace
 
+void add_shots(SceneMesh& out, const Scene& scene, const Combat& combat, float time, const Camera& eye) {
+    for (const Shot& shot : combat.shots()) {
+        const auto found = scene.models.find(shot.stats.model);
+        if (found == scene.models.end()) continue;
+        const Model& model = found->second;
+        if (shot.gravity > 0) {  // shells, mines and grenades stay level; a mine that jumps up turns
+            const float turned = shot.armed ? shot.ticks / 40.0f : std::atan2(-shot.way.z, shot.way.x);
+            add_frame(out, model, stand(shot.at, turned + kCircle / 4), 0, time, eye);
+            continue;
+        }
+        // The front of the model points where the shot flies.
+        const Vec3 ahead = unit(shot.way);
+        Vec3 side = unit(cross({0, 1, 0}, ahead)), up = cross(ahead, side);
+        if (shot.stats.flags & kSpins) {
+            const float a = shot.ticks * (kCircle * 64 / 4096), s = std::sin(a), c = std::cos(a);  // 64 of 4096 a tick
+            const Vec3 turned = side * c + up * s;
+            up = up * c - side * s;
+            side = turned;
+        }
+        const Transform place{{{side.x, up.x, ahead.x}, {side.y, up.y, ahead.y}, {side.z, up.z, ahead.z}}, shot.at};
+        add_frame(out, model, place, frame_at(model, 0, time), time, eye);
+    }
+}
+
 void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye) {
     List& list = out.add[kModelPages - 1];
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);

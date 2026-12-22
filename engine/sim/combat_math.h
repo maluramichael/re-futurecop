@@ -22,6 +22,8 @@ constexpr int kShellType = 4, kSplitType = 20, kMineType = 5, kGrenadeType = 9, 
 inline bool lobbed(int type) {
     return type == kShellType || type == kSplitType;
 }
+// Weapon flag (block +1): the shot turns around the way it flies.
+constexpr int kSpins = 8;
 
 inline Vec3 operator+(const Vec3& a, const Vec3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};

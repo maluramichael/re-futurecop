@@ -66,7 +66,7 @@ Gleich:
 
 Unterschiede:
 
-- Der blaue Ring an der Station fehlt, und sie ist stumm. Geschosse sind kleine Rauten.
+- Der blaue Ring an der Station fehlt, und sie ist stumm.
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
 - Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.
 - Das "P" auf dem Dreieck des Spielers fehlt, im Original ist es schwarz und kaum zu sehen.

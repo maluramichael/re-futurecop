@@ -115,6 +115,8 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.from = rgb(0x38);
             d.to = rgb(0x3b);
             d.life = seconds(word(0x42) + word(0x44) + word(0x46));
+            d.last = rgb(0x3e);
+            for (int i = 0; i < 3; ++i) d.stages[i] = seconds(word(0x42 + i * 2));
             d.radius = cells(word(0x34));
             d.grow = d.life > 0 ? cells(word(0x36)) / d.life : 0;
             d.gap = cells(word(0x48));
@@ -159,6 +161,7 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             break;
         case 93:  // one sprite
             d.sprite = byte(0x34);
+            d.follows = (word(0x32) & 0x100) != 0;
             d.size = cells(std::max(word(0x36), 0x28)) * 2;  // the program draws no sprite narrower
             d.speed = seconds(word(0x3c));
             d.rise = seconds(word(0x3e));

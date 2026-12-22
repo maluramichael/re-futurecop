@@ -71,7 +71,7 @@ struct Shot {
     int strength = 40;    // of the K-9 drone: what it can bite through
     bool rising = false;  // of the K-9 drone: it was too close to the ground
     // Of shells, mines and grenades.
-    unsigned id = 0;     // of the player's, counted
+    unsigned id = 0;     // counted over all shots, its trail and the button that sets it off go by it
     bool over = false;   // set off by the button
     int fuse = 0;        // ticks
     float gravity = 0;   // cells per second squared

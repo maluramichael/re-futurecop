@@ -21,6 +21,7 @@ struct EffectEvent {
     bool player = false;  // the sound is the player's side's
     // Of an actor: its damage table and the column instead of an effect. column -1: not an actor.
     int table = 0, column = -1;
+    std::uint32_t shot = 0;  // the shot the effect goes with, 0 none
 };
 
 struct Particle {
@@ -28,6 +29,19 @@ struct Particle {
     float age = 0, life = 0, size = 0, fall = 0;
     std::uint32_t from = 0, to = 0;
     int sprite = -1;
+};
+
+// The ribbon a glow (class 87) draws behind the shot it goes with: a point every gap, each fading on its own.
+struct Trail {
+    struct Point {
+        Vec3 at, way;
+        float age = 0;
+    };
+    std::uint32_t shot = 0;  // 0 the shot has ended
+    const EffectDef* look = nullptr;
+    Vec3 head, last;            // where the shot is, and where the newest point was made
+    bool fed = false;           // follow() was called since the last step
+    std::vector<Point> points;  // oldest first
 };
 
 struct SoundStart {
@@ -40,10 +54,14 @@ public:
     // The data has to outlive the effects.
     explicit Effects(const EffectData& data) : data_(data) {}
     void play(const EffectEvent& event);
+    // Where a shot is now and which way it flies (unit length), after the step and its events. A shot that is not
+    // followed any more has ended, its trail fades out.
+    void follow(std::uint32_t shot, const Vec3& at, const Vec3& way);
     // One step of 8 ticks of 1/300 s.
     void step();
 
     const std::vector<Particle>& particles() const { return particles_; }
+    const std::vector<Trail>& trails() const { return trails_; }
     const EffectData& data() const { return data_; }
     // The sounds started since the last call.
     std::vector<SoundStart> take_sounds();
@@ -54,13 +72,15 @@ private:
         Vec3 at;
         int effect = 0, bank = 0, left = 1;
         float wait = 0, every = 0, spread = 0;
+        std::uint32_t shot = 0;
     };
-    void spawn(int bank, int effect, const Vec3& at, bool player, int depth);
+    void spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1
 
     const EffectData& data_;
     std::vector<Particle> particles_;
+    std::vector<Trail> trails_;
     std::vector<Later> later_;
     std::vector<SoundStart> sounds_;
     std::uint32_t seed_ = 1;

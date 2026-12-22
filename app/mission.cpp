@@ -31,17 +31,6 @@ constexpr int kScrollTop = 512;
 // What the map shows beyond the area that can be entered: its middle stays this far inside.
 constexpr float kMapInsideEast = 14, kMapInsideSouth = 10;
 
-// ponytail: plain diamonds for the shots in flight until the shot models come.
-void diamond(fcop::SceneMesh& out, const fcop::Vec3& at, float size, std::uint32_t color) {
-    std::vector<fcop::TerrainVertex>& list = out.pages[fcop::kTexturePages].solid;
-    for (int face = 0; face < 8; ++face) {
-        const float x = (face & 1) ? size : -size, y = (face & 2) ? size : -size, z = (face & 4) ? size : -size;
-        list.push_back({at.x + x, at.y, at.z, color, 0, 0});
-        list.push_back({at.x, at.y + y * 2, at.z, color, 0, 0});
-        list.push_back({at.x, at.y, at.z + z, color, 0, 0});
-    }
-}
-
 }  // namespace
 
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out) {
@@ -208,17 +197,7 @@ void Mission::animate() {
     destroyed_ = false;
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
-    for (const fcop::Shot& shot : combat_->shots()) {
-        const auto found = level_.scene.models.find(static_cast<std::uint32_t>(shot.stats.model));
-        if (!shot.id || !shot.gravity || found == level_.scene.models.end()) {
-            diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
-            continue;
-        }
-        // It looks where it flies; a mine that jumps up turns.
-        const float turned = shot.armed ? shot.ticks / 40.0f : std::atan2(-shot.way.z, shot.way.x);
-        fcop::add_frame(moving_, found->second, fcop::stand(shot.at, turned + 3.14159265f / 2), 0, time,
-                        camera_.camera());
-    }
+    fcop::add_shots(moving_, level_.scene, *combat_, time, camera_.camera());
     fcop::add_guns(moving_, *combat_, ticks_, camera_.camera());
     fcop::add_particles(moving_, *effects_, camera_.camera());
     supplies_->draw(moving_, level_.scene, time, camera_.camera());
@@ -273,6 +252,7 @@ void Mission::step(unsigned buttons, int turn) {
         }
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
+    for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
     for (const fcop::SoundStart& s : effects_->take_sounds()) {
         say_("sound " + std::to_string(s.code) + " wave " + std::to_string(s.wave));
         const auto wave = level_.effects.waves.find(s.wave);

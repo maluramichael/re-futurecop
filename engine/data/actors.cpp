@@ -96,17 +96,23 @@ WeaponStats weapon_stats(const Actor& a, std::size_t at) {
     return w;
 }
 
+namespace {
+
+int model_in(const Actor& a, std::size_t slot) {
+    return slot < a.slots.size() && a.slots[slot].type == "Cobj" ? static_cast<int>(a.slots[slot].number) : 0;
+}
+
+}  // namespace
+
 bool player_weapon(const Actor& a, PlayerWeapon& out) {
     if (a.kind != 99 || a.fields.size() < 68) return false;
     out.id = a.u8(0);
     out.slot = a.u8(1);
     out.normal = weapon_stats(a, 4);
     out.powered = weapon_stats(a, 36);
-    const auto model = [&a](std::size_t slot) {
-        return slot < a.slots.size() && a.slots[slot].type == "Cobj" ? static_cast<int>(a.slots[slot].number) : 0;
-    };
-    out.normal.model = model(0);
-    out.powered.model = model(3);
+    // Slot 0 is the shot's model; the power-up swaps in that of slot 3.
+    out.normal.model = model_in(a, 0);
+    out.powered.model = model_in(a, 3);
     return true;
 }
 
@@ -116,6 +122,7 @@ bool weapon_def(const Actor& a, int& id, WeaponStats& out) {
     out = weapon_stats(a, 0);
     out.type = a.u8(1);  // the id stands where a player's block has the type
     out.flags = 0;
+    out.model = model_in(a, 0);
     return true;
 }
 
