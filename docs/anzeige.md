@@ -66,7 +66,7 @@ Gleich:
 
 Unterschiede:
 
-- Der blaue Ring an der Station fehlt, und sie ist stumm.
+- An der Station fehlen die gelben Blitze um den Walker, und die Kamera rückt beim Nachladen nicht heran. Die zwei blauen Ringe und der Ton sind da (`kampf.md`).
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
 - Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.
 - Das "P" auf dem Dreieck des Spielers fehlt, im Original ist es schwarz und kaum zu sehen.
@@ -76,6 +76,6 @@ Unterschiede:
 - Am Start erfasst das Original sofort ein Ziel, die Engine erst später.
 - Am Start fehlt im Radar des Originals der Nordstrich, an der Station ist er da. Die Ursache ist offen.
 
-Nicht gebaut, weil Mission 1 es nicht braucht: die Schutz-Verstärkung (`0x80000`, blauer Balken) und die Tarnung (`0x40000`), Anzeigen für zwei Spieler und Precinct Assault, der Modus ohne Munitionsverbrauch, Skripte der Stationen, Töne.
+Nicht gebaut, weil Mission 1 es nicht braucht: die Schutz-Verstärkung (`0x80000`, blauer Balken) und die Tarnung (`0x40000`), Anzeigen für zwei Spieler und Precinct Assault, der Modus ohne Munitionsverbrauch, Skripte der Stationen.
 
 Nicht am Original verglichen: Fundstücke (Precinct Assault läuft noch nicht), die Verstärkungen für Heavy und Special, die Zielmarke Pixel für Pixel.

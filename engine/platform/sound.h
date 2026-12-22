@@ -60,6 +60,11 @@ public:
     // Starts the WAV unless `most` of this key play already or every voice is busy. The bytes have to stay until
     // the voices are gone.
     void play(const std::vector<std::uint8_t>& wav, int key, int most);
+    // A sound that goes on until stop(id), started over at its end; up to 8 at once, apart from play(). The bytes
+    // have to stay as for play().
+    // ponytail: the whole wave repeats, the loop points of its smpl chunk are not read.
+    void loop(std::uint32_t id, const std::vector<std::uint8_t>& wav);
+    void stop(std::uint32_t id);
 
 private:
 #ifdef _WIN32
@@ -68,8 +73,11 @@ private:
         WAVEHDR header = {};
         WAVEFORMATEX format = {};
         int key = 0;
+        std::uint32_t id = 0;  // of a loop
     };
-    std::array<Voice, 8> voices_;
+    static bool busy(const Voice& v);
+    static void start(Voice& v, const Wave& wave, bool loop);
+    std::array<Voice, 8> voices_, loops_;
 #endif
     bool silent_;
 };

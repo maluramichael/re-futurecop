@@ -113,6 +113,35 @@ void Player::start_as_hover() {
     y += kHoverHeight;
 }
 
+void WalkerSound::signal(unsigned marker) {
+    if (!(marker & 0x20)) return;
+    const int state = static_cast<int>(marker & 7);
+    if (loop) {
+        if (state == state_) {
+            once.push_back(56 + state);  // a footstep on the running loop
+        } else {
+            once.push_back(50 + state_);
+            loop = 0;
+        }
+    }
+    if (state == 7 || loop) return;
+    state_ = state;
+    if (state == 6)
+        once.push_back(61);
+    else
+        loop = 34 + state;
+}
+
+void Player::hear(const Track& track, int before, int now) {
+    if (!track.signal || form != Form::Walker || transforming) return;
+    const int at = std::abs(track.signal_frame - track.from), time = static_cast<int>(track.frame_time);
+    if (!track.mode || !time) {
+        if (!at) sound.signal(track.signal);
+    } else if (at <= std::abs(track.to - track.from) && (before < 0 || before / time < at) && at <= now / time) {
+        sound.signal(track.signal);
+    }
+}
+
 void Player::step(unsigned buttons, const World& world, int turn) {
     if (state == State::Dead) return;
     const unsigned pressed = buttons & ~last_;
@@ -143,6 +172,13 @@ void Player::step(unsigned buttons, const World& world, int turn) {
         stopping_ = false;
         move_hover(buttons, turn);
     }
+    // The hover's own sound runs from the start of the transform to it until the walker stands again. Which button
+    // makes the third sound is assumed to be the brake.
+    constexpr unsigned kSteering = kForward | kBack | kRight | kLeft | kJinkRight | kJinkLeft;
+    if (form == Form::Hover || transforming)
+        sound.hover(buttons & kJump ? 42 : (buttons & kSteering) || turn ? 41 : 40);
+    else if (sound.loop >= 40)
+        sound.hover(0);
     heading &= kTurn - 1;
     collide(buttons, world, box);
     animate(buttons, ((heading - before + kTurn * 3 / 2) % kTurn) - kTurn / 2, world);
@@ -449,9 +485,11 @@ void Player::animate(unsigned buttons, int turned, const World& world) {
     // anim is the track playing, base_ the one asked for: tracks follow each other in chains (a run is four).
     const bool finishing = stopping_ && state == State::Ground && !run_jump_ && (held_ || turned);
     if (!finishing) stopping_ = false;
+    int before = anim_ticks;
     if (next != base_ && !finishing) {
         anim = base_ = next;
         anim_ticks = 0;  // and counts in this step already
+        before = -1;
     }
     // The original counts by the speed, with a floor per movement; jumps, ducking and landing have a fixed pace.
     const int speed = static_cast<int>(std::sqrt(vx * vx + vy * vy + vz * vz)) >> 8;
@@ -465,13 +503,16 @@ void Player::animate(unsigned buttons, int turned, const World& world) {
     while (static_cast<std::size_t>(anim) < world.legs.size()) {
         const Track& t = world.legs[static_cast<std::size_t>(anim)];
         const int length = (std::abs(t.to - t.from) + 1) * static_cast<int>(t.frame_time);
+        hear(t, before, anim_ticks);
         if (!t.mode || t.end || length <= 0 || anim_ticks <= length) return;
         const int after = finishing ? t.on_stop : t.next;
         if (!after) break;  // the legs stand again, or the last picture stays
         anim_ticks -= length;
         anim = after;
+        before = -1;
     }
     if (!finishing) return;
+    if (form == Form::Walker && !transforming) sound.signal(0x27);  // the step is over
     anim = base_ = kIdle;
     anim_ticks = 0;
     held_ = 0;

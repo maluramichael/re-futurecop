@@ -344,7 +344,7 @@ Belegt an den Dateien: kein Chunk-Kopf. `u16` Version 4, `u16` Zahl der Gruppen,
 | 4 | `u8` vermutet Lautstärke (7 oder 9) |
 | 5 | `u8` wie oft gleichzeitig (auf 1 bis 4 begrenzt) |
 | 6 | `u8` offen |
-| 7 | `u8` 1: der Ton der Spielerseite, sonst der Ton der Welt |
+| 7 | `u8` 1: der Ton der Spielerseite, sonst der Ton der Welt. Am Programm abgelesen: die erste Tabelle gilt für Töne mit Ort (Dauertöne von Walker und Aktoren), die zweite für einmalige |
 | 8 | 4 × `u8` Toncodes, 0 keiner |
 
 Waffen und Effekte nennen nur den Toncode. Die Tabelle aus `GlblData` gilt überall, die einer Mission ergänzt sie (`M2C`: die Codes ihrer Gegner, `Cwav` ab 128). Vermutet: stehen mehrere Einträge zu einem Code, nimmt die Engine immer den ersten.
@@ -365,7 +365,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
 | 91 | Schadenstabelle, siehe unten | |
 | 87 als Flamme einer Waffe | wächst im Flug | 32 `i16` Radius am Anfang, 34 `i16` Zuwachs über die ganze Dauer, 46 bis 50 drei Dauern, 52 `i16` Abstand zur nächsten, 58 `i16` Tempo |
-| 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
+| 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 40 und 42 `i16` Winkel um die Senkrechte und Kippung (4096 je Umdrehung, 1024 liegt flach), 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 58 und 60 `i16` Zuwachs der beiden Winkel je Takt in 1/256, 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
 | 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
 | 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |
 

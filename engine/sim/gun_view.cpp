@@ -147,6 +147,52 @@ void add_shots(SceneMesh& out, const Scene& scene, const Combat& combat, float t
     }
 }
 
+void add_recharge(SceneMesh& out, const EffectData& data, const Vec3& centre, int heading, int ticks,
+                  const Camera& eye) {
+    // Ticks per second of the definition's fade time, in which the strongest colour of a ring runs out. Read from the
+    // program and met by the running original.
+    constexpr int kFade = 320, kPieces = 32;
+    constexpr float kBam = kCircle / 4096;
+    constexpr float kNearer = 1;  // cells the rings are drawn towards the eye, vermutet
+    const Vec3 from{eye.x, eye.y, eye.z};
+    List& list = out.add[kModelPages - 1];
+    for (const int id : {201, 202}) {
+        const auto found = data.defs[1].find(id);
+        if (found == data.defs[1].end() || found->second.kind != 92) continue;
+        const EffectDef& look = found->second;
+        const int most = static_cast<int>(std::max({look.to >> 16 & 255, look.to >> 8 & 255, look.to & 255}));
+        const int gone = static_cast<int>(ticks * most / std::max(1.0f, look.fade * kFade));
+        if (gone >= most) continue;
+        // All channels lose the same, so the weak green goes first; the program shows a colour twice as bright.
+        const auto left = [&look, gone](int shift) {
+            return static_cast<std::uint32_t>(std::clamp(2 * (static_cast<int>(look.to >> shift & 255) - gone), 0, 255))
+                   << shift;
+        };
+        const std::uint32_t color = 0xFF000000u | left(0) | left(8) | left(16), black = 0xFF000000u;
+        // A flat ring, one axis level and turned about the vertical, the other one tipped.
+        const float turned = (heading + look.angle[0] + ticks * look.turn[0] / 256.0f) * kBam,
+                    tipped = (1024 - look.angle[1] - ticks * look.turn[1] / 256.0f) * kBam;
+        const Vec3 level{-std::sin(turned), 0, -std::cos(turned)},
+            other{std::cos(tipped) * std::cos(turned), -std::sin(tipped), -std::cos(tipped) * std::sin(turned)};
+        const auto point = [&](int n, float radius) {
+            const float a = kCircle * n / kPieces;
+            const Vec3 at = centre + level * (std::cos(a) * radius) + other * (std::sin(a) * radius);
+            // Same place in the picture, but in front of the wall the walker stands at, as the original draws it.
+            return at + unit(from - at) * kNearer;
+        };
+        const float edge[3] = {look.start, look.start + look.width, look.start + 2 * look.width};
+        for (int n = 0; n < kPieces; ++n)
+            for (int band = 0; band < 2; ++band) {
+                const std::uint32_t in = band ? color : black, beyond = band ? black : color;
+                const TerrainVertex a = vertex(point(n, edge[band]), in), b = vertex(point(n, edge[band + 1]), beyond),
+                                    c = vertex(point(n + 1, edge[band + 1]), beyond),
+                                    d = vertex(point(n + 1, edge[band]), in);
+                // Both ways round, so that either side of the ring shows.
+                for (const TerrainVertex& v : {a, b, c, a, c, d, a, c, b, a, d, c}) list.push_back(v);
+            }
+    }
+}
+
 void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye) {
     List& list = out.add[kModelPages - 1];
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);

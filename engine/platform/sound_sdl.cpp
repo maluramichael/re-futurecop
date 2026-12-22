@@ -22,18 +22,20 @@ public:
     }
 
     // most: of this key, see Voices::play().
-    void play(const void* owner, const Wave& wave, int key, int most) {
+    // id below 0: once. Else it goes on until stop() of this id.
+    void play(const void* owner, const Wave& wave, int key, int most, std::int64_t id = -1) {
         const int bits = wave.format.wBitsPerSample, channels = wave.format.nChannels;
         if ((bits != 8 && bits != 16) || channels < 1 || channels > 2 || !wave.format.nSamplesPerSec) return;
         {
             const std::lock_guard<std::mutex> lock(mutex_);
             int own = 0, same = 0;
             for (const Voice& v : voices_) {
-                own += v.owner == owner;
-                same += v.owner == owner && v.key == key;
+                const bool alike = v.owner == owner && (v.id < 0) == (id < 0);
+                own += alike;
+                same += alike && v.key == key;
             }
             if (own >= kMostVoices || same >= most) return;
-            voices_.push_back({owner, key, wave, wave.size / static_cast<std::uint32_t>(bits / 8 * channels), 0});
+            voices_.push_back({owner, key, wave, wave.size / static_cast<std::uint32_t>(bits / 8 * channels), 0, id});
         }
         if (!output_)
             output_ = std::make_unique<re::sdl::AudioOutput>(
@@ -47,6 +49,13 @@ public:
             voices_.end());
     }
 
+    void stop(const void* owner, std::int64_t id) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
+                                     [=](const Voice& v) { return v.owner == owner && v.id == id; }),
+                      voices_.end());
+    }
+
 private:
     struct Voice {
         const void* owner;
@@ -54,6 +63,7 @@ private:
         Wave wave;
         std::uint32_t frames;
         double at;  // in frames of the wave
+        std::int64_t id;
     };
 
     static int sample(const Voice& v, std::uint32_t frame, int side) {
@@ -75,6 +85,7 @@ private:
                 for (int side = 0; side < 2; ++side)
                     sum[side] += sample(v, frame, side) * (1 - part) + sample(v, frame + 1, side) * part;
                 v.at += static_cast<double>(v.wave.format.nSamplesPerSec) / kRate;
+                if (v.id >= 0 && v.at >= v.frames) v.at -= v.frames;
             }
             for (int side = 0; side < 2; ++side)
                 out[i * 2 + side] = static_cast<std::int16_t>(std::clamp(sum[side], -32768.0, 32767.0));
@@ -183,6 +194,16 @@ Voices::~Voices() {
 void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
     Wave wave;
     if (!silent_ && parse_wave(wav, wave)) Mixer::get().play(this, wave, key, most);
+}
+
+void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
+    Wave wave;
+    stop(id);
+    if (!silent_ && parse_wave(wav, wave) && wave.size) Mixer::get().play(this, wave, 0, kMostVoices, id);
+}
+
+void Voices::stop(std::uint32_t id) {
+    if (!silent_) Mixer::get().stop(this, id);
 }
 
 }  // namespace fcop

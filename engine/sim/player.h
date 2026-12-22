@@ -35,6 +35,20 @@ enum class State { Ground, Air, Windup, Duck, Landing, Dead };
 // Health a landing costs as a share of the whole, by the speed downwards in units of the original.
 float fall_damage(float impact);
 
+// The one sound channel of the walker, kept per player as the original does: the signals of the legs and the hover
+// share it. docs/kampf.md says which code is which.
+struct WalkerSound {
+    std::vector<int> once;  // codes started since the caller cleared it, from the world's table
+    int loop = 0;           // code of the sound that goes on, from the player's table, 0 none
+    // Of an animation track: 0x20 marks a sound, the low three bits name the state, 7 stands.
+    void signal(unsigned marker);
+    // 40 idle, 41 moving, 42 braking.
+    void hover(int code) { loop = state_ = code; }
+
+private:
+    int state_ = 0;
+};
+
 struct Player {
     float x = 0, y = 0, z = 0;
     // Speed as the original counts it: 2097152 is one cell per step.
@@ -48,6 +62,7 @@ struct Player {
     float health = 1;
     int anim = 0;        // animation track of the legs
     int anim_ticks = 0;  // within it
+    WalkerSound sound;
 
     // Standing on the highest floor at (x, z).
     void place(float east, float north, int towards, const World& world);
@@ -61,6 +76,8 @@ private:
     void move_hover(unsigned buttons, int turn);
     void collide(unsigned buttons, const World& world, const std::array<Vec3, 4>& before);
     void animate(unsigned buttons, int turned, const World& world);
+    // The signal of the legs' track when it reaches its frame between two tick counts, before below 0: just begun.
+    void hear(const Track& track, int before, int now);
     // The buttons the walker's legs act on: a new step only begins when the running one is over.
     unsigned walking(unsigned buttons, int turn);
     // The box it collides with.

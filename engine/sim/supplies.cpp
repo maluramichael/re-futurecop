@@ -7,6 +7,8 @@ namespace fcop {
 namespace {
 
 constexpr int kServeTicks = 400;
+// Of effect 200 (second bank of Csfx), which the original makes on the walker it serves.
+constexpr int kRechargeSound = 33;
 constexpr std::size_t kRestTrack = 0, kOpeningTrack = 1, kOpenTrack = 2, kClosingTrack = 3;
 
 float distance(const Vec3& a, const Player& p) {
@@ -94,6 +96,7 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
             case S::Open:
                 if (alive && (pressed & kAction) && far < s.radius + kWalkerRadius && !serving()) {
                     combat.give(s.def.effects, s.def.amount, player);
+                    combat.sound({player.x, player.y, player.z}, kRechargeSound);
                     enter(S::Serving);
                     served_.push_back(s.actor);
                 }

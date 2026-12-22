@@ -93,6 +93,44 @@ RE_TEST_DATA(a_run_that_dies_begins_mission_1_again_as_it_was) {
     check(mission.state() == first, "with scripts, gates and enemies as at first");
 }
 
+RE_TEST_DATA(steps_hover_vehicles_and_the_supply_station_name_their_sounds) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
+    check(level.effects.defs[1][200].sound == 33, "effect 200, made on whoever a station serves, sounds code 33");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+
+    mission.hold(fcop::kForward, 40);
+    check(heard("sound 34 wave 1 loop") && heard("sound 56 wave 8"), "walking: its loop and the steps on it");
+    mission.hold(0, 20);
+    check(heard("sound 34 off") && heard("sound 50 wave 13"), "stopping ends the loop with a step of its own");
+
+    mission.hold(fcop::kTransform, 1);
+    mission.hold(0, 60);
+    check(heard("sound 40 wave 19 loop"), "the hover idles");
+    mission.hold(fcop::kForward, 10);
+    check(heard("sound 41 wave 20 loop"), "the hover moves");
+    mission.hold(fcop::kJump, 5);
+    check(heard("sound 42 wave 21 loop"), "the hover brakes");
+    said.clear();
+    mission.hold(fcop::kTransform, 1);
+    mission.hold(0, 60);
+    check(heard("sound 40 off"), "the walker stands again and the hover is quiet");
+
+    // Next to station 478, with three of the vehicles of the street within earshot.
+    mission.place(94.4f, -136.5f);
+    mission.hold(0, 90);
+    check(heard("sound 82 wave 144 loop"), "a vehicle's own sound");
+    said.clear();
+    mission.hold(fcop::kAction, 2);
+    check(heard("sound 33 wave 36"), "the station recharges");
+}
+
 // Zuma Beach begins on the hover, with the weapons picked in the menu: the flamethrower and the concussion beam.
 RE_TEST_DATA(mission_2_begins_as_a_hover_with_the_picked_weapons) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");

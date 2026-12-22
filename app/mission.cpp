@@ -17,10 +17,12 @@ constexpr std::size_t kYaw = 16;   // field of the player actor
 constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
 constexpr std::size_t kLegsTransform = 12;
-constexpr float kEarshot = 24;     // vermutet: cells, farther sounds are not played
-constexpr float kArrived = 0.75f;  // cells: goto is there
-constexpr int kPatience = 3000;    // steps for one actor to fall
-constexpr float kMortarFrom = 5;   // cells, nearer the own blast reaches
+constexpr float kActorEarshot = 17;     // cells: the original ends an actor's sound beyond that
+constexpr std::size_t kActorLoops = 7;  // and the walker's
+constexpr float kEarshot = 24;          // vermutet: cells, farther sounds are not played
+constexpr float kArrived = 0.75f;       // cells: goto is there
+constexpr int kPatience = 3000;         // steps for one actor to fall
+constexpr float kMortarFrom = 5;        // cells, nearer the own blast reaches
 constexpr float kRocketsFrom = 3;
 constexpr float kReach = 12;       // the lock goes no further
 constexpr int kWorthRockets = 40;  // hit points
@@ -134,6 +136,11 @@ void Mission::start() {
     fields_ = std::make_unique<fcop::ForceFields>(level_.scene);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
+    hush();
+    own_sounds_.clear();
+    // A class 27 actor with flag 0x40 (field 32) is left to its states (sim/enemies.cpp).
+    for (const fcop::Actor& a : level_.scene.actors)
+        if (a.u8(13) && !(a.kind == 27 && (a.u8(32) & 0x40))) own_sounds_[a.number] = a.u8(13);
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
     player_ = fcop::Player{};
     // A negative heading starts it as hover.
@@ -206,6 +213,10 @@ void Mission::animate() {
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     fcop::add_shots(moving_, level_.scene, *combat_, time, camera_.camera());
     fcop::add_guns(moving_, *combat_, ticks_, camera_.camera());
+    for (const fcop::Station& s : supplies_->stations())
+        if (s.state == fcop::Station::State::Serving)
+            fcop::add_recharge(moving_, level_.effects, {player_.x, player_.y + camera_.centre_up, player_.z},
+                               player_.heading, s.ticks, camera_.camera());
     fcop::add_particles(moving_, *effects_, camera_.camera());
     supplies_->draw(moving_, level_.scene, time, camera_.camera());
     if (const std::uint32_t* picture = radio_picture()) {
@@ -223,12 +234,63 @@ void Mission::animate() {
         fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
 }
 
+// An actor with a sound of its own (class field 13) makes it as long as it is there and near.
+void Mission::run_loops() {
+    struct Loop {
+        float away;
+        std::uint32_t id;
+        int code;
+    };
+    std::vector<Loop> around;
+    for (const fcop::Body& b : combat_->bodies()) {
+        if (!b.alive) continue;
+        const float x = std::abs(b.centre().x - player_.x), z = std::abs(b.centre().z - player_.z);
+        const float away = std::max(x, z) + std::min(x, z) / 2;  // as the original measures it
+        if (away >= kActorEarshot) continue;
+        const auto own = own_sounds_.find(b.actor);
+        if (own != own_sounds_.end()) around.push_back({away, b.actor, own->second});
+    }
+    std::sort(around.begin(), around.end(), [](const Loop& a, const Loop& b) { return a.away < b.away; });
+
+    std::map<std::uint32_t, int> want;
+    std::map<int, int> alike;  // of one wave only so many at once
+    const auto add = [&](std::uint32_t id, int code) {
+        const fcop::SoundEntry* s = level_.effects.sound(code, true);
+        if (s && s->player && level_.effects.waves.count(s->wave) && alike[s->wave]++ < s->most) want[id] = code;
+    };
+    if (player_.sound.loop && player_.state != fcop::State::Dead) add(0, player_.sound.loop);
+    for (std::size_t i = 0; i < around.size() && want.size() <= kActorLoops; ++i) add(around[i].id, around[i].code);
+
+    for (auto playing = loops_.begin(); playing != loops_.end();) {
+        const auto wanted = want.find(playing->first);
+        if (wanted != want.end() && wanted->second == playing->second) {
+            ++playing;
+            continue;
+        }
+        say_("sound " + std::to_string(playing->second) + " off");
+        voices_.stop(playing->first);
+        playing = loops_.erase(playing);
+    }
+    for (const auto& [id, code] : want) {
+        if (!loops_.emplace(id, code).second) continue;
+        const int wave = level_.effects.sound(code, true)->wave;
+        say_("sound " + std::to_string(code) + " wave " + std::to_string(wave) + " loop");
+        voices_.loop(id, level_.effects.waves.at(wave));
+    }
+}
+
+void Mission::hush() {
+    for (const auto& [id, code] : loops_) voices_.stop(id);
+    loops_.clear();
+}
+
 void Mission::step(unsigned buttons, int turn) {
     if (won_) return;
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
         map_ = !map_;
+        hush();
         map_east_ = player_.x;
         map_south_ = -player_.z;
         scroll_east_ = scroll_south_ = 0;
@@ -261,6 +323,9 @@ void Mission::step(unsigned buttons, int turn) {
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
+    for (const int code : player_.sound.once) effects_->play({{player_.x, player_.y, player_.z}, 0, 0, code});
+    player_.sound.once.clear();
+    run_loops();
     for (const fcop::SoundStart& s : effects_->take_sounds()) {
         say_("sound " + std::to_string(s.code) + " wave " + std::to_string(s.wave));
         const auto wave = level_.effects.waves.find(s.wave);
@@ -296,6 +361,7 @@ void Mission::step(unsigned buttons, int turn) {
     if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
     if (script_->outcome() == fcop::Outcome::Won) {
         won_ = true;
+        hush();
         say_("mission won");
         return;
     }

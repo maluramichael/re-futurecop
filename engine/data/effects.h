@@ -40,6 +40,9 @@ struct EffectDef {
     // Class 87 changes from -> to -> last -> black, each over its own time; life is their sum.
     std::uint32_t last = 0;
     float stages[3] = {};
+    // Class 92 as a ring that tumbles: its angles about the south axis and the vertical (4096 a turn) and what they
+    // gain per tick, in 256ths.
+    int angle[2] = {}, turn[2] = {};
 };
 
 // Which effects an actor with this table shows: [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit points.

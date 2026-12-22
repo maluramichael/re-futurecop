@@ -85,6 +85,9 @@ private:
     void step(unsigned buttons, int turn);
     // What a command fires at the locked target: the gun, and the heavy weapon at what is worth it.
     unsigned arms() const;
+    // Starts and ends the sounds that go on: the walker's own and those of the actors around it.
+    void run_loops();
+    void hush();  // ends them all: the mission stands still
     // A step of a command, filmed.
     void act(unsigned buttons, int turn);
     void animate();
@@ -117,6 +120,8 @@ private:
     std::unique_ptr<fcop::ForceFields> fields_;
     std::unique_ptr<fcop::Effects> effects_;
     fcop::Voices voices_;
+    std::map<std::uint32_t, int> loops_;       // going on: the sound code by actor, 0 the walker
+    std::map<std::uint32_t, int> own_sounds_;  // of the actors that make one as long as they are there
     std::unique_ptr<fcop::Radio> radio_;
     std::unique_ptr<fcop::Voices> speaker_;  // of the radio, apart from the effects
     std::unique_ptr<fcop::Supplies> supplies_;

@@ -158,6 +158,10 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.fade = seconds(word(0x48));
             d.repeats = std::clamp(static_cast<int>(static_cast<std::int8_t>(byte(0x28))), 1, 8);
             d.every = seconds(word(0x2a));
+            for (int i = 0; i < 2; ++i) {
+                d.angle[i] = word(0x3c + i * 2);
+                d.turn[i] = word(0x4e + i * 2);
+            }
             break;
         case 93:  // one sprite
             d.sprite = byte(0x34);

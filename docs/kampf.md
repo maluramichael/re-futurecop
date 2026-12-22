@@ -134,8 +134,13 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
   - Die Schadensart steht im Waffenblock (Byte 31). Die Flamme meldet fest 2, der Schild fest 8.
   - Die Effekte dazu stehen an eigenen Stellen der Schadenstabelle (`formate.md`). Nur beim Zerreißen ohne Eintrag kommt die allgemeine Explosion 91.
 - Was von einem zerstörten Aktor bleibt, liegt an seiner Stelle und hält niemanden auf.
-- Höchstens 8 Töne laufen zugleich, je `Cwav` so viele, wie die Tontabelle erlaubt. Zu hören ist, was höchstens 24 Zellen entfernt ist (vermutet). Lautstärke und Richtung werden nicht nachgebildet.
-- Mit `-background` und `-script` wird kein Ton abgespielt. Jeder ausgelöste Ton steht als Zeile `sound <Code> wave <Nummer>` in der Ausgabe.
+- Höchstens 8 einmalige Töne und 8 Dauertöne laufen zugleich, je `Cwav` so viele, wie die Tontabelle erlaubt. Einmalige Töne sind zu hören, wenn sie höchstens 24 Zellen entfernt sind (vermutet). Lautstärke und Richtung werden nicht nachgebildet.
+- **Walker** (am Programm abgelesen, Test `steps_hover_vehicles_and_the_supply_station_name_their_sounds`): die Spuren der Beine melden mit ihrem Signal (Bit 0x20, die unteren 3 Bit der Zustand), wann etwas klingt. Je Spieler gibt es einen Kanal. Der erste Schritt eines Zustands startet seine Schleife (Code 34 + Zustand, Zustand 6 spielt nur einmal Code 61), jedes weitere Signal desselben Zustands ist ein Schritt darauf (56 + Zustand). Ein anderer Zustand beendet die Schleife mit 50 + altem Zustand, Zustand 7 (Stehen) startet nichts Neues.
+- **Schweber:** derselbe Kanal. Code 40 im Stand, 41 beim Fahren und Drehen, 42 beim Bremsen (dass diese Taste die Bremse ist, ist vermutet), vom Beginn der Verwandlung bis der Walker wieder steht.
+- **Aktoren mit eigenem Ton** (Klassenfeld 13, in `M2C` Fahrzeuge, Türme und Läufer): Dauerton, solange der Aktor lebt und höchstens 17 Zellen entfernt ist, waagrecht gemessen (längere Achse plus halbe kürzere, Programm). Klasse 27 mit Flag `0x40` klingt nur beim Auf- und Abtauchen.
+- **Versorgungsstation:** wenn sie zu bedienen beginnt, Code 33 (der Ton von Effekt 200, den das Original auf dem Bedienten erzeugt) und zwei blaue Ringe (Effekte 201 und 202), die am Walker hängen, kreiseln und in 40 Takten verblassen. Die Winkel, ihr Zuwachs, Farben, Radius und Breite stehen in den Definitionen, die Rechnung ist am Programm abgelesen und Bild für Bild mit dem laufenden Original verglichen. Vermutet: die Engine zieht die Ringe eine Zelle zum Auge, damit die Wand neben der Station sie nicht verdeckt.
+- Dauertöne wiederholen die ganze Welle, die Schleifenpunkte im `smpl`-Chunk liest die Engine nicht.
+- Mit `-background` und `-script` wird kein Ton abgespielt. Jeder ausgelöste Ton steht als Zeile `sound <Code> wave <Nummer>` in der Ausgabe, ein Dauerton mit `loop` dahinter und `sound <Code> off`, wenn er endet.
 - Höchstens 600 Partikel zugleich. Die Zufallszahlen haben einen festen Startwert, gleiche Eingaben geben gleiche Bilder.
 
 ## Gegner
@@ -228,7 +233,8 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 ## Offen
 
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
-- Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
+- Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
+- An der Station fehlen die gelben Blitze (Effekt 200, im Programm ein Strahl, die Engine liest Klasse 88 als Wiederholer), und die Kamera rückt beim Nachladen nicht heran wie im Original.
 - Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
