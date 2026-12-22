@@ -268,6 +268,7 @@ RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
         if (i.actor == 115) check(i.track == 1, "the dome opens");
     check(s.combat.body(115)->open, "and stops no shot any more");
     check(model_of(s, blades) == 112, "blades whole");
+    check(!(s.combat.body(cannon)->vitals.flags & fcop::kNoTarget), "the cannon can be locked on, as in the original");
     for (const auto& [damage, model] : {std::pair<int, std::uint32_t>{300, 113}, {200, 114}, {100, 115}}) {
         s.combat.damage(blades, damage, s.world);
         live(s);

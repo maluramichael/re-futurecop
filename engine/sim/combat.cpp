@@ -144,6 +144,9 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls) {
     body.actor = a.number;
     body.box = box;
     body.vitals = vitals(a);
+    // The original gives a path turret (class 20) its gun as an actor of its own. With bit 0 or 6 of byte 56 that one
+    // can be locked on, whatever the record says (the cannon of M2C).
+    if (a.kind == 20 && (a.u8(56) & 0x41)) body.vitals.flags &= ~0x20001u;
     body.full = body.vitals.hit_points;
     body.contact = a.i16(6);
     body.touches = can_touch(a.kind);

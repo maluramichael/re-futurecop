@@ -27,7 +27,7 @@ Bilder für ein Video: eine Zeile `film <Schritte> <Ordner>` vor die Route setze
 | Befehl | Was der Autopilot tut |
 |---|---|
 | `goto <x> <z>` | sucht mit der echten Bewegung einen Weg aus Gehen und Springen und läuft ihn; was unterwegs erfasst wird, bekommt die Mini-Gun |
-| `kill <Aktor>` | dreht sich hin, wechselt das Ziel, schießt mit Mini-Gun und Mörser; was sich nicht erfassen lässt, mit Raketen bei freier Schusslinie, sonst aus dem Sprung |
+| `kill <Aktor>` | dreht sich hin, wechselt das Ziel, schießt mit Mini-Gun und Mörser, mit Raketen, wenn die Gun leer ist |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 
@@ -42,9 +42,9 @@ Alles **belegt** durch den Test (die Route läuft durch), die Bedeutung der Akto
 | Unterwegs | Reparaturstationen 421, 721 und 104 |
 | Vor der Sternwarte | dort zu stehen (Auslöser 634) nimmt den Türmen 345 und 110 den Schutz |
 | Türme | 345 vom Auslöser aus, 110 von Westen |
-| Boss | Kanone 358 aus der Senke westlich, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
+| Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
-Die Kanone und ihre Schildblätter lassen sich nicht erfassen (Flag 1), Flächenschaden trifft die Kanone nicht (Flag `0x200000`). Es bleiben die Raketen, und die fliegen aus der Senke zu tief: der Walker schießt aus dem Sprung. **Vermutet**, dass das im Original anders geht (nicht nachgemessen).
+Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
 
 ## Was die Route auslässt
 

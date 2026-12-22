@@ -21,7 +21,6 @@ constexpr float kEarshot = 24;     // vermutet: cells, farther sounds are not pl
 constexpr float kArrived = 0.75f;  // cells: goto is there
 constexpr int kPatience = 3000;    // steps for one actor to fall
 constexpr float kMortarFrom = 5;   // cells, nearer the own blast reaches
-constexpr float kBlastRoom = 2;    // cells before a target that the line of fire is not checked
 // ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
 // definition.
 constexpr int kAttachedTicks = 12 * fcop::kStepTicks;
@@ -506,26 +505,11 @@ bool Mission::destroy(std::uint32_t actor) {
         const fcop::Vec3 at = body->centre();
         const int turn = fcop::turn_to(player_.heading, fcop::heading_to(player_, at.x, at.z));
         const bool locked = combat_->target() && combat_->target()->actor == chosen;
-        // The gun takes whatever is locked on and the mortar helps. The key that changes the target only goes between
-        // the two nearest, so what is in front has to go first. Rockets fly straight ahead and are kept for what cannot
-        // be locked on at all.
+        // The gun takes whatever is locked on, the mortar helps and the rockets take over when the gun is empty. The key
+        // that changes the target only goes between the two nearest, so what is in front has to go first.
         unsigned buttons = combat_->target() ? fcop::kGun : 0;  // the gun hurts only what it is locked on
-        if (body->vitals.flags & fcop::kNoTarget) {
-            // Fire with a clear line only, and jump when the ground hides it.
-            const fcop::Vec3 from = fcop::gun_point(player_);
-            const float away = std::hypot(at.x - from.x, at.z - from.z);
-            const float to_edge = away > kBlastRoom ? (away - kBlastRoom) / away : 0;
-            const fcop::Vec3 edge{from.x + (at.x - from.x) * to_edge, from.y, from.z + (at.z - from.z) * to_edge};
-            fcop::Vec3 wall;
-            const bool clear =
-                from.y > body->box.low.y && from.y < body->box.high.y && !world_->blocked(from, edge, wall);
-            if (clear && std::abs(turn) < 32)
-                buttons |= fcop::kHeavy;
-            else if (!clear && player_.state == fcop::State::Ground && i % 8 == 0)
-                buttons |= fcop::kJump;
-        } else if (locked && std::hypot(at.x - player_.x, at.z - player_.z) > kMortarFrom) {
-            buttons |= fcop::kSpecial;
-        }
+        if (locked && std::hypot(at.x - player_.x, at.z - player_.z) > kMortarFrom) buttons |= fcop::kSpecial;
+        if (locked && combat_->weapon(0).ammo == 0) buttons |= fcop::kHeavy;
         if (!locked && std::abs(turn) < 32 && i % 16 == 0) buttons |= fcop::kTarget;
         act(buttons, turn);
     }

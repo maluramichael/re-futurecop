@@ -59,6 +59,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 - Ein erfasstes Ziel bleibt bis 25 Grad. Die Taste "Ziel wechseln" nimmt ein anderes.
 - Kein Ziel sind das eigene Team und Aktoren mit einem der Flags `0x20005` (Kisten, Aufbauten, Lifte).
 - Gelände verdeckt die Erfassung nicht, nur den Schuss.
+- Ein Turmfahrzeug (Klasse 20) bekommt im Original seinen Turm als eigenen Aktor. Hat Byte 56 der Aktorfelder Bit 0 oder 6, ist dieser erfassbar, auch wenn die Aktorflags das verbieten. **Am laufenden Original gemessen** an der Kanone 358 der Sternwarte: die Mini-Gun zieht ihr je Schritt 1 ab. In `M2C` betrifft die Regel außerdem sechs kleine Türme mit 30 Trefferpunkten.
 
 ## Treffer und Schaden
 
