@@ -88,6 +88,7 @@
   "mortar_is_lobbed_and_splashes",
   "mouse_arrives_in_picture_coordinates_at_any_window_size",
   "no_light_row_between_two_faces_of_a_house_front",
+  "only_a_script_starts_a_lift_with_flag_4_and_one_without_waiting_time_needs_action",
   "own_splash_hurts",
   "powered_riot_shield_covers_all_sides",
   "precinct_death_of_a_walker_moves_ten_points",
