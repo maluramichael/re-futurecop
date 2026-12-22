@@ -6,9 +6,9 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 <!-- links:end -->
 
-A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). It reads the data files of your own copy of the game.
-The repository contains no original code from disc, no game files and no disc images. The screenshots are taken with this
-engine and show art of the original game, which belongs to its owners.
+A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
+first Crime War mission from start to finish. The repository contains no original code from disc, no game files and no
+disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
 **Features: 32 of 53 (60 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 2/10, Precinct Assault 0/3, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-22 22:40, details in [docs/progress.md](docs/progress.md).
@@ -21,26 +21,31 @@ engine and show art of the original game, which belongs to its owners.
 <!-- gallery:start -->
 | | |
 |---|---|
-| ![Griffith Park: the walker next to a turret](docs/images/start.jpg)<br>Griffith Park: the walker next to a turret | ![The generator that keeps the way north closed](docs/images/generator.jpg)<br>The generator that keeps the way north closed |
-| ![Fire fight above the toxic basins](docs/images/combat.jpg)<br>Fire fight above the toxic basins | ![Arriving at the observatory, where the last boss waits](docs/images/observatory.jpg)<br>Arriving at the observatory, where the last boss waits |
+| ![Fire fight at a supply station, with the radio calling for a reload](docs/images/combat.jpg)<br>Fire fight at a supply station, with the radio calling for a reload | ![The Concussion Beam, one of the five heavy weapons](docs/images/beam.jpg)<br>The Concussion Beam, one of the five heavy weapons |
+| ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![At the observatory, where the last boss waits](docs/images/observatory.jpg)<br>At the observatory, where the last boss waits |
+| ![Arrival in Griffith Park](docs/images/start.jpg)<br>Arrival in Griffith Park | ![Main screen: city map, difficulty and weapon choice](docs/images/menu.jpg)<br>Main screen: city map, difficulty and weapon choice |
 <!-- gallery:end -->
 
-## Status
+## What works
 
-Early work: the first mission can be won. The game starts like the original (logo and intro films, main screen with
-mode, players, zone, difficulty and weapons, briefing films, loading picture) and drops you into the chosen map. The
-X1-Alpha walks, jumps, ducks, transforms into the hover and collides with the ground and with objects. Its three start
-weapons lock on, fire and destroy, enemies move, shoot and spawn, with explosions and weapon sounds from the game
-data. Armour, ammunition, radar, map screen, supply stations and the radio messages work; at zero armour the mission
-starts again. The mission scripts run: stepping into places and timed events bring radio messages and switch enemy
-spawners on, its two bosses appear and destroying the cannon of the observatory wins it. An autopilot plays it from
-the start to the victory with player inputs only and no help, though it takes a shortcut past the switches of the
-original's way ([docs/durchspielen.md](docs/durchspielen.md), German). Saving, loading and the preferences work.
+- **Griffith Park, the first mission, can be won.** Mission scripts bring radio messages, switch enemy spawners on, open
+  the way and call in both bosses. An autopilot plays it from the start to the victory with player inputs only.
+- **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
+  films and loading picture.
+- **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
+  falling and water behave like the original.
+- **Weapons:** the five gun and five heavy weapons, each unlocked as the original unlocks them, plus the mortar. Target
+  lock, ammunition, supply stations and power-ups.
+- **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
+- **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window
+  size, borderless full screen, a launcher and a per-user setup.
 
-Not there yet: the other seven missions, Precinct Assault, music, the heavy and special weapons beyond the first of
-each and network games. Every map can already be looked at with a free camera, with its buildings, turrets, vehicles
-and figures standing on the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag).
-The plan is in [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
+## Not there yet
+
+The other seven Crime War missions, Precinct Assault, music, the other four special weapons, footstep and engine
+sounds, two players and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
+looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
+[docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
 
 ## Install and run
 
@@ -49,6 +54,7 @@ folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and late
 
 1. Download `re-futurecop-setup.exe` from the
    [latest release](https://github.com/maluramichael/re-futurecop/releases/latest), or build it yourself (below).
+   The release can be older than this page: build from source for everything listed above.
 2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
    changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
    start ("More info", "Run anyway").
@@ -64,7 +70,7 @@ the program) shows them. Alt+Enter toggles borderless full screen, Esc or a clic
 ## Controls
 
 Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give
-the keys the game shipped with. A gamepad works too.
+the keys the game shipped with. A gamepad is read too, but has not been tried much.
 
 | Action | Modern | Original |
 |---|---|---|

@@ -2,14 +2,15 @@
 #   pwsh -File tools/shots.ps1 [-Copy <ordner>]   Bilder aufnehmen (braucht Spieldaten und tools/build.ps1)
 #   pwsh -File tools/shots.ps1 -Check             nur prüfen: Galerie im README passt zu docs/images/shots.txt,
 #                                                 alle Bilder da
-# Vorlage: re-playbook/templates/tools/shots.ps1 (HANDBUCH.md Abschnitt 21). Hier stammen alle Bilder aus einem Lauf
-# des Autopiloten: gleiche Eingaben geben den gleichen Lauf, die dritte Spalte in shots.txt ist die Bildnummer.
-# Ändert sich die Route, zeigen die Nummern andere Stellen: Nummern dann neu wählen.
+# Vorlage: re-playbook/templates/tools/shots.ps1 (HANDBUCH.md Abschnitt 21). Die dritte Spalte in shots.txt ist
+# entweder eine Bildnummer aus einem Lauf des Autopiloten (ändert sich die Route, Nummern neu wählen) oder eine
+# eigene Szene "<Schalter> :: <Skriptbefehl>; <Skriptbefehl>", nach der das Bild aufgenommen wird. Gleiche Eingaben
+# geben das gleiche Bild.
 param([string]$Copy = "", [switch]$Check)
 $ErrorActionPreference = "Stop"
 
 # Projekt
-$Every = 150                             # Schritte zwischen zwei Bildern des Laufs
+$Every = 75                              # Schritte zwischen zwei Bildern des Laufs
 $Limit = 300                             # Sekunden für den Lauf
 $Width = 1024                            # Breite der JPEGs im Repo
 
@@ -20,7 +21,7 @@ if (-not (Test-Path $list)) { throw "docs/images/shots.txt fehlt" }
 $shots = Get-Content $list -Encoding utf8 | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith("#") } | ForEach-Object {
 	$name, $caption, $argLine = $_ -split "\|", 3 | ForEach-Object { $_.Trim() }
 	if ($name -notmatch '^[a-z0-9-]+$') { throw "Name '$name' in shots.txt: nur a-z, 0-9 und -" }
-	[pscustomobject]@{ Name = $name; Caption = $caption; Frame = [int]$argLine }
+	[pscustomobject]@{ Name = $name; Caption = $caption; Take = $argLine }
 }
 
 function Get-Gallery {
@@ -60,21 +61,35 @@ if (-not (Test-Path $game)) { $game = Join-Path (Get-MainWorktree $repo) ".local
 $tmp = Join-Path $repo ".local/shots"
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 New-Item -ItemType Directory -Force $tmp | Out-Null
-$script = Join-Path $tmp "run.route"
-@("film $Every $tmp") + (Get-Content (Join-Path $repo "tests/playthrough/01_griffith_park.route") -Encoding utf8) |
-	Set-Content $script -Encoding utf8NoBOM
 $env:FUTURECOP_BACKGROUND = "1"
-$argv = "-data `"$game`" -res 1280x720 -level M2C -play -script `"$script`""
-$p = Start-Process (Join-Path $repo ".local/bin/futurecop.exe") -ArgumentList $argv -WindowStyle Minimized -PassThru
-if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); throw "Lauf: Zeitgrenze" }
-if ($p.ExitCode -ne 0) { throw "Lauf: Exit $($p.ExitCode)" }
+
+# Ein Lauf der Engine nach Skript; $switches stehen hinten und gewinnen (etwa -res).
+function Invoke-Engine([string]$name, [string]$switches, [string[]]$lines) {
+	$script = Join-Path $tmp "$name.route"
+	$lines | Set-Content $script -Encoding utf8NoBOM
+	$argv = "-data `"$game`" -res 1280x720 $switches -script `"$script`""
+	$p = Start-Process (Join-Path $repo ".local/bin/futurecop.exe") -ArgumentList $argv -WindowStyle Minimized -PassThru
+	if (-not $p.WaitForExit($Limit * 1000)) { $p.Kill(); throw "${name}: Zeitgrenze" }
+	if ($p.ExitCode -ne 0) { throw "${name}: Exit $($p.ExitCode)" }
+}
+
+if (@($shots | Where-Object { $_.Take -match '^\d+$' }).Count) {
+	$route = Get-Content (Join-Path $repo "tests/playthrough/01_griffith_park.route") -Encoding utf8
+	Invoke-Engine "autopilot" "-level M2C -play" (@("film $Every $tmp") + $route)
+}
+foreach ($s in $shots | Where-Object { $_.Take -notmatch '^\d+$' }) {
+	$switches, $steps = $s.Take -split "::", 2
+	if (-not $steps) { throw "$($s.Name): weder Bildnummer noch '<Schalter> :: <Befehle>'" }
+	$lines = @($steps -split ";" | ForEach-Object { $_.Trim() }) + "shot $(Join-Path $tmp "$($s.Name).bmp")"
+	Invoke-Engine $s.Name $switches.Trim() $lines
+}
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
 $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 foreach ($s in $shots) {
-	$bmp = Join-Path $tmp ("{0:d6}.bmp" -f $s.Frame)
-	if (-not (Test-Path $bmp)) { throw "$($s.Name): Bild $($s.Frame) gibt es im Lauf nicht" }
+	$bmp = Join-Path $tmp $(if ($s.Take -match '^\d+$') { "{0:d6}.bmp" -f [int]$s.Take } else { "$($s.Name).bmp" })
+	if (-not (Test-Path $bmp)) { throw "$($s.Name): Bild $($s.Take) gibt es nicht" }
 	$src = [System.Drawing.Image]::FromFile($bmp)
 	$h = [int][Math]::Round($src.Height * $Width / $src.Width)
 	$dst = [System.Drawing.Bitmap]::new($Width, $h)
