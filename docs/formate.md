@@ -526,7 +526,7 @@ Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am P
 | 10 | 16, 17 | `u8` Zahl der Halte, Starthalt + 1 |
 | 10 | 18, 24 | drei `i16` Höhen über Grund (1/512 Zelle), drei `i16` Wartezeiten (Takte = Wert × 256 / 218) |
 | 10 | 30, 32 | `i16` Tempo auf und ab (Positionen je Takt = Wert × 16 / 300) |
-| 10 | 36 | `u8` Flags: 1 oder 4 fährt nur mit dem Spieler darauf, 2 steht still |
+| 10 | 36 | `u8` Flags: 1 wartet auf die Aktionstaste des Spielers darauf, 4 fährt nur auf Nachricht 82, 2 steht still |
 | 25 | 16, 17 | `u8` Art (1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 8 fährt gleich los |
 | 25 | 18, 20, 22 | Boden, `i16` Höhe darüber, `i16` Drehung |
 | 25 | 24, 28 | `i32` Weg (8192 je Zelle), `i32` Tempo (Positionen je Takt = Wert / 300) |
@@ -535,10 +535,17 @@ Ein Gegenstand der Klasse 25 mit Aktorflag `0x40` steht dem Spieler im Weg und n
 
 Belegt an `M2C`: Tor 68 schiebt sich um 0,8 Zellen auf, Aufzug 61 kommt aus 2 Zellen herunter, Aufzug 658 trägt den Spieler 1 Zelle hoch.
 
+Wann ein Aufzug losfährt (am Programm abgelesen, die Fälle in `tests/test_movers.cpp`):
+
+- **Flag 1:** wenn der Spieler darauf steht und die Aktionstaste in diesem Schritt nach unten geht. Stehen allein oder die gehaltene Taste reicht nicht, und nach der Fahrt bleibt er stehen, bis wieder jemand drückt. So sind alle Aufzüge in `M2C`.
+- **Ohne Flag 1 und 4:** von selbst nach der Wartezeit des Halts. Ist sie 0, wartet er dort wie mit Flag 1 (so in `JOKE`, `Slim` und `ConFt`, jeweils am ersten Halt).
+- **Flag 4:** nie durch den Spieler, nur durch die Nachricht 82.
+- Die Nachricht 82 braucht weder den Spieler noch die Taste.
+
 Vermutet oder noch nicht nachgebaut:
 
 - Auf einem Aufzug steht, wer höchstens 0,6 Zellen über seinem Boden ist, auch schwebend.
-- Wer nach der Fahrt stehen bleibt, wird nicht gleich zurückgebracht.
+- Nachricht 83 an einen Aufzug (0 hält ihn an, sonst fährt er wieder: Flag 2) ist am Programm abgelesen und noch nicht gebaut.
 - Die drehenden Arten (0, 4, 5) stehen still.
 
 ## Offen

@@ -7,7 +7,7 @@ namespace fcop {
 namespace {
 
 constexpr int kLiftClass = 10, kSliderClass = 25;
-constexpr int kWaitsForPlayer = 0x05, kHalted = 0x02;                    // lift flags
+constexpr int kWaits = 0x05, kHalted = 0x02, kOnlyCalled = 0x04;         // lift flags
 constexpr int kStartsAtEnd = 0x01, kTurnsRound = 0x02, kSetsOff = 0x08;  // slider flags
 constexpr float kRiding = 0.6f;  // vermutet: that close above the floor the player stands on it, hovering too
 
@@ -42,7 +42,7 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
                 l.up = false;
                 l.target = std::max(l.at - 1, 0);
             }
-            l.timer = (l.flags & kWaitsForPlayer) ? 1 : l.wait[l.at];
+            l.timer = (l.flags & kWaits) ? 1 : l.wait[l.at];
             lifts_.push_back(l);
             for (Instance& i : scene.instances)
                 if (i.actor == a.number) i.moves = 1;
@@ -89,19 +89,17 @@ void Movers::raise(Scene& scene, World& world, Combat& combat, Lift& l, float he
     move(scene, world, combat, l.actor, {0, by, 0});
 }
 
-void Movers::step(Scene& scene, World& world, Combat& combat, const Player& player) {
+void Movers::step(Scene& scene, World& world, Combat& combat, const Player& player, bool action) {
     World::Floor under;
     const bool standing = player.state != State::Dead && world.floor(player.x, player.z, player.y + 0.05f, under) &&
                           player.y - under.height < kRiding;
     for (Lift& l : lifts_) {
-        const bool on = standing && under.actor == l.actor;
-        if (!on) l.rearm = false;
         if (l.flags & kHalted) continue;
-        const bool waits = (l.flags & kWaitsForPlayer) != 0;
+        const bool waits = (l.flags & kWaits) != 0;
         if (l.timer >= 0) {
-            // vermutet: who stays on it is not taken back at once.
-            const bool takes = on && !l.rearm && !(l.flags & 4);
-            if (waits ? !takes : l.timer == 0 && !on) continue;
+            // One that waits, or has no waiting time at this stop, starts when the player on it presses action.
+            const bool takes = action && standing && under.actor == l.actor && !(l.flags & kOnlyCalled);
+            if ((waits || l.timer == 0) && !takes) continue;
             if (!waits && l.timer > 0) {
                 l.timer -= kStepTicks;
                 if (l.timer > 0) continue;
@@ -127,7 +125,6 @@ void Movers::step(Scene& scene, World& world, Combat& combat, const Player& play
             height = l.stop[goal];
             l.timer = waits ? 1 : l.wait[goal];
             l.at = goal;
-            l.rearm = on;
         }
         raise(scene, world, combat, l, height);
     }

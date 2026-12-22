@@ -17,9 +17,8 @@ struct Lift {
     int at = 0;                // the stop it left last
     int target = 0;            // the stop it goes to
     bool up = true;            // which way the targets count
-    int flags = 0;             // 1 or 4: waits for the player, 2: stopped by a script
+    int flags = 0;             // 1: waits for the player's action button, 4: only a script starts it, 2: stopped
     int timer = 0;             // ticks of 1/300 s until it starts, negative on the way
-    bool rearm = false;        // the player has to leave it before it takes them again
     float height = 0;          // cells over the floor it stands on
     float stop[3] = {};        // cells over that floor
     int wait[3] = {};          // ticks
@@ -40,8 +39,8 @@ class Movers {
 public:
     // Puts lifts and sliders where they start. Build it after World and Combat; scene, world and combat go along.
     Movers(Scene& scene, World& world, Combat& combat);
-    // One step, before the player's.
-    void step(Scene& scene, World& world, Combat& combat, const Player& player);
+    // One step, before the player's. action: the button went down in this step.
+    void step(Scene& scene, World& world, Combat& combat, const Player& player, bool action);
     // A script's message to one actor: 82 to a lift, 80 to a slider. false when it means nothing to it.
     bool order(Scene& scene, World& world, Combat& combat, std::uint32_t actor, int message, int value);
 

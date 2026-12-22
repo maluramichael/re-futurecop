@@ -58,7 +58,7 @@ struct Sim {
             if (a.kind == 1) player.place(a.east, -a.south, 0, world);
     }
     void step() {
-        movers.step(scene, world, combat, player);
+        movers.step(scene, world, combat, player, false);
         triggers.step(player, world, combat.take_hits(), combat.take_destroyed(), combat.take_fired(), {});
     }
     fcop::Vec3 at(std::uint32_t actor) const {
@@ -155,11 +155,52 @@ RE_TEST_DATA(a_lift_of_mission_1_comes_down_when_called_and_carries_the_player_u
     const fcop::Vec3 at = s.at(658);
     s.player.place(at.x, at.z, 0, s.world);
     const float from = s.player.y;
-    for (int i = 0; i < 200; ++i) {
-        s.movers.step(s.scene, s.world, s.combat, s.player);
-        s.player.step(0, s.world);
-    }
-    check(std::abs(s.player.y - from - 1) < 0.1f, "carried one cell up, " + std::to_string(s.player.y - from));
+    const auto ride = [&](bool action) {
+        for (int i = 0; i < 200; ++i) {
+            s.movers.step(s.scene, s.world, s.combat, s.player, action && i == 0);
+            s.player.step(0, s.world);
+        }
+        return s.player.y - from;
+    };
+    check(std::abs(ride(false)) < 0.1f && lift->height == 0, "standing on it does not move it");
+    const float up = ride(true);
+    check(std::abs(up - 1) < 0.1f, "action carries one cell up, " + std::to_string(up));
+    check(std::abs(ride(false) - 1) < 0.1f, "and it stays there with the player on it");
+    check(std::abs(ride(true)) < 0.1f, "action again takes it down");
+
+    s.player.place(at.x + 5, at.z, 0, s.world);
+    s.movers.step(s.scene, s.world, s.combat, s.player, true);
+    check(lift->height == 0 && lift->timer > 0, "action beside it does nothing");
+}
+
+// The same lift with other flags and waiting times (class fields 36 and 24).
+RE_TEST_DATA(only_a_script_starts_a_lift_with_flag_4_and_one_without_waiting_time_needs_action) {
+    const auto moved = [&](int flags, int wait, bool action) {
+        Mission1 m(game_dir);
+        for (fcop::Actor& a : m.scene.actors) {
+            if (a.number != 658) continue;
+            a.fields.at(36) = static_cast<std::uint8_t>(flags);
+            for (std::size_t i = 24; i < 30; i += 2) {
+                a.fields.at(i) = static_cast<std::uint8_t>(wait);
+                a.fields.at(i + 1) = 0;
+            }
+        }
+        Sim s(m);
+        const fcop::Vec3 at = s.at(658);
+        s.player.place(at.x, at.z, 0, s.world);
+        for (int i = 0; i < 3; ++i) s.movers.step(s.scene, s.world, s.combat, s.player, action);
+        const bool by_player = s.lift(658)->height > 0;
+        if (flags == 4) {
+            s.movers.order(s.scene, s.world, s.combat, 658, 82, 2);
+            s.movers.step(s.scene, s.world, s.combat, s.player, false);
+            check(s.lift(658)->height > 0, "flag 4: a script starts it");
+        }
+        return by_player;
+    };
+    check(!moved(4, 100, true), "flag 4: not by the player");
+    check(!moved(0, 0, false), "no waiting time: not by standing on it");
+    check(moved(0, 0, true), "no waiting time: by action");
+    check(moved(0, 1, false), "with a waiting time it goes by itself");
 }
 
 namespace {
