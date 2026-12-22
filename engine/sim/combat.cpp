@@ -489,8 +489,7 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
     body.alive = false;
     world.remove(body.actor);
     // Program: four times its hit points below zero is too much to fall over, if only bullets did it.
-    const bool torn =
-        body.tears && (kind == kCrushing || (!body.kinds && body.vitals.hit_points <= -4 * body.full));
+    const bool torn = body.tears && (kind == kCrushing || (!body.kinds && body.vitals.hit_points <= -4 * body.full));
     body.falling = body.falls && !torn;
     const int column = torn ? kTorn : !body.falling ? 0 : body.tears && body.kinds == kShock ? kShocked : kFalls;
     events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, column});

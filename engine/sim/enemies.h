@@ -113,7 +113,7 @@ private:
     int team_ = 0;
     unsigned rng_ = 1;
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
-    int ticks_ = 0;  // of the mission, for when an animation started
+    int ticks_ = 0;       // of the mission, for when an animation started
 };
 
 }  // namespace fcop

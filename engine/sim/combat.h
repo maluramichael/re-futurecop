@@ -50,9 +50,9 @@ struct Body {
     // gone at once when it is run over, caught by a blast or hit far too hard.
     bool falls = false, tears = false;
     bool falling = false;
-    int kinds = 0;        // of the damage it took, collected; 8 alone is the electric death
-    int full = 0;       // hit points at the start
-    int column = 0;     // of its damage table, how badly it is hurt
+    int kinds = 0;   // of the damage it took, collected; 8 alone is the electric death
+    int full = 0;    // hit points at the start
+    int column = 0;  // of its damage table, how badly it is hurt
     Vec3 centre() const;
 };
 

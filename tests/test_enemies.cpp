@@ -605,8 +605,10 @@ RE_TEST_DATA(what_tears_a_soldier_apart) {
         g.held = 0;
         g.run(1);
         const fcop::Body* body = g.combat.body(number);
-        return std::string(body->alive ? "alive" : body->falling ? "falls" : "torn") + " " +
-               std::to_string(g.enemies.find(number)->fall.track);
+        return std::string(body->alive     ? "alive"
+                           : body->falling ? "falls"
+                                           : "torn") +
+               " " + std::to_string(g.enemies.find(number)->fall.track);
     };
     const std::string electric = shot(182, 3), burnt = shot(182, 2), popup = shot(193, 3);
     check(electric == "falls 42", "electric gun: " + electric);
