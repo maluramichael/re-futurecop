@@ -6,6 +6,8 @@
 #include <cstring>
 #include <map>
 
+#include "core/os.h"
+
 namespace fcop {
 namespace {
 

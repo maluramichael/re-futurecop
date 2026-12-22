@@ -1,6 +1,4 @@
 // futurecop.ini, the saved game, the settings dialog, the launcher and the setup.
-#include <windows.h>
-
 #include <cstdio>
 #include <string>
 
@@ -11,9 +9,12 @@
 #include "gfx/image.h"
 #include "menu/menu.h"
 #include "re/test.h"
+#include "support.h"
+
+#ifdef _WIN32
 #include "settings_dialog.h"
 #include "settings_ids.h"
-#include "support.h"
+#endif
 
 using re::test::check;
 
@@ -145,6 +146,8 @@ RE_TEST_DATA(save_and_load_buttons_keep_the_progress) {
     DeleteFileW(path.c_str());
 }
 
+// Dialog, launcher and setup are for Windows only (docs/macos.md).
+#ifdef _WIN32
 RE_TEST(settings_dialog_shows_and_returns_the_settings) {
     fcop::SettingsDialog state;
     state.exe_folder = fcop::test::exe_folder();
@@ -246,3 +249,4 @@ RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_men
         DeleteFileW((root + file).c_str());
     for (const wchar_t* dir : {L"\\app", L"\\startmenu", L"\\desktop", L""}) RemoveDirectoryW((root + dir).c_str());
 }
+#endif

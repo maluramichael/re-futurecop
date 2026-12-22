@@ -90,6 +90,11 @@ Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https:
 
 The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`.
 
+For work on the engine it also builds natively on macOS (Apple Silicon, `brew install cmake sdl2 ffmpeg`), without
+launcher and setup, see [docs/macos.md](docs/macos.md):
+
+    sh tools/build-mac.sh -t
+
 `pwsh -File tools/slice.ps1` (needs the game data in `.local/game`) checks the whole way unattended: setup into an
 empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
 

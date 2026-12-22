@@ -3,13 +3,13 @@
 // <type>_<number>.bin, <stream>\<type>_<number>.bin and <stream>\music.raw.
 // The output is game data: keep it in .local\, never in the repository.
 // Exit codes: 0 ok, 1 file not understood, 2 wrong call or output failed.
-#include <windows.h>
-
 #include <cstdio>
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
+#include "core/os.h"
 #include "data/mission_file.h"
 
 namespace {
@@ -44,14 +44,12 @@ bool extract(const std::wstring& folder, const std::vector<fcop::Resource>& reso
     return true;
 }
 
-}  // namespace
-
-int wmain(int argc, wchar_t** argv) {
-    if (argc < 2 || argc > 3) {
+int run(const std::vector<std::wstring>& args) {
+    if (args.empty() || args.size() > 2) {
         std::fprintf(stderr, "usage: fcdump <mission file> [<output folder>]\n");
         return 2;
     }
-    const fcop::MissionFile file = fcop::load_mission(argv[1]);
+    const fcop::MissionFile file = fcop::load_mission(args[0]);
     if (!file.error.empty()) {
         std::fprintf(stderr, "%s\n", file.error.c_str());
         return 1;
@@ -71,8 +69,8 @@ int wmain(int argc, wchar_t** argv) {
     }
     for (const auto& [type, count] : types) std::printf("type %s %zu\n", type.c_str(), count);
 
-    if (argc == 3) {
-        const std::wstring out = argv[2];
+    if (args.size() == 2) {
+        const std::wstring& out = args[1];
         if (!extract(out, file.resources)) return std::fprintf(stderr, "cannot write the resources\n"), 2;
         for (const fcop::Stream& s : file.streams) {
             const std::wstring folder = out + L"\\" + safe(s.name);
@@ -82,3 +80,17 @@ int wmain(int argc, wchar_t** argv) {
     }
     return 0;
 }
+
+}  // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    return run({argv + 1, argv + argc});
+}
+#else
+int main(int argc, char** argv) {
+    std::vector<std::wstring> args;
+    for (int i = 1; i < argc; ++i) args.push_back(fcop::wide(argv[i]));
+    return run(args);
+}
+#endif

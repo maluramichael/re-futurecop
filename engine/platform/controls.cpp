@@ -1,10 +1,8 @@
 #include "platform/controls.h"
 
-#include <windows.h>
-
-#include <mmsystem.h>
-
 #include <cmath>
+
+#include "core/os.h"
 
 namespace fcop {
 namespace {
@@ -49,25 +47,19 @@ unsigned key_buttons(const std::function<bool(int)>& held, bool original) {
 
 Pad read_pad(bool original) {
     Pad pad;
-    JOYINFOEX info = {sizeof(info)};
-    info.dwFlags = JOY_RETURNX | JOY_RETURNY | JOY_RETURNZ | JOY_RETURNBUTTONS | JOY_RETURNPOV;
-    if (joyGetPosEx(JOYSTICKID1, &info) != JOYERR_NOERROR) return pad;
-    // 0 to 65535, the middle is rest.
-    const float x = info.dwXpos / 32767.5f - 1, y = info.dwYpos / 32767.5f - 1;
+    RawPad raw;
+    if (!read_raw_pad(raw)) return pad;
+    const float x = raw.x, y = raw.y;
     if (std::abs(x) > kDeadZone) pad.turn = static_cast<int>(x * 32);
     if (y < -kDeadZone) pad.buttons |= kForward;
     if (y > kDeadZone) pad.buttons |= kBack;
-    // A stick without a hat reports 0 there, which would read as forward.
-    JOYCAPSW caps = {};
-    const bool hat =
-        joyGetDevCapsW(JOYSTICKID1, &caps, sizeof(caps)) == JOYERR_NOERROR && (caps.wCaps & JOYCAPS_HASPOV) != 0;
-    if (hat && info.dwPOV != JOY_POVCENTERED) {
-        if (info.dwPOV >= 31500 || info.dwPOV <= 4500) pad.buttons |= kForward;
-        if (info.dwPOV >= 4500 && info.dwPOV <= 13500) pad.buttons |= kRight;
-        if (info.dwPOV >= 13500 && info.dwPOV <= 22500) pad.buttons |= kBack;
-        if (info.dwPOV >= 22500 && info.dwPOV <= 31500) pad.buttons |= kLeft;
+    if (raw.hat >= 0) {
+        if (raw.hat >= 31500 || raw.hat <= 4500) pad.buttons |= kForward;
+        if (raw.hat >= 4500 && raw.hat <= 13500) pad.buttons |= kRight;
+        if (raw.hat >= 13500 && raw.hat <= 22500) pad.buttons |= kBack;
+        if (raw.hat >= 22500 && raw.hat <= 31500) pad.buttons |= kLeft;
     }
-    const auto down = [&](int button) { return (info.dwButtons & (1u << button)) != 0; };
+    const auto down = [&](int button) { return (raw.buttons & (1u << button)) != 0; };
     if (original) {
         // The numbers of the original's first joystick layout.
         if (down(3)) pad.buttons |= kJump;
@@ -84,11 +76,8 @@ Pad read_pad(bool original) {
         if (down(8)) pad.buttons |= kMapKey;
     } else {
         // An Xbox pad as winmm numbers it: A B X Y, LB RB, Back Start, the sticks. Both triggers are one axis.
-        if (caps.wCaps & JOYCAPS_HASZ) {
-            const float z = info.dwZpos / 32767.5f - 1;
-            if (z < -0.5f) pad.buttons |= kGun;   // right trigger
-            if (z > 0.5f) pad.buttons |= kHeavy;  // left trigger
-        }
+        if (raw.z < -0.5f) pad.buttons |= kGun;   // right trigger
+        if (raw.z > 0.5f) pad.buttons |= kHeavy;  // left trigger
         if (down(2)) pad.buttons |= kSpecial;
         if (down(9)) pad.buttons |= kTarget;
         if (down(0)) pad.buttons |= kJump;

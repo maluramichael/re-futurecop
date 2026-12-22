@@ -11,11 +11,6 @@ constexpr int kWaitsForPlayer = 0x05, kHalted = 0x02;                    // lift
 constexpr int kStartsAtEnd = 0x01, kTurnsRound = 0x02, kSetsOff = 0x08;  // slider flags
 constexpr float kRiding = 0.6f;  // vermutet: that close above the floor the player stands on it, hovering too
 
-// Positions are 8192 to a cell, the file's lengths come in steps of 16 of them.
-float cells(int v) {
-    return v * 16 / 8192.0f;
-}
-
 // Speeds are per second of 300 ticks, in positions per tick and whole, as the program rounds them.
 float per_step(int positions_per_second_of_300) {
     const int per_tick = positions_per_second_of_300 / 300;

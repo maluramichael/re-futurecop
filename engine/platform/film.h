@@ -6,7 +6,8 @@
 
 namespace fcop {
 
-// One film of the game (MPEG-1), decoded by DirectShow of Windows. Video arrives as pictures, so the window draws
+// One film of the game (MPEG-1), decoded by DirectShow of Windows, elsewhere by the program ffmpeg and without sound
+// (docs/macos.md). Video arrives as pictures, so the window draws
 // films like everything else; sound goes straight to the default device. CoInitialize must have run.
 class Film {
 public:

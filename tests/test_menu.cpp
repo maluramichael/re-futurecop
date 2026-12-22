@@ -1,6 +1,4 @@
 // Menu pictures, menu logic, mouse mapping, settings, films and sounds.
-#include <windows.h>
-
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -16,6 +14,14 @@
 #include "support.h"
 
 using re::test::check;
+
+#ifndef _WIN32
+// Films need COM only on Windows.
+static inline int CoInitialize(void*) {
+    return 0;
+}
+static inline void CoUninitialize() {}
+#endif
 
 namespace {
 
@@ -140,7 +146,7 @@ RE_TEST(mouse_arrives_in_picture_coordinates_at_any_window_size) {
         window.take_input();
         for (const POINT want : {POINT{0, 0}, POINT{68, 32}, POINT{639, 479}}) {
             const POINT at = window.to_client(want.x, want.y);
-            PostMessageW(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
+            window.post_mouse(fcop::Input::Press, at);
             window.pump();
             const std::vector<fcop::Input> input = window.take_input();
             check(input.size() == 1 && input[0].type == fcop::Input::Press && input[0].x == want.x &&

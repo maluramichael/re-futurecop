@@ -1,9 +1,9 @@
 #include "data/game_data.h"
 
-#include <windows.h>
-
 #include <cstdio>
 #include <cstring>
+
+#include "core/os.h"
 
 namespace fcop {
 namespace {

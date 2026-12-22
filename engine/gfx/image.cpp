@@ -1,11 +1,11 @@
 #include "gfx/image.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#include "core/os.h"
 
 namespace fcop {
 namespace {

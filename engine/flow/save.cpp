@@ -4,6 +4,8 @@
 #include <cstring>
 #include <vector>
 
+#include "core/os.h"
+
 namespace fcop {
 namespace {
 

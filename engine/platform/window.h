@@ -1,5 +1,7 @@
 #pragma once
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include <d3d9.h>
 
@@ -7,6 +9,7 @@
 #include <functional>
 #include <vector>
 
+#include "core/os.h"
 #include "gfx/image.h"
 #include "re/scale.h"
 
@@ -24,6 +27,10 @@ struct WindowOptions {
     bool blur_borders = false;   // borders show the picture blurred and dimmed instead of black
     bool fullscreen = false;     // borderless on the current monitor, Alt+Enter toggles
 };
+
+constexpr int kBlurW = 32, kBlurH = 24;
+// The picture averaged down to that size at half brightness, for the borders.
+Image blurred(const Image& in);
 
 // A window with a Direct3D 9 device that shows one picture, fitted into the client area without cropping.
 // In background mode the window is created off all screens and never takes the focus.
@@ -52,32 +59,62 @@ public:
     // Client position of the middle of a picture pixel, the inverse of what take_input() reports.
     POINT to_client(int x, int y) const;
     void set_fullscreen(bool on);
+    // For scripts and tests: what the mouse (at a client position) and a key would send, handled by the next pump().
+    void post_mouse(Input::Type type, POINT client);
+    void post_key(int virtual_key, bool down);
 
+#ifdef _WIN32
     HWND handle() const { return hwnd_; }
+#else
+    // The SDL_Window*, a parent for message boxes.
+    void* handle() const { return sdl_; }
+#endif
 
 private:
+    SIZE client_size() const;
     re::Fit fit() const;
     bool draw();
+    void add(Input::Type type, POINT client);
+    void key(int virtual_key, bool down, bool repeat);
+#ifdef _WIN32
     bool upload();
     void release_surfaces();
-    void add(Input::Type type, LPARAM position);
     static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+#else
+    void update_size();
+    void handle(const void* sdl_event);
+#endif
 
     Image picture_;
     WindowOptions options_;
-    D3DPRESENT_PARAMETERS params_ = {};
     std::vector<Input> input_;
     std::array<bool, 256> held_ = {};
     Scene scene_;
+    IDirect3DDevice9* device_ = nullptr;
+    bool changed_ = true;  // the device does not hold picture_ yet
+    bool fullscreen_ = false;
+#ifdef _WIN32
+    D3DPRESENT_PARAMETERS params_ = {};
     HWND hwnd_ = nullptr;
     IDirect3D9* d3d_ = nullptr;
-    IDirect3DDevice9* device_ = nullptr;
     // Both in the default pool: gone before every Reset.
     IDirect3DSurface9* surface_ = nullptr;  // the picture
     IDirect3DSurface9* blur_ = nullptr;     // the picture at 32x24, for the borders
-    bool changed_ = true;                   // the surfaces do not hold picture_ yet
-    bool fullscreen_ = false;
     WINDOWPLACEMENT placement_ = {sizeof(WINDOWPLACEMENT)};
+#else
+    struct Posted {
+        bool mouse;
+        Input::Type type;
+        POINT client;
+        int virtual_key;
+        bool down;
+    };
+    std::vector<Posted> posted_;
+    void* sdl_ = nullptr;         // SDL_Window*
+    void* context_ = nullptr;     // SDL_GLContext
+    int width_ = 0, height_ = 0;  // of the client area in real pixels
+    bool closed_ = false;
+#endif
 };
 
 }  // namespace fcop

@@ -185,9 +185,11 @@ RE_TEST(free_camera_flies_where_it_looks) {
 
     const fcop::Image black{64, 64, std::vector<std::uint32_t>(64u * 64u, 0)};
     fcop::Window window(L"test", 64, 64, black);
-    SendMessageW(window.handle(), WM_KEYDOWN, 'W', 1);
+    window.post_key('W', true);
+    window.pump();
     check(window.held('W'), "a key that is down is held");
-    SendMessageW(window.handle(), WM_KEYUP, 'W', 1);
+    window.post_key('W', false);
+    window.pump();
     check(!window.held('W'), "and released again");
 }
 

@@ -14,7 +14,6 @@ namespace {
 
 constexpr wchar_t kClass[] = L"reFutureCop";
 constexpr DWORD kStyle = WS_OVERLAPPEDWINDOW;
-constexpr int kBlurW = 32, kBlurH = 24;
 
 template <typename T>
 void release(T*& p) {
@@ -30,27 +29,6 @@ bool fill(IDirect3DSurface9* surface, const Image& image) {
                     image.pixels.data() + static_cast<size_t>(y) * image.width,
                     static_cast<size_t>(image.width) * sizeof(uint32_t));
     return SUCCEEDED(surface->UnlockRect());
-}
-
-// The picture averaged down to 32x24 at half brightness.
-Image blurred(const Image& in) {
-    Image out{kBlurW, kBlurH, std::vector<uint32_t>(static_cast<size_t>(kBlurW) * kBlurH)};
-    for (int y = 0; y < kBlurH; ++y)
-        for (int x = 0; x < kBlurW; ++x) {
-            const int left = x * in.width / kBlurW, right = std::max(left + 1, (x + 1) * in.width / kBlurW);
-            const int top = y * in.height / kBlurH, bottom = std::max(top + 1, (y + 1) * in.height / kBlurH);
-            unsigned r = 0, g = 0, b = 0;
-            for (int j = top; j < bottom; ++j)
-                for (int i = left; i < right; ++i) {
-                    const uint32_t p = in.pixels[static_cast<size_t>(j) * in.width + i];
-                    r += (p >> 16) & 0xFF;
-                    g += (p >> 8) & 0xFF;
-                    b += p & 0xFF;
-                }
-            const unsigned n = static_cast<unsigned>(right - left) * (bottom - top) * 2;
-            out.pixels[static_cast<size_t>(y) * kBlurW + x] = ((r / n) << 16) | ((g / n) << 8) | (b / n);
-        }
-    return out;
 }
 
 }  // namespace
@@ -152,19 +130,10 @@ bool Window::upload() {
     return !changed_;
 }
 
-re::Fit Window::fit() const {
+SIZE Window::client_size() const {
     RECT client = {};
     GetClientRect(hwnd_, &client);
-    // Menus and films keep every pixel on screen.
-    return re::fit(client.right, client.bottom, picture_.width, picture_.height, options_.integer_scale, 0, false);
-}
-
-// Both directions take the middle of a pixel: then a picture pixel comes back from its client pixel at every scale
-// of 1 and more, also between 1 and 2.
-POINT Window::to_client(int x, int y) const {
-    const re::Fit f = fit();
-    return {static_cast<LONG>(std::ceil(f.x + (x + 0.5f) * f.scale)) - 1,
-            static_cast<LONG>(std::ceil(f.y + (y + 0.5f) * f.scale)) - 1};
+    return {client.right, client.bottom};
 }
 
 // Draws into the back buffer. False while there is nothing to draw on (minimised, device lost).
@@ -259,45 +228,42 @@ bool Window::pump() {
     return IsWindow(hwnd_) != FALSE;
 }
 
-std::vector<Input> Window::take_input() {
-    std::vector<Input> out;
-    out.swap(input_);
-    return out;
+void Window::post_mouse(Input::Type type, POINT client) {
+    const LPARAM position = MAKELPARAM(client.x, client.y);
+    if (type == Input::Move) PostMessageW(hwnd_, WM_MOUSEMOVE, 0, position);
+    if (type == Input::Press) PostMessageW(hwnd_, WM_LBUTTONDOWN, MK_LBUTTON, position);
+    if (type == Input::Release) PostMessageW(hwnd_, WM_LBUTTONUP, 0, position);
 }
 
-void Window::add(Input::Type type, LPARAM position) {
-    const re::Fit f = fit();
-    input_.push_back({type, static_cast<int>(std::floor(f.to_virtual_x(GET_X_LPARAM(position) + 0.5f))),
-                      static_cast<int>(std::floor(f.to_virtual_y(GET_Y_LPARAM(position) + 0.5f)))});
+void Window::post_key(int virtual_key, bool down) {
+    PostMessageW(hwnd_, down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(virtual_key), 0);
 }
 
 LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    const POINT mouse = {GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
     auto* self = reinterpret_cast<Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (msg == WM_ERASEBKGND) return 1;
     if (self) {
         switch (msg) {
             case WM_MOUSEMOVE:
-                self->add(Input::Move, lparam);
+                self->add(Input::Move, mouse);
                 return 0;
             case WM_LBUTTONDOWN:
                 SetCapture(hwnd);
-                self->add(Input::Press, lparam);
+                self->add(Input::Press, mouse);
                 return 0;
             case WM_LBUTTONUP:
-                self->add(Input::Release, lparam);
+                self->add(Input::Release, mouse);
                 ReleaseCapture();
                 return 0;
             case WM_KEYUP:
-                self->held_[wparam & 0xFF] = false;
+                self->key(static_cast<int>(wparam), false, false);
                 return 0;
             case WM_KILLFOCUS:
                 self->held_.fill(false);
                 break;
             case WM_KEYDOWN:
-                self->held_[wparam & 0xFF] = true;
-                if (lparam & (1 << 30)) return 0;  // key repeat
-                if (wparam == VK_ESCAPE) self->input_.push_back({Input::Escape});
-                if (wparam == VK_RETURN || wparam == VK_SPACE) self->input_.push_back({Input::Confirm});
+                self->key(static_cast<int>(wparam), true, (lparam & (1 << 30)) != 0);
                 return 0;
             // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.
             case WM_SYSKEYUP:

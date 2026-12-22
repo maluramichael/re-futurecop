@@ -4,6 +4,7 @@
 |---|---|
 | [plan.md](plan.md) | Schritte der Engine, Einsätze und Dateien |
 | [architecture.md](architecture.md) | Aufbau der Engine, Schalter, Bauen und Prüfen |
+| [macos.md](macos.md) | Nativer Mac-Build: bauen, starten, testen, Unterschiede zu Windows, Lücken |
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |
 | [steuerung.md](steuerung.md) | X1-Alpha: Bewegung, Kamera, Kollision, Tasten |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Route durch den ersten Einsatz, Lücken |

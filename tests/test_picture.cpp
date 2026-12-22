@@ -14,6 +14,10 @@
 #include "re/test.h"
 #include "support.h"
 
+#ifndef _WIN32
+#include <SDL.h>
+#endif
+
 using re::test::check;
 
 namespace {
@@ -53,7 +57,12 @@ int run_app(const std::wstring& args, std::string& text) {
 RE_TEST(window_shows_picture_with_black_borders_off_screen) {
     const fcop::Image source = gradient(320, 240);
     fcop::Window window(L"test", 400, 240, source);
+#ifdef _WIN32
     check(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONULL) == nullptr, "background window is off all screens");
+#else
+    check((SDL_GetWindowFlags(static_cast<SDL_Window*>(window.handle())) & SDL_WINDOW_HIDDEN) != 0,
+          "background window is hidden");
+#endif
     fcop::Image frame;
     check(window.capture(frame) && frame.width == 400 && frame.height == 240, "capture has the client size");
     if (frame.pixels.size() != 400u * 240u) return;

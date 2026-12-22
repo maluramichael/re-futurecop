@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/os.h"
+
 namespace fcop {
 namespace {
 

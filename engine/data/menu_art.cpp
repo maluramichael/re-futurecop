@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/os.h"
+
 namespace fcop {
 
 // febmp.bin: u32 count, then count complete BMP files back to back.

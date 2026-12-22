@@ -1,5 +1,3 @@
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>

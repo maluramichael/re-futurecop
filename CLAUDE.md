@@ -19,6 +19,7 @@ Lokales (Rechner, Pfade, Board) steht in `CLAUDE.local.md` und `.local/machine.j
 ## Bauen und prüfen
 
 - `pwsh -File tools/build.ps1` (Build, XP-Prüfung, Tests), `pwsh -File tools/check.ps1 -Full` (Format, Lint, ASan, Lecks mit Spieldaten).
+- Mac: `sh tools/build-mac.sh -t` (nativer Build und Tests, `docs/macos.md`). Er ersetzt die Windows-Prüfung nicht.
 - Aufbau und Schalter: `docs/architecture.md`. Spieldaten: `.local/game` im Hauptarbeitsbaum.
 
 ## Original: the Ghidra repository

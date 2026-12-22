@@ -29,8 +29,6 @@
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -39,15 +37,16 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "core/background.h"
+#include "core/os.h"
 #include "core/settings.h"
 #include "data/game_data.h"
 #include "data/menu_art.h"
 #include "data/mission_file.h"
 #include "data/scene.h"
 #include "data/terrain.h"
-#include "dialog.h"
 #include "flow/flow.h"
 #include "mission.h"
 #include "platform/film.h"
@@ -55,69 +54,31 @@
 #include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "re/log.h"
-#include "settings_dialog.h"
+#include "system.h"
 
 namespace {
 
-constexpr wchar_t kTitle[] = L"re-futurecop";
 // The loading picture stays at least this long.
 constexpr DWORD kLoadingMs = 1500;
 
-std::string utf8(const std::wstring& text) {
-    const int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    std::string out(n > 0 ? n - 1 : 0, '\0');
-    if (n > 1) WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, out.data(), n, nullptr, nullptr);
-    return out;
-}
-
 void say(const std::string& line) {
-    re::log_line("%s", line.c_str());
+    re::log_line("%s", line.c_str());  // goes to the debugger on Windows, to stderr elsewhere
+#ifdef _WIN32
     std::fprintf(stderr, "%s\n", line.c_str());
+#endif
 }
 
 int fail(int code, const std::wstring& message) {
-    say(utf8(message));
-    if (!fcop::background_mode()) MessageBoxW(nullptr, message.c_str(), kTitle, MB_OK | MB_ICONERROR);
+    say(fcop::utf8(message));
+    if (!fcop::background_mode()) show_message(nullptr, message, true);
     return code;
-}
-
-std::wstring exe_folder() {
-    wchar_t path[MAX_PATH] = {};
-    const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    const std::wstring full(path, n);
-    return full.substr(0, full.find_last_of(L'\\'));
-}
-
-std::wstring full_path(const std::wstring& path) {
-    wchar_t out[MAX_PATH] = {};
-    GetFullPathNameW(path.c_str(), MAX_PATH, out, nullptr);
-    return out;
-}
-
-// Vista and later scale windows of programs that do not opt in; XP has no such function.
-void set_dpi_aware() {
-    using Fn = BOOL(WINAPI*)();
-    const auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"));
-    if (fn) fn();
 }
 
 // The largest whole multiple of the menu that fits the work area with the window frame.
 SIZE default_size() {
-    RECT work = {}, frame = {0, 0, 0, 0};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    AdjustWindowRect(&frame, WS_OVERLAPPEDWINDOW, FALSE);
-    const int w = (work.right - work.left) - (frame.right - frame.left);
-    const int h = (work.bottom - work.top) - (frame.bottom - frame.top);
-    const int n = std::max(1, std::min(w / fcop::kMenuWidth, h / fcop::kMenuHeight));
+    const SIZE room = largest_window();
+    const int n = std::max(1, static_cast<int>(std::min(room.cx / fcop::kMenuWidth, room.cy / fcop::kMenuHeight)));
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
-}
-
-// A path as a script file spells it.
-std::wstring wide(const char* text) {
-    const int n = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
-    std::wstring out(n > 0 ? n - 1 : 0, L'\0');
-    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, text, -1, out.data(), n);
-    return out;
 }
 
 struct Script {
@@ -146,13 +107,13 @@ struct Script {
 
     // Every so many steps of the mission a picture into the folder, numbered from 0.
     void film(fcop::Window& window, const std::wstring& folder, int every) {
-        const std::wstring into = full_path(folder);
+        const std::wstring into = fcop::full_path(folder);
         mission->film(
             [&window, into, number = 0]() mutable {
-                wchar_t name[16];
-                swprintf_s(name, L"\\%06d.bmp", number++);
+                char name[16];
+                std::snprintf(name, sizeof(name), "\\%06d.bmp", number++);
                 fcop::Image frame;
-                if (window.capture(frame)) fcop::save_bmp(into + name, frame);
+                if (window.capture(frame)) fcop::save_bmp(into + fcop::wide(name), frame);
             },
             every);
     }
@@ -187,7 +148,7 @@ struct Script {
         } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
         } else if (mission && std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {
-            film(window, wide(line.c_str() + y), x);
+            film(window, fcop::wide(line.c_str() + y), x);
         } else if (mission && line == "die") {
             mission->die();
         } else if (mission && line == "where") {
@@ -199,18 +160,17 @@ struct Script {
             wait_until = GetTickCount() + x;
         } else if (std::sscanf(line.c_str(), "click %d %d", &x, &y) == 2) {
             const POINT at = window.to_client(x, y);
-            const LPARAM position = MAKELPARAM(at.x, at.y);
-            PostMessageW(window.handle(), WM_MOUSEMOVE, 0, position);
-            PostMessageW(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, position);
-            PostMessageW(window.handle(), WM_LBUTTONUP, 0, position);
+            for (const auto type : {fcop::Input::Move, fcop::Input::Press, fcop::Input::Release})
+                window.post_mouse(type, at);
         } else if (std::sscanf(line.c_str(), "key %15s", word) == 1) {
             const std::string key = word;
-            const WPARAM vk = key == "escape" ? VK_ESCAPE : key == "enter" ? VK_RETURN : key == "space" ? VK_SPACE : 0;
+            const int vk = key == "escape" ? VK_ESCAPE : key == "enter" ? VK_RETURN : key == "space" ? VK_SPACE : 0;
             if (!vk) return 2;
-            PostMessageW(window.handle(), WM_KEYDOWN, vk, 0);
+            window.post_key(vk, true);
         } else if (line.rfind("shot ", 0) == 0) {
             fcop::Image frame;
-            if (!window.capture(frame) || !fcop::save_bmp(full_path(wide(line.c_str() + 5)), frame)) return 2;
+            if (!window.capture(frame) || !fcop::save_bmp(fcop::full_path(fcop::wide(line.c_str() + 5)), frame))
+                return 2;
         } else {
             return 2;
         }
@@ -231,34 +191,35 @@ struct Options {
 };
 
 // false with the offending argument in bad.
-bool parse(Options& o, std::wstring& bad) {
-    for (int i = 1; i < __argc; ++i) {
-        const std::wstring arg = __wargv[i];
-        const bool more = i + 1 < __argc;
+bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad) {
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::wstring& arg = args[i];
+        const bool more = i + 1 < args.size();
         bad = arg;
         if (arg == L"-data" && more) {
-            o.data = __wargv[++i];
+            o.data = args[++i];
         } else if (arg == L"-level" && more) {
-            o.level = __wargv[++i];
+            o.level = args[++i];
         } else if (arg == L"-play") {
             o.play = true;
         } else if (arg == L"-controls" && more) {
-            o.controls = __wargv[++i];
+            o.controls = args[++i];
             if (o.controls != L"modern" && o.controls != L"original") return false;
         } else if (arg == L"-model" && more) {
-            if (swscanf_s(__wargv[++i], L"%d", &o.model) != 1 || o.model < 0) return false;
+            if (swscanf_s(args[++i].c_str(), L"%d", &o.model) != 1 || o.model < 0) return false;
         } else if (arg == L"-time" && more) {
-            if (swscanf_s(__wargv[++i], L"%f", &o.time) != 1 || !(o.time >= 0)) return false;
+            if (swscanf_s(args[++i].c_str(), L"%f", &o.time) != 1 || !(o.time >= 0)) return false;
         } else if (arg == L"-camera" && more) {
             fcop::Camera& c = o.camera;
-            const int read = swscanf_s(__wargv[++i], L"%f,%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch, &c.fov);
+            const int read =
+                swscanf_s(args[++i].c_str(), L"%f,%f,%f,%f,%f,%f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch, &c.fov);
             if (read < 5 || !(c.fov > 0 && c.fov < 180)) return false;
             o.has_camera = true;
         } else if (arg == L"-shot" && more) {
-            o.shot = __wargv[++i];
+            o.shot = args[++i];
             o.background = o.quit = true;
         } else if (arg == L"-script" && more) {
-            o.script = __wargv[++i];
+            o.script = args[++i];
             o.background = true;
         } else if (arg == L"-background") {
             o.background = true;
@@ -273,10 +234,10 @@ bool parse(Options& o, std::wstring& bad) {
         } else if (arg == L"-windowed") {
             o.fullscreen = 0;
         } else if (arg == L"-borders" && more) {
-            o.borders = __wargv[++i];
+            o.borders = args[++i];
             if (o.borders != L"blur" && o.borders != L"black") return false;
         } else if (arg == L"-res" && more) {
-            if (swscanf_s(__wargv[++i], L"%dx%d", &o.width, &o.height) != 2 || o.width <= 0 || o.height <= 0)
+            if (swscanf_s(args[++i].c_str(), L"%dx%d", &o.width, &o.height) != 2 || o.width <= 0 || o.height <= 0)
                 return false;
         } else {
             return false;
@@ -348,13 +309,14 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
     fcop::Terrain& terrain = level.terrain;
-    say("level " + utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " + std::to_string(terrain.faces) +
-        " faces, " + std::to_string(terrain.width) + "x" + std::to_string(terrain.depth) + " cells");
+    say("level " + fcop::utf8(o.level) + ": " + std::to_string(terrain.pieces) + " pieces, " +
+        std::to_string(terrain.faces) + " faces, " + std::to_string(terrain.width) + "x" +
+        std::to_string(terrain.depth) + " cells");
 
     const fcop::Scene& scene = level.scene;
     std::map<int, int> classes;
     for (const fcop::Actor& a : scene.actors) ++classes[a.kind];
-    say("level " + utf8(o.level) + ": " + std::to_string(scene.models.size()) + " models, " +
+    say("level " + fcop::utf8(o.level) + ": " + std::to_string(scene.models.size()) + " models, " +
         std::to_string(scene.actors.size()) + " actors, " + std::to_string(scene.instances.size()) + " placed");
     for (const auto& [kind, count] : classes) {
         const char* name = fcop::class_name(kind);
@@ -452,26 +414,13 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     return 0;
 }
 
-// The Preferences button. Unattended runs cannot answer a dialog.
-void preferences(const fcop::Window& window, fcop::Settings& settings, const std::wstring& ini) {
-    fcop::SettingsDialog state;
-    state.settings = settings;
-    state.exe_folder = exe_folder();
-    const HWND dlg = fcop::create_settings_dialog(window.handle(), state);
-    if (!dlg) return;
-    fcop::run_dialog(dlg, window.handle());
-    if (state.result == fcop::DialogResult::Cancel) return;
-    settings = state.settings;
-    if (!fcop::save_settings(ini, settings)) say("cannot write " + utf8(ini));
-}
-
 int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     const std::wstring art_path = game.root + L"\\febmp.bin";
     fcop::MenuArt art;
     if (!fcop::load_menu_art(art_path, art) || art.size() < 177) return fail(1, L"Cannot read " + art_path);
     std::wstring films = game.root + L"\\Video";
     if (GetFileAttributesW(films.c_str()) == INVALID_FILE_ATTRIBUTES) films = game.root + L"\\..\\Video";
-    films = full_path(films);
+    films = fcop::full_path(films);
 
     Script script;
     if (!o.script.empty() && !script.load(o.script)) return fail(2, L"Cannot read " + o.script);
@@ -484,12 +433,12 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
         if (o.background) return true;
         const wchar_t* text =
             q == fcop::Question::Quit ? L"Quit the game?" : L"Start a new game? The current choice is lost.";
-        return MessageBoxW(shown->handle(), text, kTitle, MB_YESNO | MB_ICONQUESTION) == IDYES;
+        return ask(*shown, text);
     };
     // An unattended run plays the start as the original does unless told otherwise.
     fcop::Flow flow(art, game.root, o.skip_intro || settings.skip_intro, confirm);
-    flow.save_path = exe_folder() + L"\\futurecop.sav";
-    const std::wstring ini = exe_folder() + L"\\futurecop.ini";
+    flow.save_path = fcop::exe_folder() + L"\\futurecop.sav";
+    const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
 
     fcop::Image picture;
     flow.compose(picture);
@@ -556,12 +505,14 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
         flow.tick(static_cast<int>(now - last));
         last = now;
         if (const std::wstring message = flow.take_message(); !message.empty()) {
-            say(utf8(message));
-            if (!o.background) MessageBoxW(window.handle(), message.c_str(), kTitle, MB_OK | MB_ICONINFORMATION);
+            say(fcop::utf8(message));
+            if (!o.background) show_message(&window, message, false);
             last = GetTickCount();
         }
         if (flow.take_preferences() && !o.background) {
-            preferences(window, settings, ini);
+            // Unattended runs cannot answer a dialog.
+            if (edit_settings(window, settings, ini) && !fcop::save_settings(ini, settings))
+                say("cannot write " + fcop::utf8(ini));
             last = GetTickCount();
         }
         if (flow.screen() == fcop::Screen::Done) break;
@@ -575,7 +526,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 flow.compose(picture);  // black until the first frame
                 window.set_picture(picture);
                 if (!film) {
-                    say("cannot play " + utf8(path));
+                    say("cannot play " + fcop::utf8(path));
                     flow.film_finished();
                     continue;
                 }
@@ -604,7 +555,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 next = "menu";
                 break;
             case fcop::Screen::Loading:
-                next = "loading " + utf8(fcop::mission_files(flow.menu.choice).container);
+                next = "loading " + fcop::utf8(fcop::mission_files(flow.menu.choice).container);
                 break;
             case fcop::Screen::Done:
                 break;
@@ -626,7 +577,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             const std::wstring error = load_level(game, name, *loaded);
             // A mission that cannot be played leaves the loading picture up; Escape goes back.
             if (!error.empty() || !Mission::has_player(*loaded)) {
-                say(utf8(error.empty() ? name + L" has no player" : error));
+                say(fcop::utf8(error.empty() ? name + L" has no player" : error));
                 loaded.reset();
             }
             // Counted from here, so a slow disk does not eat the time the picture is seen.
@@ -651,19 +602,19 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int run_program(const std::vector<std::wstring>& args) {
     Options o;
     std::wstring bad;
-    const bool parsed = parse(o, bad);
-    if (o.background) _wputenv_s(L"FUTURECOP_BACKGROUND", L"1");
+    const bool parsed = parse(args, o, bad);
+    if (o.background) _putenv_s("FUTURECOP_BACKGROUND", "1");
     o.background = fcop::background_mode();
     if (!parsed) return fail(2, L"Unknown option or bad value: " + bad);
     set_dpi_aware();
 
     // -data, else the folder the launcher or setup wrote into futurecop.ini, else the folder of the exe.
-    const std::wstring ini = exe_folder() + L"\\futurecop.ini";
+    const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
     if (o.data.empty()) o.data = fcop::data_folder(ini);
-    if (o.data.empty()) o.data = exe_folder();
+    if (o.data.empty()) o.data = fcop::exe_folder();
     const fcop::GameData game = fcop::find_game_data(o.data);
     if (!game.error.empty()) return fail(1, game.error);
     fcop::Settings settings;
@@ -672,7 +623,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     else
         settings = fcop::load_settings(ini);
 
-    if (FAILED(CoInitialize(nullptr))) return fail(2, L"COM is not available.");
+    if (!start_media()) return fail(2, L"COM is not available.");
     int code = 2;
     try {
         code = o.level.empty() ? run(o, game, settings)
@@ -682,6 +633,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         const std::string what = e.what();
         code = fail(2, std::wstring(what.begin(), what.end()));
     }
-    CoUninitialize();
+    stop_media();
     return code;
 }

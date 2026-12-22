@@ -1,14 +1,21 @@
 #pragma once
+#ifdef _WIN32
 #include <windows.h>
 
 #include <mmsystem.h>
+#endif
 
 #include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "core/os.h"
+
 namespace fcop {
+
+// Resource id by menu sound.
+constexpr int kMenuSoundIds[9] = {154, 157, 161, 155, 156, 162, 159, 154, 160};
 
 // The clicks of the menu: WAVE resources inside FCopLAPD.exe of the own copy, loaded as data, never run.
 class MenuSounds {
@@ -25,7 +32,11 @@ public:
     bool has(int sound) const;
 
 private:
+#ifdef _WIN32
     HMODULE module_ = nullptr;
+#else
+    std::array<std::vector<std::uint8_t>, 9> waves_;
+#endif
 };
 
 // The sounds of a WAV in memory, as far as they are played: PCM.
@@ -51,6 +62,7 @@ public:
     void play(const std::vector<std::uint8_t>& wav, int key, int most);
 
 private:
+#ifdef _WIN32
     struct Voice {
         HWAVEOUT out = nullptr;
         WAVEHDR header = {};
@@ -58,6 +70,7 @@ private:
         int key = 0;
     };
     std::array<Voice, 8> voices_;
+#endif
     bool silent_;
 };
 

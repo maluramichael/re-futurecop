@@ -1,9 +1,9 @@
 #include "core/settings.h"
 
-#include <windows.h>
-
 #include <cstdio>
 #include <cwchar>
+
+#include "core/os.h"
 
 namespace fcop {
 namespace {

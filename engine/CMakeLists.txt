@@ -2,6 +2,7 @@
 # the button names of sim. Only platform needs a window.
 add_library(fcop_engine STATIC
   core/background.h
+  core/os.h
   core/settings.cpp core/settings.h
   data/game_data.cpp data/game_data.h
   data/actors.cpp data/actors.h
@@ -23,7 +24,7 @@ add_library(fcop_engine STATIC
   hud/hud.cpp hud/hud.h
   menu/menu.cpp menu/menu.h
   platform/controls.cpp platform/controls.h
-  platform/film.cpp platform/film.h
+  platform/film.h
   platform/sound.cpp platform/sound.h
   platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h
@@ -42,5 +43,15 @@ add_library(fcop_engine STATIC
   sim/world.cpp sim/world.h
 )
 target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-# strmiids, ole32: films through DirectShow. winmm: menu sounds and gamepad.
-target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)
+# One implementation per platform for what only the system can do.
+if(WIN32)
+  target_sources(fcop_engine PRIVATE core/os_win32.cpp platform/controls_win32.cpp platform/film_dshow.cpp
+                 platform/sound_win32.cpp platform/window_win32.cpp)
+  # strmiids, ole32: films through DirectShow. winmm: menu sounds and gamepad.
+  target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)
+else()
+  target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp platform/controls_sdl.cpp
+                 platform/film_ffmpeg.cpp platform/sound_sdl.cpp platform/window_sdl.cpp)
+  target_include_directories(fcop_engine PUBLIC gfx_gl)
+  target_link_libraries(fcop_engine PUBLIC anvil::core anvil::sdl "-framework OpenGL")
+endif()
