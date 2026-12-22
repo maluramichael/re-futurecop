@@ -8,6 +8,7 @@
 #include "core/background.h"
 #include "data/mission_file.h"
 #include "platform/controls.h"
+#include "sim/gun_view.h"
 
 namespace {
 
@@ -77,11 +78,12 @@ bool Mission::has_player(const Level& level) {
     return false;
 }
 
-Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say)
+Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say, const fcop::Loadout& weapons)
     : window_(window),
       level_(std::move(level)),
       voices_(fcop::background_mode()),
       original_(original_controls),
+      weapons_(weapons),
       say_(say) {
     // The first player actor is the one of a single player game; neither is drawn where the file puts it.
     std::vector<std::uint32_t> players;
@@ -133,10 +135,10 @@ void Mission::start() {
     level_.scene = fresh_;
     // The script goes first: it decides which actors the mission has at all.
     script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
-    script_->load(level_.scene);
+    script_->load(level_.scene, weapons_);
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
-    combat_ = std::make_unique<fcop::Combat>(level_.scene);
+    combat_ = std::make_unique<fcop::Combat>(level_.scene, weapons_, &level_.effects);
     movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
@@ -208,6 +210,7 @@ void Mission::animate() {
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
+    fcop::add_guns(moving_, *combat_, ticks_, camera_.camera());
     fcop::add_particles(moving_, *effects_, camera_.camera());
     supplies_->draw(moving_, level_.scene, time, camera_.camera());
     if (const std::uint32_t* picture = radio_picture()) {
@@ -590,6 +593,10 @@ std::string Mission::where() const {
     std::snprintf(line, sizeof(line), " boost %d %d %d", combat_->weapon(0).power, combat_->weapon(1).power,
                   combat_->weapon(2).power);
     out += line;
+    std::snprintf(line, sizeof(line), " weapons %d %d %d", combat_->weapon(0).id, combat_->weapon(1).id,
+                  combat_->weapon(2).id);
+    out += line;
+    if (combat_->riot_shield().on) out += " shield";
     if (map_) {
         std::snprintf(line, sizeof(line), " map %.2f %.2f", map_east_, map_south_);
         out += line;

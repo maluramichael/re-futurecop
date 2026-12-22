@@ -16,14 +16,14 @@ Flow | Logos and intro video | every_film_of_the_game_decodes,a_film_reports_its
 Flow | Main menu with menu music | -
 Flow | Zone selection on the city map | menu_new_game_state_and_clicks,every_mission_of_the_menu_has_its_files
 Flow | Briefing video | every_film_of_the_game_decodes,start_to_mission_with_player_inputs
-Flow | Weapon selection | -
+Flow | Weapon selection | menu_choice_becomes_weapon_numbers,menu_weapons_reach_the_mission
 Flow | Mission end banner and video | -
 Vehicle | X1-Alpha walker | walker_runs_and_turns_with_the_numbers_of_the_original,walker_finishes_its_step
 Vehicle | X1-Alpha hover | hover_transforms_glides_and_crosses_water,hover_follows_a_slope_and_flies_off_the_crest
 Vehicle | Transforming | hover_transforms_glides_and_crosses_water,camera_cuts_to_a_place_around_the_transform
 Vehicle | Camera modes | camera_turns_and_climbs_slowly,camera_stands_behind_and_changes_its_view,camera_of_a_zone_is_flat_and_ends_with_it
 Vehicle | Collision, jumping, falling, water | walls_and_edges_hold_the_walker,a_wall_throws_the_body_back,a_grazed_wall_turns_the_body_along_it,walker_jumps_ducks_and_takes_fall_damage,what_drives_stops_the_walker
-Combat | Five gun weapons | -
+Combat | Five gun weapons | mini_gun_hits_at_once,gatling_laser_hits_at_once_and_shows_a_bolt,flamethrower_burns_what_its_flames_touch,electric_gun_jumps_on_when_powered,riot_shield_switches_strikes_and_uses_up,powered_riot_shield_covers_all_sides,riot_shield_stops_enemy_shots,gun_weapons_in_every_map
 Combat | Five heavy weapons | -
 Combat | Five special weapons | -
 Combat | Automatic target lock | targets_are_picked_straight_ahead

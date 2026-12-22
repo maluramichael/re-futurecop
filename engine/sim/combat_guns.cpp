@@ -1,0 +1,182 @@
+// The gun-slot weapons that work in their own way: the flame, the chain of the electric gun and the riot shield. The
+// rules are read from the original program, docs/kampf.md says which parts are the engine's own.
+#include "sim/combat.h"
+#include "sim/combat_math.h"
+
+namespace fcop {
+
+using namespace combat_math;
+
+namespace {
+
+constexpr float kUnit = 1 / 512.0f;  // of the lengths below, in cells
+
+// The laser's bolt: length, speed and what chance adds to that, in cells and cells per second. With the power-up
+// longer and twice as fast.
+constexpr float kBoltLength = 1, kPoweredLength = 1.5f, kBoltSpeed = 24, kPoweredSpeed = 48, kBoltChance = 15.5f;
+// The lightning jumps on to so many others, so near along each axis.
+constexpr int kJumps = 2;
+constexpr float kJumpReach = 4;
+constexpr std::uint32_t kNoJump = 1;  // flag
+
+constexpr float kFlameReach = 8;  // around the walker, along each axis
+constexpr int kFlameFades = 10;   // steps a flame is still seen after it has burned somebody
+constexpr std::size_t kMostFlames = 48;
+
+// The riot shield. Its size swings into place on a spring; striking something knocks it back.
+constexpr float kShieldUp = 0.5f, kKnock = 16 * kUnit, kPoweredKnock = 80 * kUnit;
+constexpr float kSpring = 2, kDamping = 8, kSpringTime = kStepTicks / 256.0f;
+constexpr int kShieldHold = 60, kShieldFlash = 4;
+constexpr std::uint32_t kNoShield = 0x1000084;  // flags of who does not feel it
+constexpr int kStoppedOneIn = 8;                // enemy shots, each step, without the power-up
+constexpr int kStrikeTicks = 8;
+
+}  // namespace
+
+int Combat::random() {
+    seed_ = seed_ * 1103515245u + 12345u;
+    return static_cast<int>((seed_ >> 16) & 0x7FFF);
+}
+
+void Combat::trace(const Vec3& from, const Vec3& to, bool powered) {
+    const float speed = (powered ? kPoweredSpeed : kBoltSpeed) + random() / 32768.0f * kBoltChance;
+    const float bolt = powered ? kPoweredLength : kBoltLength;
+    const float left = (length(to - from) - bolt) / speed;
+    if (left > 0) tracers_.push_back({from, unit(to - from) * speed, left, bolt, powered});
+}
+
+// From the struck target on to others near it.
+void Combat::chain(const Vec3& at, int damage, World& world) {
+    const int count = static_cast<int>(bodies_.size()), first = random() % count;
+    for (int i = 0, jumps = 0; i < count && jumps < kJumps; ++i) {
+        const int n = (first + i) % count;
+        Body& b = bodies_[n];
+        if (n == target_ || !foe(b) || (b.vitals.flags & kNoJump) || !within(b.centre() - at, kJumpReach)) continue;
+        beams_.push_back({at, b.centre(), beams_.back().ticks});
+        hurt(b, damage, world);
+        ++jumps;
+    }
+}
+
+void Combat::fade() {
+    for (Beam& b : beams_) b.ticks -= kStepTicks;
+    beams_.erase(std::remove_if(beams_.begin(), beams_.end(), [](const Beam& b) { return b.ticks <= 0; }),
+                 beams_.end());
+    for (Tracer& t : tracers_) {
+        t.at = t.at + t.way * kSeconds;
+        t.left -= kSeconds;
+    }
+    tracers_.erase(std::remove_if(tracers_.begin(), tracers_.end(), [](const Tracer& t) { return t.left <= 0; }),
+                   tracers_.end());
+}
+
+// One step of a flame. false when it has ended.
+bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
+    if (f.spent > 0 && --f.spent == 0) return false;
+    const Vec3 next = f.at + f.way * kSeconds;
+    Vec3 wall;
+    if (world.blocked(f.at, next, wall)) {
+        events_.push_back({wall, f.hit, 1});
+        return false;
+    }
+    f.at = next;
+    f.age += kSeconds;
+    f.radius += f.grow * kSeconds;
+    if (f.age >= f.life) return false;
+    if (f.spent > 0) return true;
+    for (Body& b : bodies_) {
+        if (!foe(b) || b.open || (b.vitals.flags & kNoDirectDamage)) continue;
+        if (!within(b.centre() - walker, kFlameReach) || distance(f.at, b.box) >= f.radius) continue;
+        hurt(b, f.damage, world);
+        f.spent = kFlameFades;
+    }
+    return true;
+}
+
+// The flames on their way, and a new one while the flamethrower goes on and the last one has left the gun.
+void Combat::burn(const Player& player, World& world) {
+    for (std::size_t i = 0; i < flames_.size();) {
+        if (fly(flames_[i], {player.x, player.y, player.z}, world))
+            ++i;
+        else
+            flames_.erase(flames_.begin() + i);
+    }
+    burning_ = std::max(0, burning_ - kStepTicks);
+    if (!burning_ || player.state == State::Dead || flame_.life <= 0 || flames_.size() >= kMostFlames) return;
+    const Vec3 from = gun_point(player);
+    if (!flames_.empty() && length(from - flames_.back().at) < flame_.gap) return;
+    constexpr float kPace = 1 / 2097152.0f / kSeconds;  // of the walker, in cells per second
+    const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
+    flames_.push_back({from, way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace, flame_.radius,
+                       flame_.grow, flame_.life, 0, burns_.damage, burns_.hit, 0, flame_.from});
+}
+
+// A press switches the shield on or off, holding on leaves it as it is. Released it stays and uses up its ammunition by
+// itself, the boosted shots first; it goes out with the last of either.
+void Combat::hold_shield(Weapon& weapon, bool held) {
+    Shield& s = shield_;
+    s.held = std::max(0, s.held - kStepTicks);
+    s.drain = std::max(0, s.drain - kStepTicks);
+    if (held) {
+        if (!s.held) s.on = !s.on;
+        s.held = kShieldHold;
+        if (!s.on) return;
+        s.powered = weapon.power > 0;
+        shield_stats_ = weapon.used();
+        return;
+    }
+    if (!s.on || s.held || s.drain) return;
+    events_.push_back({s.at, 0, 1, shield_stats_.sound, true});
+    int& left = weapon.power > 0 ? weapon.power : weapon.ammo;
+    left = std::max(0, left - 1);
+    if (!left) s.on = false;
+    s.drain = shield_stats_.delay;
+}
+
+// The shield follows the walker, swings to its size and strikes everybody it touches, enemy shots too.
+void Combat::push_shield(const Player& player, World& world) {
+    Shield& s = shield_;
+    if (player.state == State::Dead) s.on = false;
+    if (!s.on) {
+        s.radius = s.growth = 0;
+        s.flash = 0;
+        return;
+    }
+    s.at = {player.x, player.y + kShieldUp, player.z};
+    s.ahead = forward_of(player);
+    s.flash = std::max(0, s.flash - 1);
+    const float size = s.radius, full = shield_stats_.radius;
+    s.growth += ((full - size) * kSpring - s.growth * kDamping) * kSpringTime;
+    s.radius += s.growth;
+    // The data of the plain one name no reach, then it goes by its size.
+    const float reach = shield_stats_.reach < full ? full * 8 / 5 : shield_stats_.reach;
+    const auto covered = [&](const Vec3& to) { return s.powered || dot(to - s.at, s.ahead) >= 0; };
+    const auto struck = [&] {
+        s.flash = kShieldFlash;
+        s.growth = s.powered ? -kPoweredKnock : -kKnock;
+    };
+    for (Body& b : bodies_) {
+        const Vec3 centre = b.centre();
+        if (!foe(b) || (b.vitals.flags & kNoShield) || !within(centre - s.at, reach) || !covered(centre)) continue;
+        if (s.powered) beams_.push_back({s.at + unit(centre - s.at) * size, centre, kStrikeTicks});
+        if (distance(s.at, b.box) >= size) continue;
+        struck();
+        hurt(b, shield_stats_.damage, world);
+    }
+    for (std::size_t i = 0; i < shots_.size();) {
+        const Shot& shot = shots_[i];
+        if (!shot.owner || length(shot.at - s.at) >= size || !covered(shot.at)) {
+            ++i;
+            continue;
+        }
+        struck();
+        if (!s.powered && random() % kStoppedOneIn) {
+            ++i;
+            continue;
+        }
+        events_.push_back({shot.at, shot.stats.hit});
+        shots_.erase(shots_.begin() + i);
+    }
+}
+
+}  // namespace fcop

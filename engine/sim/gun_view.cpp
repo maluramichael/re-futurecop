@@ -1,0 +1,108 @@
+#include "sim/gun_view.h"
+
+#include "sim/combat_math.h"
+#include "sim/effects.h"
+
+// Shapes and brightness are the engine's own, made after footage of the original. The colours are those of the program
+// and the effect definitions (docs/kampf.md).
+namespace fcop {
+
+using namespace combat_math;
+
+namespace {
+
+using List = std::vector<TerrainVertex>;
+
+constexpr float kCircle = 2 * 3.14159265f;
+constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808, kLightning = 0x7F7FFF;
+constexpr std::uint32_t kShieldColor = 0x404040, kShieldStruck = 0x603000;
+constexpr std::uint32_t kPoweredColor = 0x404060, kPoweredStruck = 0x7F6000;
+
+std::uint32_t dim(std::uint32_t color, float by) {
+    std::uint32_t out = 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8)
+        out |= static_cast<std::uint32_t>(std::clamp((color >> shift & 255) * by, 0.0f, 255.0f)) << shift;
+    return out;
+}
+
+TerrainVertex vertex(const Vec3& at, std::uint32_t color) {
+    return {at.x, at.y, at.z, color, 0, 0};
+}
+
+// A line of light with a bright middle, pointed: at both ends for a bolt, nowhere for a piece of lightning.
+void ribbon(List& list, const Vec3& from, const Vec3& to, float half, std::uint32_t color, bool bolt, const Vec3& eye) {
+    const Vec3 middle = (from + to) * 0.5f;
+    const Vec3 side = unit(cross(to - from, eye - middle)) * half;
+    const std::uint32_t black = 0xFF000000u;
+    const Vec3 a = bolt ? middle : from, b = bolt ? middle : to;
+    for (const TerrainVertex& v :
+         {vertex(from, color), vertex(a + side, black), vertex(b + side, black), vertex(from, color),
+          vertex(b + side, black), vertex(to, color), vertex(from, color), vertex(to, color), vertex(b - side, black),
+          vertex(from, color), vertex(b - side, black), vertex(a - side, black)})
+        list.push_back(v);
+}
+
+// Lightning: a jagged line that looks different every few steps.
+void lightning(List& list, const Beam& beam, unsigned seed, const Vec3& eye, const Vec3& right, const Vec3& up) {
+    const auto chance = [&seed] {
+        seed = seed * 1103515245u + 12345u;
+        return ((seed >> 16) & 0x7FFF) / 16383.5f - 1;
+    };
+    const float far = length(beam.to - beam.from);
+    const int pieces = std::clamp(static_cast<int>(far * 2.5f), 3, 24);
+    Vec3 last = beam.from;
+    for (int n = 1; n <= pieces; ++n) {
+        Vec3 next = beam.from + (beam.to - beam.from) * (static_cast<float>(n) / pieces);
+        if (n < pieces) next = next + Vec3{chance(), chance(), chance()} * 0.15f;
+        ribbon(list, last, next, 0.08f, dim(kLightning, 1), false, eye);
+        ribbon(list, last, next, 0.025f, 0xFFFFFFFFu, false, eye);
+        // Closes the gap where two pieces meet at an angle.
+        if (n < pieces) add_glow(list, next, 0.06f, 0.3f, dim(kLightning, 0.7f), right, up);
+        last = next;
+    }
+}
+
+// A thin shell: faint where one looks through it, bright at its rim. Without the power-up the front half.
+void shell(List& list, const Shield& s, const Vec3& eye) {
+    constexpr int kRound = 32, kRings = 16;
+    const std::uint32_t color = s.flash > 0 ? s.powered ? kPoweredStruck : kShieldStruck
+                                : s.powered ? kPoweredColor
+                                            : kShieldColor;
+    const Vec3 up{0, 1, 0}, side = cross(up, s.ahead);
+    const auto point = [&](int ring, int n) {
+        const float a = kCircle * n / kRound, down = kCircle / 2 * ring / kRings;
+        const Vec3 out = (s.ahead * std::cos(a) + side * std::sin(a)) * std::sin(down) + up * std::cos(down);
+        const Vec3 at = s.at + out * s.radius;
+        const float facing = std::abs(dot(out, unit(eye - at)));
+        return std::pair{out, vertex(at, dim(color, 0.3f + 2.2f * std::pow(1 - facing, 3.0f)))};
+    };
+    const int quarter = kRound / 4, first = s.powered ? 0 : -quarter, last = s.powered ? kRound : quarter;
+    for (int ring = 0; ring < kRings; ++ring)
+        for (int n = first; n < last; ++n) {
+            const auto a = point(ring, n), b = point(ring, n + 1), c = point(ring + 1, n + 1), d = point(ring + 1, n);
+            for (const auto& [p, q, r] : {std::array{a, b, c}, std::array{a, c, d}})
+                // Both sides: the open half shows its inside.
+                for (const TerrainVertex& v : {p.second, q.second, r.second, p.second, r.second, q.second})
+                    list.push_back(v);
+        }
+}
+
+}  // namespace
+
+void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye) {
+    List& list = out.add[kModelPages - 1];
+    const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
+    const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
+    const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp}, from{eye.x, eye.y, eye.z};
+    for (const Flame& f : combat.flames()) {
+        const float left = std::max(0.0f, 1 - f.age / f.life);
+        add_glow(list, f.at, f.radius, 0.5f, dim(f.color, f.spent ? left / 2 : left), right, up);
+    }
+    for (const Tracer& t : combat.tracers())
+        ribbon(list, t.at, t.at + unit(t.way) * t.length, 0.09f, dim(t.powered ? kRedBolt : kGreenBolt, 1), true, from);
+    unsigned seed = static_cast<unsigned>(ticks);
+    for (const Beam& b : combat.beams()) lightning(list, b, ++seed * 7919u, from, right, up);
+    if (combat.riot_shield().on) shell(list, combat.riot_shield(), from);
+}
+
+}  // namespace fcop

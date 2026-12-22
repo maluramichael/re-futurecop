@@ -243,17 +243,18 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell.
 
 - Belegt: die Längen 32 und 68 an allen 15 Karten, `GlblData` hat keine. Jede Karte hat dieselben 15 Spielerwaffen (Nummern 0, 1, 2, 3, 5, 16, 18 bis 21, 32 bis 36), Platz = Nummer / 16.
-- Belegt: die Werte der drei Startwaffen (0, 16, 32) sind an allen Karten gleich.
+- Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) sind an allen Karten gleich.
 
 | Offset im Block | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u8` | Art: 10 bis 12 und 14 sofort, 4 und 20 Bogen, sonst geradeaus | Programm |
+| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 und 20 Bogen, sonst geradeaus (`kampf.md`) | Programm |
 | 1 | `u8` | Flags (4: Spezialwaffe nur je Tastendruck) | Programm |
 | 2, 4 | `i16` | Munition zu Beginn und höchstens | Programm |
 | 6 | `u8` | Schüsse bis zum Nachladen | Programm |
 | 8, 10 | `i16` | Nachladezeit und Abstand: Wert × 4096 / 218 Takte zu 1/300 s | Programm |
 | 12 | `i16` | Schaden | Programm |
 | 14 | `i16` | Streuradius: Wert × 16, 8192 ist eine Zelle | Programm |
+| 16 | `i16` | Art 13: wie weit er je Achse sucht, Wert × 16. Kleiner als der Radius: Radius × 8 / 5 | Programm |
 | 18 | `i16` | Tempo: Wert / 300 × 16 Positionseinheiten je Takt | Programm |
 | 20 | `i16` | Beschleunigung: Wert × 256 / 300 / 16 je Takt und Takt | Programm |
 | 22 | `i16` | Reichweite: Wert × 16. Bei Bogenschüssen die Schwerkraft je Sekunde² | Programm |
@@ -363,6 +364,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | 89 | Funken | 34 `u8` Anzahl, 36, 38, 40 `i16` Dauern, 42 Farbe, 45 Endfarbe |
 | 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
 | 91 | Schadenstabelle, siehe unten | |
+| 87 als Flamme einer Waffe | wächst im Flug | 32 `i16` Radius am Anfang, 34 `i16` Zuwachs über die ganze Dauer, 46 bis 50 drei Dauern, 52 `i16` Abstand zur nächsten, 58 `i16` Tempo |
 | 92 | wachsender Ring | 32 `i16` Tempo, 46 Farbe, 49 Endfarbe |
 | 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
 | 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |

@@ -14,12 +14,21 @@ namespace fcop {
 
 constexpr int kWeapons = 3;  // gun, heavy, special
 
+// The numbers (class 99) of the three weapons the walker carries.
+using Loadout = std::array<int, kWeapons>;
+constexpr Loadout kStartLoadout{0, 16, 32};  // Mini-Gun, Hellfire, mortar
+constexpr int kChoices = 5;                  // weapons a slot of the menu offers
+// What the choice of the menu (0 to 4 per slot, menu/menu.h) stands for. The numbers do not ascend with it.
+Loadout loadout(const int (&choice)[kWeapons]);
+
 struct Weapon {
+    int id = 0;
     WeaponStats stats, powered;
     int ammo = 0;
-    int power = 0;  // boosted shots left; they do not use the ammunition
-    int wait = 0;   // ticks of 1/300 s until it fires again
-    int burst = 0;  // shots left until the reload
+    int power = 0;                   // boosted shots left; they do not use the ammunition
+    int wait = 0;                    // ticks of 1/300 s until it fires again
+    int burst = 0;                   // shots left until the reload
+    EffectDef flame, powered_flame;  // of the flamethrower
     const WeaponStats& used() const { return power > 0 ? powered : stats; }
 };
 
@@ -54,6 +63,38 @@ struct Shot {
 
 constexpr int kAtPlayer = -2;
 
+// One puff of the flamethrower. It grows as it flies and burns once, at the first touch.
+struct Flame {
+    Vec3 at, way;                                   // way in cells per second
+    float radius = 0, grow = 0, life = 0, age = 0;  // grow in cells per second
+    int damage = 0, hit = 0;
+    int spent = 0;  // steps it is still seen after it has burned somebody
+    std::uint32_t color = 0;
+};
+
+// The bolt of the electric gun, and what the powered riot shield strikes with.
+struct Beam {
+    Vec3 from, to;
+    int ticks = 0;  // it is still seen
+};
+
+// The bolt of light of the gatling laser, only to look at: the hit has happened by then.
+struct Tracer {
+    Vec3 at, way;  // way in cells per second
+    float left = 0, length = 0;
+    bool powered = false;
+};
+
+// The riot shield: a ball around the walker, without a power-up only its front half.
+struct Shield {
+    bool on = false, powered = false;
+    float radius = 0, growth = 0;  // growth per step
+    int flash = 0;                 // steps it still shows that it struck
+    int held = 0;                  // ticks without the button until the next press switches it
+    int drain = 0;                 // ticks until it uses up ammunition by itself
+    Vec3 at, ahead;
+};
+
 // Where the player's shots start.
 Vec3 gun_point(const Player& player);
 
@@ -66,7 +107,8 @@ struct Hit {
 class Combat {
 public:
     // Weapons and hit points at the normal difficulty.
-    explicit Combat(const Scene& scene);
+    // Weapons that need an effect definition (the flamethrower) take it from effects.
+    explicit Combat(const Scene& scene, const Loadout& weapons = kStartLoadout, const EffectData* effects = nullptr);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
@@ -89,6 +131,10 @@ public:
     const Body* body(std::uint32_t actor) const;
     const std::vector<Body>& bodies() const { return bodies_; }
     const std::vector<Shot>& shots() const { return shots_; }
+    const std::vector<Flame>& flames() const { return flames_; }
+    const std::vector<Beam>& beams() const { return beams_; }
+    const std::vector<Tracer>& tracers() const { return tracers_; }
+    const Shield& riot_shield() const { return shield_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
     // The actors destroyed since the last call.
@@ -99,7 +145,17 @@ public:
 
 private:
     void aim(unsigned pressed, const Player& player);
-    void fire(const WeaponStats& stats, Player& player, World& world);
+    void fire(const Weapon& weapon, Player& player, World& world);
+    // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
+    void trace(const Vec3& from, const Vec3& to, bool powered);
+    void chain(const Vec3& at, int damage, World& world);
+    bool fly(Flame& flame, const Vec3& walker, World& world);
+    void burn(const Player& player, World& world);
+    void hold_shield(Weapon& weapon, bool held);
+    void push_shield(const Player& player, World& world);
+    void fade();
+    int random();
+    bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     bool fly(Shot& shot, Player& player, World& world);
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
@@ -109,6 +165,15 @@ private:
     std::array<Weapon, kWeapons> weapons_;
     std::vector<Body> bodies_;
     std::vector<Shot> shots_;
+    std::vector<Flame> flames_;
+    std::vector<Beam> beams_;
+    std::vector<Tracer> tracers_;
+    Shield shield_;
+    int burning_ = 0;  // ticks the flamethrower goes on after its last shot
+    EffectDef flame_;  // it burns with, and the shot it belongs to
+    WeaponStats burns_;
+    WeaponStats shield_stats_;
+    unsigned seed_ = 1;
     std::vector<EffectEvent> events_;
     std::vector<std::uint32_t> destroyed_;
     std::vector<Hit> hits_;

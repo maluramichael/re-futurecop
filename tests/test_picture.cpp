@@ -9,6 +9,7 @@
 #include "data/menu_art.h"
 #include "data/mission_file.h"
 #include "data/speech.h"
+#include "flow/save.h"
 #include "menu/menu.h"
 #include "platform/window.h"
 #include "re/test.h"
@@ -238,6 +239,39 @@ RE_TEST_DATA(start_to_mission_with_player_inputs) {
     for (size_t i = 0; i < 640u * 160u && picture.pixels.size() == loading.pixels.size(); ++i)
         other += picture.pixels[i] != loading.pixels[i];
     check(other == 0, "loading picture of the first mission");
+}
+
+// A saved game with other weapons, loaded and started in the menu: they are the ones of the mission. Then the switch.
+RE_TEST_DATA(menu_weapons_reach_the_mission) {
+    const std::wstring folder = fcop::test::exe_folder(), save = folder + L"\\futurecop.sav";
+    const std::wstring file = folder + L"\\test-weapons.txt";
+    const std::wstring data = fcop::test::full_path(fcop::test::wide(game_dir));
+    const auto run = [&](const std::string& script, const std::wstring& args) {
+        FILE* f = _wfopen(file.c_str(), L"wb");
+        check(f != nullptr, "write the script");
+        if (!f) return std::string();
+        std::fputs(script.c_str(), f);
+        std::fclose(f);
+        std::string text;
+        check(run_app(args + L" -data \"" + data + L"\" -script \"" + file + L"\"", text) == 0, "ends with 0: " + text);
+        DeleteFileW(file.c_str());
+        return text;
+    };
+    fcop::Choice choice;
+    choice.progress = 7;
+    choice.weapon[0][0] = 2;
+    choice.weapon[0][1] = 1;
+    choice.weapon[0][2] = 3;
+    check(fcop::save_game(save, choice), "saved");
+    const std::string menu =
+        run("wait 300\nclick 80 72\nwait 300\nclick 450 300\nmission\nhold gun 1\nwhere\nquit\n", L"-skipintro");
+    DeleteFileW(save.c_str());
+    check(menu.find("weapons 1 18 35") != std::string::npos, "the weapons of the menu: " + menu);
+    const std::string direct = run("where\nquit\n", L"-background -level M2C -play -weapons 4 0 2");
+    check(direct.find("weapons 5 16 33") != std::string::npos, "the weapons of the switch: " + direct);
+    std::string text;
+    check(run_app(L"-background -level M2C -play -weapons 5 0 0 -data \"" + data + L"\"", text) == 2,
+          "no sixth weapon");
 }
 
 // M2C by script: at the armoured turret the player dies and the mission begins again, then they destroy actor 193.

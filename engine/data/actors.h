@@ -51,13 +51,14 @@ Vitals vitals(const Actor& actor);
 // The 32 bytes that describe how a weapon fires (classes 98 and 99), in the units the program turns them into.
 // docs/formate.md says which fields are proven.
 struct WeaponStats {
-    int type = 0;  // 10 to 12 and 14 hit at once, everything else flies
+    int type = 0;  // 10 to 12 hit at once, 13 is the riot shield, 14 the flamethrower, everything else flies
     int flags = 0;
     int ammo = 0, max_ammo = 0;
     int burst = 0;              // shots until the reload
     int reload = 0, delay = 0;  // ticks of 1/300 s
     int damage = 0;
-    float radius = 0;  // of the splash, cells
+    float radius = 0;  // of the splash, cells; of the riot shield its size
+    float reach = 0;   // of the riot shield: how far along each axis it looks for something to strike
     float speed = 0;   // cells per second, the top speed when it accelerates
     float accel = 0;   // cells per second squared
     float range = 0;   // cells; of a lobbed shot the gravity in cells per second squared

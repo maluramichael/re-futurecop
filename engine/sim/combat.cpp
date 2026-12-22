@@ -3,14 +3,22 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/combat_math.h"
+
 namespace fcop {
+
+using namespace combat_math;
+
 namespace {
 
 constexpr int kPlayerClass = 1, kWeaponClass = 99;
-constexpr int kStartWeapons[kWeapons] = {0, 16, 32};  // Mini-Gun, Hellfire, mortar
+// Read from the program, where it turns the choice of the menu into a weapon.
+constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
+constexpr int kLaser = 12, kElectric = 11, kShieldType = 13, kFlamethrower = 14;
+constexpr int kBoltTicks = 15, kBurnTicks = 50;
 
 // Bits of an actor's flags.
-constexpr std::uint32_t kNoSplashDamage = 0x200080;
+constexpr std::uint32_t kNoSplashDamage = 0x200080, kOnlyDirectDamage = 0x200000;
 
 // Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked.
 constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE804 / 65536.0f;
@@ -20,7 +28,6 @@ int normal_difficulty(int value) {
     return value + value / 4;
 }
 
-constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kShotTicks = 1500;  // ponytail: the original slows a shot down after this, here it ends
 
 // vermutet: where the shots leave the walker, and where the mortar aims without a target.
@@ -50,34 +57,13 @@ Bounds player_box(const Player& p) {
             {p.x + kPlayerRadius, p.y + kPlayerTall, p.z + kPlayerRadius}};
 }
 
+// Of an enemy also 14. vermutet: its flames are not rebuilt, so they hit at once.
 bool hits_at_once(int type) {
-    return type >= 10 && type != 13 && type <= 14;
+    return type >= 10 && type != kShieldType && type <= kFlamethrower;
 }
 
 bool lobbed(int type) {
     return type == 4 || type == 20;
-}
-
-Vec3 operator+(const Vec3& a, const Vec3& b) {
-    return {a.x + b.x, a.y + b.y, a.z + b.z};
-}
-Vec3 operator-(const Vec3& a, const Vec3& b) {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-Vec3 operator*(const Vec3& a, float s) {
-    return {a.x * s, a.y * s, a.z * s};
-}
-float length(const Vec3& a) {
-    return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-}
-Vec3 unit(const Vec3& a) {
-    const float l = length(a);
-    return l > 1e-6f ? a * (1 / l) : Vec3{1, 0, 0};
-}
-
-Vec3 forward_of(const Player& p) {
-    const float a = p.heading * (2 * 3.14159265f / kTurn);
-    return {std::cos(a), 0, -std::sin(a)};
 }
 
 // How far along from..to (0 to 1) the line enters the box, or 2 when it does not.
@@ -111,18 +97,31 @@ Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
 
 }  // namespace
 
+Loadout loadout(const int (&choice)[kWeapons]) {
+    Loadout out = kStartLoadout;
+    for (int slot = 0; slot < kWeapons; ++slot)
+        if (choice[slot] >= 0 && choice[slot] < kChoices) out[slot] = kMenuWeapons[slot][choice[slot]];
+    return out;
+}
+
 Vec3 Body::centre() const {
     return (box.low + box.high) * 0.5f;
 }
 
-Combat::Combat(const Scene& scene) {
+Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects) {
+    const auto flame = [effects](const WeaponStats& s) {
+        if (!effects || s.type != kFlamethrower) return EffectDef{};
+        const auto found = effects->defs[1].find(s.muzzle);
+        return found == effects->defs[1].end() ? EffectDef{} : found->second;
+    };
     for (const Actor& a : scene.actors) {
         PlayerWeapon w;
         if (a.kind == kWeaponClass && player_weapon(a, w))
             for (int slot = 0; slot < kWeapons; ++slot)
-                if (w.id == kStartWeapons[slot]) {
-                    weapons_[slot] = {w.normal, w.powered, normal_difficulty(w.normal.ammo), 0, 0, w.normal.burst};
-                }
+                if (w.id == weapons[slot])
+                    weapons_[slot] = {
+                        w.id,           w.normal,        w.powered,       normal_difficulty(w.normal.ammo), 0, 0,
+                        w.normal.burst, flame(w.normal), flame(w.powered)};
         if (a.kind == kPlayerClass && team_ == 0) {
             const Vitals v = vitals(a);
             team_ = v.team;
@@ -309,9 +308,12 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
         Weapon& w = weapons_[slot];
         w.wait = std::max(0, w.wait - kStepTicks);
         const bool powered = w.power > 0;
-        if (!able || !(buttons & (kGun << slot)) || w.wait > 0 || (!powered && w.ammo <= 0)) continue;
+        const bool held = able && (buttons & (kGun << slot));
+        if (w.stats.type == kShieldType) hold_shield(w, held && (powered || w.ammo > 0));
+        if (!held || w.wait > 0 || (!powered && w.ammo <= 0)) continue;
+        if (w.stats.type == kShieldType && !shield_.on) continue;
         const WeaponStats& stats = w.used();
-        fire(stats, player, world);
+        fire(w, player, world);
         --(powered ? w.power : w.ammo);
         if (--w.burst <= 0) {
             w.burst = stats.burst;
@@ -328,6 +330,9 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
         else
             shots_.erase(shots_.begin() + i);
     }
+    fade();
+    burn(player, world);
+    push_shield(player, world);
     if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
 }
 
@@ -335,23 +340,36 @@ Vec3 gun_point(const Player& player) {
     return Vec3{player.x, player.y + kMuzzleUp, player.z} + forward_of(player) * kMuzzleAhead;
 }
 
-void Combat::fire(const WeaponStats& stats, Player& player, World& world) {
+void Combat::fire(const Weapon& weapon, Player& player, World& world) {
+    const WeaponStats& stats = weapon.used();
+    const bool powered = weapon.power > 0;
     const Vec3 ahead = forward_of(player);
     const Vec3 from = gun_point(player);
     const Body* locked = target();
-    events_.push_back({from, stats.muzzle, 1, stats.sound, true});
+    // What these three show at the gun is their own picture, not an effect that is played.
+    const bool own = stats.type == kElectric || stats.type == kShieldType || stats.type == kFlamethrower;
+    events_.push_back({from, own ? 0 : stats.muzzle, 1, stats.sound, true});
+    if (stats.type == kShieldType) return;
+    if (stats.type == kFlamethrower) {
+        burning_ = kBurnTicks;
+        burns_ = stats;
+        flame_ = powered ? weapon.powered_flame : weapon.flame;
+        return;
+    }
     if (hits_at_once(stats.type)) {
         const Vec3 end = locked ? locked->centre() : from + ahead * stats.range;
         Vec3 at;
         const bool stopped = world.blocked(from, end, at);
-        events_.push_back({stopped ? at : end, stats.hit});
-        // Only the locked target is hurt, and only when the ground does not hide it.
-        if (locked && !stopped) {
-            if (stats.radius > 0)
-                burst(end, stats, 0, player, world);
-            else
-                hurt(bodies_[target_], stats.damage, world);
-        }
+        if (!stopped) at = end;
+        events_.push_back({at, stats.hit});
+        if (stats.type == kLaser) trace(from, at, powered);
+        if (stats.type == kElectric) beams_.push_back({from, at, kBoltTicks});
+        if (stopped) return;
+        // Only the locked target is hurt, or what stands around the end of the shot.
+        if (stats.radius > 0) burst(end, stats, 0, player, world);
+        if (locked && locked->alive && (stats.radius <= 0 || (locked->vitals.flags & kOnlyDirectDamage)))
+            hurt(bodies_[target_], stats.damage, world);
+        if (locked && stats.type == kElectric && powered) chain(end, stats.damage, world);
         return;
     }
     Shot shot;

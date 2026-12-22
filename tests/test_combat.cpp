@@ -3,6 +3,7 @@
 #include <set>
 #include <string>
 
+#include "data/effects.h"
 #include "data/mission_file.h"
 #include "re/test.h"
 #include "sim/combat.h"
@@ -16,14 +17,43 @@ namespace {
 // the files. Offsets as in docs/formate.md.
 struct Block {
     int type, flags, ammo, burst, reload, delay, damage, radius, speed, accel, range;
+    int reach = 0;
 };
 constexpr Block kMiniGun{10, 0, 6000, 1, 0, 0, 1, 0, 8192, 0, 6144};
 constexpr Block kHellfire{3, 1, 145, 1, 8, 0, 25, 0, 8192, 122, 8192};
 constexpr Block kMortar{4, 1, 25, 1, 32, 32, 200, 1638, 4096, 0, 3072};
 
+// The other weapons of the gun slot, without and with the power-up; there ammo is what a power-up gives (block+4).
+// gun_weapons_in_every_map checks them against the files.
+struct Gun {
+    int id;
+    Block normal, powered;
+};
+constexpr Gun kLaser{1, {12, 0, 5000, 1, 0, 0, 1, 0, 0, 0, 6144}, {12, 0, 600, 1, 0, 0, 2, 512, 0, 0, 6144}};
+constexpr Gun kFlames{2, {14, 0, 3000, 1, 0, 0, 6, 409, 0, 0, 6144}, {14, 0, 600, 1, 0, 1, 10, 819, 0, 0, 6144}};
+constexpr Gun kElectric{3, {11, 0, 3000, 1, 1, 0, 3, 0, 0, 0, 4915}, {11, 0, 500, 1, 1, 0, 6, 0, 0, 0, 4915}};
+constexpr Gun kRiot{5, {13, 0, 600, 1, 1, 1, 20, 819, 0, 0, 12288}, {13, 0, 300, 1, 1, 1, 40, 1228, 0, 0, 12288, 2048}};
+constexpr int kFlameEffect = 40, kPoweredFlame = 45;  // their muzzle effects (block+27)
+
 void put16(std::vector<std::uint8_t>& f, std::size_t at, int v) {
     f[at] = static_cast<std::uint8_t>(v);
     f[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+void put_block(fcop::Actor& a, std::size_t at, const Block& b) {
+    a.fields[at] = static_cast<std::uint8_t>(b.type);
+    a.fields[at + 1] = static_cast<std::uint8_t>(b.flags);
+    put16(a.fields, at + 2, b.ammo);
+    put16(a.fields, at + 4, b.ammo);
+    a.fields[at + 6] = static_cast<std::uint8_t>(b.burst);
+    put16(a.fields, at + 8, b.reload);
+    put16(a.fields, at + 10, b.delay);
+    put16(a.fields, at + 12, b.damage);
+    put16(a.fields, at + 14, b.radius);
+    put16(a.fields, at + 16, b.reach);
+    put16(a.fields, at + 18, b.speed);
+    put16(a.fields, at + 20, b.accel);
+    put16(a.fields, at + 22, b.range);
 }
 
 fcop::Actor weapon(std::uint32_t number, int id, const Block& b) {
@@ -33,18 +63,17 @@ fcop::Actor weapon(std::uint32_t number, int id, const Block& b) {
     a.fields.assign(68, 0);
     a.fields[0] = static_cast<std::uint8_t>(id);
     a.fields[1] = static_cast<std::uint8_t>(id >> 4);
-    a.fields[4] = static_cast<std::uint8_t>(b.type);
-    a.fields[5] = static_cast<std::uint8_t>(b.flags);
-    put16(a.fields, 6, b.ammo);
-    put16(a.fields, 8, b.ammo);
-    a.fields[10] = static_cast<std::uint8_t>(b.burst);
-    put16(a.fields, 12, b.reload);
-    put16(a.fields, 14, b.delay);
-    put16(a.fields, 16, b.damage);
-    put16(a.fields, 18, b.radius);
-    put16(a.fields, 22, b.speed);
-    put16(a.fields, 24, b.accel);
-    put16(a.fields, 26, b.range);
+    put_block(a, 4, b);
+    return a;
+}
+
+fcop::Actor weapon(std::uint32_t number, const Gun& gun) {
+    fcop::Actor a = weapon(number, gun.id, gun.normal);
+    put_block(a, 36, gun.powered);
+    if (gun.normal.type == 14) {
+        a.fields[4 + 27] = kFlameEffect;
+        a.fields[36 + 27] = kPoweredFlame;
+    }
     return a;
 }
 
@@ -100,6 +129,13 @@ struct Game {
     fcop::Player player;
 
     explicit Game(const Range& r) : world(r.terrain, r.scene), combat(r.scene) { player.place(4, -16, 0, world); }
+    // With another weapon in the gun slot, the scene already has its definition.
+    Game(const Range& r, const Gun& gun, const fcop::EffectData* effects = nullptr)
+        : world(r.terrain, r.scene), combat(r.scene, {gun.id, 16, 32}, effects) {
+        player.place(4, -16, 0, world);
+    }
+    void boost() { combat.give(fcop::kPowerGun, -1, player); }
+    int power() const { return combat.weapon(0).power; }
     void hold(unsigned buttons, int steps) {
         for (int i = 0; i < steps; ++i) combat.step(buttons, player, world);
     }
@@ -243,6 +279,199 @@ RE_TEST(destroyed_actors_leave_the_world) {
     check(stopped(), "the turret stands in the way");
     g.hold(fcop::kGun, 4);
     check(!g.alive(10) && !stopped(), "gone once destroyed");
+}
+
+// Damage 1, no delay (block+12, +8), 5000 rounds and a quarter more: a hit in the same step, as the mini-gun. Powered
+// damage 2 within 512 * 16 / 8192 = 1 cell of the target, falling off, 600 shots and a quarter more.
+RE_TEST(gatling_laser_hits_at_once_and_shows_a_bolt) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kLaser));
+    r.turret(10, 8, 0, 50);
+    r.turret(11, 8, 3, 50);
+    Game g(r, kLaser);
+    check(g.ammo(0) == 6250, "6250 rounds");
+    g.hold(fcop::kGun, 1);
+    check(g.ammo(0) == 6249 && g.points(10) == 49 && g.combat.tracers().size() == 1, "a point at once, and a bolt");
+    g.hold(0, 40);
+    check(g.points(10) == 49 && g.combat.tracers().empty(), "the bolt does nothing and ends");
+    g.boost();
+    check(g.power() == 750, "750 boosted shots");
+    g.hold(fcop::kGun, 5);
+    check(g.points(10) == 39 && g.points(11) == 50 && g.power() == 745 && g.ammo(0) == 6249,
+          "two points a shot: " + std::to_string(g.points(10)));
+}
+
+// Damage 3, reload 1 * 4096 / 218 = 18 ticks: every third step, 3000 shots and a quarter more. Powered damage 6, and
+// two more of another side within 4 cells of the target (program).
+RE_TEST(electric_gun_jumps_on_when_powered) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kElectric));
+    r.turret(10, 6, 0, 50);
+    for (int n = 0; n < 3; ++n) r.turret(11 + n, 7.5f, 2.0f + n * 0.7f, 50);
+    r.turret(20, 6, -6, 50);  // too far from the target
+    Game g(r, kElectric);
+    const auto lost = [&] {
+        int n = 0;
+        for (const std::uint32_t a : {11, 12, 13}) n += 50 - g.points(a);
+        return n;
+    };
+    check(g.ammo(0) == 3750, "3750 shots");
+    g.hold(fcop::kGun, 1);
+    check(g.points(10) == 47 && g.ammo(0) == 3749 && g.combat.beams().size() == 1, "three points and one bolt");
+    g.hold(fcop::kGun, 6);
+    check(g.points(10) == 41 && g.ammo(0) == 3747 && lost() == 0, "every third step, the target only");
+    g.hold(0, 5);
+    check(g.combat.beams().empty(), "the bolt goes out");
+    g.boost();
+    check(g.power() == 625, "625 boosted shots");
+    g.hold(fcop::kGun, 1);
+    check(g.points(10) == 35 && g.combat.beams().size() == 3, "six points and three bolts");
+    check(lost() == 12 && g.points(20) == 50, "two of the three beside it, six points each: " + std::to_string(lost()));
+}
+
+// Damage 6 (block+12) for whoever a flame touches, once per flame. The flames of effect 40: 2048 / 512 = 4 cells a
+// second for 6144 / 4096 = 1.5 s, one every 134 / 512 cells. 3000 shots and a quarter more, one each step.
+RE_TEST_DATA(flamethrower_burns_what_its_flames_touch) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::EffectData effects =
+        fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
+    const fcop::EffectDef& flame = effects.defs[1].at(kFlameEffect);
+    check(flame.kind == 87 && flame.speed == 4 && flame.life == 1.5f && flame.gap == 134 / 512.0f &&
+              flame.radius == 16 / 512.0f,
+          "effect 40");
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFlames));
+    r.turret(10, 3, 0, 500);
+    r.turret(11, 9, 0, 500);  // out of reach
+    Game g(r, kFlames, &effects);
+    check(g.ammo(0) == 3750, "3750 shots");
+    g.hold(fcop::kGun, 5);
+    check(g.ammo(0) == 3745 && g.points(10) == 500 && !g.combat.flames().empty(), "the flames have to fly first");
+    g.hold(fcop::kGun, 60);
+    const int burned = 500 - g.points(10);
+    // One flame every third step (4 cells/s * 8/300 s = 0.107 cells a step), each once.
+    check(burned >= 6 * 10 && burned <= 6 * 22 && burned % 6 == 0, "six points a flame: " + std::to_string(burned));
+    check(g.points(11) == 500, "nothing beyond six cells");
+    g.hold(0, 80);
+    check(g.combat.flames().empty(), "it goes out");
+    const int before = g.points(10);
+    g.boost();
+    check(g.power() == 750, "750 boosted shots");
+    g.hold(fcop::kGun, 40);
+    check(before > g.points(10) && (before - g.points(10)) % 10 == 0, "ten points a flame when powered");
+}
+
+// 600 and a quarter more, one per reload 1 * 4096 / 218 = 18 ticks; damage 20 each step to whoever it touches in front,
+// 819 * 16 / 8192 = 1.6 cells around the walker. A press switches it, it goes on without the button (program).
+RE_TEST(riot_shield_switches_strikes_and_uses_up) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kRiot));
+    r.turret(10, 1.5f, 0, 5000);
+    r.turret(11, -1.5f, 0, 5000);  // behind the walker
+    r.turret(12, 6, 0, 5000);
+    Game g(r, kRiot);
+    check(g.ammo(0) == 750, "750 shots");
+    g.hold(fcop::kGun, 1);
+    check(g.combat.riot_shield().on && g.ammo(0) == 749, "on with the press");
+    g.hold(fcop::kGun, 59);
+    const int lost = 5000 - g.points(10);
+    check(g.ammo(0) == 730, "one every third step: " + std::to_string(g.ammo(0)));
+    check(lost > 0 && lost % 20 == 0, "20 points a step in front: " + std::to_string(lost));
+    check(g.points(11) == 5000 && g.points(12) == 5000, "none behind it or away from it");
+    g.hold(0, 7);
+    check(g.combat.riot_shield().on && g.ammo(0) == 730, "released it stays, free of charge for 60 ticks");
+    g.hold(0, 60);
+    check(g.ammo(0) < 730 && g.ammo(0) >= 708, "then it uses up by itself: " + std::to_string(g.ammo(0)));
+    const int left = g.ammo(0), points = g.points(10);
+    g.hold(fcop::kGun, 1);
+    check(!g.combat.riot_shield().on, "the next press switches it off");
+    g.hold(0, 60);
+    check(g.ammo(0) == left && g.points(10) == points, "off it costs and does nothing");
+}
+
+// Powered: all around, 1228 * 16 / 8192 = 2.4 cells, damage 40, 300 and a quarter more; it goes out with the last.
+RE_TEST(powered_riot_shield_covers_all_sides) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kRiot));
+    r.turret(10, 2, 0, 30000);
+    r.turret(11, -2, 0, 30000);
+    Game g(r, kRiot);
+    g.boost();
+    check(g.power() == 375, "375 boosted shots");
+    g.hold(fcop::kGun, 1);
+    g.hold(0, 60);
+    for (const std::uint32_t a : {10, 11}) {
+        const int lost = 30000 - g.points(a);
+        check(lost > 0 && lost % 40 == 0, "40 points a step in front and behind: " + std::to_string(lost));
+    }
+    float widest = 0;
+    for (int i = 0; i < 1200 && g.combat.riot_shield().on; ++i) {
+        g.hold(0, 1);
+        widest = std::max(widest, g.combat.riot_shield().radius);
+    }
+    check(!g.combat.riot_shield().on && g.power() == 0 && g.ammo(0) == 750, "out with the boost, not on with the rest");
+    check(widest > 0.5f && widest <= 2.6f, "it swings around its size: " + std::to_string(widest));
+}
+
+// An enemy's rocket ends at the powered shield, which stops everything (program: damage 1000, a shot has 40 points).
+RE_TEST(riot_shield_stops_enemy_shots) {
+    fcop::WeaponStats rocket;
+    rocket.type = 3;
+    rocket.damage = 100;
+    rocket.speed = 8;
+    rocket.range = 20;
+    const auto health = [&](bool shield) {
+        Range r;
+        r.scene.actors.push_back(weapon(5, kRiot));
+        Game g(r, kRiot);
+        g.boost();
+        if (shield) g.hold(fcop::kGun, 1);
+        g.hold(0, 60);
+        g.combat.shoot(99, rocket, {12, 0.6f, -16}, g.player, g.world);
+        g.hold(0, 80);
+        check(g.combat.shots().empty(), "the rocket has ended");
+        return g.player.health;
+    };
+    check(health(false) < 1, "it hits without the shield");
+    check(health(true) == 1, "and not through it");
+}
+
+// The order of the menu (program), and the numbers by name: flamethrower 2, gatling laser 1, electric gun 3, riot 5.
+RE_TEST(menu_choice_becomes_weapon_numbers) {
+    check(fcop::loadout({0, 0, 0}) == fcop::kStartLoadout, "the first of each slot are the start weapons");
+    check(fcop::loadout({1, 1, 1}) == fcop::Loadout{2, 18, 34} &&
+              fcop::loadout({2, 2, 2}) == fcop::Loadout{1, 19, 33} &&
+              fcop::loadout({3, 3, 3}) == fcop::Loadout{3, 20, 35} &&
+              fcop::loadout({4, 4, 4}) == fcop::Loadout{5, 21, 36},
+          "the others");
+}
+
+RE_TEST_DATA(gun_weapons_in_every_map) {
+    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    for (const wchar_t* name : kMaps) {
+        int found = 0;
+        for (const fcop::Actor& a : fcop::load_actors(fcop::load_mission(root + L"\\missions\\" + name)).actors) {
+            if (a.kind != 99) continue;
+            for (const Gun* gun : {&kLaser, &kFlames, &kElectric, &kRiot}) {
+                if (a.u8(0) != gun->id) continue;
+                ++found;
+                for (const bool powered : {false, true}) {
+                    const std::size_t at = powered ? 36 : 4;
+                    const Block& b = powered ? gun->powered : gun->normal;
+                    const bool same = a.u8(at) == b.type && a.i16(at + 4) == b.ammo && a.u8(at + 6) == b.burst &&
+                                      (powered || a.i16(at + 2) == b.ammo) && a.i16(at + 8) == b.reload &&
+                                      a.i16(at + 10) == b.delay && a.i16(at + 12) == b.damage &&
+                                      a.i16(at + 14) == b.radius && a.i16(at + 22) == b.range &&
+                                      (gun->normal.type != 13 || a.i16(at + 16) == b.reach);
+                    check(same,
+                          fcop::test::utf8(name) + " weapon " + std::to_string(gun->id) + (powered ? " powered" : ""));
+                }
+            }
+        }
+        check(found == 4, fcop::test::utf8(name) + " has the four");
+    }
 }
 
 // Every map defines the same fifteen player weapons; the three the walker starts with have the values the tests above

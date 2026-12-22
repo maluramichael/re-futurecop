@@ -63,6 +63,9 @@ private:
     std::uint32_t seed_ = 1;
 };
 
+// A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
+void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
+              const Vec3& right, const Vec3& up);
 // The particles as they look from eye: sprites into out.sprites, points into the untextured light.
 void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye);
 

@@ -45,7 +45,8 @@ public:
     Triggers& operator=(const Triggers&) = delete;
 
     // As the mission begins, before anything is built from the scene: the actors whose load condition fails leave it.
-    void load(Scene& scene);
+    // weapons: the player's, the conditions of the weapon definitions ask for them.
+    void load(Scene& scene, const Loadout& weapons = kStartLoadout);
     // Once the sim stands: the load actions of the actors that stayed. All five have to outlive the triggers.
     void start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, Radio& radio);
     // For Enemies::step: the spawn condition and what follows a spawn.
