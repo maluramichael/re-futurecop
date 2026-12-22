@@ -32,10 +32,12 @@ goto 121 -103
 goto 122.5 -81.5
 
 # Standing before the observatory takes the shields off both towers.
-goto 131.3 -95
+goto 131.6 -94.8
 kill 345
 goto 123.5 -108.7
 kill 110
+# Two steps on: the autopilot's search finds the jump into the pit only from some spots.
+hold forward 2
 
 # The cannon from the ledge north of the pit: the gun has a clear line from there.
 goto 130 -108

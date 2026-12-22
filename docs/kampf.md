@@ -116,7 +116,10 @@ Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
 - **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 14 (ohne 13) treffen sofort, Flächenschaden fällt bis zum Radius ab.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
-- **Auftauchen:** Klasse 27 wartet versteckt (Feld 46). Würde sie den Spieler von oben sehen, kommt sie heraus, schießt nur dann, bleibt die Zeit aus Feld 48 und taucht wieder ab. Ohne Flag `0x20` dauert jede Wartezeit bis zur Hälfte länger. Heraus kommt sie über eine Animation ihres Modells (Spuren aus den Feldern 50 bis 53), über eine Fahrt um den Versatz (Felder 38 bis 44) oder beides. Mit Flag 4 dreht sie sich oben zum Spieler, mit Flag 2 nimmt sie versteckt keinen direkten Treffer. In `M2C` tauchen 11 der 17 auf und ab, die 6 Fußsoldaten dieser Klasse haben nichts zu zeigen und stehen.
+- **Auftauchen:** Klasse 27 wartet versteckt (Feld 46). Ist die Waffe geladen und würde sie den Spieler von oben sehen, kommt sie heraus, schießt nur dann, bleibt die Zeit aus Feld 48 und taucht wieder ab. Ohne Flag `0x20` dauert jede Wartezeit bis zur Hälfte länger. Heraus kommt sie über eine Animation ihres Modells (Spuren aus den Feldern 50 bis 53), über eine Fahrt um den Versatz (Felder 38 bis 44) oder beides. Mit Flag 4 dreht sie sich oben zum Spieler, mit `0x10` dreht sie sich oben im Kreis, mit Flag 2 nimmt sie versteckt keinen direkten Treffer, mit `0x40` hört man sie beim Auf- und Abtauchen (im Original als Dauerton, hier einmal je Bewegung), mit `0x80` wartet sie auf das letzte Bild ihrer versteckten Spur.
+- **Schuss der Klasse 27:** Oben meldet ein Bild ihrer Spur (Marke 1), dass sie schießen darf, dann läuft die Schussspur (Feld 54), und deren Marke 2 lässt den Schuss los. Die Waffe lädt nur, solange sie gefragt wird: versteckt nach der Wartezeit, oben an der Marke 1. Vor dem Ende der Schussspur taucht sie nicht ab.
+- **Skripte an Klasse 27:** Mit Flag 1 wechselt sie nur auf Nachricht 85 (0 abtauchen, sonst auftauchen). Nachricht 86 setzt das Tempo der Spuren unten und oben in Sechzehnteln (0 normal). In `M3B` und `M4A1`.
+- Auch die 6 Fußsoldaten der Klasse 27 in `M2C` durchlaufen diese Zustände, zu sehen ist davon ihre Schussspur. Bei act415 ist die Spur zum Auftauchen ein Standbild ohne Ende, er steht dann nach dem Programm erst nach 60 s oben.
 - **Im Weg:** Der Quader eines Gegners auf einem Weg fährt mit und hält den Spieler auf (Klassen 20 und 28 immer, 5 und 26 mit dem Flag `0x40`).
 - **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Gesperrte Knoten lassen sie aus, sind alle gesperrt, warten sie. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
 - **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
@@ -169,7 +172,6 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
 - Kontaktschaden wirkt je Schritt. Was den Spieler aufhält (Flag `0x40`), kostet ihn nur einmal je Anstoß.
 - "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
-- Die Fußsoldaten der Klasse 27 schießen je Runde (beide Wartezeiten, Felder 46 und 48) eine Salve.
 - Ein Fahrer wartet vor dem Walker, statt in ihn hineinzufahren (0,3 Zellen vor dessen Mitte), und fährt weiter, sobald der Weg frei ist.
 - Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.
@@ -193,4 +195,3 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
 - Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.
-- Klasse 27: die Flags 1 (wartet auf ein Skript), `0x10` (dreht sich um) und `0x40` (Radarzeichen) und die Skriptbefehle an sie sind nicht nachgebaut, der Schuss hängt nicht an der Schussanimation.

@@ -18,10 +18,17 @@ constexpr int kOnlyAhead = 0x807;         // fires only when it faces the target
 constexpr int kOff = 0x100;               // until a script turns it on
 constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
 
-// Class 27 turns 8 of 4096 a tick (program). Its field 32: 2 takes no hit while hidden, 4 turns to the player, 8 is
-// placed where it comes out to, 0x20 waits exactly its two times, else up to half as long again.
+// Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
+// hidden, 4 turns to the player, 8 is placed where it comes out to, 0x10 turns around while out, 0x20 waits exactly
+// its two times, else up to half as long again, 0x40 sounds while it moves, 0x80 leaves only at the end of the hidden
+// animation.
 constexpr float kPopUpTurn = 8 * 300 * 2 * kPi / 4096;
-constexpr int kShielded = 2, kTurnsToPlayer = 4, kPlacedOut = 8, kExactWaits = 0x20;
+constexpr int kForScript = 1, kShielded = 2, kTurnsToPlayer = 4, kPlacedOut = 8, kSpins = 0x10, kExactWaits = 0x20,
+              kSoundsMoving = 0x40, kAfterAnimation = 0x80;
+constexpr int kHideOrShow = 85, kPace = 86;  // the messages of a script to class 27
+constexpr int kMoving = 18000;               // at most this long on the way out or back (program)
+// What the animation reports: its end, and the markers of its frames.
+constexpr unsigned kEnded = 1, kMayShoot = 2, kShotNow = 4;
 
 constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the data gives no turn speed
 
@@ -58,50 +65,96 @@ float towards(const Vec3& from, const Vec3& to) {
     return std::atan2(to.x - from.x, to.z - from.z);
 }
 
-// How it comes out, read from the fields of class 27; on only when there is something to see: an offset to move by
-// (38 east, 40 south, 42 up, speed 44) or an animation that moves (50 to 53 name the tracks).
+// What the frame a track has just reached tells.
+unsigned marker(const Track& t, int frame) {
+    const int id = t.signal;
+    return (id == 1 || id == 2) && t.signal_frame == frame ? 1u << id : 0;
+}
+
+// The frame of a track after it ran for n frame times.
+int frame_of(const Track& t, int n) {
+    const int count = std::abs(t.to - t.from) + 1;
+    if (t.end == 2) n = std::min(n, count - 1);
+    if (t.end == 1) n = count < 2 ? 0 : n % (2 * count - 2);
+    if (t.end == 1 && n >= count) n = 2 * count - 2 - n;
+    return t.from + (t.to < t.from ? -1 : 1) * (n % count);
+}
+
+// Runs the animation of a pop-up and reports what happened in it.
+unsigned play(PopUp& p, int ticks) {
+    if (!p.tracks || static_cast<std::size_t>(p.playing) >= p.tracks->size()) return 0;
+    const Track& t = (*p.tracks)[p.playing];
+    // A still picture tells its marker all the time.
+    if (t.mode == 0 || t.frame_time == 0) return marker(t, t.from);
+    unsigned events = p.fresh ? marker(t, t.from) : 0;
+    p.fresh = false;
+    const int each = static_cast<int>(t.frame_time), count = std::abs(t.to - t.from) + 1;
+    int n = p.elapsed / each;
+    p.elapsed += ticks;
+    while (++n <= p.elapsed / each) {
+        if ((t.end == 0 && n % count == 0) || (t.end == 2 && n >= count)) events |= kEnded;
+        // Another track follows.
+        if (t.end == 0 && n == count && t.next != p.playing && t.next < p.tracks->size()) {
+            const int left = p.elapsed - count * each;
+            p.playing = t.next;
+            p.elapsed = 0;
+            p.fresh = true;
+            return events | play(p, left);
+        }
+        events |= marker(t, frame_of(t, n));
+    }
+    return events;
+}
+
+// How it comes out, read from the fields of class 27: an offset to move by (38 east, 40 south, 42 up, speed 44) and
+// the animations of its model (50 to 53 the states, 54 the shot).
 PopUp pop_up(const Actor& a, const Model& model, const Vec3& placed) {
     PopUp p;
+    p.on = true;
     p.flags = a.i16(32);
+    p.tracks = &model.tracks;
+    p.sound = a.u8(13);
     const Vec3 offset{a.i16(38) / 512.0f, a.i16(42) / 512.0f, -a.i16(40) / 512.0f};
     const float way = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
     // Cells of 8192 units, a whole number of them per tick.
-    const int speed = a.i16(44) > 0 ? std::max(1, a.i16(44) * 16 / 300) : 0;
-    const std::size_t rising = a.u8(51);
-    const bool animated = rising < model.tracks.size() && model.tracks[rising].mode != 0;
-    if (!animated && !(speed && way > 0)) return p;
-    p.on = true;
+    p.rate = a.i16(44) > 0 ? std::max(1, a.i16(44) * 16 / 300) : 0;
     for (const auto& [state, field] :
          {std::pair{Hide::Down, 50}, {Hide::Rising, 51}, {Hide::Up, 53}, {Hide::Ducking, 52}})
         p.track[static_cast<int>(state)] = a.u8(field);
+    p.fire = a.u8(54);
     const auto wait = [&a](std::size_t field) {
         return std::max(0, static_cast<int>(static_cast<std::int16_t>(a.i16(field) * 4096 / 218)));
     };
     p.down = wait(46);
     p.up = wait(48);
-    p.timer = p.down;
-    if (speed) {
-        p.travel = static_cast<int>(std::ceil(way * 8192 / speed));
+    p.enter(Hide::Down, p.down + 1);
+    if (p.rate) {
+        p.travel = static_cast<int>(std::ceil(way * 8192 / p.rate));
         const bool placed_out = (p.flags & kPlacedOut) != 0;
         p.offset = placed_out ? Vec3{-offset.x, -offset.y, -offset.z} : offset;
         if (placed_out) p.lift = offset;
-    } else if (animated) {
-        const Track& t = model.tracks[rising];
-        p.travel = (std::abs(t.to - t.from) + 1) * static_cast<int>(t.frame_time);
     }
     p.hidden = plus(placed, p.lift);
     return p;
 }
 
-// Puts an instance into the animation of a state.
-void show(const Scene& scene, Instance& i, const PopUp& p, float since) {
-    const std::size_t track = p.track[static_cast<int>(p.state)];
-    if (track >= scene.models.at(i.model).tracks.size()) return;
-    i.track = static_cast<int>(track);
-    i.since = since;
+// Puts an instance into the animation of its pop-up at the frame it has reached.
+void show(const Scene& scene, Instance& i, const PopUp& p, int now) {
+    if (static_cast<std::size_t>(p.playing) >= scene.models.at(i.model).tracks.size()) return;
+    i.track = p.playing;
+    i.since = (now - p.elapsed) / 300.0f;
 }
 
 }  // namespace
+
+void PopUp::enter(Hide next, int ticks) {
+    state = next;
+    timer = ticks;
+    playing = track[static_cast<int>(next)];
+    elapsed = 0;
+    fresh = next == Hide::Up;
+    sounds = (flags & kSoundsMoving) && (next == Hide::Rising || next == Hide::Ducking);
+}
 
 bool Enemy::sees_player() const {
     for (const EnemyWeapon& w : weapons)
@@ -181,9 +234,6 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         w.stats = found->second;
         w.burst = w.stats.burst;
         w.timer = w.stats.delay;
-        // Class 27 with nothing to show of its hiding (the soldiers of M2C): vermutet, one burst per round of its two
-        // waits, fields 46 and 48.
-        if (a.kind == 27 && !e.popup.on) w.pause = (a.i16(46) + a.i16(48)) * 4096 / 218;
         e.weapons.push_back(w);
     };
     if (a.kind == 28) {
@@ -199,7 +249,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
         e.limited = a.i16(44) & 0x20;
     } else if (a.kind == 27) {
-        e.turn = (a.i16(32) & kTurnsToPlayer) ? kPopUpTurn : 0;
+        e.turn = (a.i16(32) & (kTurnsToPlayer | kSpins)) ? kPopUpTurn : 0;
     } else if (a.kind == 5 || a.kind == 26) {
         e.turn = kInstant;
     } else {
@@ -293,40 +343,124 @@ void Enemies::move(Enemy& e, const World& world) {
     if (length > 1e-3f) e.heading = towards(a, b);
 }
 
-void Enemies::peek(Enemy& e, Scene& scene) {
+Enemies::Sight Enemies::sight(const Enemy& e, const Combat& combat, const Player& player, const World& world) {
+    Sight s;
+    s.muzzle = combat.body(e.actor)->centre();
+    // Hidden, it looks from where it would come out to.
+    if (e.popup.on && e.popup.state == Hide::Down) s.muzzle = plus(s.muzzle, e.popup.offset);
+    const Vec3 mark{player.x, player.y + kEye, player.z};
+    s.away = flat(s.muzzle, mark);
+    s.bearing = towards(s.muzzle, mark);
+    Vec3 wall;
+    s.clear = !world.blocked(s.muzzle, mark, wall);
+    return s;
+}
+
+bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
+    if (w.burst <= 0) {
+        w.timer += kStepTicks;
+        if (w.timer < w.stats.reload) return false;
+        w.timer = std::min(w.timer - w.stats.reload, w.stats.delay);
+        w.burst = w.stats.burst;
+        return false;
+    }
+    w.timer = std::min(w.timer + kStepTicks, w.stats.delay + kStepTicks);
+    // A blocked or not yet aimed shot waits.
+    if (w.timer < w.stats.delay || !s.clear) return false;
+    return !(w.block.flags & kOnlyAhead) || std::abs(wrap(s.bearing - e.aim)) <= kAhead;
+}
+
+void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, const World& world) {
+    w.timer -= w.stats.delay;
+    --w.burst;
+    combat.shoot(e.actor, w.stats, s.muzzle, player, world);
+}
+
+// The states of class 27 as the program runs them. A gun reloads only while it is asked: hidden once the wait is over,
+// out at the frames of the animation that carry marker 1. Marker 2 of the firing animation lets the shot go.
+void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, const World& world) {
     PopUp& p = e.popup;
-    p.timer -= kStepTicks;
     // A wait of up to half as long again, unless the flag asks for the exact one.
     const auto wait = [&](int ticks) {
         if ((p.flags & kExactWaits) || ticks < 2) return ticks;
         return ticks + static_cast<int>((random() >> 16) % static_cast<unsigned>(ticks / 2));
     };
-    const auto enter = [&](Hide state, int ticks) {
-        p.state = state;
-        p.timer = ticks;
-        for (Instance& i : scene.instances)
-            if (i.actor == e.actor) show(scene, i, p, ticks_ / 300.0f);
+    // Every gun is asked, so that each one reloads.
+    const auto asked = [&] {
+        bool any = false;
+        const Sight s = sight(e, combat, player, world);
+        for (EnemyWeapon& w : e.weapons)
+            if (w.seen && ready(e, w, s)) any = true;
+        return any;
     };
-    if (p.timer <= 0) switch (p.state) {
-            case Hide::Down:
-                if (e.sees_player()) enter(Hide::Rising, p.travel);
-                break;
-            case Hide::Rising:
-                enter(Hide::Up, wait(p.up));
-                break;
-            case Hide::Up:
-                enter(Hide::Ducking, p.travel);
-                break;
-            case Hide::Ducking:
-                enter(Hide::Down, wait(p.down));
-                break;
-        }
-    float out = p.state == Hide::Up ? 1.0f : 0.0f;
-    if (p.travel > 0 && (p.state == Hide::Rising || p.state == Hide::Ducking)) {
-        const float done = std::clamp(1 - static_cast<float>(p.timer) / p.travel, 0.0f, 1.0f);
-        out = p.state == Hide::Rising ? done : 1 - done;
+    const bool animated = p.tracks && !p.tracks->empty();
+    if (!((p.flags & kForScript) && p.timer > 0)) {
+        p.timer -= kStepTicks;
+        if (p.timer <= 0) switch (p.state) {
+                case Hide::Down: {
+                    if (!asked()) {
+                        p.timer = 0;
+                        break;
+                    }
+                    const bool at_end = !animated || static_cast<std::size_t>(p.playing) >= p.tracks->size() || [&] {
+                        const Track& t = (*p.tracks)[p.playing];
+                        const int n = t.mode && t.frame_time ? p.elapsed / int(t.frame_time) : 0;
+                        return frame_of(t, n) == t.to;
+                    }();
+                    if (!(p.flags & kAfterAnimation) || at_end) p.enter(Hide::Rising, kMoving);
+                    break;
+                }
+                case Hide::Rising:
+                    p.enter(Hide::Up, wait(p.up));
+                    break;
+                case Hide::Up:
+                    // A shot is finished first.
+                    if (!animated || p.playing != p.fire) p.enter(Hide::Ducking, kMoving);
+                    break;
+                case Hide::Ducking:
+                    p.enter(Hide::Down, wait(p.down));
+                    break;
+            }
     }
+    const int paced = p.pace ? kStepTicks * p.pace / 16 : kStepTicks;
+    switch (p.state) {
+        case Hide::Down:
+            play(p, paced);
+            break;
+        case Hide::Rising:
+        case Hide::Ducking: {
+            if (!p.rate) {
+                if (play(p, kStepTicks) & kEnded) p.timer = 0;
+                break;
+            }
+            const bool out = p.state == Hide::Rising;
+            p.moved = std::clamp(p.moved + (out ? kStepTicks : -kStepTicks), 0, p.travel);
+            if (p.moved == (out ? p.travel : 0)) p.timer = 0;
+            play(p, kStepTicks * p.rate);
+            break;
+        }
+        case Hide::Up: {
+            const unsigned events = play(p, paced);
+            if ((events & kMayShoot) && p.timer > 0 && p.playing != p.fire && asked()) {
+                p.playing = p.fire;
+                p.elapsed = 0;
+                p.fresh = true;
+            }
+            if (events & kShotNow) {
+                const Sight s = sight(e, combat, player, world);
+                for (EnemyWeapon& w : e.weapons)
+                    if (w.seen && w.burst > 0 && w.timer >= w.stats.delay && s.clear)
+                        fire(e, w, s, combat, player, world);
+            }
+            break;
+        }
+    }
+    const float out = p.travel ? static_cast<float>(p.moved) / p.travel : 0.0f;
     e.at = {p.hidden.x + p.offset.x * out, p.hidden.y + p.offset.y * out, p.hidden.z + p.offset.z * out};
+    if (p.sounds) combat.sound(combat.body(e.actor)->centre(), p.sound);
+    p.sounds = false;
+    for (Instance& i : scene.instances)
+        if (i.actor == e.actor) show(scene, i, p, ticks_);
 }
 
 // Dying starts where it stands, by one of the ways its data gives.
@@ -346,57 +480,36 @@ void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
 }
 
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world) {
-    const Body* body = combat.body(e.actor);
-    Vec3 muzzle = body->centre();
-    // Hidden, it looks from where it would come out to.
+    const Sight s = sight(e, combat, player, world);
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
-    if (e.popup.on && e.popup.state == Hide::Down) muzzle = plus(muzzle, e.popup.offset);
-    const Vec3 mark{player.x, player.y + kEye, player.z};
-    const float far = flat(muzzle, mark);
-    const float bearing = towards(muzzle, mark);
-    const auto facing = [&](float cone) { return std::cos(wrap(bearing - e.aim)) >= cone - 1e-4f; };
-    Vec3 wall;
-    const bool clear = !world.blocked(muzzle, mark, wall);
+    const auto facing = [&](float cone) { return std::cos(wrap(s.bearing - e.aim)) >= cone - 1e-4f; };
 
     for (EnemyWeapon& w : e.weapons) {
         const float range = w.block.range;
-        if (w.off || player.state == State::Dead || far >= range) w.seen = false;
+        if (w.off || player.state == State::Dead || s.away >= range) w.seen = false;
         if (w.seen && !facing(w.block.keep)) w.seen = false;
         w.search -= kStepTicks;
         if (w.off || w.search > 0 || w.seen) continue;
         w.search = w.block.interval;
-        w.seen = player.state != State::Dead && far < range && facing(w.block.cone) && (w.block.mode != 3 || clear);
+        w.seen =
+            player.state != State::Dead && s.away < range && facing(w.block.cone) && (w.block.mode != 3 || s.clear);
     }
 
     // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays
     // as it was.
-    float goal = e.sees_player() ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
-    if (e.popup.on && !(up && e.sees_player())) goal = e.aim;
+    float goal = e.sees_player() ? s.bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
+    if (e.popup.on && !(up && e.sees_player() && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
     const float step = e.turn * kSeconds;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
+    if (e.popup.on && up && (e.popup.flags & kSpins)) e.aim = wrap(e.aim + step);
     if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
     if (e.kind == 6 || e.kind == 30 || e.kind == 27) e.heading = e.aim;
     if (e.kind == 26 && e.sees_player()) e.heading = e.aim;
-    if (!up) return;
+    // A pop-up with an animation shoots with it, in peek().
+    if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
 
-    for (EnemyWeapon& w : e.weapons) {
-        if (!w.seen) continue;
-        if (w.burst <= 0) {
-            w.timer += kStepTicks;
-            const int reload = std::max(w.stats.reload, w.pause);
-            if (w.timer < reload) continue;
-            w.timer = std::min(w.timer - reload, w.stats.delay);
-            w.burst = w.stats.burst;
-            continue;
-        }
-        w.timer = std::min(w.timer + kStepTicks, w.stats.delay + kStepTicks);
-        // A blocked or not yet aimed shot waits.
-        if (w.timer < w.stats.delay || !clear) continue;
-        if ((w.block.flags & kOnlyAhead) && std::abs(wrap(bearing - e.aim)) > kAhead) continue;
-        w.timer -= w.stats.delay;
-        --w.burst;
-        combat.shoot(e.actor, w.stats, muzzle, player, world);
-    }
+    for (EnemyWeapon& w : e.weapons)
+        if (w.seen && ready(e, w, s)) fire(e, w, s, combat, player, world);
 }
 
 template <class Fn>
@@ -439,7 +552,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
         i.moves = 1;
         i.place.t = plus(i.place.t, lift);
         i.home = i.place;
-        if (e.popup.on) show(scene, i, e.popup, ticks_ / 300.0f);
+        if (e.popup.on) show(scene, i, e.popup, ticks_);
     }
     scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
@@ -496,7 +609,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         } else {
             move(e, world);
         }
-        if (e.popup.on) peek(e, scene);
+        if (e.popup.on) peek(e, scene, combat, player, world);
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
         if (e.path) world.shift(e.actor, by);
@@ -511,6 +624,17 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
         if (message == 30) {
             for (EnemyWeapon& w : e.weapons) w.off = value == 0;
             return !e.weapons.empty();
+        }
+        if (message == kPace || message == kHideOrShow) {
+            PopUp& p = e.popup;
+            if (!p.on) return false;
+            if (message == kPace)
+                p.pace = value;
+            else if (!value && (p.state == Hide::Rising || p.state == Hide::Up))
+                p.enter(Hide::Ducking, kMoving);
+            else if (value && (p.state == Hide::Down || p.state == Hide::Ducking))
+                p.enter(Hide::Rising, kMoving);
+            return true;
         }
         if (!e.path) return false;
         const std::vector<PathNode>& net = *e.path;
