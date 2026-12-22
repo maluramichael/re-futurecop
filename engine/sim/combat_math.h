@@ -1,0 +1,49 @@
+#pragma once
+#include <algorithm>
+#include <cmath>
+
+#include "data/scene.h"
+#include "sim/player.h"
+
+// Vectors for the combat's own files.
+namespace fcop::combat_math {
+
+constexpr float kSeconds = kStepTicks / 300.0f;
+
+inline Vec3 operator+(const Vec3& a, const Vec3& b) {
+    return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+inline Vec3 operator-(const Vec3& a, const Vec3& b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+inline Vec3 operator*(const Vec3& a, float s) {
+    return {a.x * s, a.y * s, a.z * s};
+}
+inline float dot(const Vec3& a, const Vec3& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+inline Vec3 cross(const Vec3& a, const Vec3& b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+inline float length(const Vec3& a) {
+    return std::sqrt(dot(a, a));
+}
+inline Vec3 unit(const Vec3& a) {
+    const float l = length(a);
+    return l > 1e-6f ? a * (1 / l) : Vec3{1, 0, 0};
+}
+// Whether it is shorter than this along every axis.
+inline bool within(const Vec3& a, float reach) {
+    return std::abs(a.x) < reach && std::abs(a.y) < reach && std::abs(a.z) < reach;
+}
+// From a point to the nearest one of a box, 0 inside.
+inline float distance(const Vec3& p, const Bounds& b) {
+    return length({std::max({b.low.x - p.x, p.x - b.high.x, 0.0f}), std::max({b.low.y - p.y, p.y - b.high.y, 0.0f}),
+                   std::max({b.low.z - p.z, p.z - b.high.z, 0.0f})});
+}
+inline Vec3 forward_of(const Player& p) {
+    const float a = p.heading * (2 * 3.14159265f / kTurn);
+    return {std::cos(a), 0, -std::sin(a)};
+}
+
+}  // namespace fcop::combat_math

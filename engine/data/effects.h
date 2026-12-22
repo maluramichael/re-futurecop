@@ -26,6 +26,9 @@ struct EffectDef {
     float size = 0;    // across
     float life = 0;
     float speed = 0, rise = 0;  // cells per second
+    // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
+    // one has to be away for the next.
+    float radius = 0, grow = 0, gap = 0;
     std::uint32_t from = 0, to = 0;
 };
 

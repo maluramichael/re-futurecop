@@ -50,7 +50,9 @@ std::vector<std::string> Triggers::take_log() {
     return out;
 }
 
-void Triggers::load(Scene& scene) {
+void Triggers::load(Scene& scene, const Loadout& weapons) {
+    constexpr int kFirstWeapon = 10;  // variables 10 to 12
+    for (int slot = 0; slot < kWeapons; ++slot) machine_.set_variable(kFirstWeapon + slot, weapons[slot]);
     std::set<std::uint32_t> left;
     for (const Actor& a : scene.actors) {
         const auto found = scripts_.actors.find(a.number);

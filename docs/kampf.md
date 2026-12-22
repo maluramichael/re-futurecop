@@ -1,6 +1,6 @@
 # Kampf: Waffen, Ziele, Schaden, Gegner
 
-Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
+Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/combat_guns.cpp` (Flamme, Kettenblitz, Schild), `engine/sim/gun_view.cpp` (deren Aussehen), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
 
 ## Die drei Startwaffen
 
@@ -16,7 +16,42 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Reichweite | 12 Zellen | 16 Zellen | Wurfbogen, Schwerkraft 6 Zellen/s² | Block +22 |
 
 - Feuern, solange die Taste gehalten wird. Ein Schritt sind 8 Takte zu 1/300 s.
-- Die Waffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse. Das Ziel zeigt die Zielmarke (`anzeige.md`).
+- Die Startwaffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse. Das Ziel zeigt die Zielmarke (`anzeige.md`).
+
+## Waffenwahl
+
+Das Menü zählt je Platz 0 bis 4, die Nummern der Klasse 99 steigen damit **nicht** auf (am Programm abgelesen, `loadout()` in `combat.cpp`, Test `menu_choice_becomes_weapon_numbers`):
+
+| Wahl im Menü | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| Gun | 0 Mini-Gun | 2 Flammenwerfer | 1 Gatling-Laser | 3 Elektrowaffe | 5 Schild |
+| Heavy | 16 | 18 | 19 | 20 | 21 |
+| Special | 32 | 34 | 33 | 35 | 36 |
+
+- Die Wahl von Spieler 1 geht an `Mission` und `Combat`. Die Skriptvariablen 10 bis 12 bekommen die Nummern, denn die Ladebedingungen der Waffendefinitionen fragen danach. Test: `menu_weapons_reach_the_mission`.
+- `-weapons <Gun> <Heavy> <Special>` gibt die Wahl von außen vor, gezählt wie im Menü (`architecture.md`).
+- Die Symbole der Anzeige hängen im Original nur am Platz, nicht an der Waffe. Die Engine hält es genauso.
+- Heavy 18 bis 21 und Special 33 bis 36 lassen sich wählen, fliegen aber noch als einfache Geschosse.
+
+## Die vier weiteren Gun-Waffen
+
+Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_every_map`), das Verhalten ist am Programm abgelesen. Hinter dem Schrägstrich: verstärkt.
+
+| | Gatling-Laser (1) | Flammenwerfer (2) | Elektrowaffe (3) | Schild (5) | Quelle |
+|---|---|---|---|---|---|
+| Art | 12 | 14 | 11 | 13 | Block +0 |
+| Munition auf "normal" | 6250 / 750 | 3750 / 750 | 3750 / 625 | 750 / 375 | Block +2, +4 und ein Viertel mehr |
+| Schaden | 1 / 2 | 6 / 10 je Flamme | 3 / 6 | 20 / 40 je Schritt | Block +12 |
+| Radius | keiner / 1 Zelle | Feld ungenutzt | keiner | 1,6 / 2,4 Zellen | Block +14 |
+| Nachladen | jeder Schritt | jeder Schritt | jeder dritte Schritt | jeder dritte Schritt | Block +8 |
+| Reichweite ohne Ziel | 12 Zellen | 6 Zellen (Flugweite) | 9,6 Zellen | | Block +22, Effekt 40 |
+
+- **Laser:** trifft sofort wie die Mini-Gun. Der grüne, verstärkt rote Strich ist nur zu sehen, 24 bis 39 Zellen/s schnell und 1 Zelle lang (verstärkt 48 bis 63 und 1,5).
+- **Flammenwerfer:** kein Sofortschuss. Er stößt Flammen aus, die mit 4 Zellen/s und dem Tempo des Walkers aufs Ziel zufliegen und dabei wachsen. Jede verbrennt einmal, was sie berührt, höchstens 8 Zellen um den Walker, und endet an Wänden. Tempo, Dauer, Abstand und Größe kommen aus den Effekten 40 und 45. Nach dem letzten Schuss brennt er 50 Takte nach.
+- **Elektrowaffe:** trifft das Ziel sofort. Verstärkt springt der Blitz auf bis zu zwei weitere Gegner, die höchstens 4 Zellen je Achse vom Ziel entfernt sind, mit demselben Schaden.
+- **Schild:** ein Druck schaltet ihn ein, der nächste aus, Halten ändert nichts. Losgelassen bleibt er an und verbraucht von selbst weiter, bis die Munition oder die Verstärkung leer ist. Dann geht er aus. Normal wirkt nur die vordere Hälfte, verstärkt die ganze Kugel. Eine Berührung stößt ihn kurz zurück. Gegnerische Geschosse hält er verstärkt alle auf, sonst in jedem Schritt eines von acht.
+- **Flächenschaden der verstärkten Sofortwaffen** (Mini-Gun, Laser) wirkt am Ende des Schusses auch ohne Ziel. Ein Ziel mit Flag `0x200000` nimmt den direkten Schaden.
+- **Aussehen:** Farben aus Programm und Effektdaten, Formen und Helligkeit nach Aufnahmen des Originals nachgebaut.
 
 ## Zielerfassung
 
@@ -96,6 +131,9 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 - Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
 - Ohne Ziel wirft der Mörser 6 Zellen weit.
+- Flamme und Schild berühren einen Aktor, wenn sie seinen Quader erreichen. Das Original rechnet mit einem Radius je Aktor.
+- Ein Blitz ist 15 Takte zu sehen. Ein vom Schild gestopptes Geschoss zeigt seinen Treffereffekt.
+- Ein Treffereffekt, dessen Bild es in den Daten nicht gibt (Nummer 2), ist ein runder Lichtfleck.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
 - Kontaktschaden wirkt je Schritt. Was den Spieler aufhält (Flag `0x40`), kostet ihn nur einmal je Anstoß.
@@ -115,7 +153,10 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Die Todesanimationen der Fußsoldaten werden nicht gezeigt, sie werden sofort zu ihrem Rest.
-- Die anderen zwölf Spielerwaffen und die Waffenwahl des Menüs wirken noch nicht (S7).
+- Heavy 18 bis 21 und Special 33 bis 36 haben noch nicht ihr eigenes Verhalten (S7).
+- Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
+- Die Flammen der Gegner (Art 14) treffen noch sofort. Sofortschüsse der Gegner hält der Schild nicht auf.
+- `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
 - Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.
 - Klasse 27: die Flags 1 (wartet auf ein Skript), `0x10` (dreht sich um) und `0x40` (Radarzeichen) und die Skriptbefehle an sie sind nicht nachgebaut, der Schuss hängt nicht an der Schussanimation.

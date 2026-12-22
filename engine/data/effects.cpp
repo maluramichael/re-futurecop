@@ -111,6 +111,10 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.from = rgb(0x38);
             d.to = rgb(0x3b);
             d.life = seconds(word(0x42) + word(0x44) + word(0x46));
+            d.radius = cells(word(0x34));
+            d.grow = d.life > 0 ? cells(word(0x36)) / d.life : 0;
+            d.gap = cells(word(0x48));
+            d.speed = cells(word(0x4e));
             break;
         case 88:  // makes another effect again and again
             d.child = byte(0x34);

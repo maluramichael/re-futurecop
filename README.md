@@ -37,10 +37,10 @@ spawners on, its two bosses appear and destroying the cannon of the observatory 
 the start to the victory with player inputs only and no help, though it takes a shortcut past the switches of the
 original's way ([docs/durchspielen.md](docs/durchspielen.md), German). Saving, loading and the preferences work.
 
-Not there yet: the other seven missions, Precinct Assault, music, an effect of the weapon choice and network games.
-Every map can already be looked at with a free camera, with its buildings, turrets, vehicles and figures standing on
-the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag). The plan is in
-[docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
+Not there yet: the other seven missions, Precinct Assault, music, the heavy and special weapons beyond the first of
+each and network games. Every map can already be looked at with a free camera, with its buildings, turrets, vehicles
+and figures standing on the ground: `futurecop.exe -level M2C` (the first mission; W A S D, E and Q, arrows or drag).
+The plan is in [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
 
 ## Install and run
 

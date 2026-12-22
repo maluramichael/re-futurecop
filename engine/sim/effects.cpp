@@ -120,6 +120,23 @@ std::vector<SoundStart> Effects::take_sounds() {
     return out;
 }
 
+void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
+              const Vec3& right, const Vec3& up) {
+    constexpr int kSides = 10;
+    const auto rim = [&](int n, float r, std::uint32_t c) {
+        const float a = -kTurnAround * n / kSides;  // clockwise
+        const float x = std::cos(a) * r, y = std::sin(a) * r;
+        return TerrainVertex{
+            at.x + right.x * x + up.x * y, at.y + right.y * x + up.y * y, at.z + right.z * x + up.z * y, c, 0, 0};
+    };
+    const TerrainVertex middle{at.x, at.y, at.z, color, 0, 0};
+    for (int n = 0; n < kSides; ++n) {
+        const TerrainVertex a = rim(n, radius * core, color), b = rim(n + 1, radius * core, color);
+        const TerrainVertex c = rim(n, radius, 0xFF000000u), d = rim(n + 1, radius, 0xFF000000u);
+        for (const TerrainVertex& v : {middle, a, b, a, c, d, a, d, b}) list.push_back(v);
+    }
+}
+
 void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
     const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
@@ -134,6 +151,11 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         }
         const std::uint32_t color = mix(p.from, p.to, std::min(p.age / p.life, 1.0f));
         const float half = p.size / 2;
+        if (p.sprite >= 0 && !textured) {
+            // vermutet: a picture the data do not have (number 2 of the hits) is a plain glow.
+            add_glow(out.add[kModelPages - 1], p.at, half, 0.3f, color, right, up);
+            continue;
+        }
         const auto corner = [&](float x, float y) {
             return TerrainVertex{p.at.x + (right.x * x + up.x * y) * half,
                                  p.at.y + (right.y * x + up.y * y) * half,

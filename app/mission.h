@@ -42,7 +42,8 @@ class Mission {
 public:
     using Say = void (*)(const std::string&);
     // The level needs a player. Draws into the window until destroyed.
-    Mission(fcop::Window& window, Level level, bool original_controls, Say say);
+    Mission(fcop::Window& window, Level level, bool original_controls, Say say,
+            const fcop::Loadout& weapons = fcop::kStartLoadout);
     ~Mission();
     Mission(const Mission&) = delete;
     Mission& operator=(const Mission&) = delete;
@@ -68,6 +69,8 @@ public:
     void place(float x, float z);
     // The armour is gone: the next steps end in the restart. For scripts and tests.
     void die() { player_.health = 0; }
+    // The power-up of all three weapons, as if just picked up. For scripts and tests.
+    void boost() { combat_->give(fcop::kPowerGun | fcop::kPowerHeavy | fcop::kPowerSpecial, -1, player_); }
     // The scripts have ended the mission with success; it stands still from then on. A failed one begins again.
     bool won() const { return won_; }
     // The state the scripts, the gates and the actors are in, as text: equal for equal states.
@@ -117,6 +120,7 @@ private:
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     bool original_;
+    fcop::Loadout weapons_;
     bool destroyed_ = false;  // still_ has to be built again
     bool won_ = false;
     Say say_;

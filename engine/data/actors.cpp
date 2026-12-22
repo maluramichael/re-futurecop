@@ -83,6 +83,7 @@ WeaponStats weapon_stats(const Actor& a, std::size_t at) {
     w.delay = ticks(a.i16(at + 10));
     w.damage = a.i16(at + 12);
     w.radius = cells(a.i16(at + 14));
+    w.reach = cells(a.i16(at + 16));
     w.speed = cells(a.i16(at + 18) / 300) * 300;
     const int accel = a.i16(at + 20) * 256 / 300;  // whole, as the program rounds it
     w.accel = accel / 16.0f * 300 * 300 / 8192;

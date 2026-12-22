@@ -151,6 +151,8 @@ struct Script {
             film(window, fcop::wide(line.c_str() + y), x);
         } else if (mission && line == "die") {
             mission->die();
+        } else if (mission && line == "boost") {
+            mission->boost();
         } else if (mission && line == "where") {
             say(mission->where());
         } else if (camera &&
@@ -186,7 +188,9 @@ struct Options {
     fcop::Camera camera;
     bool background = false, quit = false, skip_intro = false, integer = false, play = false;
     std::wstring controls;
-    int fullscreen = -1;  // -1: as in futurecop.ini
+    bool has_weapons = false;
+    int weapons[fcop::kWeapons] = {};  // as the menu counts them
+    int fullscreen = -1;               // -1: as in futurecop.ini
     int width = 0, height = 0;
 };
 
@@ -205,6 +209,10 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
         } else if (arg == L"-controls" && more) {
             o.controls = args[++i];
             if (o.controls != L"modern" && o.controls != L"original") return false;
+        } else if (arg == L"-weapons" && args.size() - i > fcop::kWeapons) {
+            for (int& w : o.weapons)
+                if (swscanf_s(args[++i].c_str(), L"%d", &w) != 1 || w < 0 || w >= fcop::kChoices) return false;
+            o.has_weapons = true;
         } else if (arg == L"-model" && more) {
             if (swscanf_s(args[++i].c_str(), L"%d", &o.model) != 1 || o.model < 0) return false;
         } else if (arg == L"-time" && more) {
@@ -260,6 +268,11 @@ bool original_controls(const Options& o, const fcop::Settings& settings) {
     return o.controls.empty() ? settings.original_controls : o.controls == L"original";
 }
 
+// The weapons of player 1: from the command line, else the choice of the menu.
+fcop::Loadout weapons(const Options& o, const fcop::Choice& choice) {
+    return fcop::loadout(o.has_weapons ? o.weapons : choice.weapon[0]);
+}
+
 // -level -play: the mission itself, without the menu.
 int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
     Level level;
@@ -274,7 +287,7 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
-    Mission mission(window, std::move(level), original_controls(o, settings), say);
+    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}));
     script.mission = &mission;
     if (!o.shot.empty()) {
         fcop::Image frame;
@@ -583,7 +596,8 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             // Counted from here, so a slow disk does not eat the time the picture is seen.
             loading_since = std::max<DWORD>(GetTickCount(), 1);
         } else if (loaded && GetTickCount() - loading_since >= kLoadingMs) {
-            mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say);
+            mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say,
+                                                weapons(o, flow.menu.choice));
             loaded.reset();
             script.mission = mission.get();
             say("mission " + mission->where());
