@@ -9,7 +9,8 @@
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Route durch den ersten Einsatz, Lücken |
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
-| [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze, Precinct Assault, Cheats |
+| [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze mit Zielen und Fallen, Precinct Assault, Cheats, Fehler des Originals |
+| [quellen.md](quellen.md) | Quellen zum Spielablauf: Lösungen, Videos, Tipps, was sie abdecken |
 | [installer.md](installer.md) | Setup, Launcher, Spielstand, Release |
 | [progress.md](progress.md) | Fortschritt je Bereich, aus den Testfällen erzeugt |
 | [spieldaten.md](spieldaten.md) | Was auf der CD liegt |

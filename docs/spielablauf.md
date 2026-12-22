@@ -1,6 +1,12 @@
 # Future Cop: L.A.P.D. (1998), Spielablauf als Design-Dokument
 
-Stand 18.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen und Spielerbeobachtungen zusammengetragen. **Nichts davon ist am Spiel oder an der EXE nachgeprüft.** **Unbestätigt** heißt: nur eine Quelle. **Widerspruch** heißt: die Quellen sagen Verschiedenes. Kürzel: HB Handbuch, W1 bis W3 drei Komplettlösungen, PF Anleitung zu Precinct Assault. Richtungen sind aus Spielersicht.
+Stand 22.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen, Videos und Spielerbeobachtungen zusammengetragen. **Nichts davon ist hier am laufenden Original oder an der EXE nachgeprüft**, außer eine Stelle verweist auf eine andere Doku. Quellen mit Adresse: `quellen.md`.
+
+- **In Aufnahmen gesehen** heißt: in mindestens zwei voneinander unabhängigen Aufnahmen des Originals, meist an der Reihenfolge der Funkmeldungen.
+- **Unbestätigt** heißt: nur eine Quelle. Das gilt auch für jede Aussage mit genau einem Kürzel dahinter. **Widerspruch** heißt: die Quellen sagen Verschiedenes.
+- Aussagen ohne Kürzel und ohne Vermerk stammen aus der ersten Sammlung vom 18.12.2026. Wie viele Quellen dahinter stehen, wurde damals nicht notiert.
+- Kürzel: HB Handbuch, W1 bis W3 drei Komplettlösungen, PF Anleitung zu Precinct Assault, V1 und V2 zwei Longplays (PS1), V3 Lauf durch Einsatz 8, V4 schneller Lauf ohne Glitches, R1 Routen-Anleitung für schnelle Läufe (PS1, zwei Teile), R2 kommentierter schneller Lauf (PS1, leicht).
+- Richtungen sind aus Spielersicht.
 
 ---
 
@@ -22,7 +28,7 @@ Stand 18.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen und Spielerb
 | Sonstiges | Ducken, seitliches Ausweichen, Kantensicherung | gleitet über Minen, passt unter manche Hindernisse |
 
 - Umwandeln jederzeit per Tastenkombination.
-- **Wasser, Widerspruch:** W2: nur auf DIFFICULT ertrinkt der Walker, sonst wird er automatisch zum Hover. Andere Quelle: nur auf EASY automatisch, sonst Untergang.
+- **Wasser:** Auf EASY wird der Walker automatisch zum Hover (W2, R1). Laut W2 ertrinkt er nur auf DIFFICULT, eine andere Quelle sagt, schon ab NORMAL. Der Programmcode stützt W2: ertrinken gibt es nur auf der Stufe mit vollem Schaden (`steuerung.md`).
 - Rammen und Berühren beschädigt die meisten Gegner (sie blinken rot), Fußsoldaten werden überfahren. Einige Tore, Container und Palmen zerbrechen durch Kontakt.
 - Große Fallhöhe kostet Panzerung, manche Abstürze sind sofort tödlich. Lava, Blutkanäle und Strahlung ziehen dem Walker Energie ab.
 
@@ -53,7 +59,8 @@ Stand 18.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen und Spielerb
 
 ### 1.4 Steuerung und Technik PC
 - Tastatur, Gamepad und Maus im Menü. Belegung in `controls.txt` im Spielordner, Spielstand in `save.cfg`.
-- **Die Standard-Tastenbelegung wurde nicht gefunden.** Berichte nennen rund 20 belegbare Aktionen und empfehlen ein Gamepad.
+- Die Standard-Tastenbelegung steht in `steuerung.md` (Spalte "original").
+- `controls.txt` hat 14 Zeilen je Spieler: hoch, runter, rechts drehen, links drehen, Gun, Aktion, Special, springen, Karte, Kamera, ausweichen links, ausweichen rechts, Heavy, Ziel wechseln (unbestätigt, Nutzerbericht).
 - Karte auf Taste M (unbestätigt).
 - Bildratenlimit 37,5 fps (unbestätigt, PC-Wiki).
 - Netzwerkspiel zusätzlich zum Splitscreen, der offizielle Dienst ist abgeschaltet.
@@ -103,6 +110,12 @@ Drei Plätze: **Gun** (leicht), **Heavy** (mittel), **Special** (stark). Vor jed
 | Shockwave Generator | ab M6 | Ring um den Roboter, trifft Boden und Flieger (nicht direkt darüber), kein Eigenschaden | drei Ringe |
 | Grenade Launcher | geheim, M2 | Bogenschuss, zerstört Türme mit einem Treffer (unbestätigt) | |
 
+- Jede Waffe hat ihre eigene Abklingzeit, alle drei lassen sich gleichzeitig feuern. Der Schaden ist als Walker und als Hover gleich (R1).
+- **Flamethrower:** trifft mehrfach, wenn man dabei auf das Ziel zufährt (R1).
+- **Bouncing Mine:** direkter Kontakt richtet deutlich mehr Schaden an, mit dem Abstand fällt er stark ab (R1).
+- **Plasma Flare, Grenade Launcher:** ein zweiter Druck auf Special zündet das Geschoss vorzeitig (R1).
+- **Riot Shield:** verstärkt etwa fünffacher Schaden (R1).
+- **Mörser:** die Schüsse kommen abwechselnd aus der linken und der rechten Seite, das verschiebt den Einschlag (R1).
 - Eine Wiki-Liste führt zusätzlich eine „Headling Gun“. Vermutlich Fehler oder Zweitname, unbestätigt.
 
 ### 1.8 Items und Ressourcen
@@ -124,7 +137,7 @@ Drei Plätze: **Gun** (leicht), **Heavy** (mittel), **Special** (stark). Vor jed
 - Manche Bosse sterben in einer festen Skript-Sequenz.
 
 ### 1.11 Schwierigkeit
-EASY, NORMAL (Vorgabe), DIFFICULT, gewählt mit dem Spielernamen. Bekannte Unterschiede: weniger Power-ups auf höherer Stufe, Wasserverhalten (siehe 1.2), Zahl der Boss-Gunships in M5, Stärke von Sky Captain.
+EASY, NORMAL (Vorgabe), DIFFICULT, gewählt mit dem Spielernamen. Bekannte Unterschiede: weniger Power-ups auf höherer Stufe, Wasserverhalten (siehe 1.2), Zahl der Boss-Gunships in M5, Stärke von Sky Captain. Laut R1 außerdem Stärke, Ort und Zahl der Gegner und die Lebenspunkte der Bosse.
 
 ### 1.12 Menüs und Speichern
 Die PC-Fassung hat einen einzigen Hauptbildschirm ohne Namenseingabe, siehe `menue.md`. Die Liste hier beschreibt die PS1-Fassung.
@@ -146,6 +159,8 @@ Die PC-Fassung hat einen einzigen Hauptbildschirm ohne Namenseingabe, siehe `men
 Reihenfolge: 1 Griffith Park, 2 Zuma Beach, 3 La Brea Tar Pits, 4 Venice Beach, 5 Hell's Gate Prison, 6 Studio City, 7 LAX Spaceport (zwei Teile), 8 Long Beach.
 
 Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertrinken, soweit aus den Quellen ersichtlich. Neustart der Mission.
+
+**Ziele und Fallen:** Jeder Einsatz endet mit einem Abschnitt "Abgleich". Dort stehen die Pflichtziele in der Reihenfolge, in der das Spiel sie in V1 und V2 meldet, und die Fallen für den Autopiloten. Bekannte Fehler des Originals und Abkürzungen: Abschnitt 5.
 
 ### M1: Griffith Park
 - **Lage und Auftrag:** Die Bande der „Observers“ hält das Griffith-Observatorium, hat Plasmawaffen entwickelt und zur Demonstration ein Verkehrsflugzeug abgeschossen.
@@ -173,6 +188,11 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 
 **Gegner:** Fußsoldaten, Granatenwerfer, APC, Panzer, Klappgeschütze, roter Großturm, Flugzeuge, Minen, Bodenluken mit Stangenfallen, grüne Schachtlöcher.
 
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** Geschütz am Tor, erster Generator, zweiter Generator, dritter Generator (Zaun aus), Statue, Untertasse stürzt ab, rot, blau, grün, Boss. Die Generatoren sind drei, das Spiel zählt sie mit. Die Geiseln sind freiwillig.
+- **Boss:** Erst wenn die beiden kleinen Geschütze zerstört sind, wird die Kanone frei (R1, R2). Der Kampf beginnt, sobald man in die Senke hinunterfällt (R1, R2).
+- **Falle:** Kurz danach schließt sich der Schild um die Kanone. Wer sofort alles abfeuert, trifft sie noch ungeschützt, sonst müssen erst die Schildblätter weg (R1). Ihre Geschosse zünden eigene Mörsergranaten in der Luft: seitlich versetzt schießen (R1).
+
 ### M2: Zuma Beach
 - **Lage und Auftrag:** Ein Arzt und Designerdrogen-Boss hat sich mit der neuen Droge „Xtreme Z“ in einer automatisierten Pharmafabrik in der Zonenmitte verschanzt.
 - **Neu:** Flamethrower, Concussion Beam. Special bleibt Mörser. Farbstimmung gelb.
@@ -195,6 +215,13 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Abschlussvideo: zwei Hubschrauber.
 
 **Geheimnis Grenade Launcher:** beide Flamingos zerstören. Danach steckt die Waffe in einem Panzer unter dem Loch (W2: hinten rechts, W1: Panzer zerstören, bis das Power-up erscheint).
+
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** Stromquelle am Tor, vier Stromquellen der Arena, vier Sicherungen gegen den Lockdown, Luftunterstützung, Panzerreserve, Feuerzone, Turm.
+- Die Luftunterstützung sind drei Maschinen (V1). Erst danach rollen die Panzer aus.
+- Hinter der Feuerzone löst das Spiel einen zweiten Alarm für den Maschinenbereich aus (V1, V2).
+- **Boss:** Der Turm ist teilweise abgeschirmt und muss stückweise zerlegt werden (Funkhinweis in V1 und V2). Sind die ersten beiden Teile weg, fliegt die Kanzel los, ein verstärkter Mörser zerstört sie schnell (R1).
+- **Falle:** Der Panzer mit dem Grenade Launcher gibt ihn nur her, wenn die Flamingos vorher zerstört sind (R1). Reihenfolge also: Flamingos, Tor, Panzer unter dem Loch.
 
 ### M3: La Brea Tar Pits
 - **Lage und Auftrag:** Eine Ex-Fußpflegerin ist jetzt Hohepriesterin eines Kults um einen mutierten Wurm, opfert Menschen und Tiere und hat die Tochter des Bürgermeisters entführt. Ziel: das Mädchen retten.
@@ -221,6 +248,12 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Stirbt sie (Explosion), stirbt auch das Idol.
 - Abschlussvideo: Fußabdruck des Walkers auf der Ruhmesmeile, Flammenwerfer.
 
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** Schalter öffnet die Kanalisation, Tor-Prüfung, Wasserrad läuft, vier Tempelschalter (das Spiel zählt sie), Energiefeld der Statue fällt, Statue zerstören, Lift, Sprung als Hover, Labyrinth, Boss.
+- **Tor-Prüfung:** Die weiß gestreiften Pfostenpaare im Kanal sind in V2 zu sehen. Die Zahl sechs ist unbestätigt.
+- **Falle Tor-Prüfung:** Erst alle Gegner im Kanal beseitigen, dann zurück zum Anfang und in einem Zug fahren, ohne weite Bögen und ohne anzustoßen (Spielerbericht). Spieler bleiben hier besonders oft hängen.
+- **Falle Sprung:** Der Funk verlangt ausdrücklich genug Tempo, aus dem Stand reicht es nicht.
+
 ### M4: Venice Beach
 - **Lage und Auftrag:** Eine mafiaartige Familie (Glücksspiel, Erpressung, Kredithaie). Ihr Boss bittet die Polizei zur „Friedenskonferenz“, es ist eine Falle.
 - **Neu:** Hypervelocity Rockets, Plasma Flare. Farbstimmung orange/grün, grünes Kanalwasser.
@@ -242,6 +275,13 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Abschlussvideo: der Walker angelt einen Thunfisch.
 
 **Geheimnis K-9 Drone:** nach dem ersten Tor den Startbereich verlassen, dem Kanal nach links folgen, am Drei-Schalter-Tor vorbei bis zum Kartenrand, dann am Rand nach rechts in den Nebel. Zurück über die andere Seite des Nebels.
+
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** drei Schalter, Kanaltor, die Schalter der ersten Insel, zweites Kanaltor, Strombrücke, Elektrozaun, Yacht (freiwillig), Strand, Steg ins Gebiet des Bosses, Strombrücke und Zugbrücken, Kasinosperre, Kasino, Boss.
+- In der Endzone ist die Reihenfolge von Strombrücke und Zugbrücke frei: V1 und V2 schalten sie verschieden.
+- **Boss:** Er erscheint, sobald der Strom am Gefangenen im Kasino abgeschaltet ist (V1, V2, R1).
+- **Falle:** Vorher die Verstärkungen für Heavy und Special am Kai holen oder freischießen (R1, R2). Taucht das Boot ab, ist es lange unverwundbar, eine verpasste Salve kostet viel Zeit (R1, R2).
+- **Widerspruch Special:** W1 nennt Special ohne Verstärkung wirkungslos. R1 und R2 siegen mit Springminen, haben die Verstärkung aber auch. Offen, an den Daten zu klären.
 
 ### M5: Hell's Gate Prison
 - **Lage und Auftrag:** Ein Profikiller sitzt im Hochsicherheitsgefängnis in der Wüste. Seine Terrorgruppe „Apocalypse“ hat das Gefängnis übernommen, um ihn zu befreien. Er darf nicht entkommen.
@@ -265,6 +305,12 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Laser und abschießbare Lenkraketen. Sie fliegen außerhalb des Bildes, nach Radar (rote Rauten) orientieren.
 - Mit Mörser oder Flare den Bauch treffen, möglichst wenn das Ziel senkrecht darüber steht.
 - Abschlussvideo: Duell im Westernstil mit dem Anführer.
+
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** zwei Gefängnistore, alte Prototyp-Walker, drei Schalter an der Verladeplattform, Sporthof, Wärter gibt den Lift frei, Zellenblock, Flugzeuge auf dem Dach, Gefecht mit Verbündeten, Direktor nennt die Krankenstation (Nordosten, oben), Sanitätsflugzeug flieht zur südlichen Landebahn, Boss.
+- Die drei Schalter der Plattform haben keine feste Reihenfolge: V1 und V2 drücken sie verschieden.
+- **Boss, Zahl der Gunships:** Auf EASY sind es drei (R2). In V2 (Stufe nicht genannt) explodieren mindestens vier. Das passt zu W2 (3 bis 5 je nach Stufe) und widerlegt die Zahl zwei aus W1 und W3 für diese Läufe.
+- **Falle:** Die Maschinen kommen nacheinander angeflogen. Wer eine verfehlt, muss auf ihre nächste Runde warten (R2). Eigene Springminen verletzen mit, ein Schritt über die Kante ist tödlich (R2).
 
 ### M6: Studio City
 - **Lage und Auftrag:** Ein ehemaliger Rüstungsentwickler, durch Selbstversuche mutiert, lebt im Untergrund, baut mit Atommüll eine Mutantenarmee und will L.A. mit einem plutonioaktiven Gift auslöschen.
@@ -292,6 +338,13 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 **Geheimnis Riot Shield (zwei Schritte)**
 1. Nach Abschalten aller Türme und Laser den scheinbar nutzlosen Schalter hinter dem Lasertor rechts vom Start drücken.
 2. Eine der beiden Werbetafeln mit dem Football- bzw. Fußball-Champion zerstören (eine kurz vor der Lavazone, eine am anderen Ufer). Dann zum rechten Rand des Pilzmeers zurück, durch die Lücke zwischen Wand und Berg, hinter einem Gebäude liegt das Power-up mit Blitzen.
+
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** vier Kontrolltürme, Kanalisation, Lifte, Hauptlasertor, Pilzmeer, Leibwächter, Lavazone mit Teleportern, vier Säulen laden den Haupt-Teleporter, Platz vor dem Schloss, drei Schlossschalter, Lasertor aus, Strahlenmeer, Boss.
+- **Schlossgänge:** In V2 rollen einzelne glühende Kugeln durch die Gänge, keine Flammenstöße. Je Gang steht am Ende ein roter Schalter, der grün wird. Damit ist der Widerspruch für diese Fassung (PS1) geklärt.
+- **Boss:** Berührung richtet sehr hohen Schaden an (R1, R2). Er taucht an wechselnden Stellen auf: erst feuern, wenn er steht (R1).
+- **Falle Riot Shield:** Die Werbetafel zählt nur, wenn der Schalter hinter dem ersten Lasertor vorher gedrückt wurde (R1, W1).
+- **Falle Absturz:** Sehr tiefe Stürze töten, mittlere kosten Panzerung, die beim Boss fehlt (R1).
 
 ### M7: LAX Spaceport
 - **Lage und Auftrag:** Ein Professor und seine skrupellose Forschergruppe machen Menschen zu Monstern und haben mit Bandenresten den Weltraumhafen besetzt.
@@ -324,6 +377,14 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Mit Plasma Flare die Unterseite treffen. W1: zurückweichen und feuern, er kommt heran.
 - Raucht, dann Explosion.
 
+**Abgleich**
+- **Reihenfolge Teil 1, in Aufnahmen gesehen:** rote Schalter, Stromquelle, letzte Barriere, Hauptterminal, Kontrollturm, zwei Schalter für die obere Startbahn, ein Schalter für die untere, Katapultstart. Die verschollene Polizeitruppe in der Nähe ist freiwillig.
+- **Stromquelle:** Der Funk nennt als Ziel **eine** der Stromquellen und empfiehlt das Parkhaus als erhöhte Stelle. Ob alle vier Glasgeneratoren fallen müssen, ist damit offen.
+- **Startbahn:** Die obere Bahn meldet nach jedem der beiden Schalter "aus". Erst nach dem zweiten lohnt der Weg zur unteren.
+- **Reihenfolge Teil 2, in Aufnahmen gesehen:** Zivilschiff (freiwillig), Kreuzer, Schleuse, Förderbänder, Ofen, Lagerhalle, Boss.
+- **Boss:** Ein EMP friert den Walker ein, der Funk rät zum Abstand (V1, V2). In der Halle liegen Reloader in den vier Ecken: zweimal Panzerung in gegenüberliegenden Ecken, zweimal Munition (R1).
+- **Falle Katapult:** Der Start verlangt das richtige Timing nach dem Countdown (Spielerbericht).
+
 ### M8: Long Beach
 - **Lage und Auftrag:** Die Firma MacroBus, ihr Inhaber mit Technik-Kumpanen und der Supercomputer MAL (Mentally Augmented Logic) greifen Bankdaten, Börsenhandel und Sicherheitsfunk an und übernehmen in wenigen Stunden die regionale Wirtschaft. Der Computer will Menschen zu Cyborgs machen.
 - **Neu:** Electric Gun. Empfohlen: Shockwave. Farbstimmung hellblau. Statt Musik nur Umgebungsgeräusche. Die Einsatzdatenbank kennt die X1-A nicht.
@@ -332,15 +393,16 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 1. Start im Wasser, Landestelle suchen (Unterwasserspinnen, Leichen). Kleine Insel mit Wand-Scheibentürmen (nur in M1 und M8).
 2. Schalter am Lift, oben zweiter Schalter: erster Elektrozaun aus. Absprung mit Schaden, durch die Sicherheitsschleuse.
 3. **Giftmüll-Lockdown:** mehrstöckiger Kessel mit Rampen. Gelbe krabbenartige Laderoboter verteilen endlos grüne Fässer: alle Fässer schneller zerstören als sie verteilt werden. Beim letzten explodieren alle Lader. Funkmeldungen bei 100/75/50/25 Prozent. Wandtürme mit großen Kugeln.
-4. Schmaler Wasserkanal. **Unterboss:** Turm mit Energieschild, abschießbare pinke Lenktropfen. Daran ist ein Mensch verdrahtet (Widerspruch: Firmenchef oder ein Wissenschaftler, den man erlösen muss). Geschütz von hinten ausschalten, Lift aus dem Wasser holen, hochfahren, Schalter drücken (Lift geht danach kaputt). Power-up am Ende des Wassers.
+4. Schmaler Wasserkanal. **Unterboss:** Turm mit Energieschild, abschießbare pinke Lenktropfen. Daran ist der Firmenchef verdrahtet: der Funk bestätigt es (V1 bis V3), W-Quellen nannten auch einen Wissenschaftler. Geschütz von hinten ausschalten, Lift aus dem Wasser holen, hochfahren, Schalter drücken (Lift geht danach kaputt). Power-up am Ende des Wassers.
 5. **Vier Raketensilos:** Raketen starten, dann schießen Lasersatelliten verzögert und mit Vorhalt (violette Punkte, blaue Strahlen). In jedem Silo die drehende Leitschüssel zerstören, durch die Fenster von den Außenplattformen. Die abstürzenden Satelliten zerschlagen das nächste Tor.
-6. **Autobahnen:** unzerstörbare elektrische Kegel auf Gerüsten sperren Straßen. **Vier Schalter der Straßenabwehr** (Kontrollzentren mit D-förmigen Glastüren) geben die Sektoren in fester Folge frei: Kegelspitzen explodieren, werden grün, die Karte zeigt den Sektor.
+6. **Autobahnen:** unzerstörbare elektrische Kegel auf Gerüsten sperren Straßen. **Fünf Schalter der Straßenabwehr** (Kontrollzentren mit D-förmigen Glastüren) geben die Sektoren in fester Folge frei (fünf Meldungen in V1 bis V3, die Lösungen zählten vier): Kegelspitzen explodieren, werden grün, die Karte zeigt den Sektor.
    - **Zentrum 1:** über eine Metallrampe.
    - **Zentrum 2 (Testgelände):** vier Kästen mit Dreieckknöpfen fahren Teslatürme aus, die blaue Lenktropfen feuern und wieder einfahren. Vier Wandlampen zählen mit. Sind alle aktiv (auch Beschuss zählt), senkt sich der Boden zum nächsten Zentrum. Die Türme müssen nicht zerstört werden.
-   - **Zentrum 3 (Cyborg-Zone):** zwei Teilgebiete. Alle grünen Cyborgs töten (Nachschub aus Gebäuden), das Tor zum Wartungshof öffnet. Elektrospinnen erscheinen, bis der **Unterboss**, eine gelbe Raupen-„Königin“ in einer Wandnische (langsame, abschießbare Plasmakugeln), tot ist. Dann ist der Pier-Durchgang offen.
+   - **Zentrum 3 (Cyborg-Zone, Schalter hinter der Königin am Pier):** zwei Teilgebiete. Alle grünen Cyborgs töten (Nachschub aus Gebäuden), das Tor zum Wartungshof öffnet. Elektrospinnen erscheinen, bis der **Unterboss**, eine gelbe Raupen-„Königin“ in einer Wandnische (langsame, abschießbare Plasmakugeln), tot ist. Dann ist der Pier-Durchgang offen.
    - **Pier:** Abwrack-Schalter am Wasser (von oben erreichbar, laut W1 ohne Nutzen), Wrack eines alten Passagierschiffs, Panzerung auf der Nachbarplattform.
    - **Zentrum 4 (Cyborg-Fabrik):** drehender Kranturm: über das Gegengewicht bzw. von den Ausgängen hinaufspringen, mit Aktion stoppen (W1: optional). Danach keine neuen Cyborgs, je Ausgang bis zu zwei verletzte Menschen frei (Rettung optional, mindestens einer stirbt). Das Förderband unter blauem Glas trägt Gefangene.
-7. **Hindernisparcours:** V-förmiges Band mit Rohren (in der Mitte ducken oder schweben), Lifte, Pressen. Überspringbar, indem man von der Plattform über einem Spawn-Ausgang direkt zum Kontrollzentrum springt. Danach zwei Panzer suchen und zerstören, ein dritter auf der anderen Seite. Drei angehobene Plattformen an der letzten Straße. Drei Nachlade-Items gegenüber dem letzten Zentrum.
+   - **Zentrum 5:** jenseits der Straße nach dem Hindernisparcours, gibt den letzten Sektor vor dem Labor frei.
+7. **Hindernisparcours:** V-förmiges Band mit Rohren (in der Mitte ducken oder schweben), Lifte, Pressen. Überspringbar, indem man von der Plattform über einem Spawn-Ausgang direkt zum Kontrollzentrum springt. W1 nennt danach zwei "Tanks" und einen dritten auf der anderen Seite, dann drei angehobene Plattformen: **vermutet** sind das keine Panzer, sondern die drei Dynamos aus Schritt 8 (gleiche Zahl, gleiche Wirkung). Drei Nachlade-Items gegenüber dem letzten Zentrum.
 8. **Zugang zum Boss:** drei Dynamos bzw. Kraftwerke zerstören (zwei nebeneinander, der dritte hinter einer Wand), Solarpaneel-Plattformen steigen als Treppe an der Mauer auf. Alternativen: Mörser oder Flare über die Mauer, oder schmaler Weg am Wasserkanal entlang.
 
 **Boss: der Supercomputer MAL**
@@ -349,6 +411,13 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Die erste zerstörte Konsole bricht ein Mauerstück auf, man kann für restliche Reloader hinaus.
 - Taktik: hinter dem Mittelbau in Deckung, mit Special feuern (trifft auch die Flieger).
 - Endsequenz: Der Walker bricht durch die Wand, schaltet Laser ab, sieht den Bomben-Countdown, verwandelt sich und entkommt. Rückblick auf die Siegvideos, Abspann. Danach sind die Videos im Menü abrufbar.
+
+**Abgleich**
+- **Reihenfolge, in Aufnahmen gesehen:** Zaun aus, Giftmüll-Lockdown, Turm mit dem Firmenchef, Zaun aus, vier Satelliten, Kontrollzentrum 1, vier Teslageneratoren, Zentrum 2, Cyborgs, Raupenkönigin, Zentrum 3, Fabrik (Gefangene freiwillig), Zentrum 4, Zentrum 5, drei Dynamos, Boss, Flucht.
+- **Boss:** Die Konsolen fallen in der Folge drei, zwei, eins, so zählt auch das Spiel. Die zweite dauert am längsten (R1, R2), laut R1 zieht sie sich am häufigsten ein.
+- **Falle Munition:** V2 ging beim Boss die Munition aus, der Spieler musste zurück zu den Reloadern. Eine Special-Verstärkung vor dem Labor mitnehmen (V1, V3, R1). Am schnellsten geht es mit verstärktem Riot Shield (R1).
+- **Falle Straßen:** Die Kegel sind nicht zerstörbar. Wer eine gesperrte Straße überquert, verliert viel Panzerung oder stirbt (R1, R2).
+- **Lücke:** Welcher Schalter genau zu Zentrum 5 gehört, zeigt keine Quelle eindeutig.
 
 ---
 
@@ -414,7 +483,7 @@ Heimatbasis, gegnerischer Walker, gegnerische Basis, orange bzw. hellblaue Punkt
 | Proving Grounds | Asymmetrisch: Schluchten, Brücken, Sprunglücken, Giftnebel, Laserbunker mit Bewegungsmelder-Wirkung. Rote Seite braun und industriell (Feuer, Windräder, Totenköpfe), blaue Seite grau und metallisch (drehende Antennen, Glasdächer), Graffiti für und gegen Sky Captain. Chopper starten nur hier aus einem Hangar, Wiedereinstieg per Lift. Special-Power-up von einer Brücke aus. Ein Posten erlaubt Tank und Chopper zugleich, wenn man zwischen beiden Knöpfen steht |
 | Hollywood Keys | Nacht, fast nur Wasser, praktisch nur als Hover. Basen auf dem Wasser, Tanks sind Boote, schwimmende Türme, U-Boote und gelbe Kugelblitze unter Wasser. Die Dreadnought hat kein Wassermodell. Inseln: Fabrik (Special), Stadt mit engen Gassen (Heavy), Asphaltschräge (Gun, günstig für Rot). Mitte asymmetrisch |
 | Venice Beach | Gelände und Texturen wie M4, symmetrisch. Wasser, schmale Brücken, sehr große Basen. Nahe den Basen kommt man nicht aus dem Wasser. Alle Power-ups auf Dächern, Fallschaden |
-| La Cantina | **Nur PC (und Mac)**, keine Beschreibung des Aufbaus gefunden |
+| La Cantina | **Nur PC (und Mac)**. Lücke: keine Beschreibung des Aufbaus gefunden, nur Videos ohne Kommentar (`quellen.md`) |
 | Bug Hunt | Geheimkarte, siehe unten |
 
 ### 3.7 Geheimkarte Bug Hunt
@@ -423,6 +492,12 @@ Heimatbasis, gegnerischer Walker, gegnerische Basis, orange bzw. hellblaue Punkt
 - Türme sind Blumen (zwei Arten), Tanks Raupen, Chopper Schmetterlinge, Fortress eine Fledermaus, Dreadnought eine große gehörnte Raupe, Sky Captain eine Libelle (Stufe 10: grüne Puppe).
 - Kassenklingeln beim Aufsammeln, Hähne statt Adler, Frösche, Kühe, fröhliche Musik, Entwicklerfotos an Wänden und Dächern.
 - Danach gibt es im Menü ein Ansehen aller Siegvideos. Nach dem 10. Sieg auf einer Karte läuft ein Siegvideo.
+
+### 3.8 Tipps aus Spielersicht (je eine Quelle)
+- Nicht jeden neutralen Turm nehmen: einen Weg zur Gegnerbasis freihalten und die Tanks dort begleiten.
+- Springminen räumen Schwärme von Jet Choppern und die Basistürme ab, verstärkt auch Fortress und Dreadnought.
+- Verstärktes Riot Shield gilt als stärkste Waffe gegen Sky Captain, auch auf Stufe 10.
+- Früher Außenposten an der Gegnerbasis (30 Punkte), dann sparen und von dort in Masse kaufen, am besten auf Urban Jungle.
 
 ---
 
@@ -526,10 +601,47 @@ Eine Cheat-Seite benennt SYMRGOBRRL, DYSIFASRHY und DYPYFASRHR anders (Widerspru
 
 ---
 
+## 5. Bekannte Fehler und Abkürzungen des Originals
+
+Aus R1, R2 und Hilfeseiten für die PC-Fassung, hier nicht nachgestellt. Für den Autopiloten sind die Abkürzungen tabu, für den Nachbau zeigen sie, wo die Kollision des Originals Lücken hat.
+
+### 5.1 Bewegung und Kollision
+
+| Fehler | Wirkung | Quelle |
+|---|---|---|
+| Hochrutschen an Mauern | Der Hover drückt sich seitlich gegen eine niedrige Mauer und fährt dazu vor oder zurück: er wandert nach oben auf die Mauer | R1, R2 |
+| Hochrutschen an Ecken | dasselbe an einer Mauerecke mit Tempo und passendem Winkel, schwieriger | R1 |
+| Hanglaufen | Der Walker springt gegen einen steilen Hang und läuft dann nur seitlich: er wird den Hang hinaufgeschoben | R1, R2 |
+| Außerhalb der Karte | So lassen sich in allen Einsätzen große Teile überspringen. Eine Aufnahme schafft alle acht auf dem PC in unter sieben Minuten | R1, R2, PC-Lauf |
+| Festsitzen | M3: Graben zwischen zwei unsichtbaren Wänden. M7, Teil 1: Loch neben der Hochstraße. Nur ein Neustart hilft | R1, R2 |
+| Nicht geladene Teile | M7: Wer Auslöser überspringt, findet Tore und Boss in einem unfertigen Zustand, der Boss ist dann nicht anwählbar | R1 |
+| Funkmeldungen stauen sich | Übersprungene Abschnitte melden sich später durcheinander | R2 |
+| Schalter mehrfach drückbar | M4: der letzte der drei Startschalter wiederholt seine Meldung bei jedem Druck | V4 |
+
+### 5.2 PC-Fassung (Berichte von heutigen Rechnern)
+
+| Fehler | Umgehung | Quellen |
+|---|---|---|
+| Installationsprogramm läuft nicht auf 64-Bit-Windows | Ersatz-Installer | mehrere |
+| Über 1024x768: Hänger, Musik und Effekte fehlen | niedrigere Auflösung | eine |
+| Wechsel zum Desktop (Alt+Tab) stürzt ab | Fenstermodus mit Software-Darstellung | eine |
+| Pausemenü ist nur eine weiße Fläche | keine bekannt | eine |
+| Absturz oder Hänger beim Laden eines Einsatzes | andere Programme schließen | eine |
+| Absturz beim Überspringen von Filmen | Filme laufen lassen | eine |
+| Kein Ton, weil die Lautstärken in der Registry auf null stehen | Werte auf 99 setzen | eine |
+| Einstellungen gehen ohne Administratorrechte verloren | als Administrator starten | eine |
+| Absturz in M3 | nur für Mac behoben (Fassung 1.0.2), für Windows gibt es keinen Patch | eine, dazu ein Spielerbericht |
+
+---
+
 ## Offene Punkte (am Spiel oder an den Daten zu klären)
-1. Wasserverhalten je Schwierigkeit.
-2. Zahl der Gunships im Boss von M5.
-3. PC-Standardbelegung der Tasten.
-4. Aufbau von La Cantina.
-5. Regeln der KI, Respawn-Zeiten, Einheitenlimits, Tank-Routen.
-6. Schadenswerte, Munitionsmengen, Abklingzeiten: in keiner Quelle beziffert.
+1. Wasserverhalten auf NORMAL: der Programmcode spricht für W2, am laufenden Original nicht gesehen.
+2. Genaue Zahl der Gunships im Boss von M5 je Stufe.
+3. Aufbau von La Cantina.
+4. Regeln der KI, Respawn-Zeiten, Einheitenlimits, Tank-Routen.
+5. Schadenswerte, Munitionsmengen, Abklingzeiten: in keiner Quelle beziffert.
+6. M3: Zahl der Tore in der Tor-Prüfung.
+7. M4: wirkt Special gegen das U-Boot nur verstärkt?
+8. M7: genügt eine Stromquelle vor der letzten Barriere?
+9. M8: Lage von Kontrollzentrum 5, und ob die "Tanks" aus W1 die Dynamos sind.
+10. Unterschiede der PC-Level zur PS1 (mehr Hindernisse und Kisten): die Longplays V1 und V2 zeigen die PS1-Fassung.
