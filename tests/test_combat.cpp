@@ -569,13 +569,13 @@ RE_TEST(fusion_torpedo_strikes_and_splashes) {
         check(g.combat.shots().empty(), "it has ended");
         return std::pair{1000 - g.points(10), 1000 - g.points(11)};
     };
-    const auto close = lost(3, false), wide = lost(3, true), far = lost(10, true);
+    const auto close = lost(3, false), wide = lost(3, true), distant = lost(10, true);
     check(close.first > 100 && close.first < 200 && close.second == 0,
           "100 and a share of the splash: " + std::to_string(close.first));
     check(wide.first > 150 && wide.first < 300 && wide.second > 0,
           "150 and a wider splash when powered: " + std::to_string(wide.first));
-    check(far.first > 150 && far.first < wide.first && far.second < wide.second,
-          "the splash is weaker far away: " + std::to_string(far.first));
+    check(distant.first > 150 && distant.first < wide.first && distant.second < wide.second,
+          "the splash is weaker far away: " + std::to_string(distant.first));
     Range r;
     r.scene.actors.push_back(weapon(5, kFusion));
     Game g(r, kFusion);

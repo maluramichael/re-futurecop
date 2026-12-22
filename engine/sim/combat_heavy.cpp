@@ -28,9 +28,9 @@ bool Combat::shine(Ray& ray, World& world) {
     ray.age += kSeconds;
     ray.far_end = std::min(ray.age, ray.look.life) * ray.look.speed;
     ray.near_end = std::max(0.0f, ray.age - kShines) * ray.look.speed;
-    const Vec3 far = ray.at + ray.way * ray.far_end;
+    const Vec3 end = ray.at + ray.way * ray.far_end;
     Vec3 wall;
-    if (world.blocked(ray.at, far, wall)) {
+    if (world.blocked(ray.at, end, wall)) {
         ray.far_end = length(wall - ray.at);
         if (--ray.sparks < 0) {
             events_.push_back({wall, ray.stats.hit, 1});
@@ -91,9 +91,9 @@ bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
         const Body& b = bodies_[i];
         if (&b == &body || !foe(b) || (b.vitals.flags & kNoTarget)) continue;
         const Vec3 d = b.centre() - Vec3{player.x, player.y, player.z};
-        const float far = std::hypot(d.x, d.z);
-        if (far >= best || d.x * ahead.x + d.z * ahead.z < 0) continue;
-        best = far;
+        const float away = std::hypot(d.x, d.z);
+        if (away >= best || d.x * ahead.x + d.z * ahead.z < 0) continue;
+        best = away;
         shot.target = i;
     }
     if (shot.target < 0) return true;
