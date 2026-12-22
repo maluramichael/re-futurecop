@@ -22,7 +22,7 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | | |
 |---|---|
 | ![Fire fight at a supply station, with the radio calling for a reload](docs/images/combat.jpg)<br>Fire fight at a supply station, with the radio calling for a reload | ![The Concussion Beam, one of the five heavy weapons](docs/images/beam.jpg)<br>The Concussion Beam, one of the five heavy weapons |
-| ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![At the observatory, where the last boss waits](docs/images/observatory.jpg)<br>At the observatory, where the last boss waits |
+| ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![Mission 1 won: the cannon of the observatory is destroyed](docs/images/observatory.jpg)<br>Mission 1 won: the cannon of the observatory is destroyed |
 | ![Arrival in Griffith Park](docs/images/start.jpg)<br>Arrival in Griffith Park | ![Main screen: city map, difficulty and weapon choice](docs/images/menu.jpg)<br>Main screen: city map, difficulty and weapon choice |
 <!-- gallery:end -->
 
