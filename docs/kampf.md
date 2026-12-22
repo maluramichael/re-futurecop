@@ -1,6 +1,6 @@
 # Kampf: Waffen, Ziele, Schaden, Gegner
 
-Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/combat_guns.cpp` (Flamme, Kettenblitz, Schild), `engine/sim/gun_view.cpp` (deren Aussehen), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
+Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/combat_guns.cpp` (Flamme, Kettenblitz, Schild), `engine/sim/combat_heavy.cpp` (Strahl, Drohne), `engine/sim/gun_view.cpp` (deren Aussehen), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
 
 ## Die drei Startwaffen
 
@@ -31,7 +31,7 @@ Das Menü zählt je Platz 0 bis 4, die Nummern der Klasse 99 steigen damit **nic
 - Die Wahl von Spieler 1 geht an `Mission` und `Combat`. Die Skriptvariablen 10 bis 12 bekommen die Nummern, denn die Ladebedingungen der Waffendefinitionen fragen danach. Test: `menu_weapons_reach_the_mission`.
 - `-weapons <Gun> <Heavy> <Special>` gibt die Wahl von außen vor, gezählt wie im Menü (`architecture.md`).
 - Die Symbole der Anzeige hängen im Original nur am Platz, nicht an der Waffe. Die Engine hält es genauso.
-- Heavy 18 bis 21 und Special 33 bis 36 lassen sich wählen, fliegen aber noch als einfache Geschosse.
+- Special 33 bis 36 lassen sich wählen, fliegen aber noch als einfache Geschosse.
 
 ## Die vier weiteren Gun-Waffen
 
@@ -52,6 +52,26 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 - **Schild:** ein Druck schaltet ihn ein, der nächste aus, Halten ändert nichts. Losgelassen bleibt er an und verbraucht von selbst weiter, bis die Munition oder die Verstärkung leer ist. Dann geht er aus. Normal wirkt nur die vordere Hälfte, verstärkt die ganze Kugel. Eine Berührung stößt ihn kurz zurück. Gegnerische Geschosse hält er verstärkt alle auf, sonst in jedem Schritt eines von acht.
 - **Flächenschaden der verstärkten Sofortwaffen** (Mini-Gun, Laser) wirkt am Ende des Schusses auch ohne Ziel. Ein Ziel mit Flag `0x200000` nimmt den direkten Schaden.
 - **Aussehen:** Farben aus Programm und Effektdaten, Formen und Helligkeit nach Aufnahmen des Originals nachgebaut.
+
+## Die vier weiteren Heavy-Waffen
+
+Alle Werte stehen auf allen 15 Karten gleich im Block (Test `heavy_weapons_in_every_map`), das Verhalten ist am Programm abgelesen. Hinter dem Schrägstrich: verstärkt.
+
+| | Concussion Beam (18) | Hypervelocity Rockets (19) | Fusion Torpedo (20) | K-9 Drone (21) | Quelle |
+|---|---|---|---|---|---|
+| Art | 17 | 2 | 3 | 21 | Block +0 |
+| Munition auf "normal" | 93 / 18 | 150 / 100 | 50 / 12 | 31 / 22 | Block +2, +4 und ein Viertel mehr |
+| Schaden | 50 / 100 | 30 / 30 | 100 / 150 | 150 / 200 je Biss | Block +12 |
+| Streuradius | Feld ungenutzt | keiner | 1 / 2 Zellen | keiner | Block +14 |
+| Schüsse je Salve | 1 | 4 / 8 | 1 | 1 / 3 | Block +6 |
+| Nachladen nach der Salve | 300 Takte | 339 / 324 Takte | 300 Takte | 901 / 1202 Takte | Block +8, +10, Programm |
+| Tempo | 32 Zellen/s | 2,5 bis 20 Zellen/s | 1,5 bis 12 Zellen/s | 0,6 bis 4,8 Zellen/s | Block +18, +20, Strahl: Effekt 100 |
+| Reichweite | 9,9 Zellen | 16 Zellen | 16 Zellen | 16 Zellen | Block +22, Strahl: Effekt 100 |
+
+- **Concussion Beam:** kein Geschoss. Der Strahl bleibt stehen, wo er abgefeuert wurde, wächst mit 32 Zellen/s, leuchtet 150 Takte und verschwindet vom nahen Ende her. Er geht durch alle Aktoren hindurch, trifft jeden einmal und höchstens zehn, und endet am Gelände. Länge und Dicke kommen aus den Effekten 100 und 105. Eine Aufnahme des Originals zeigt denselben Ablauf.
+- **Hypervelocity Rockets:** der Abstand in der Salve ist negativ (-2, verstärkt -1). Das Programm zählt nur Wartezeiten über null herunter, also fliegt jeden Schritt eine Rakete, und das Nachladen danach ist um die Gutschrift der übrigen Raketen kürzer.
+- **Fusion Torpedo:** folgt dem Ziel. Wen er trifft, der bekommt den vollen Schaden und dazu seinen Anteil am Flächenschaden. Der Flächenschaden sinkt mit dem Weg vom Abschuss bis auf null am Ende der Reichweite (Flag 2).
+- **K-9 Drone:** hat 40 Punkte. Jeder Biss kostet sie die Trefferpunkte des Gebissenen, mindestens 2. Bleibt etwas übrig, läuft sie zum nächsten Gegner im Umkreis der Reichweite um den Walker und beginnt mit einem Sechzehntel des Tempos. Kommt sie dem Boden näher als ein Viertel einer Zelle, steigt sie und verliert dabei die Hälfte des Tempos.
 
 ## Zielerfassung
 
@@ -141,6 +161,8 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
 - Ohne Ziel wirft der Mörser 6 Zellen weit.
 - Flamme und Schild berühren einen Aktor, wenn sie seinen Quader erreichen. Das Original rechnet mit einem Radius je Aktor.
+- Die K-9 Drone bezahlt mit den Trefferpunkten vor dem Biss. Im Original hängt das an der Reihenfolge der Aktoren. Das nächste Ziel sucht sie nur vor dem Walker.
+- Der Strahl trifft, wer mit seinem Quader so nah an ihm steht, wie er am fernen Ende dick ist. Das Original rechnet mit einem Radius je Aktor. Seine Helligkeit ist an einer Aufnahme gemessen.
 - Ein Blitz ist 15 Takte zu sehen. Ein vom Schild gestopptes Geschoss zeigt seinen Treffereffekt.
 - Ein Treffereffekt, dessen Bild es in den Daten nicht gibt (Nummer 2), ist ein runder Lichtfleck.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
@@ -163,7 +185,9 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
-- Heavy 18 bis 21 und Special 33 bis 36 haben noch nicht ihr eigenes Verhalten (S7).
+- Special 33 bis 36 haben noch nicht ihr eigenes Verhalten (S7).
+- Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor, die Drehung der verstärkten Raketen (Flag 8) fehlt. Torpedo, Raketen und Drohne sind wie alle Geschosse Rauten. Der Strahl zerstört keine Aktoren, die kein Körper sind.
+- Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
 - Die Flammen der Gegner (Art 14) treffen noch sofort. Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.

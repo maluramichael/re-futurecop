@@ -18,6 +18,9 @@ constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808, kLightning =
 constexpr std::uint32_t kShieldColor = 0x404040, kShieldStruck = 0x603000;
 constexpr std::uint32_t kPoweredColor = 0x404060, kPoweredStruck = 0x7F6000;
 
+// The light of the beam overlaps itself: measured in footage, its middle is that much brighter than its colour.
+constexpr float kRayLight = 2.3f;
+
 std::uint32_t dim(std::uint32_t color, float by) {
     std::uint32_t out = 0xFF000000u;
     for (int shift = 0; shift < 24; shift += 8)
@@ -87,6 +90,18 @@ void shell(List& list, const Shield& s, const Vec3& eye) {
         }
 }
 
+// The concussion beam: it widens and changes its colour with the age of its light.
+void ray(List& list, const Ray& r, const Vec3& eye) {
+    constexpr int kPieces = 16;
+    const float step = (r.far_end - r.near_end) / kPieces;
+    for (int n = 0; n < kPieces; ++n) {
+        const float from = r.near_end + step * n, middle = from + step / 2;
+        const float old = std::min(middle / r.look.speed / r.look.life, 1.0f);
+        ribbon(list, r.at + r.way * from, r.at + r.way * (from + step), r.radius(middle),
+               dim(mix(r.look.from, r.look.to, old), kRayLight), false, eye);
+    }
+}
+
 }  // namespace
 
 void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye) {
@@ -100,6 +115,7 @@ void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye
     }
     for (const Tracer& t : combat.tracers())
         ribbon(list, t.at, t.at + unit(t.way) * t.length, 0.09f, dim(t.powered ? kRedBolt : kGreenBolt, 1), true, from);
+    for (const Ray& r : combat.rays()) ray(list, r, from);
     unsigned seed = static_cast<unsigned>(ticks);
     for (const Beam& b : combat.beams()) lightning(list, b, ++seed * 7919u, from, right, up);
     if (combat.riot_shield().on) shell(list, combat.riot_shield(), from);

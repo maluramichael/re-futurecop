@@ -33,6 +33,15 @@ constexpr Gun kLaser{1, {12, 0, 5000, 1, 0, 0, 1, 0, 0, 0, 6144}, {12, 0, 600, 1
 constexpr Gun kFlames{2, {14, 0, 3000, 1, 0, 0, 6, 409, 0, 0, 6144}, {14, 0, 600, 1, 0, 1, 10, 819, 0, 0, 6144}};
 constexpr Gun kElectric{3, {11, 0, 3000, 1, 1, 0, 3, 0, 0, 0, 4915}, {11, 0, 500, 1, 1, 0, 6, 0, 0, 0, 4915}};
 constexpr Gun kRiot{5, {13, 0, 600, 1, 1, 1, 20, 819, 0, 0, 12288}, {13, 0, 300, 1, 1, 1, 40, 1228, 0, 0, 12288, 2048}};
+// The heavy slot besides the Hellfire: concussion beam, hypervelocity rockets, fusion torpedo and K-9 drone, in the
+// order of the menu. heavy_weapons_in_every_map checks them against the files.
+constexpr Gun kConcussion{
+    18, {17, 1, 75, 1, 16, 16, 50, 512, 8192, 4096, 4096}, {17, 1, 15, 1, 16, 16, 100, 1024, 8192, 4096, 8192}};
+constexpr Gun kHyper{19, {2, 0, 120, 4, 24, -2, 30, 0, 10240, 40, 8192}, {2, 8, 80, 8, 24, -1, 30, 0, 10240, 40, 8192}};
+constexpr Gun kFusion{
+    20, {3, 3, 40, 1, 16, 16, 100, 512, 6144, 24, 8192}, {3, 3, 10, 1, 16, 16, 150, 1024, 6144, 24, 8192}};
+constexpr Gun kDrone{21, {21, 1, 25, 1, 48, 0, 150, 0, 2457, 40, 8192}, {21, 1, 18, 3, 64, 0, 200, 0, 2457, 40, 8192}};
+constexpr int kBeamEffect = 100, kPoweredBeam = 105;
 constexpr int kFlameEffect = 40, kPoweredFlame = 45;  // their muzzle effects (block+27)
 
 void put16(std::vector<std::uint8_t>& f, std::size_t at, int v) {
@@ -73,6 +82,10 @@ fcop::Actor weapon(std::uint32_t number, const Gun& gun) {
     if (gun.normal.type == 14) {
         a.fields[4 + 27] = kFlameEffect;
         a.fields[36 + 27] = kPoweredFlame;
+    }
+    if (gun.normal.type == 17) {
+        a.fields[4 + 27] = kBeamEffect;
+        a.fields[36 + 27] = kPoweredBeam;
     }
     return a;
 }
@@ -131,11 +144,12 @@ struct Game {
     explicit Game(const Range& r) : world(r.terrain, r.scene), combat(r.scene) { player.place(4, -16, 0, world); }
     // With another weapon in the gun slot, the scene already has its definition.
     Game(const Range& r, const Gun& gun, const fcop::EffectData* effects = nullptr)
-        : world(r.terrain, r.scene), combat(r.scene, {gun.id, 16, 32}, effects) {
+        : world(r.terrain, r.scene),
+          combat(r.scene, gun.id < 16 ? fcop::Loadout{gun.id, 16, 32} : fcop::Loadout{0, gun.id, 32}, effects) {
         player.place(4, -16, 0, world);
     }
-    void boost() { combat.give(fcop::kPowerGun, -1, player); }
-    int power() const { return combat.weapon(0).power; }
+    void boost(unsigned slot = fcop::kPowerGun) { combat.give(slot, -1, player); }
+    int power(int slot = 0) const { return combat.weapon(slot).power; }
     void hold(unsigned buttons, int steps) {
         for (int i = 0; i < steps; ++i) combat.step(buttons, player, world);
     }
@@ -143,6 +157,37 @@ struct Game {
     int points(std::uint32_t actor) const { return combat.body(actor)->vitals.hit_points; }
     bool alive(std::uint32_t actor) const { return combat.body(actor)->alive; }
 };
+
+// Whether every map has these weapons with these values.
+void same_in_every_map(const std::string& game_dir, std::initializer_list<const Gun*> guns) {
+    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    for (const wchar_t* name : kMaps) {
+        int found = 0;
+        for (const fcop::Actor& a : fcop::load_actors(fcop::load_mission(root + L"\\missions\\" + name)).actors) {
+            if (a.kind != 99) continue;
+            for (const Gun* gun : guns) {
+                if (a.u8(0) != gun->id) continue;
+                ++found;
+                for (const bool powered : {false, true}) {
+                    const std::size_t at = powered ? 36 : 4;
+                    const Block& b = powered ? gun->powered : gun->normal;
+                    const bool same = a.u8(at) == b.type && a.u8(at + 1) == b.flags && a.i16(at + 4) == b.ammo &&
+                                      a.u8(at + 6) == b.burst && (powered || a.i16(at + 2) == b.ammo) &&
+                                      a.i16(at + 8) == b.reload && a.i16(at + 10) == b.delay &&
+                                      a.i16(at + 12) == b.damage && a.i16(at + 14) == b.radius &&
+                                      a.i16(at + 22) == b.range &&
+                                      (gun->id < 16 || (a.i16(at + 18) == b.speed && a.i16(at + 20) == b.accel)) &&
+                                      (gun->normal.type != 13 || a.i16(at + 16) == b.reach);
+                    check(same,
+                          fcop::test::utf8(name) + " weapon " + std::to_string(gun->id) + (powered ? " powered" : ""));
+                }
+            }
+        }
+        check(found == 4, fcop::test::utf8(name) + " has the four");
+    }
+}
 
 }  // namespace
 
@@ -436,6 +481,146 @@ RE_TEST(riot_shield_stops_enemy_shots) {
     check(health(true) == 1, "and not through it");
 }
 
+// Damage 50 (block+12), powered 100, 75 shots (block+2) and a quarter more, reload 16 * 4096 / 218 = 300 ticks: every
+// 38th step. The light of effect 100: 16384 / 512 = 32 cells a second for (1228 + 37) / 4096 s, so 9.9 cells far. It
+// goes through everybody, each once, and ends at walls (program).
+RE_TEST_DATA(concussion_beam_goes_through_everybody) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::EffectData effects =
+        fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
+    const fcop::EffectDef& light = effects.defs[1].at(kBeamEffect);
+    check(light.kind == 87 && light.speed == 32 && light.life == 1265 / 4096.0f && light.radius == 38 / 512.0f &&
+              light.chain == 101,
+          "effect 100");
+    Range r;
+    r.scene.actors.push_back(weapon(5, kConcussion));
+    r.turret(10, 4, 0, 500);
+    r.turret(11, 7, 0, 500);
+    r.turret(12, 6, 2, 500);   // beside it
+    r.turret(13, 12, 0, 500);  // too far
+    Game g(r, kConcussion, &effects);
+    check(g.ammo(1) == 93, "93 shots");
+    g.hold(fcop::kHeavy, 1);
+    check(g.ammo(1) == 92 && g.combat.rays().size() == 1 && g.combat.shots().empty(), "a beam, not a shot");
+    g.hold(0, 12);
+    check(g.points(10) == 450 && g.points(11) == 450, "50 points for both in the way");
+    check(g.combat.rays().size() == 1 && g.combat.rays()[0].far_end > 9.8f && g.combat.rays()[0].far_end < 9.9f,
+          "it stands there, 9.9 cells long");
+    g.hold(0, 24);
+    check(g.points(10) == 450 && g.points(11) == 450 && g.combat.rays().empty(), "once each, then it is gone");
+    check(g.points(12) == 500 && g.points(13) == 500, "nobody beside it or beyond it");
+    g.hold(0, 5);
+    g.hold(fcop::kHeavy, 38);
+    check(g.ammo(1) == 91, "one shot in 38 steps");
+    g.hold(fcop::kHeavy, 1);
+    check(g.ammo(1) == 90, "the next one in the 39th");
+    g.hold(0, 40);
+    const int before = g.points(11);
+    g.boost(fcop::kPowerHeavy);
+    check(g.power(1) == 18, "18 boosted shots");
+    g.hold(fcop::kHeavy, 1);
+    g.hold(0, 40);
+    check(before - g.points(11) == 100 && g.power(1) == 17 && g.ammo(1) == 90, "100 points when powered");
+}
+
+// Damage 30, 120 rockets and a quarter more, four to a volley (block+6). The delay of -2 * 4096 / 218 = -37 ticks is
+// credit (program): one rocket each step, then 24 * 4096 / 218 - 3 * 37 = 339 ticks until the next volley.
+RE_TEST(hypervelocity_rockets_leave_in_volleys) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kHyper));
+    r.turret(10, 8, 0, 500);
+    Game g(r, kHyper);
+    check(g.ammo(1) == 150, "150 rockets");
+    g.hold(fcop::kHeavy, 4);
+    check(g.ammo(1) == 146 && g.combat.shots().size() == 4, "four in four steps");
+    g.hold(fcop::kHeavy, 42);
+    check(g.ammo(1) == 146, "then it reloads");
+    g.hold(fcop::kHeavy, 1);
+    check(g.ammo(1) == 145, "the next volley 43 steps after the last rocket: " + std::to_string(g.ammo(1)));
+    g.hold(fcop::kHeavy, 3);
+    g.hold(0, 80);
+    check(g.points(10) == 500 - 8 * 30 && g.combat.shots().empty(), "30 points each");
+    g.boost(fcop::kPowerHeavy);
+    check(g.power(1) == 100, "100 boosted rockets");
+    g.hold(fcop::kHeavy, 8);
+    check(g.power(1) == 92 && g.combat.shots().size() == 8, "eight to a volley when powered");
+    // 450 - 7 * 18 = 324 ticks.
+    g.hold(fcop::kHeavy, 40);
+    check(g.power(1) == 92, "and the reload after it");
+    g.hold(fcop::kHeavy, 1);
+    check(g.power(1) == 91, "of 41 steps");
+}
+
+// Damage 100 for whom it strikes, and a splash of 512 * 16 / 8192 = 1 cell (powered 150 and 2 cells) that wears off
+// over its range of 16 cells (flag 2, program). 40 torpedoes and a quarter more, reload 300 ticks.
+RE_TEST(fusion_torpedo_strikes_and_splashes) {
+    const auto lost = [](float ahead, bool powered) {
+        Range r;
+        r.scene.actors.push_back(weapon(5, kFusion));
+        r.turret(10, ahead, 0, 1000);
+        r.turret(11, ahead, 1.2f, 1000);
+        Game g(r, kFusion);
+        check(g.ammo(1) == 50, "50 torpedoes");
+        if (powered) g.boost(fcop::kPowerHeavy);
+        if (powered) check(g.power(1) == 12, "12 boosted ones");
+        g.hold(fcop::kHeavy, 1);
+        check(g.combat.shots().size() == 1 && g.points(10) == 1000, "it has to fly");
+        g.hold(0, 100);
+        check(g.combat.shots().empty(), "it has ended");
+        return std::pair{1000 - g.points(10), 1000 - g.points(11)};
+    };
+    const auto close = lost(3, false), wide = lost(3, true), far = lost(10, true);
+    check(close.first > 100 && close.first < 200 && close.second == 0,
+          "100 and a share of the splash: " + std::to_string(close.first));
+    check(wide.first > 150 && wide.first < 300 && wide.second > 0,
+          "150 and a wider splash when powered: " + std::to_string(wide.first));
+    check(far.first > 150 && far.first < wide.first && far.second < wide.second,
+          "the splash is weaker far away: " + std::to_string(far.first));
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFusion));
+    Game g(r, kFusion);
+    g.hold(fcop::kHeavy, 38);
+    check(g.ammo(1) == 49, "one in 38 steps");
+    g.hold(fcop::kHeavy, 1);
+    check(g.ammo(1) == 48, "the next one in the 39th");
+}
+
+// Damage 150 a bite, 25 drones and a quarter more, reload 48 * 4096 / 218 = 901 ticks: every 113th step. A drone has 40
+// points and pays each bite with the hit points of the bitten one, then it goes for the nearest other one (program).
+RE_TEST(drone_bites_its_way_on) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kDrone));
+    r.turret(10, 4, 0, 5);
+    r.turret(11, 6, 3, 5);
+    r.turret(12, 7, -2, 200);
+    r.turret(13, 9, 1, 5);
+    r.turret(14, -3, 0, 5);  // behind the walker
+    Game g(r, kDrone);
+    check(g.ammo(1) == 31, "31 drones");
+    g.hold(fcop::kHeavy, 1);
+    float lowest = 1;
+    int steps = 0;
+    for (; steps < 1500 && !g.combat.shots().empty(); ++steps) {
+        lowest = std::min(lowest, g.combat.shots()[0].at.y);
+        g.hold(0, 1);
+    }
+    check(!g.alive(10) && !g.alive(11), "it goes on from one to the next");
+    check(g.points(12) == 50 && g.alive(13) && g.combat.shots().empty(), "and ends at one that is too much for it");
+    check(g.alive(14), "nobody behind the walker");
+    check(lowest > 0, "it does not run into the ground: " + std::to_string(lowest));
+    g.hold(0, 120);
+    const int left = g.ammo(1);
+    g.hold(fcop::kHeavy, 113);
+    check(g.ammo(1) == left - 1, "one in 113 steps");
+    g.hold(fcop::kHeavy, 1);
+    check(g.ammo(1) == left - 2, "the next one in the 114th");
+    g.hold(0, 120);
+    g.boost(fcop::kPowerHeavy);
+    check(g.power(1) == 22, "22 boosted ones");
+    g.hold(fcop::kHeavy, 20);
+    check(g.power(1) == 19, "three to a volley when powered");
+}
+
 // The order of the menu (program), and the numbers by name: flamethrower 2, gatling laser 1, electric gun 3, riot 5.
 RE_TEST(menu_choice_becomes_weapon_numbers) {
     check(fcop::loadout({0, 0, 0}) == fcop::kStartLoadout, "the first of each slot are the start weapons");
@@ -447,31 +632,11 @@ RE_TEST(menu_choice_becomes_weapon_numbers) {
 }
 
 RE_TEST_DATA(gun_weapons_in_every_map) {
-    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
-                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
-    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
-    for (const wchar_t* name : kMaps) {
-        int found = 0;
-        for (const fcop::Actor& a : fcop::load_actors(fcop::load_mission(root + L"\\missions\\" + name)).actors) {
-            if (a.kind != 99) continue;
-            for (const Gun* gun : {&kLaser, &kFlames, &kElectric, &kRiot}) {
-                if (a.u8(0) != gun->id) continue;
-                ++found;
-                for (const bool powered : {false, true}) {
-                    const std::size_t at = powered ? 36 : 4;
-                    const Block& b = powered ? gun->powered : gun->normal;
-                    const bool same = a.u8(at) == b.type && a.i16(at + 4) == b.ammo && a.u8(at + 6) == b.burst &&
-                                      (powered || a.i16(at + 2) == b.ammo) && a.i16(at + 8) == b.reload &&
-                                      a.i16(at + 10) == b.delay && a.i16(at + 12) == b.damage &&
-                                      a.i16(at + 14) == b.radius && a.i16(at + 22) == b.range &&
-                                      (gun->normal.type != 13 || a.i16(at + 16) == b.reach);
-                    check(same,
-                          fcop::test::utf8(name) + " weapon " + std::to_string(gun->id) + (powered ? " powered" : ""));
-                }
-            }
-        }
-        check(found == 4, fcop::test::utf8(name) + " has the four");
-    }
+    same_in_every_map(game_dir, {&kLaser, &kFlames, &kElectric, &kRiot});
+}
+
+RE_TEST_DATA(heavy_weapons_in_every_map) {
+    same_in_every_map(game_dir, {&kConcussion, &kHyper, &kFusion, &kDrone});
 }
 
 // Every map defines the same fifteen player weapons; the three the walker starts with have the values the tests above

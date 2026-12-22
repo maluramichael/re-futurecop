@@ -32,6 +32,7 @@ add_library(fcop_engine STATIC
   sim/chase_camera.cpp sim/chase_camera.h
   sim/combat.cpp sim/combat.h
   sim/combat_guns.cpp sim/combat_math.h
+  sim/combat_heavy.cpp
   sim/gun_view.cpp sim/gun_view.h
   sim/effects.cpp sim/effects.h
   sim/enemies.cpp sim/enemies.h

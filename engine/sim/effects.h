@@ -66,6 +66,8 @@ private:
     std::uint32_t seed_ = 1;
 };
 
+// The colour t (0 to 1) of the way from one to the other, opaque.
+std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t);
 // A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);

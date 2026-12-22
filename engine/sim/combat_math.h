@@ -11,6 +11,9 @@ namespace fcop::combat_math {
 constexpr float kSeconds = kStepTicks / 300.0f;
 // Kinds of damage besides those the weapons name: run over or caught in a blast, flames, electric gun and shield.
 constexpr int kCrushing = -1, kBurning = 2, kShock = 8;
+// Types of the heavy weapons that work in their own way: concussion beam and K-9 drone. The fusion torpedo is a homing
+// shot with a splash.
+constexpr int kBeamType = 17, kDroneType = 21;
 
 inline Vec3 operator+(const Vec3& a, const Vec3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
@@ -43,6 +46,8 @@ inline float distance(const Vec3& p, const Bounds& b) {
     return length({std::max({b.low.x - p.x, p.x - b.high.x, 0.0f}), std::max({b.low.y - p.y, p.y - b.high.y, 0.0f}),
                    std::max({b.low.z - p.z, p.z - b.high.z, 0.0f})});
 }
+// How far along from..to (0 to 1) the line enters the box, or 2 when it does not.
+float enters(const Vec3& from, const Vec3& to, const Bounds& box);
 inline Vec3 forward_of(const Player& p) {
     const float a = p.heading * (2 * 3.14159265f / kTurn);
     return {std::cos(a), 0, -std::sin(a)};

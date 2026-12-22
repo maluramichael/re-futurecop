@@ -243,15 +243,15 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell.
 
 - Belegt: die Längen 32 und 68 an allen 15 Karten, `GlblData` hat keine. Jede Karte hat dieselben 15 Spielerwaffen (Nummern 0, 1, 2, 3, 5, 16, 18 bis 21, 32 bis 36), Platz = Nummer / 16.
-- Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) sind an allen Karten gleich.
+- Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) und Heavy-Waffen (18 bis 21) sind an allen Karten gleich.
 
 | Offset im Block | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 und 20 Bogen, sonst geradeaus (`kampf.md`) | Programm |
-| 1 | `u8` | Flags (4: Spezialwaffe nur je Tastendruck) | Programm |
+| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 und 20 Bogen, 17 Strahl, 21 Drohne, 3 folgt dem Ziel, 2 ebenso, wenn es eines gibt, sonst geradeaus (`kampf.md`) | Programm |
+| 1 | `u8` | Flags (2: Flächenschaden sinkt mit dem Weg, 4: Spezialwaffe nur je Tastendruck, 8: das Geschoss dreht sich) | Programm |
 | 2, 4 | `i16` | Munition zu Beginn und höchstens | Programm |
 | 6 | `u8` | Schüsse bis zum Nachladen | Programm |
-| 8, 10 | `i16` | Nachladezeit und Abstand: Wert × 4096 / 218 Takte zu 1/300 s | Programm |
+| 8, 10 | `i16` | Nachladezeit und Abstand: Wert × 4096 / 218 Takte zu 1/300 s, ein negativer Abstand verkürzt das Nachladen | Programm |
 | 12 | `i16` | Schaden | Programm |
 | 14 | `i16` | Streuradius: Wert × 16, 8192 ist eine Zelle | Programm |
 | 16 | `i16` | Art 13: wie weit er je Achse sucht, Wert × 16. Kleiner als der Radius: Radius × 8 / 5 | Programm |

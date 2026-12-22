@@ -28,7 +28,7 @@ struct Weapon {
     int power = 0;                   // boosted shots left; they do not use the ammunition
     int wait = 0;                    // ticks of 1/300 s until it fires again
     int burst = 0;                   // shots left until the reload
-    EffectDef flame, powered_flame;  // of the flamethrower
+    EffectDef flame, powered_flame;  // of the flamethrower and the concussion beam
     const WeaponStats& used() const { return power > 0 ? powered : stats; }
 };
 
@@ -61,9 +61,12 @@ struct Shot {
     std::uint32_t owner = 0;  // 0 the player, else the enemy that fired: it hits the player only
     Vec3 at;
     Vec3 way;  // unit direction of a straight shot, velocity of a lobbed one
-    float speed = 0, flown = 0;
+    float speed = 0;
     int ticks = 0;
-    int target = -1;  // of bodies(), for a shot that follows it; kAtPlayer for the player
+    int target = -1;      // of bodies(), for a shot that follows it; kAtPlayer for the player
+    Vec3 start;           // its range counts from here
+    int strength = 40;    // of the K-9 drone: what it can bite through
+    bool rising = false;  // of the K-9 drone: it was too close to the ground
 };
 
 constexpr int kAtPlayer = -2;
@@ -81,6 +84,18 @@ struct Flame {
 struct Beam {
     Vec3 from, to;
     int ticks = 0;  // it is still seen
+};
+
+// The concussion beam. It stays where it was fired, goes through everybody and ends at the ground or a wall.
+struct Ray {
+    Vec3 at, way;
+    WeaponStats stats;
+    EffectDef look;                     // its light: how fast and how long that flies, how it widens, its colours
+    float age = 0;                      // seconds
+    float near_end = 0, far_end = 0;    // cells from at
+    int sparks = 0;                     // steps until the wall shows the hit again
+    std::vector<std::uint32_t> struck;  // each of them once
+    float radius(float along) const { return look.radius + look.grow * along / look.speed; }
 };
 
 // The bolt of light of the gatling laser, only to look at: the hit has happened by then.
@@ -141,6 +156,7 @@ public:
     const std::vector<Flame>& flames() const { return flames_; }
     const std::vector<Beam>& beams() const { return beams_; }
     const std::vector<Tracer>& tracers() const { return tracers_; }
+    const std::vector<Ray>& rays() const { return rays_; }
     const Shield& riot_shield() const { return shield_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
@@ -166,6 +182,11 @@ private:
     int random();
     bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     bool fly(Shot& shot, Player& player, World& world);
+    // The heavy weapons of their own kind, sim/combat_heavy.cpp.
+    bool shine(Ray& ray, World& world);
+    void shine(World& world);
+    void keep_up(Shot& shot, Vec3& next, const World& world) const;
+    bool bite(Shot& shot, Body& body, const Player& player, World& world);
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
     void wound(Player& player, int points) const;
@@ -178,6 +199,7 @@ private:
     std::vector<Flame> flames_;
     std::vector<Beam> beams_;
     std::vector<Tracer> tracers_;
+    std::vector<Ray> rays_;
     Shield shield_;
     int burning_ = 0;  // ticks the flamethrower goes on after its last shot
     EffectDef flame_;  // it burns with, and the shot it belongs to

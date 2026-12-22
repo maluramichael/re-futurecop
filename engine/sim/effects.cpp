@@ -15,6 +15,8 @@ constexpr int kDeepest = 12;  // chains of the CD go nine deep
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
 constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
 
+}  // namespace
+
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t) {
     std::uint32_t out = 0xFF000000u;
     for (int shift = 0; shift < 24; shift += 8) {
@@ -23,8 +25,6 @@ std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t) {
     }
     return out;
 }
-
-}  // namespace
 
 float Effects::random() {
     seed_ = seed_ * 1103515245u + 12345u;
