@@ -179,6 +179,7 @@ public:
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
     void reshape(std::uint32_t actor, const Bounds& box);
+    bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     // For the mission script: the living body to change, and damage as a hit does it.
     Body* edit(std::uint32_t actor);
     void damage(std::uint32_t actor, int points, World& world);
@@ -222,7 +223,6 @@ private:
     void push_shield(const Player& player, World& world);
     void fade();
     int random();
-    bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     bool fly(Shot& shot, Player& player, World& world);
     // The heavy weapons of their own kind, sim/combat_heavy.cpp.
     bool shine(Ray& ray, World& world);

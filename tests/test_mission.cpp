@@ -26,8 +26,8 @@ bool heard(const char* line) {
 }
 
 // The route of mission 1, read when the test runs, without its comments and empty lines.
-std::vector<std::string> route() {
-    std::ifstream in(FUTURECOP_ROUTES "/01_griffith_park.route");
+std::vector<std::string> route(const char* name) {
+    std::ifstream in(std::string(FUTURECOP_ROUTES "/") + name);
     std::vector<std::string> lines;
     for (std::string line; std::getline(in, line);) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -35,6 +35,39 @@ std::vector<std::string> route() {
     }
     return lines;
 }
+
+constexpr const char* kRoute1 = "01_griffith_park.route";
+constexpr const char* kRoute2 = "02_zuma_beach.route";
+
+// No route can cheat: only what a player can do, no place, die or radio.
+void only_a_players_commands(const char* name) {
+    const std::vector<std::string> lines = route(name);
+    check(!lines.empty() && lines.back() == "won", std::string("the route is there and ends with the victory: ") + name);
+    for (const std::string& line : lines) {
+        const std::string verb = line.substr(0, line.find(' '));
+        check(verb == "hold" || verb == "goto" || verb == "kill" || verb == "won", "a player's command: " + line);
+    }
+}
+
+#ifndef _DEBUG
+void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const char* name) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, map, level).empty()) return check(false, "the mission loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    for (const std::string& line : route(name))
+        if (!mission.command(line)) {
+            check(false, "failed: " + line + " " + mission.where());
+            return;
+        }
+    check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
+}
+#endif
 
 }  // namespace
 
@@ -59,33 +92,21 @@ RE_TEST_DATA(a_run_that_dies_begins_mission_1_again_as_it_was) {
     check(mission.state() == first, "with scripts, gates and enemies as at first");
 }
 
-// No route can cheat: only what a player can do, no place, die or radio.
-RE_TEST(the_route_of_mission_1_holds_only_what_a_player_can_do) {
-    check(!route().empty(), "the route is there");
-    for (const std::string& line : route()) {
-        const std::string verb = line.substr(0, line.find(' '));
-        check(verb == "hold" || verb == "goto" || verb == "kill" || verb == "won", "a player's command: " + line);
-    }
+RE_TEST(the_routes_hold_only_what_a_player_can_do) {
+    only_a_players_commands(kRoute1);
+    only_a_players_commands(kRoute2);
 }
 
-// Not in the leak build: there the case runs twice without optimisation and takes over five minutes. The builds with
-// optimisation run it, the one with AddressSanitizer too.
+// Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
+// optimisation run them, the one with AddressSanitizer too.
 #ifndef _DEBUG
 RE_TEST_DATA(the_autopilot_wins_mission_1) {
-    _putenv_s("FUTURECOP_BACKGROUND", "1");
-    fcop::GameData game;
-    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
-    Level level;
-    if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
-    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
-    fcop::Window window(L"test", 640, 480, black);
-    said.clear();
-    Mission mission(window, std::move(level), false, say);
-    for (const std::string& line : route())
-        if (!mission.command(line)) {
-            check(false, "failed: " + line + " " + mission.where());
-            return;
-        }
-    check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
+    plays_to_the_victory(game_dir, L"M2C", kRoute1);
+}
+RE_TEST_DATA(the_autopilot_wins_mission_2) {
+    plays_to_the_victory(game_dir, L"M3A", kRoute2);
+    for (const std::string& line : said)
+        check(line.find("unhandled") == std::string::npos && line.find("unknown") == std::string::npos,
+              "nothing the engine does not know: " + line);
 }
 #endif

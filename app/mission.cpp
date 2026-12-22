@@ -22,6 +22,7 @@ constexpr float kArrived = 0.75f;  // cells: goto is there
 constexpr int kPatience = 3000;    // steps for one actor to fall
 constexpr float kMortarFrom = 5;   // cells, nearer the own blast reaches
 constexpr float kRocketsFrom = 3;
+constexpr float kReach = 12;  // the lock goes no further
 constexpr int kWorthRockets = 40;  // hit points
 // ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
 // definition.
@@ -509,9 +510,27 @@ bool Mission::destroy(std::uint32_t actor) {
         const fcop::Body* body = combat_->body(chosen);
         gone = !body || !body->alive;
         if (gone || won_) break;
-        const fcop::Vec3 at = body->centre();
+        fcop::Vec3 at = body->centre();
+        std::uint32_t mark = chosen;
+        // While that one is out of reach it turns on the nearest armed one it sees; not in a force field, which it has
+        // to work against to get at the one it is after.
+        if (!fields_->draws() && std::hypot(at.x - player_.x, at.z - player_.z) > kReach) {
+            const fcop::Vec3 eye{player_.x, player_.y + 1, player_.z};
+            float closest = kReach;
+            for (const fcop::Enemy& e : enemies_->all()) {
+                const fcop::Body* b = combat_->body(e.actor);
+                if (!b || !combat_->foe(*b) || e.weapons.empty()) continue;
+                const fcop::Vec3 there = b->centre();
+                const float gap = std::hypot(there.x - player_.x, there.z - player_.z);
+                fcop::Vec3 hit;
+                if (gap >= closest || world_->blocked(eye, there, hit)) continue;
+                closest = gap;
+                at = there;
+                mark = e.actor;
+            }
+        }
         const int turn = fcop::turn_to(player_.heading, fcop::heading_to(player_, at.x, at.z));
-        const bool locked = combat_->target() && combat_->target()->actor == chosen;
+        const bool locked = combat_->target() && combat_->target()->actor == mark;
         const float away = std::hypot(at.x - player_.x, at.z - player_.z);
         // The gun takes whatever is locked on, mortar and rockets help. The
         // key that changes the target only goes between the two nearest, so what is in front has to go first.

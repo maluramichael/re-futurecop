@@ -14,13 +14,10 @@ goto 76.6 -121
 kill 166
 hold none 300
 
-# North and east. Another station on the way.
+# North and east.
 goto 76.6 -109
 goto 76.6 -77
-goto 99.8 -79.5
-hold none 30
-hold action 8
-hold none 60
+goto 99.3 -79.4
 
 # Down to the observatory, with a last repair before it.
 goto 109.1 -87

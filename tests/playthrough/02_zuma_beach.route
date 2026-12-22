@@ -51,11 +51,7 @@ hold none 60
 goto 124 -111
 goto 130 -111
 
-# Armour, then three flyers that come back over the sea.
-goto 130 -97.4
-hold none 30
-hold action 8
-hold none 60
+# Three flyers that come back over the sea, and the gun full again.
 goto 134.3 -97.4
 goto 133.5 -108.5
 kill 85
@@ -72,19 +68,19 @@ hold none 30
 hold action 8
 hold none 60
 
-# Boosted rockets against the six tanks, from the south and then through the middle.
+# Boosted rockets and armour against the six tanks that drive around here.
 goto 130 -93.8
 hold none 30
 hold action 8
 hold none 60
-goto 134.3 -110.5
-goto 141 -111
-kill 293
-kill 151
-goto 134.3 -110
+goto 130 -97.4
+hold none 30
+hold action 8
+hold none 60
 goto 134.3 -96.5
-kill 149
+kill 293
 kill 148
+kill 149
 hold none 60
 
 # Armour, the switch that turns the flames off, a boost for the gun and rockets.
@@ -106,14 +102,11 @@ hold none 30
 hold action 8
 hold none 60
 
-# The big tank. Its end tears the hole down to the tunnel.
+# The big tank. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
+goto 125 -72
 kill 65
-goto 140 -66.5
-hold none 30
-hold action 8
 hold none 60
-goto 124 -72
 goto 108.7 -72.7
 hold none 60
 
@@ -123,6 +116,8 @@ kill 198
 hold none 30
 goto 106 -72
 kill 199
+hold none 60
+goto 108 -72
 kill 288
 hold none 300
 won

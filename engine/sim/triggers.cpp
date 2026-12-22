@@ -178,9 +178,9 @@ int Triggers::act(int op, int a, int b, int c) {
         return 0;
     }
     if (op == 0x3B) {
-        // Net, shut or open, node.
-        if (scene_) {
-            const auto net = scene_->paths.find(static_cast<std::uint32_t>(a));
+        // Net, shut or open, node. The net is the n-th of the file, not its number.
+        if (scene_ && a >= 0 && a < static_cast<int>(scene_->path_order.size())) {
+            const auto net = scene_->paths.find(scene_->path_order[a]);
             if (net != scene_->paths.end() && c >= 0 && c < static_cast<int>(net->second.size())) {
                 net->second[c].blocked = b != 0;
                 return 0;

@@ -529,7 +529,8 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     Scene scene;
     const Ground ground(terrain);
     for (const Resource& r : mission.resources) {
-        if (r.type == "Cnet") scene.paths.emplace(r.number, path_nodes(r, ground));
+        if (r.type == "Cnet" && scene.paths.emplace(r.number, path_nodes(r, ground)).second)
+            scene.path_order.push_back(r.number);
         if (r.type != "Cobj") continue;
         Model model = parse_model(r.data);
         if (!model.error.empty()) {
