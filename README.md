@@ -90,6 +90,9 @@ Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https:
 
 The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`.
 
+`pwsh -File tools/slice.ps1` (needs the game data in `.local/game`) checks the whole way unattended: setup into an
+empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
+
 ## License
 
 Apache License 2.0 for the work of this project, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The game, its data

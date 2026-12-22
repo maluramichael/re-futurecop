@@ -24,7 +24,8 @@
 //                      special, target, none, joined with +), goto <x> <z>, kill <actor> (turns, locks on and fires
 //                      until it is gone), won (fails unless the mission is won), place <x> <z> (puts the walker there,
 //                      also where no way leads), radio <stream> (asks for that radio message), die (armour to zero),
-//                      film <steps> <folder> (from here on a picture every so many steps into the folder) and where
+//                      film <steps> <folder> (from here on a picture every so many steps into the folder) and where;
+//                      through the menu also mission (waits until the chosen mission runs)
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -123,6 +124,7 @@ struct Script {
     std::deque<std::string> lines;
     fcop::Camera* camera = nullptr;  // -level only
     Mission* mission = nullptr;      // while one is played
+    bool mission_won = false;        // one was, and the menu follows
     DWORD wait_until = 0;
 
     bool load(const std::wstring& path) {
@@ -166,6 +168,13 @@ struct Script {
         char word[64] = {};
         float east = 0, north = 0;
         if (line == "quit") return 1;
+        // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
+        // route asks for it.
+        if (line == "mission") {
+            if (!mission) lines.push_front(line);
+            return 0;
+        }
+        if (!mission && mission_won && line == "won") return 0;
         fcop::Camera c;
         if (mission && (line.rfind("hold ", 0) == 0 || line.rfind("goto ", 0) == 0 || line.rfind("kill ", 0) == 0 ||
                         line == "won")) {
@@ -517,6 +526,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 Sleep(10);
                 if (!mission->won()) continue;
                 flow.mission_won();
+                script.mission_won = true;
                 last = GetTickCount();
             }
             // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.

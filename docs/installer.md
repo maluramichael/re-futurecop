@@ -20,6 +20,12 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 
 `re-futurecop-launcher.exe` zeigt die Einstellungen aus `futurecop.ini` und startet mit "Play" die `futurecop.exe` neben sich. "Play" geht nur, wenn die Spieldaten gefunden werden. Zusätzliche Schalter für Entwickler stehen in `launcher_args`. Derselbe Dialog ohne "Play" und Schalter öffnet sich über "Preferences" im Hauptbild (`app/settings_dialog.cpp`). Aus dem Spiel heraus gilt die Steuerung ab dem nächsten Einsatz, Datenordner und Fenstereinstellungen ab dem nächsten Start.
 
+## Der ganze Weg in einem Lauf
+
+`pwsh -File tools/slice.ps1` geht den Weg eines Spielers ohne Spieler: Setup aus diesem Stand bauen, in den leeren Ordner `.local/slice` installieren (`/testroot`), im installierten Launcher "Play" drücken (`re-futurecop-launcher.exe -play` wartet auf das Spiel und gibt dessen Rückgabewert zurück), im Hauptbild auf Start klicken, den Autopiloten den ersten Einsatz gewinnen lassen und wieder deinstallieren. Unsichtbar, ohne Ton, unter der Speichergrenze aus `tools/guard.py`, Protokoll in `.local/slice/slice.log`. Braucht Spieldaten, etwa zwei Minuten.
+
+**Belegt** durch diesen Lauf am 22.12.2026. Nicht abgedeckt: die Fenster von Setup und Launcher mit der Maus, die Filme vor dem Hauptbild (`-skipintro`), Ton und die SmartScreen-Warnung.
+
 ## Spielstand
 
 "Save game" schreibt `futurecop.sav` neben die EXE, "Load game" liest sie. Wie im Original gibt es einen Stand, gespeichert wird zwischen den Einsätzen: Modus, Spielerzahl, Schwierigkeit, Waffenwahl, gewählte und erreichte Zone, geschlagene Stufen in Precinct Assault. Das Format ist ein eigenes Textformat (`engine/flow/save.cpp`), Stände des Originals werden nicht gelesen. Eine unvollständige Datei oder Werte außerhalb der Bereiche werden abgelehnt, der Stand im Spiel bleibt dann unverändert.
