@@ -374,3 +374,29 @@ RE_TEST_DATA(headless_shot_of_a_mission_shows_the_radio_picture) {
     DeleteFileW(shot.c_str());
     DeleteFileW(script.c_str());
 }
+
+#ifdef _WIN32
+// The films of the real start, not of a viewer: the program hands their sound to the audio device (muted here). Films
+// elsewhere have no sound (docs/macos.md), and a machine without a sound device fails this.
+RE_TEST_DATA(the_films_of_the_start_have_sound) {
+    const std::wstring script = fcop::test::exe_folder() + L"\\film-sound.txt";
+    FILE* f = _wfopen(script.c_str(), L"w");
+    check(f != nullptr, "script written");
+    if (!f) return;
+    // Legal notice 3 s, then the logo; Escape goes on to the intro.
+    std::fputs("wait 6000\nkey escape\nwait 3000\nquit\n", f);
+    std::fclose(f);
+    std::string text;
+    check(run_app(L"-data \"" + fcop::test::full_path(fcop::test::wide(game_dir)) + L"\" -script \"" + script + L"\"",
+                  text) == 0,
+          "the program runs: " + text);
+    for (const std::string name : {"ea_logo", "intro"}) {
+        const size_t at = text.find("film " + name + " sound: ");
+        float seconds = 0;
+        int peak = 0;
+        const bool read = at != std::string::npos &&
+                          std::sscanf(text.c_str() + at + name.size() + 13, "%f s, peak %d", &seconds, &peak) == 2;
+        check(read && seconds >= 1 && peak > 100, name + " has sound: " + text);
+    }
+}
+#endif

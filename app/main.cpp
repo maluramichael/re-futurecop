@@ -470,6 +470,15 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
     fcop::MenuSounds sounds(game.root + L"\\FCopLAPD.exe");
     std::unique_ptr<fcop::Film> film;
     std::string film_name, state;
+    const auto end_film = [&] {
+        if (!film) return;
+        const fcop::Film::Sound sound = film->sound();
+        char line[96];
+        std::snprintf(line, sizeof line, "film %s sound: %.1f s, peak %d", film_name.c_str(), sound.seconds,
+                      sound.peak);
+        say(line);
+        film.reset();
+    };
     DWORD last = GetTickCount();
     while (window.pump()) {
         const std::vector<fcop::Input> inputs = window.take_input();
@@ -534,10 +543,10 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
 
         if (flow.screen() == fcop::Screen::Film) {
             if (!film || film_name != flow.film()) {
-                film.reset();
+                end_film();
                 film_name = flow.film();
                 const std::wstring path = films + L"\\" + std::wstring(film_name.begin(), film_name.end()) + L".mpg";
-                film = fcop::Film::open(path, !o.background);
+                film = fcop::Film::open(path, true);
                 flow.compose(picture);  // black until the first frame
                 window.set_picture(picture);
                 if (!film) {
@@ -548,12 +557,12 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             }
             if (film->frame(picture)) window.set_picture(picture);
             if (film->finished()) {
-                film.reset();
+                end_film();
                 flow.film_finished();
                 continue;
             }
         } else {
-            film.reset();
+            end_film();
             flow.compose(picture);
             window.set_picture(picture);
         }
@@ -613,6 +622,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
         }
         Sleep(10);
     }
+    end_film();
     return 0;
 }
 

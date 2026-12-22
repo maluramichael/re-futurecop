@@ -39,7 +39,7 @@ Menümusik hat die PC-Fassung nicht (aus der EXE gelesen): sie importiert aus `w
 
 ## Filme
 
-MPEG-1 aus `Video/`, gesucht neben `missions` oder eine Ebene darüber. Gespielt über DirectShow von Windows: Bilder gehen durch den Sample-Grabber an das eigene Fenster, der Ton direkt an das Standardgerät. **Belegt:** alle 27 Filme liefern ein Bild, ein Film meldet sein Ende.
+MPEG-1 aus `Video/`, gesucht neben `missions` oder eine Ebene darüber. Gespielt über DirectShow von Windows: Bilder gehen durch den Sample-Grabber an das eigene Fenster, der Ton über einen zweiten Sample-Grabber, der mitzählt, an das Standardgerät (im Hintergrundmodus stumm gestellt). Nach jedem Film steht `film <name> sound: <s> s, peak <n>` im Log. **Belegt:** alle 27 Filme liefern ein Bild, ein Film meldet sein Ende, und beim echten Start gehen die Proben von `ea_logo` und `intro` ans Gerät (`the_films_of_the_start_have_sound`, braucht ein Audiogerät). Auf dem Mac haben Filme keinen Ton ([macos.md](macos.md)).
 
 ## Vergleich mit dem Original
 

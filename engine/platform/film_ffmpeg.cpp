@@ -123,6 +123,10 @@ bool Film::frame(Image& out) {
     return true;
 }
 
+Film::Sound Film::sound() const {
+    return {};
+}
+
 bool Film::finished() {
     Graph& g = *graph_;
     while (!g.ended && static_cast<double>(g.shown) <= g.due()) g.next();
