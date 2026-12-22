@@ -48,7 +48,7 @@ Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätte
 
 ## Was die Route auslässt
 
-Der Ablauf in `spielablauf.md` führt über Unterboss, roten, blauen und grünen Schalter. Die Route braucht nichts davon und auch keinen Aufzug und kein Hover: mit zwei Sprüngen bei (111, -77) kommt der Walker auf Höhe 2 und weiter nach Süden. **Vermutet**, dass das Original diese Abkürzung nicht hat. Das zu prüfen und die Route dann über Schalter und Aufzüge zu führen, ist eine eigene Aufgabe.
+Der Ablauf in `spielablauf.md` führt über Unterboss, roten, blauen und grünen Schalter. Die Route braucht nichts davon und auch keinen Aufzug und kein Hover: mit zwei Sprüngen bei (111, -77) kommt der Walker auf Höhe 2 und weiter nach Süden. **Diese Abkürzung gibt es im Original auch** (am laufenden Original gemessen): ein Sprung aus dem Stand führt aus dem Gang auf den Block der Höhe 1, der zweite Sprung auf das Sims der Höhe 2 läuft Schritt für Schritt wie in der Engine, und vom Sims geht es nach Südwesten hinab. Die Engine weicht hier nicht ab. Nach `spielablauf.md`, Abschnitt 5, sind Abkürzungen für den Autopiloten tabu: die Route über die Schalter und Aufzüge zu führen, ist eine eigene Aufgabe.
 
 ## Grenzen des Autopiloten
 
