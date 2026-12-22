@@ -56,7 +56,8 @@ REPO = Path(__file__).resolve().parent.parent
 FEATURES = REPO / "progress" / "features.txt"
 RESULTS = REPO / "progress" / "results.json"
 HISTORY = REPO / "progress" / "verlauf.csv"
-TEST_RESULTS = REPO / ".local" / "bin" / "test-results.json"
+# On macOS the native build (tools/build-mac.sh -t) writes them, next to its own test program.
+TEST_RESULTS = REPO / ".local" / ("bin-mac" if sys.platform == "darwin" else "bin") / "test-results.json"
 SVG = REPO / "docs" / "progress.svg"
 MD = REPO / "docs" / "progress.md"
 README = REPO / "README.md"
@@ -226,7 +227,13 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
         return None
     if raw.get("failures", 1):
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
-    results = {"cases": sorted(k for k, v in raw.get("cases", {}).items() if v is True),
+    passed = {k for k, v in raw.get("cases", {}).items() if v is True}
+    if sys.platform == "darwin" and RESULTS.exists():
+        # The native build leaves out the cases of launcher and setup: those keep their last result from Windows.
+        sources = "\n".join(read_text(f) for f in (REPO / "tests").glob("*.cpp"))
+        known = set(json.loads(read_text(RESULTS)).get("cases", [])) - set(raw.get("cases", {}))
+        passed |= {k for k in known if re.search(rf"\b(?:{'|'.join(TEST_MACROS)})\({k}\)", sources)}
+    results = {"cases": sorted(passed),
                "progress": {k: raw["progress"][k] for k in sorted(raw.get("progress", {}))}}
     m = measure(features, results)
     d, tot = count(m)
