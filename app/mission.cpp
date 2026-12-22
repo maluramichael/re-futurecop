@@ -415,6 +415,7 @@ void Mission::step(unsigned buttons, int turn) {
         const fcop::FrameBound& b =
             legs->bounds[std::min(static_cast<std::size_t>(legs_frame(*legs)), legs->bounds.size() - 1)];
         player_.radius = b.radius;
+        player_.middle = b.centre;
         camera_.centre_up = b.centre.y;
         camera_.centre_ahead = b.centre.z;
     }

@@ -89,7 +89,7 @@ Extent extent(const Scene& scene, std::uint32_t model) {
     const auto found = scene.models.find(model);
     if (found == scene.models.end() || found->second.bounds.empty()) return {};
     const FrameBound& b = found->second.bounds[0];
-    return {b.centre, b.radius, b.half};
+    return {b.centre, b.radius, b.half.y};
 }
 
 float flat(const Vec3& a, const Vec3& b) {
@@ -247,6 +247,7 @@ Enemies::Enemies(Scene& scene) {
             i.home = i.place;
             i.moves = moves(enemies_.back(), a, i);
             if (enemies_.back().lead.on) enemies_.back().lead.parts.push_back(i);
+            if (i.moves == 2) enemies_.back().gun = i.model;
         }
     }
 }
@@ -973,7 +974,8 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
     combat.add(made, box, !falls(scene, made).empty());
     combat.add_parts(scene, made, parts);
-    if (World::stands_in_the_way(made)) world.add_solid(made.number, box);
+    if (World::stands_in_the_way(made))
+        world.add_solid(made, scene.models.at(parts.front().model), parts.front().place, parts.front().model);
     enemies_.push_back(std::move(e));
     ++s.alive;
     if (script.made) script.made(s.actor.number, made.number);
@@ -1039,6 +1041,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         }
         if (e.popup.on) peek(e, scene, combat, player, world);
         if (e.flight.on) fly(e, combat, player, world);
+        if (e.gun && e.aim != e.turned) world.turn(e.actor, e.gun, (e.turned = e.aim) - e.aim0);
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
         if (e.path || e.flight.on) world.shift(e.actor, by);
@@ -1047,7 +1050,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             std::all_of(e.weapons.begin(), e.weapons.end(), [](const EnemyWeapon& w) { return w.off; })) {
             e.aim = e.heading = wrap(e.aim + e.turn * kSeconds);
             for (const Instance& i : scene.instances)
-                if (i.actor == e.actor) world.place(e.actor, scene.models.at(i.model), i.place);
+                if (i.actor == e.actor) world.put(e.actor, i.model, scene.models.at(i.model), i.place);
             continue;
         }
         // An aircraft shoots only while it is after its target, Sky Captain always.

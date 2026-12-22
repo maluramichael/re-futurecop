@@ -39,7 +39,7 @@ constexpr int kShotTicks = 1500;  // ponytail: the original slows a shot down af
 // vermutet: where the shots leave the walker, and where the mortar aims without a target.
 constexpr float kMuzzleUp = 0.6f, kMuzzleAhead = 0.3f, kLobAhead = 6;
 
-// vermutet: the player's box, and how close counts as touching (the world keeps solid ones just apart).
+// vermutet: the player's box for shots and for what can be driven through, and how close counts as touching.
 constexpr float kPlayerRadius = 0.3f, kPlayerTall = 1, kTouch = 0.05f;
 constexpr float kStray = 1;                   // cells: more than anybody moves in the step since sort()
 constexpr std::uint32_t kStopsPlayer = 0x40;  // flag: the player runs into it instead of through it
@@ -129,7 +129,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
     };
     const auto half = [&scene](int model, float otherwise) {
         const auto found = scene.models.find(static_cast<std::uint32_t>(model));
-        return found == scene.models.end() || found->second.bounds.empty() ? otherwise : found->second.bounds[0].half;
+        return found == scene.models.end() || found->second.bounds.empty() ? otherwise : found->second.bounds[0].half.y;
     };
     walker_half_ = kWalkerHalf;
     for (const Actor& a : scene.actors) {
@@ -265,21 +265,24 @@ void Combat::wound(Player& player, int points) const {
     player.health = std::max(0.0f, player.health - points / player_points_);
 }
 
-// Both take the other's contact damage; flag 0x80 takes none. The original does this every frame. vermutet: what
-// stops the player (flag 0x40) costs it once per bump, as the original pushes it off again.
+// Both take the other's contact damage; flag 0x80 takes none. The original does this every step. What stops the
+// player (flag 0x40) is touched when the player was pushed out of it in this step.
 void Combat::touch(Player& player, World& world) {
     Bounds reach = player_box(player);
     reach.low = reach.low - Vec3{kTouch, -kTouch, kTouch};
     reach.high = reach.high + Vec3{kTouch, 0, kTouch};
     for (Body& b : bodies_) {
-        if (!b.alive || !b.touches) continue;
-        const bool now = reach.low.x < b.box.high.x && reach.high.x > b.box.low.x && reach.low.y < b.box.high.y &&
-                         reach.high.y > b.box.low.y && reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
+        const bool stops = b.vitals.flags & kStopsPlayer;
+        if (!b.alive || !(stops || b.touches)) continue;
+        const std::vector<std::uint32_t>& in = player.touching();
+        const bool now = stops ? std::find(in.begin(), in.end(), b.actor) != in.end()
+                               : reach.low.x < b.box.high.x && reach.high.x > b.box.low.x &&
+                                     reach.low.y < b.box.high.y && reach.high.y > b.box.low.y &&
+                                     reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
         if (now) {
-            if (b.contact > 0 && !(b.touching && (b.vitals.flags & kStopsPlayer))) wound(player, b.contact);
-            if (player_contact_ > 0) hurt(b, player_contact_, world, kRunOver);
+            if (b.contact > 0) wound(player, b.contact);
+            if (player_contact_ > 0 && b.touches) hurt(b, player_contact_, world, kRunOver);
         }
-        b.touching = now;
     }
 }
 

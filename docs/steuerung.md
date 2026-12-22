@@ -42,15 +42,25 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 - Nach jedem Schritt werden der Weg jeder Ecke und die vier Seiten gegen die Wände geprüft. Die Position wird nicht korrigiert: die Ecke steckt einen Schritt in der Wand, im nächsten Schritt kommt der Rückstoß.
 - Rückstoß: das Tempo entlang der Stoßrichtung fällt weg, vom Rest bleiben 7/8, dazu kommen je Achse 0x24000 von der Wand weg (1 Zelle/Schritt = 0x200000). Beim Hover, auf rutschigem Boden und in der Luft jeweils die Hälfte.
 - Wer eine Wand berührt, dreht sich im nächsten Schritt um bis zu 8 von 4096 auf die Richtung der Wand zu. Die Reibung des Hovers ist in diesem Schritt 0x6000 statt 0xCCC (von 0x10000).
-- Feste Aktoren zählen mit ihren Kästen wie vier Wände (vermutet, das Original prüft sie auf einem eigenen Weg).
 - Die Position rechnet wie das Original auf 1/8192 Zelle genau, abgerundet auf dessen Achsen (Osten, Süden).
+
+## Kontakt mit Aktoren
+
+Belegt im Original-Programm und mit Aufzeichnungen in `M2C` (Walker und Hover gegen Generator 57, Turm 217 und ein geparktes Fahrzeug), Tests in `tests/test_sim.cpp`, die Aufzeichnungen auf unter 0,1 Zellen.
+
+- Nur Aktoren mit dem Flag `0x40` halten auf, gleich welcher Klasse. Ohne das Flag läuft man hindurch und nimmt nur den Kontaktschaden: die meisten Türme und die geparkten Fahrzeuge in `M2C`.
+- Geprüft wird zuerst grob: der Abstand am Boden gegen die Summe der Bodenradien, die Höhe gegen die Summe der halben Höhen. Dann Kasten gegen Kasten, jeder im Raum des anderen. Die Kästen des Aktors stehen in seinem Modell (`3DBB`), bei mehreren zählen die Teilkästen, nicht der erste.
+- Jeder getroffene Kasten stößt entlang der Achsen des Aktors mit 0x24000 je Achse (Flag `0x400`: 0x40000) von seiner Mitte weg. Auf Höhe des Kastens nur seitlich: die Achse, auf der die Körpermitte außerhalb liegt, liegt sie innerhalb beider, beide zur Hälfte. Darüber oder darunter zählen beide voll. Nur die waagrechten Anteile wirken.
+- Solange ein Aktor berührt wird, stoßen Wände doppelt so stark. Die Summe aus Wand und Aktoren wird in der Luft halbiert und noch einmal für den Hover oder auf rutschigem Boden.
+- Ohne Wandberührung dreht sich der Körper im nächsten Schritt um bis zu 8 von 4096 Richtung 0 (Osten).
+- Die Prüfung nimmt die Kästen des ersten Animationsbildes (Vereinfachung der Engine). Von Türmen dreht sich der Kasten des Geschützes mit.
 
 ## Schritt zu Ende laufen
 
 - Ändert der Walker seine Bewegung (vorwärts, rückwärts, ausweichen, gehen), läuft die alte weiter, bis die Beinanimation an einer Stelle ist, an der er stehen kann. Das gilt auch beim Losfahren aus dem Drehen auf der Stelle. Ein Lauf braucht dafür bis etwa 30 Schritte.
 - Die Animationsspuren dafür stehen in den Spieldaten: jede Spur nennt neben der folgenden auch die, die beim Anhalten folgt (`formate.md`).
-- Sofort gilt die neue Eingabe, wenn alles losgelassen wird (auch Drehen) oder der Walker eine Wand berührt.
-- Stehende Aktoren (Türme, Figuren, Kisten, Tore) sind Quader um ihr Modell. Begehbare Aufbauten und Lifte zählen mit ihren Oberseiten als Boden.
+- Sofort gilt die neue Eingabe, wenn alles losgelassen wird (auch Drehen) oder der Walker eine Wand oder einen Aktor berührt.
+- Begehbare Aufbauten und Lifte zählen mit ihren Oberseiten als Boden.
 - Jede Karte hat rundum einen Streifen, den man sieht, aber nicht betreten kann (Breite in Kacheln zu 16 Zellen im Kopf von `Cptc`, an allen Einsätzen 4 oder 5). Davor bleibt eine Viertelzelle Abstand.
 
 ## Kamera
@@ -114,6 +124,7 @@ Während des Umbaus steht die Kamera an einem von acht Plätzen rund um den Walk
 | Kamera beim Umbau | stimmt überein, bis 0,003 Zellen (beim gleichen Platz) |
 | Steigen der Kamera bei verdecktem Walker | stimmt überein: höchstens 0,02 Zellen an einer Wand in `M2C` (Wände zählen, Sicht von der Modellmitte) |
 | Kasten des Körpers, Wandkontakt | stimmt überein: höchstens 0,05 Zellen Abweichung, an einer Stelle für einen Schritt 0,11 |
+| Kontakt mit Aktoren | stimmt überein: unter 0,1 Zellen an Generator 57, Turm 217 und einem geparkten Fahrzeug, zu Fuß und als Hover |
 | Schritt zu Ende laufen | stimmt überein |
 
 Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
@@ -160,7 +171,6 @@ Die unteren sechs Bits der Oberfläche einer Bodenkachel, Trefferpunkte je Schri
 ## Offen
 
 - `controls.txt` des Spiels wird nicht gelesen.
-- Fahrzeuge, fahrende Plattformen und bewegte Aktoren stehen still bzw. halten nicht auf, Lifte fahren nicht (S8).
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.

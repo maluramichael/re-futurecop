@@ -111,6 +111,8 @@ struct Enemy {
     float heading = 0, heading0 = 0;  // of the body, radians from north to east
     float aim = 0, aim0 = 0;          // of the guns
     float turn = 0;                   // radians per second the guns turn
+    std::uint32_t gun = 0;            // the model that turns with the aim, 0 none
+    float turned = 0;                 // the aim its boxes in the World have
     bool limited = false;             // the guns stay near where they started
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;

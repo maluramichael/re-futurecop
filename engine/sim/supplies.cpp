@@ -100,7 +100,8 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
                 if (s.ticks >= length(model, kOpeningTrack)) enter(S::Open);
                 break;
             case S::Open:
-                if (alive && (pressed & kAction) && far < s.radius + kWalkerRadius && !serving()) {
+                if (alive && (pressed & kAction) && !serving() &&
+                    far < s.radius + (player.form == Form::Hover ? kHoverSphere : kWalkerSphere)) {
                     combat.give(s.def.effects, s.def.amount, player);
                     combat.sound({player.x, player.y, player.z}, kRechargeSound);
                     enter(S::Serving);

@@ -164,7 +164,7 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
 - **Schuss der Klasse 27:** Oben meldet ein Bild ihrer Spur (Marke 1), dass sie schießen darf, dann läuft die Schussspur (Feld 54), und deren Marke 2 lässt den Schuss los. Die Waffe lädt nur, solange sie gefragt wird: versteckt nach der Wartezeit, oben an der Marke 1. Vor dem Ende der Schussspur taucht sie nicht ab.
 - **Skripte an Klasse 27:** Mit Flag 1 wechselt sie nur auf Nachricht 85 (0 abtauchen, sonst auftauchen). Nachricht 86 setzt das Tempo der Spuren unten und oben in Sechzehnteln (0 normal). In `M3B` und `M4A1`.
 - Auch die 6 Fußsoldaten der Klasse 27 in `M2C` durchlaufen diese Zustände, zu sehen ist davon ihre Schussspur. Bei act415 ist die Spur zum Auftauchen ein Standbild ohne Ende, er steht dann nach dem Programm erst nach 60 s oben.
-- **Im Weg:** Der Quader eines Gegners auf einem Weg fährt mit und hält den Spieler auf (Klassen 20 und 28 immer, 5 und 26 mit dem Flag `0x40`).
+- **Im Weg:** Die Kästen eines Gegners auf einem Weg fahren mit und halten den Spieler auf, wenn er das Flag `0x40` hat (`steuerung.md`).
 - **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Gesperrte Knoten lassen sie aus, sind alle gesperrt, warten sie. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
 - **Bremsen hintereinander** (nur am Programm abgelesen, **noch keine Aufnahme am laufenden Original**; die Tests in `tests/test_enemies.cpp` prüfen diese Regeln an gebauten Szenen):
   - **Hindernis** ist der nächste Aktor mit dem Flag `0x2000`, wenn zwischen den Radien beider Modelle weniger als 2 Zellen liegen, er höchstens 60 Grad neben der Fahrtrichtung ist und höchstens 0,625 Zellen höher oder tiefer (die halben Höhen zählen mit). Wer sich schon berührt, zählt als Berührung. Mit Bit 8 im Wegfeld 32 bremst ein Aktor nie.
@@ -238,6 +238,7 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 ## Berührung und Tod
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.
+- Kontaktschaden wirkt je Schritt, bei Aktoren mit Flag `0x40` in jedem Schritt, in dem der Spieler aus ihnen gestoßen wird (belegt im Programm; die Laserstreifen in `M2C` kosten 100 je Schritt).
 - **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und sind nach wenigen Schritten tot. Klasse 26 wird dabei zerrissen, Klasse 27 fällt um.
 - **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
 - **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).
@@ -256,7 +257,6 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - Ein Treffereffekt, dessen Bild es in den Daten nicht gibt (Nummer 2), ist ein runder Lichtfleck.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
-- Kontaktschaden wirkt je Schritt. Was den Spieler aufhält (Flag `0x40`), kostet ihn nur einmal je Anstoß.
 - "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
 - Ein Fahrer wartet vor dem Walker, statt in ihn hineinzufahren (0,3 Zellen vor dessen Mitte), und fährt weiter, sobald der Weg frei ist.
 - Gebremst wird überall. Im Original zählt als Hindernis nur, was im Bild ist oder das Flag `0x100` trägt; in der Engine soll die Kamera nicht ändern, wo jemand fährt.

@@ -560,3 +560,191 @@ RE_TEST_DATA(first_mission_from_the_start_to_the_first_gate) {
           "before the gate after " + std::to_string(steps) + " steps, at " + std::to_string(p.x) + " " +
               std::to_string(p.z));
 }
+
+namespace {
+
+// An actor with these flags and boxes at (x, z), its feet at y, turned by heading radians.
+fcop::Scene parked(float x, float z, std::uint32_t flags, std::vector<fcop::FrameBound> boxes, float heading = 0,
+                   float y = 0) {
+    fcop::Scene scene;
+    fcop::Model model;
+    model.shapes.push_back({});
+    model.boxes = static_cast<int>(boxes.size());  // one frame
+    model.bounds = std::move(boxes);
+    scene.models.emplace(1, model);
+    fcop::Actor a;
+    a.number = 7;
+    a.kind = 5;
+    a.fields = {static_cast<std::uint8_t>(flags), static_cast<std::uint8_t>(flags >> 8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    scene.actors = {a};
+    scene.instances.push_back({1, 7, fcop::stand({x, y, z}, heading)});
+    return scene;
+}
+
+// A cube of one cell standing on its place.
+const fcop::FrameBound kCube{{0, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.7f};
+
+// How the walker standing at (x, y, z), turned as the world is, gets pushed: x and z in units of a speed, n actors.
+struct Push {
+    float x, z;
+    std::size_t n;
+};
+Push pushed(const fcop::World& w, float x, float y, float z) {
+    fcop::World::Body b;
+    b.place = fcop::stand({x, y, z}, 0);
+    b.middle = {x, y + 0.37f, z};
+    b.centre = {0, 0.62f, 0};
+    b.half = {0.26f, 0.5f, 0.35f};
+    b.ground = 0.41f;
+    b.tall = 0.57f;
+    fcop::World::Contact c;
+    w.push(b, c);
+    return {c.px, c.pz, c.actors.size()};
+}
+std::string at(const Push& p) {
+    return std::to_string(p.x) + " " + std::to_string(p.z) + " " + std::to_string(p.n);
+}
+bool is(const Push& p, float x, float z) {
+    return std::abs(p.x - x) < 1 && std::abs(p.z - z) < 1 && p.n == 1;
+}
+
+constexpr float kOne = 0x24000;  // one push, per axis
+
+}  // namespace
+
+// The rules of the contact with actors, read from the original and recorded in it (docs/steuerung.md).
+RE_TEST(only_actors_with_their_flag_are_touched) {
+    const fcop::Terrain t = flat();
+    const fcop::World without(t, parked(10, -10, 0x2000, {kCube}));
+    check(pushed(without, 10.6f, 0, -10).n == 0, "without flag 0x40");
+    fcop::World w(t, parked(10, -10, 0x40, {kCube}));
+    check(is(pushed(w, 10.6f, 0, -10), kOne, 0), "with it: " + at(pushed(w, 10.6f, 0, -10)));
+    w.shift(7, {5, 0, 0});
+    check(pushed(w, 10.6f, 0, -10).n == 0 && pushed(w, 15.6f, 0, -10).n == 1, "moves with its actor");
+    w.remove(7);
+    check(pushed(w, 15.6f, 0, -10).n == 0, "gone with it");
+}
+
+RE_TEST(an_actor_pushes_along_its_own_axes) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, parked(10, -10, 0x40, {kCube}));
+    Push p = pushed(w, 9.4f, 0, -10);
+    check(is(p, -kOne, 0), "beyond one side: " + at(p));
+    p = pushed(w, 10.6f, 0, -9.4f);
+    check(is(p, kOne, kOne), "off a corner: " + at(p));
+    p = pushed(w, 9.8f, 0, -10.1f);
+    check(is(p, -kOne / 2, -kOne / 2), "inside, half each: " + at(p));
+    p = pushed(w, 9.8f, 0.7f, -10.1f);
+    check(is(p, -kOne, -kOne), "from above both, in full: " + at(p));
+
+    const fcop::World hard(t, parked(10, -10, 0x440, {kCube}));
+    p = pushed(hard, 10.6f, 0, -10);
+    check(is(p, 0x40000, 0), "flag 0x400: " + at(p));
+
+    // A narrow box turned by a quarter: its long side runs along x, the push turns with it.
+    const fcop::World turned(t, parked(10, -10, 0x40, {{{0, 0.5f, 0}, 0.73f, {0.5f, 0.5f, 0.2f}, 0.54f}}, 1.5707963f));
+    p = pushed(turned, 10.4f, 0, -10);
+    check(is(p, kOne, 0), "turned: " + at(p));
+}
+
+RE_TEST(a_rough_test_and_then_the_boxes_of_the_parts) {
+    const fcop::Terrain t = flat();
+    const fcop::World narrow(t, parked(10, -10, 0x40, {{{0, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.1f}}));
+    check(pushed(narrow, 10.6f, 0, -10).n == 0, "the ground radius comes first");
+    const fcop::World w(t, parked(10, -10, 0x40, {kCube}));
+    check(pushed(w, 10.6f, 1.2f, -10).n == 0, "over it");
+    // The whole, then one part to the west of the middle.
+    const fcop::World parts(t, parked(10, -10, 0x40,
+                                      {{{0, 0.5f, 0}, 2, {1.5f, 0.5f, 0.5f}, 1.6f},
+                                       {{-1, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.7f}}));
+    check(pushed(parts, 11, 0, -10).n == 0, "the whole alone is not touched");
+    const Push p = pushed(parts, 8.4f, 0, -10);
+    check(is(p, -kOne, 0), "a part is, from its own middle: " + at(p));
+}
+
+RE_TEST(the_push_of_an_actor_throws_and_turns_the_walker) {
+    const fcop::Terrain t = flat();
+    // Its west side at x 9.5, the walker stands into it.
+    const fcop::World w(t, parked(10, -16, 0x40, {kCube}));
+    for (const bool hover : {false, true}) {
+        fcop::Player p;
+        p.place(9.3f, -16, 1024, w);
+        if (hover) p.start_as_hover();
+        p.step(0, w);  // finds it
+        check(p.touching().size() == 1, "touching");
+        p.state = fcop::State::Ground;  // the hover floats a moment after being placed
+        p.step(0, w);
+        check(near_to(p.vx, hover ? -kOne / 2 : -kOne, 2000), "thrown, the hover half: " + std::to_string(p.vx));
+        check(p.heading == 1016, "turns towards 0: " + std::to_string(p.heading));
+    }
+    // In the air half.
+    fcop::Player p;
+    p.place(9.3f, -16, 1024, w);
+    p.step(0, w);
+    p.y = 0.3f;
+    p.state = fcop::State::Air;
+    p.step(0, w);
+    check(near_to(p.vx, -kOne / 2, 2000), "in the air: " + std::to_string(p.vx));
+}
+
+RE_TEST(walls_throw_twice_as_hard_while_an_actor_is_touched) {
+    fcop::Terrain t = flat();
+    add_wall(t, 8, -32, 0, 2);
+    // South of the walker's way, so that it pushes north only.
+    const fcop::World w(t, parked(7.3f, -16.7f, 0x40, {kCube}));
+    // Already at the wall and inside the actor, the first step takes it into both.
+    fcop::Player p;
+    p.place(7.72f, -16, 0, w);
+    p.vx = kOne;
+    p.step(0, w);
+    check(p.touching().size() == 1, "touching");
+    p.step(0, w);
+    check(p.vx < -1.9f * kOne && p.vx > -2.2f * kOne, "off the wall with twice the push: " + std::to_string(p.vx));
+}
+
+// Recorded in the original with keys and one picture a step: where the body was when the first push came, ten and
+// twenty five steps later.
+RE_TEST_DATA(the_contact_with_actors_as_recorded_in_the_original) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M2C");
+    fcop::TileShapes shapes;
+    check(mission.error.empty() && fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes), "M2C and the shapes");
+    const fcop::Terrain terrain = fcop::build_terrain(mission, shapes);
+    fcop::Scene scene = fcop::build_scene(mission, terrain);
+    // The parked vehicle 71 has no flag 0x40: recorded once as it is, once with the flag set in the running game.
+    const auto run = [&](const char* what, bool flag, float x, float z, float y, int heading, bool hover,
+                         std::initializer_list<std::tuple<int, float, float>> recorded, float slide = 0) {
+        for (fcop::Actor& a : scene.actors)
+            if (a.number == 71)
+                a.fields[0] = static_cast<std::uint8_t>(flag ? a.fields[0] | 0x40 : a.fields[0] & ~0x40);
+        const fcop::World w(terrain, scene);
+        fcop::Player p;
+        p.place(x, z, heading, w);
+        p.y = y;
+        p.vx = slide;
+        if (hover) {
+            p.form = fcop::Form::Hover;
+            p.transform = 1;
+            p.middle = {0, 88 / 512.0f, -168 / 512.0f};  // the legs box of the pose the mission sets
+        }
+        int step = 0;
+        for (const auto& [until, east, north] : recorded) {
+            for (; step < until; ++step) p.step(fcop::kForward, w);
+            const float off = std::hypot(p.x - east, p.z - north);
+            check(off < 0.1f, std::string(what) + ", step " + std::to_string(until) + ": " + std::to_string(off) +
+                                  " off at " + std::to_string(p.x) + " " + std::to_string(p.z));
+        }
+    };
+    run("walker into generator 57", false, 101.391f, -122.841f, 1.5f, 3072, false,
+        {{21, 101.391f, -120.662f}, {31, 101.832f, -120.819f}});
+    run("walker into turret 217", false, 119.459f, -125, -1.5f, 1024, false,
+        {{15, 119.459f, -126.666f}, {25, 120.319f, -126.836f}, {40, 120.602f, -128.585f}});
+    run("walker through a parked vehicle", false, 99.654f, -93.841f, 0, 3072, false, {{21, 99.654f, -91.423f}});
+    run("walker into a parked vehicle", true, 103.471f, -84.618f, 0, 3072, false,
+        {{8, 103.471f, -83.822f}, {18, 103.997f, -83.319f}, {33, 103.884f, -82.404f}});
+    run("hover into generator 57", false, 101.55f, -123, 2, 3072, true,
+        {{29, 101.55f, -119.426f}, {39, 101.391f, -119.085f}, {54, 101.32f, -118.576f}});
+    // Here the recorded hover still slid east from the run before when the key went down.
+    run("hover into turret 217", false, 119.905f, -124, -1, 1024, true,
+        {{24, 119.97f, -126.635f}, {34, 119.985f, -126.416f}, {49, 120.093f, -126.414f}}, 10470);
+}

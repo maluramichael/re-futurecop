@@ -133,15 +133,16 @@ void Movers::swing(Scene& scene, World& world, Combat& combat, const Slider& s, 
         if (s.leans) {
             i.place = combine(s.home, lean(s.leans, angle));
             enclose(box, scene.models.at(i.model), i.place);
+            world.put(s.actor, i.model, scene.models.at(i.model), i.place);
             continue;
         }
         const Vec3 arm = apply(turn, {i.place.t.x - s.hinge.x, i.place.t.y - s.hinge.y, i.place.t.z - s.hinge.z});
         i.place = combine(turn, i.place);
         i.place.t = {s.hinge.x + arm.x, s.hinge.y + arm.y, s.hinge.z + arm.z};
         enclose(box, scene.models.at(i.model), i.place);
+        world.put(s.actor, i.model, scene.models.at(i.model), i.place);
     }
     if (box.low.x > box.high.x) return;
-    world.reshape(s.actor, box);
     combat.reshape(s.actor, box);
 }
 

@@ -73,12 +73,13 @@ struct Track {
     std::uint8_t signal = 0;
 };
 
-// The box around one frame, as far as the game asks: its middle and the radius the trigger boxes are touched with.
+// One box of one frame (3DBB): its middle, its half sizes, the radius the trigger boxes are touched with and the
+// one on the ground the contact between bodies looks at first.
 struct FrameBound {
     Vec3 centre;
     float radius = 0;
-    float half = 0;            // of its height
-    float wide = 0, deep = 0;  // half sizes along x and z
+    Vec3 half;
+    float ground = 0;
 };
 
 struct Model {
@@ -94,8 +95,10 @@ struct Model {
     std::array<int, 4> mounts = {-1, -1, -1, -1};   // vertex numbers where other models sit
     std::vector<std::array<Vec3, 4>> mount_tracks;  // 3DHS: the mounts per frame as the file has them
     std::vector<Track> tracks;
-    std::vector<FrameBound> bounds;  // 3DBB, per frame: first the whole model, then its parts, if it has any
-    int boxes = 1;                   // how many a frame has
+    // 3DBB: the box of every frame; with more than one box per frame the first holds the whole and the others its
+    // parts, box k of frame f at k * layer + f, layer the number of boxes over `boxes`.
+    std::vector<FrameBound> bounds;
+    int boxes = 1;  // how many a frame has
     std::vector<UvAnimation> uv_animations;
 };
 

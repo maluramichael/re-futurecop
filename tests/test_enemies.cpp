@@ -55,6 +55,7 @@ struct Range {
         box.shapes.push_back({});
         for (int i = 0; i < 8; ++i)
             box.shapes[0].push_back({(i & 1) ? 0.5f : -0.5f, (i & 2) ? 1.0f : 0.0f, (i & 4) ? 0.5f : -0.5f});
+        box.bounds.push_back({{0, 0.5f, 0}, 0.9f, {0.5f, 0.5f, 0.5f}, 0.75f});
         scene.models.emplace(1, box);
         scene.actors = {living(1, 1, 0x80240, 5000, 1, 31)};
     }
@@ -412,7 +413,7 @@ fcop::Actor driver(Range& r, int kind, std::uint32_t flags) {
 
 RE_TEST(what_drives_stops_the_walker) {
     Range r;
-    r.add(driver(r, 20, 0x81000));
+    r.add(driver(r, 20, 0x81040));
     Game g(r, 30);
     g.run(375);  // ten seconds: at x 30.6
     const fcop::Enemy* e = g.enemies.find(10);
@@ -430,7 +431,7 @@ RE_TEST(what_drives_stops_the_walker) {
     float closest = 100;
     for (int i = 0; i < 150; ++i) {
         g.step();
-        closest = std::min(closest, g.player.x - e->at.x);
+        closest = std::min(closest, std::hypot(g.player.x - e->at.x, g.player.z - e->at.z));  // it may go around
     }
     check(closest > 0.5f, "stopped by it: " + std::to_string(closest));
 }
@@ -438,7 +439,7 @@ RE_TEST(what_drives_stops_the_walker) {
 // vermutet: it waits in front of the walker and drives on once the way is free.
 RE_TEST(what_drives_waits_in_front_of_the_walker) {
     Range r;
-    r.add(driver(r, 20, 0x81000));
+    r.add(driver(r, 20, 0x81040));
     Game g(r, 5);  // standing at x 25
     g.run(400);
     const fcop::Enemy* e = g.enemies.find(10);
@@ -459,7 +460,7 @@ constexpr std::uint32_t kInTheWay = 0x2000;
 
 struct Road : Range {
     Road() {
-        scene.models.at(1).bounds.push_back({{0, 0.5f, 0}, 0.5f, 0.5f, 0.5f, 0.5f});
+        scene.models.at(1).bounds = {{{0, 0.5f, 0}, 0.5f, {0.5f, 0.5f, 0.5f}, 0.5f}};
         std::vector<fcop::PathNode> net(4);
         net[0].at = {20, 0, -32};
         net[1].at = {40, 0, -32};
@@ -792,7 +793,8 @@ RE_TEST(touching_hurts_both) {
     check(!g.combat.body(10)->alive, "run over");
     g.player.place(40, -32, 0, g.world);
     g.run(10);
-    check(g.lost() == 150 && !g.combat.body(11)->alive, "the mine: " + std::to_string(g.lost()));
+    // Pushed out over two steps: it costs in each, and 1 hit point is destroyed below zero.
+    check(g.lost() == 300 && !g.combat.body(11)->alive, "the mine: " + std::to_string(g.lost()));
     g.player.place(50, -32, 0, g.world);
     g.run(10);
     check(g.combat.body(12)->alive, "flag 0x80 takes nothing");

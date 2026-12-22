@@ -132,17 +132,18 @@ std::vector<PathNode> path_nodes(const Resource& r, const Ground& ground) {
     return out;
 }
 
-// The heading of a path follower: from its node towards the first linked one.
-bool path_heading(const Scene& scene, const Actor& a, float& out) {
+// A path follower starts on a node of its path: the height of that node, and the heading towards the first linked one.
+bool path_start(const Scene& scene, const Actor& a, float& heading, float& height) {
     for (const ActorSlot& slot : a.slots) {
         if (slot.type != "Cnet") continue;
         const auto found = scene.paths.find(slot.number);
         if (found == scene.paths.end()) return false;
         for (const PathNode& n : found->second) {
             if (std::abs(n.at.x - a.east) > 0.1f || std::abs(n.at.z + a.south) > 0.1f) continue;
-            if (n.link[0] < 0) return false;
+            height = n.at.y;
+            if (n.link[0] < 0) return true;
             const Vec3& to = found->second[n.link[0]].at;
-            out = std::atan2(to.x - n.at.x, to.z - n.at.z);
+            heading = std::atan2(to.x - n.at.x, to.z - n.at.z);
             return true;
         }
     }
@@ -316,10 +317,13 @@ struct Builder {
         if (a.kind == 34) return screen(a, ground);
         const Layout l = layout_of(a.kind);
         float height = floor_height(ground, a, l);
+        float heading = heading_of(l.yaw >= 0 ? a.i16(l.yaw) : 0), node = 0;
+        // Under a roof it stands on the floor its path is on, not on the roof (seen in the original at actor 71).
+        if (l.yaw < 0 && path_start(scene, a, heading, node))
+            for (const float floor : ground.heights(a.east, -a.south))
+                if (std::abs(floor - node) < std::abs(height - node)) height = floor;
         if (l.height >= 0) height += a.i16(l.height) * kFx12Cells;
         if (a.kind == 11) height += a.i32(20) / 65536.0f * 8;
-        float heading = heading_of(l.yaw >= 0 ? a.i16(l.yaw) : 0);
-        if (l.yaw < 0) path_heading(scene, a, heading);
         const Vec3 at{a.east, height, -a.south};
         const Transform here = stand(at, heading);
         actor = a.number;

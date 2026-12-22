@@ -269,7 +269,7 @@ bool Triggers::ride(TriggerBox& box, Transform& place, World& world) {
                 now.low = {std::min(now.low.x, at.x), std::min(now.low.y, at.y), std::min(now.low.z, at.z)};
                 now.high = {std::max(now.high.x, at.x), std::max(now.high.y, at.y), std::max(now.high.z, at.z)};
             }
-            world.reshape(box.rides, now);
+            world.put(box.rides, i.model, model, i.place, frame);
             combat_->reshape(box.rides, now);
         }
         return true;

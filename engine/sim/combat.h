@@ -53,7 +53,6 @@ struct Body {
     Vitals vitals;
     int contact = 0;        // hit points it takes from whoever it touches
     bool touches = false;   // of a class that hurts and is hurt by touching
-    bool touching = false;  // the player, since the last step
     bool alive = true;
     bool open = false;  // an opened shell: shots pass through
     // A foot soldier dies by an animation: no longer alive, but destroyed only when Enemies says so. One that tears is

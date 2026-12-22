@@ -18,11 +18,14 @@ constexpr float kHead = 0x24C0 / 8192.0f;  // height of the walker
 constexpr float kDuckHead = 0.9f, kHoverHead = 0.8f;
 // The box it collides with, read from the running original (512 to a cell): half the width, ahead, behind and the
 // height over the feet at which walls count. It grows along the transform.
+// Actors see it with the height of its box and half of it, and look first at a radius and a half height.
 struct Body {
-    float side, front, back, up;
+    float side, front, back, up, middle, half, ground, tall;
 };
-constexpr Body kWalkerBody{132 / 512.0f, 180 / 512.0f, 148 / 512.0f, 174 / 512.0f};
-constexpr Body kHoverBody{165 / 512.0f, 345 / 512.0f, 335 / 512.0f, 20 / 512.0f};
+constexpr Body kWalkerBody{132 / 512.0f, 180 / 512.0f, 148 / 512.0f, 174 / 512.0f,
+                           319 / 512.0f, 269 / 512.0f, 210 / 512.0f, 294 / 512.0f};
+constexpr Body kHoverBody{165 / 512.0f, 345 / 512.0f, 335 / 512.0f, 20 / 512.0f,
+                          115 / 512.0f, 115 / 512.0f, 377 / 512.0f, 115 / 512.0f};
 constexpr float kBounce = 0x24000;  // thrown back off a wall, per axis
 constexpr int kWallTurn = 8;        // of 4096 per step along a touched wall
 
@@ -186,7 +189,12 @@ void Player::step(unsigned buttons, const World& world, int turn) {
     else if (sound.loop >= 40)
         sound.hover(0);
     heading &= kTurn - 1;
+    // As recorded: actors are tested with the box where it is now, but with the middle from before the move.
+    const Vec3 middle_before = contact_body().middle;
     collide(buttons, world, box);
+    World::Body seen = contact_body();
+    seen.middle = middle_before;
+    world.push(seen, contact_);
     animate(buttons, ((heading - before + kTurn * 3 / 2) % kTurn) - kTurn / 2, world);
 }
 
@@ -200,7 +208,7 @@ unsigned Player::walking(unsigned buttons, int turn) {
     if (axis(buttons, kForward, kBack) == 0) wanted = axis(buttons, kJinkRight, kJinkLeft) ? buttons & kAside : 0;
     if (wanted) wanted |= buttons & kAction;
     const bool turning = axis(buttons, kRight, kLeft) != 0 || turn != 0;
-    if ((!wanted && !turning) || (contact_.plane && wanted != held_)) {  // at once
+    if ((!wanted && !turning) || (contact_.any() && wanted != held_)) {  // at once
         held_ = 0;
         stopping_ = false;
     } else if (wanted != held_ && base_ != kIdle) {
@@ -226,20 +234,41 @@ std::array<Vec3, 4> Player::body() const {
     return {corner(front, -side), corner(front, side), corner(-back, side), corner(-back, -side)};
 }
 
+World::Body Player::contact_body() const {
+    const auto at = [this](float walker, float hover) { return walker + (hover - walker) * transform; };
+    const float front = at(kWalkerBody.front, kHoverBody.front), back = at(kWalkerBody.back, kHoverBody.back);
+    World::Body b;
+    b.place = stand({x, y, z}, static_cast<float>(heading + kTurn / 4) * kRadian);  // as models are turned
+    b.middle = apply(b.place, middle);
+    b.centre = {0, at(kWalkerBody.middle, kHoverBody.middle), (front - back) / 2};
+    b.half = {at(kWalkerBody.side, kHoverBody.side), at(kWalkerBody.half, kHoverBody.half), (front + back) / 2};
+    b.ground = at(kWalkerBody.ground, kHoverBody.ground);
+    b.tall = at(kWalkerBody.tall, kHoverBody.tall);
+    return b;
+}
+
 void Player::strike() {
-    if (!contact_.plane) return;
-    heading +=
-        std::clamp(along_wall(contact_.plane, heading & (kTurn - 1)) - (heading & (kTurn - 1)), -kWallTurn, kWallTurn);
-    if (!contact_.x && !contact_.z) return;
-    // Half for the hover, half on slippery ground and half in the air.
-    float bounce = kBounce;
-    if (form == Form::Hover) bounce /= 2;
-    if (surface_ >= 3 && surface_ <= 5) bounce /= 2;
-    if (state == State::Air) bounce /= 2;
-    const float length = std::hypot(static_cast<float>(contact_.x), static_cast<float>(contact_.z));
-    const float nx = contact_.x / length, nz = contact_.z / length, into = vx * nx + vz * nz;
-    vx = (vx - into * nx) * 7 / 8 + contact_.x * bounce;
-    vz = (vz - into * nz) * 7 / 8 + contact_.z * bounce;
+    if (!contact_.any()) return;
+    // Along a wall; an actor alone turns towards heading 0, as the original does.
+    const int now = heading & (kTurn - 1), goal = contact_.plane ? along_wall(contact_.plane, now) : 0;
+    heading += std::clamp(goal - now, -kWallTurn, kWallTurn);
+    // Walls push twice as hard while an actor is touched.
+    const float wall = contact_.actors.empty() ? kBounce : 2 * kBounce;
+    float px = contact_.x * wall + contact_.px, pz = contact_.z * wall + contact_.pz;
+    if (px == 0 && pz == 0) return;
+    // Half in the air, and half for the hover or on slippery ground.
+    if (state == State::Air) {
+        px /= 2;
+        pz /= 2;
+    }
+    if (form == Form::Hover || (surface_ >= 3 && surface_ <= 5)) {
+        px /= 2;
+        pz /= 2;
+    }
+    const float length = std::hypot(px, pz);
+    const float nx = px / length, nz = pz / length, into = vx * nx + vz * nz;
+    vx = (vx - into * nx) * 7 / 8 + px;
+    vz = (vz - into * nz) * 7 / 8 + pz;
     vy = vy * 7 / 8;
     if (vy > 0x100) vy = 0;
 }
@@ -326,7 +355,7 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
     }
     vx += ax - ux * grip;
     vz += az - uz * grip;
-    if (grounded && !contact_.plane && ax == 0 && az == 0 && std::hypot(vx, vz) < kStopped) vx = vz = 0;
+    if (grounded && !contact_.any() && ax == 0 && az == 0 && std::hypot(vx, vz) < kStopped) vx = vz = 0;
 }
 
 void Player::move_hover(unsigned buttons, int turn) {
@@ -363,7 +392,7 @@ void Player::move_hover(unsigned buttons, int turn) {
     float grip = kHoverGrip;
     if (idle_ > 0x700) grip += (idle_ - 0x700) * (0x5334 / 256.0f) / 65536.0f;
     if (buttons & kJump) grip = std::max(grip, kHoverBrake);
-    if (contact_.plane) grip = kHoverWallGrip;
+    if (contact_.any()) grip = kHoverWallGrip;
     const float lean = std::hypot(normal_.x, normal_.z);
     if (state != State::Air && lean > 0.25f) {
         const float force = std::pow(lean - 0.25f, 3.0f) * 32 * kGravity * std::min(normal_.y + 0.15f, 1.0f);

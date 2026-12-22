@@ -28,6 +28,8 @@ constexpr int kTurn = 4096;           // a full turn of the heading
 constexpr float kHoverHeight = 0.5f;  // cells above the ground
 // The bounding radius of the walker in the original, 4528 of 8192 position units a cell.
 constexpr float kWalkerRadius = 4528 / 8192.0f;
+// The sphere around the box the walker and the hover collide with: a station is used within it.
+constexpr float kWalkerSphere = 361 / 512.0f, kHoverSphere = 394 / 512.0f;
 
 enum class Form { Walker, Hover };
 enum class State { Ground, Air, Windup, Duck, Landing, Dead };
@@ -58,6 +60,7 @@ struct Player {
     State state = State::Ground;
     float transform = 0;           // 0 walker, 1 hover
     float radius = kWalkerRadius;  // of the model in this frame, what the trigger boxes are touched with
+    Vec3 middle{0, 189 / 512.0f, 16 / 512.0f};  // of the legs' box in this frame, model space
     bool transforming = false;
     float health = 1;
     int anim = 0;        // animation track of the legs
@@ -73,6 +76,8 @@ struct Player {
     void start_as_hover();
     // One step. turn: extra heading change asked for by the mouse or a stick.
     void step(unsigned buttons, const World& world, int turn = 0);
+    // The actors it was in at the end of the last step.
+    const std::vector<std::uint32_t>& touching() const { return contact_.actors; }
 
 private:
     void move_walker(unsigned buttons, const World& world, unsigned pressed, int turn);
@@ -85,7 +90,9 @@ private:
     unsigned walking(unsigned buttons, int turn);
     // The box it collides with.
     std::array<Vec3, 4> body() const;
-    // Turns along a wall touched in the last step and takes the speed into it away.
+    // And the one actors see.
+    World::Body contact_body() const;
+    // Turns after a wall or actor touched in the last step and takes the speed into it away.
     void strike();
 
     World::Contact contact_;  // of the last step

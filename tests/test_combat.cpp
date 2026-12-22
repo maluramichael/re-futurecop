@@ -145,6 +145,7 @@ struct Range {
         box.shapes.push_back({});
         for (int i = 0; i < 8; ++i)
             box.shapes[0].push_back({(i & 1) ? 0.5f : -0.5f, (i & 2) ? 1.0f : 0.0f, (i & 4) ? 0.5f : -0.5f});
+        box.bounds.push_back({{0, 0.5f, 0}, 0.9f, {0.5f, 0.5f, 0.5f}, 0.75f});
         scene.models.emplace(1, box);
         scene.actors = {living(1, 1, 0x80240, 5000, kOwn), weapon(2, 0, kMiniGun), weapon(3, 16, kHellfire),
                         weapon(4, 32, kMortar)};
@@ -344,7 +345,7 @@ RE_TEST(shots_stop_at_walls_and_armour) {
 
 RE_TEST(destroyed_actors_leave_the_world) {
     Range r;
-    r.turret(10, 8, 0, 3);
+    r.turret(10, 8, 0, 3, kTurretFlags | 0x40);  // stands in the way
     Game g(r);
     const auto stopped = [&] { return g.world.touches(12, -16, 0, 0.3f, 0.4f, 1); };
     check(stopped(), "the turret stands in the way");
@@ -980,7 +981,7 @@ RE_TEST_DATA(special_weapon_effects_and_models) {
             for (const fcop::Resource& r : mission.resources) {
                 if (r.type != "Cobj" || static_cast<int>(r.number) != s.model) continue;
                 const fcop::Model m = fcop::parse_model(r.data);
-                const float half = m.bounds.empty() ? -1 : m.bounds[0].half;
+                const float half = m.bounds.empty() ? -1 : m.bounds[0].half.y;
                 check(m.error.empty() && half >= 0 && half < 0.2f, "its height: " + std::to_string(half));
             }
         }
