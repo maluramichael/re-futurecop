@@ -446,20 +446,6 @@ void World::raise(std::uint32_t actor, float dy) {
         }
 }
 
-bool World::runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, float radius, float tall) const {
-    for (const Solid& s : solids_) {
-        if (s.actor != actor) continue;
-        const Vec3 mid = apply(s.place, s.boxes[0].centre), half = spread(s.place.m, s.boxes[0].half);
-        if (mid.y + half.y + by.y <= feet.y || mid.y - half.y + by.y >= feet.y + tall) continue;
-        const auto gap = [&](float dx, float dz) {
-            return std::hypot(feet.x - std::clamp(feet.x, mid.x - half.x + dx, mid.x + half.x + dx),
-                              feet.z - std::clamp(feet.z, mid.z - half.z + dz, mid.z + half.z + dz));
-        };
-        if (gap(by.x, by.z) < radius && gap(by.x, by.z) < gap(0, 0)) return true;
-    }
-    return false;
-}
-
 void World::shift(std::uint32_t actor, const Vec3& by) {
     for (Solid& s : solids_)
         if (s.actor == actor) s.place.t = s.place.t + by;

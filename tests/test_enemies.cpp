@@ -436,20 +436,15 @@ RE_TEST(what_drives_stops_the_walker) {
     check(closest > 0.5f, "stopped by it: " + std::to_string(closest));
 }
 
-// vermutet: it waits in front of the walker and drives on once the way is free.
-RE_TEST(what_drives_waits_in_front_of_the_walker) {
+// Recorded in the original: a vehicle keeps its speed through where the walker stands.
+RE_TEST(what_drives_does_not_wait_for_the_walker) {
     Range r;
     r.add(driver(r, 20, 0x81040));
     Game g(r, 5);  // standing at x 25
     g.run(400);
     const fcop::Enemy* e = g.enemies.find(10);
-    check(e != nullptr, "there");
-    if (!e) return;
-    const float waits = e->at.x;
-    check(g.player.x - waits > 0.3f && g.player.x == 25, "in front: " + std::to_string(g.player.x - waits));
-    g.player.place(25, -40, 2048, g.world);
-    g.run(100);
-    check(e->at.x > waits + 1, "drives on: " + std::to_string(e->at.x));
+    check(e && std::abs(e->at.x - (20 + 400 * 8 * 29 / 8192.0f)) < 0.4f,
+          "unhindered: " + std::to_string(e ? e->at.x : 0));
 }
 
 // Braking behind each other. Every rule here is read from the program, none is recorded in the running original yet.

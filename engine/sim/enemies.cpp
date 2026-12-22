@@ -42,8 +42,6 @@ constexpr unsigned kEnded = 1, kMayShoot = 2, kShotNow = 4;
 
 constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the data gives no turn speed
 
-// vermutet: how near the middle of the walker the box of a driving enemy comes, just within reach of its touch.
-constexpr float kStopsShort = 0.3f;
 constexpr float kInstant = 1000;
 
 // What drives brakes for the nearest actor with this flag (program, not recorded): so near its body, within 60 degrees
@@ -1029,16 +1027,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         }
         if (!body || !body->alive) continue;
         const Vec3 before = e.at;
-        if (e.path) {
-            // vermutet: what drives waits in front of the walker. A box that moves into the body would let the walker
-            // through: only corners and sides that cross a wall strike.
-            const Enemy was = e;
-            move(e, world);
-            const Vec3 step{e.at.x - was.at.x, e.at.y - was.at.y, e.at.z - was.at.z};
-            if (world.runs_into(e.actor, step, {player.x, player.y, player.z}, kStopsShort, 1)) e = was;
-        } else {
-            move(e, world);
-        }
+        // The original never brakes for the walker: it drives on into it (docs/kampf.md).
+        move(e, world);
         if (e.popup.on) peek(e, scene, combat, player, world);
         if (e.flight.on) fly(e, combat, player, world);
         if (e.gun && e.aim != e.turned) world.turn(e.actor, e.gun, (e.turned = e.aim) - e.aim0);

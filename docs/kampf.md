@@ -175,6 +175,7 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
 - **Skripte an Klasse 27:** Mit Flag 1 wechselt sie nur auf Nachricht 85 (0 abtauchen, sonst auftauchen). Nachricht 86 setzt das Tempo der Spuren unten und oben in Sechzehnteln (0 normal). In `M3B` und `M4A1`.
 - Auch die 6 Fußsoldaten der Klasse 27 in `M2C` durchlaufen diese Zustände, zu sehen ist davon ihre Schussspur. Bei act415 ist die Spur zum Auftauchen ein Standbild ohne Ende, er steht dann nach dem Programm erst nach 60 s oben.
 - **Im Weg:** Die Kästen eines Gegners auf einem Weg fahren mit und halten den Spieler auf, wenn er das Flag `0x40` hat (`steuerung.md`).
+- **Kein Warten:** Ein Fahrer bremst nicht für den Walker, er fährt mit seinem Tempo in ihn hinein. Am laufenden Original aufgezeichnet (ein Fahrzeug aus dem ersten Einsatz, Walker 11000 Einheiten davor): mit dem Flag `0x40` wird der Walker beiseite geschoben (je Schritt und Achse 0x24000 Schub) und nimmt Kontaktschaden, ohne das Flag bleibt er stehen und nimmt nur Schaden. Im Original bremsen Fahrzeuge nur hinter Körpern mit dem Flag `0x2000` (am Programmcode abgelesen), das hat der Walker nicht.
 - **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Gesperrte Knoten lassen sie aus, sind alle gesperrt, warten sie. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
 - **Bremsen hintereinander** (nur am Programm abgelesen, **noch keine Aufnahme am laufenden Original**; die Tests in `tests/test_enemies.cpp` prüfen diese Regeln an gebauten Szenen):
   - **Hindernis** ist der nächste Aktor mit dem Flag `0x2000`, wenn zwischen den Radien beider Modelle weniger als 2 Zellen liegen, er höchstens 60 Grad neben der Fahrtrichtung ist und höchstens 0,625 Zellen höher oder tiefer (die halben Höhen zählen mit). Wer sich schon berührt, zählt als Berührung. Mit Bit 8 im Wegfeld 32 bremst ein Aktor nie.
@@ -268,7 +269,6 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
 - "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
-- Ein Fahrer wartet vor dem Walker, statt in ihn hineinzufahren (0,3 Zellen vor dessen Mitte), und fährt weiter, sobald der Weg frei ist.
 - Gebremst wird überall. Im Original zählt als Hindernis nur, was im Bild ist oder das Flag `0x100` trägt; in der Engine soll die Kamera nicht ändern, wo jemand fährt.
 - Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.

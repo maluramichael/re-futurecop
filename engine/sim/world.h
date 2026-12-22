@@ -67,8 +67,6 @@ public:
     void shift(std::uint32_t actor, const Vec3& by);
     // The part with this model stands elsewhere now or shows another frame: a swinging door, a tipping box.
     void put(std::uint32_t actor, std::uint32_t number, const Model& model, const Transform& place, int frame = 0);
-    // Whether moving this actor's box by `by` brings it nearer than `radius` to whoever stands at `feet`.
-    bool runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, float radius, float tall) const;
 
     float width() const { return static_cast<float>(width_); }
     float depth() const { return static_cast<float>(depth_); }
