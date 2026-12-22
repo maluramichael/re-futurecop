@@ -7,7 +7,7 @@
 <!-- links:end -->
 
 A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
-first Crime War mission from start to finish. The repository contains no original code from disc, no game files and no
+first two Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
@@ -24,18 +24,20 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![Fire fight at a supply station, with the radio calling for a reload](docs/images/combat.jpg)<br>Fire fight at a supply station, with the radio calling for a reload | ![The Concussion Beam, one of the five heavy weapons](docs/images/beam.jpg)<br>The Concussion Beam, one of the five heavy weapons |
 | ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![Mission 1 won: the cannon of the observatory is destroyed](docs/images/observatory.jpg)<br>Mission 1 won: the cannon of the observatory is destroyed |
 | ![Arrival in Griffith Park](docs/images/start.jpg)<br>Arrival in Griffith Park | ![Main screen: city map, difficulty and weapon choice](docs/images/menu.jpg)<br>Main screen: city map, difficulty and weapon choice |
+| ![Zuma Beach, the second mission: a magnet pulls everything into the arena](docs/images/magnet.jpg)<br>Zuma Beach, the second mission: a magnet pulls everything into the arena | ![The giant tank of Zuma Beach](docs/images/tank.jpg)<br>The giant tank of Zuma Beach |
+| ![Hotels, a watchtower and the wall of the factory](docs/images/beach.jpg)<br>Hotels, a watchtower and the wall of the factory | ![Under the tower with the glass cockpit](docs/images/tower.jpg)<br>Under the tower with the glass cockpit |
 <!-- gallery:end -->
 
 ## What works
 
-- **Griffith Park, the first mission, can be won.** Mission scripts bring radio messages, switch enemy spawners on, open
-  the way and call in both bosses. An autopilot plays it from the start to the victory with player inputs only.
+- **Griffith Park and Zuma Beach, the first two missions, can be won.** Mission scripts bring radio messages, switch
+  enemy spawners on, open the way and call in the bosses. An autopilot plays them from the start to the victory with player inputs only.
 - **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
   films and loading picture.
 - **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
   falling and water behave like the original.
 - **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original. Target lock, ammunition,
-  supply stations and power-ups. With only one mission playable, the menu does not unlock most of them yet
+  supply stations and power-ups. With only two missions playable, the menu does not unlock most of them yet
   (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
 - **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
 - **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window
@@ -43,7 +45,7 @@ disc images. The screenshots are taken with this engine and show art of the orig
 
 ## Not there yet
 
-The other seven Crime War missions, Precinct Assault, music, footstep and engine
+The other six Crime War missions, Precinct Assault, music, footstep and engine
 sounds, two players and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
 looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
 [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

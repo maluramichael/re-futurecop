@@ -348,7 +348,7 @@ RE_TEST_DATA(the_gate_of_mission_2_swings_open_when_its_generator_falls) {
           "each around its own post, to " + std::to_string(west.high.x) + " and " + std::to_string(east.low.x));
 }
 
-// Actor 284: round, 9 cells, off until message 110. Its pull falls with the square of the distance, so the middle is
+// Actor 284: round, 9 cells, off until message 110. Its pull grows with the square of the distance, so the middle is
 // where it lets go.
 RE_TEST_DATA(the_magnet_trap_of_mission_2_draws_to_its_middle_until_it_is_off) {
     const Mission1 m(game_dir, L"M3A");

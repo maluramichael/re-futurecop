@@ -220,6 +220,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Reihenfolge, in Aufnahmen gesehen:** Stromquelle am Tor, vier Stromquellen der Arena, vier Sicherungen gegen den Lockdown, Luftunterstützung, Panzerreserve, Feuerzone, Turm.
 - Die Luftunterstützung sind drei Maschinen (V1). Erst danach rollen die Panzer aus.
 - Hinter der Feuerzone löst das Spiel einen zweiten Alarm für den Maschinenbereich aus (V1, V2).
+- **An den Spieldaten belegt** (`durchspielen.md`): Start als Hover, Torgenerator, vier Anlagen der Magnetarena, vier Schalter gegen den Lockdown, drei Flieger, Schalter gegen das Feuer, Riesenpanzer, Turm mit fliegender Kanzel.
 - **Boss:** Der Turm ist teilweise abgeschirmt und muss stückweise zerlegt werden (Funkhinweis in V1 und V2). Sind die ersten beiden Teile weg, fliegt die Kanzel los, ein verstärkter Mörser zerstört sie schnell (R1).
 - **Falle:** Der Panzer mit dem Grenade Launcher gibt ihn nur her, wenn die Flamingos vorher zerstört sind (R1). Reihenfolge also: Flamingos, Tor, Panzer unter dem Loch.
 

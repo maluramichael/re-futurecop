@@ -3,14 +3,16 @@
 #   pwsh -File tools/shots.ps1 -Check             nur prüfen: Galerie im README passt zu docs/images/shots.txt,
 #                                                 alle Bilder da
 # Vorlage: re-playbook/templates/tools/shots.ps1 (HANDBUCH.md Abschnitt 21). Die dritte Spalte in shots.txt ist
-# entweder eine Bildnummer aus einem Lauf des Autopiloten (ändert sich die Route, Nummern neu wählen) oder eine
-# eigene Szene "<Schalter> :: <Skriptbefehl>; <Skriptbefehl>", nach der das Bild aufgenommen wird. Gleiche Eingaben
+# entweder "<Karte> <Bildnummer>" aus dem Lauf des Autopiloten durch diesen Einsatz (ändert sich die Route, Nummern neu
+# wählen) oder eine eigene Szene "<Schalter> :: <Skriptbefehl>; <Skriptbefehl>", nach der das Bild aufgenommen wird. Gleiche Eingaben
 # geben das gleiche Bild.
 param([string]$Copy = "", [switch]$Check)
 $ErrorActionPreference = "Stop"
 
 # Projekt
 $Every = 75                              # Schritte zwischen zwei Bildern des Laufs
+$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach" }
+$Frame = '^(\w+) (\d+)$'                 # "<Karte> <Bildnummer>"
 $Limit = 300                             # Sekunden für den Lauf
 $Width = 1024                            # Breite der JPEGs im Repo
 
@@ -73,13 +75,17 @@ function Invoke-Engine([string]$name, [string]$switches, [string[]]$lines) {
 	if ($p.ExitCode -ne 0) { throw "${name}: Exit $($p.ExitCode)" }
 }
 
-if (@($shots | Where-Object { $_.Take -match '^\d+$' }).Count) {
-	$route = Get-Content (Join-Path $repo "tests/playthrough/01_griffith_park.route") -Encoding utf8
-	Invoke-Engine "autopilot" "-level M2C -play" (@("film $Every $tmp") + $route)
+$maps = $shots | Where-Object { $_.Take -match $Frame } | ForEach-Object { ($_.Take -split " ")[0] } | Select-Object -Unique
+foreach ($map in $maps) {
+	if (-not $Routes.ContainsKey($map)) { throw "Karte '$map' in shots.txt: keine Route in `$Routes" }
+	$film = Join-Path $tmp $map
+	New-Item -ItemType Directory -Force $film | Out-Null
+	$route = Get-Content (Join-Path $repo "tests/playthrough/$($Routes[$map]).route") -Encoding utf8
+	Invoke-Engine "autopilot-$map" "-level $map -play" (@("film $Every $film") + $route)
 }
-foreach ($s in $shots | Where-Object { $_.Take -notmatch '^\d+$' }) {
+foreach ($s in $shots | Where-Object { $_.Take -notmatch $Frame }) {
 	$switches, $steps = $s.Take -split "::", 2
-	if (-not $steps) { throw "$($s.Name): weder Bildnummer noch '<Schalter> :: <Befehle>'" }
+	if (-not $steps) { throw "$($s.Name): weder '<Karte> <Bildnummer>' noch '<Schalter> :: <Befehle>'" }
 	$lines = @($steps -split ";" | ForEach-Object { $_.Trim() }) + "shot $(Join-Path $tmp "$($s.Name).bmp")"
 	Invoke-Engine $s.Name $switches.Trim() $lines
 }
@@ -88,7 +94,7 @@ $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
 $quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 foreach ($s in $shots) {
-	$bmp = Join-Path $tmp $(if ($s.Take -match '^\d+$') { "{0:d6}.bmp" -f [int]$s.Take } else { "$($s.Name).bmp" })
+	$bmp = Join-Path $tmp $(if ($s.Take -match $Frame) { "{0}/{1:d6}.bmp" -f $Matches[1], [int]$Matches[2] } else { "$($s.Name).bmp" })
 	if (-not (Test-Path $bmp)) { throw "$($s.Name): Bild $($s.Take) gibt es nicht" }
 	$src = [System.Drawing.Image]::FromFile($bmp)
 	$h = [int][Math]::Round($src.Height * $Width / $src.Width)

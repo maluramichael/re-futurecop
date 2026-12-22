@@ -186,7 +186,7 @@ Belegt an allen 7506 Aktoren (`tests/test_model.cpp`, Leser `engine/data/actors.
 - Chunk `aRSL`: `u32` Nummer, dann je Steckplatz 4 Byte Typ (rückwärts, `NULL` = leer) und `u32` Nummer. Alle genannten `Cobj` gibt es in ihrer Datei.
 - `Csac` hat zusätzlich `tSAC`: `u32` Nummer, `i16` Abstand (Takte = Betrag × 5), `u16` gleichzeitig höchstens, bei +8 `u16` Flags (Bit 0 wartet auf ein Skript), `u16` insgesamt höchstens (Zählweise am Programm abgelesen).
 
-`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar (ab Bit 6), `i16` Osten, `i16` Süden und `i16` Höhe in 1/32 Zelle. Am Programm abgelesen: Bits 0 und 1 des `u32` sind Knotenflags, und Bit 1 des vierten `u16` sperrt den Knoten: niemand fährt ihn an, bis ein Skript ihn öffnet.
+`Cnet`: ein Chunk, bei Inhalt +6 `u16` Knotenzahl, ab +8 je Knoten 12 Byte: `u32` mit drei Nachbarn zu 10 Bit ab Bit 2 (0x3FF = keiner), `u16` vierter Nachbar (ab Bit 6), `i16` Osten, `i16` Süden (beide 1/32 Zelle) und ein `i16` für die Höhe. Dessen untere 4 Bit wählen den Boden, auf dem der Knoten steht (0 oberster, 1 unterster, ab 2 der wievielte von unten), nur bei 5 ist der ganze Wert selbst die Höhe in 1/512 Zelle. Belegt an `M3A` (`path_nodes_of_mission_2_stand_on_the_floors_of_the_map`): als Höhe gelesen lagen die Knoten der fliegenden Kanzel bis zu 21 Zellen unter der Karte. Am Programm abgelesen: Bits 0 und 1 des `u32` sind Knotenflags, und Bit 1 des vierten `u16` sperrt den Knoten: niemand fährt ihn an, bis ein Skript ihn öffnet.
 
 Klassen (Namen vermutet): 1 Spielerwalker, 5 Fahrzeug auf Weg, 6 stehender Aktor, 8 Geschützturm, 9 Flugzeug, 10 Aufzug, 11 Gegenstand, 12 begehbarer Gegenstand, 14 Kontaktauslöser, 16 Fundstück, 20 Turm auf Weg, 25 bewegter Gegenstand, 26 Läufer auf Weg, 27 pendelnder Schütze, 28 Mehrfachturm auf Weg, 29 Teleporter, 30 Turm mit Anbauten, 31 Kraftfeld, 32 Versorgungsstation, 33 dreiteiliger Turm, 34 Videobildschirm, 35 Kartenmarken, 36 neutraler Turm, 37 gegnerisches Führungsflugzeug, 38 angehängte Trefferzone, 87-90 und 92-94 Effektdefinition, 91 Schadenseffekt, 95 Auslöserbox, 96 Szenerie, 97 Decal, 98 Waffe, 99 Spielerwaffe. Jede andere Zahl gilt als unbekannt.
 
@@ -305,7 +305,7 @@ Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). W
 | 12 | Reichweite: Wert × 16 / 8192 Zellen |
 | 14 | Suchabstand: Wert × 4096 / 218 Takte |
 
-- Klassen 5, 6, 8, 9, 20, 26, 27 und 30: ein Block ab Offset 16. Klasse 28: je ein Block ab 64, 80 und 96 für die Türme auf den Steckplätzen 5 bis 7, das Byte 56 + i mit Bit 4 nimmt den Turm weg.
+- Klassen 5, 6, 8, 9, 20, 26, 27 und 30: ein Block ab Offset 16. Klasse 28: je ein Block ab 16, 64, 80 und 96 für die Türme auf den Steckplätzen 3 bis 6. Das Byte 56 + i sind Flags des Turms: 1 eigene Trefferpunkte (er lässt sich einzeln erfassen und abschießen), 4 ohne Waffe. Belegt an Spawner 65 von `M3A`: vier Waffen, zwei Türme mit eigenen Trefferpunkten (`the_big_tank_of_mission_2_loses_its_guns_one_by_one`).
 - Wege (Klassen 5, 20, 26, 28), ab 32: `u16` Flags (1 darf umkehren, `0x10` folgt dem Boden), `i16` Tempo (Einheiten je Takt = (Wert × 256 / 300) / 16, 8192 sind eine Zelle), `i16` Höhe über den Knoten (Wert × 16 / 8192 Zellen).
 - Türme (6, 8, 30): 36 Blickrichtung, 40 Drehgeschwindigkeit (je Takt (Wert × 16 / 218) / 16 von 4096), 44 Flags (`0x20` begrenzt).
 - Klasse 27: 13 der Ton des Aktors (`u8`, Nummer der Tontabelle), 32 Flags (1 wechselt nur auf ein Skript, 2 versteckt ohne direkten Treffer, 4 dreht sich oben zum Spieler, 8 steht am Ausfahrziel platziert, der Versatz zählt dann rückwärts, `0x10` dreht sich oben um, `0x20` genaue Wartezeiten, `0x40` sein Ton nur, solange er auf- oder abtaucht, `0x80` taucht erst auf, wenn die versteckte Spur auf ihrem letzten Bild steht), 38, 40, 42 Versatz nach Osten, Süden, oben (`i16`, Wert / 512 Zellen), 44 Tempo (`i16`, Wert × 16 / 300 Einheiten je Takt, 8192 sind eine Zelle), 46 und 48 Wartezeit unten und oben (Wert × 4096 / 218 Takte), 50 bis 54 die Animationsspuren versteckt, auftauchen, abtauchen, oben, Schuss (`u8`), 55 Zeichenflags, 56 die Spur der Todesanimation (`u8`, 255 keine). Belegt an `M2C`: die Felder 13 und 46 bis 54, die Tests lassen act202 auf- und abtauchen und act193 schießen. Die Flags 1, `0x10`, `0x80` und die Nachrichten 85 und 86 sind am Programm abgelesen, die Tests setzen sie an act202.
@@ -484,6 +484,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
 | 46 | Aktor der Klasse 30 | Körper wird zum Modell aus Slot 0, 2, 3 oder 4 (v 0 bis 3): Schadensstufen, keine Anbauteile. `M2C`: Schildblätter 155, `Cobj` 112 bis 115 |
 | 50 | alle mit Modell | spielt Animationsspur v ihres Modells. `M2C`: Kuppel 115 (0 zu, 1 öffnet, 2 offen) |
+| 56 | alle mit Körper | Trefferpunkte v × 100, auch die der einzelnen Türme. `M3A` stellt damit die Panzer nach dem Schwierigkeitsgrad ein |
 | 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1 |
 | 61 | alle | Aktor weg ohne Wrack, Skript 1 mit 0, bei v = 1 ohne Skript |
 | 62 | alle | Radarbyte v |
@@ -497,12 +498,13 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 97 | Spieler | wählt die Kameraansicht v (0 standard bis 6 zone north, `steuerung.md`). `M2C`: 5, die Zonenkamera |
 | 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse |
 | 105 | | keine |
+| 110 | Kraftfeld (31) | 0 aus, sonst an. `M3A`: der Magnet 284 |
 | 120, 121 | Kontaktauslöser | ändert den Wert (Feld 22) oder die Art (Feld 21), an der er sein Gegenüber erkennt |
 | 122 | Kontaktauslöser | 0 aus, sonst an (mit Flag `20` läuft dabei Skript 2) |
 | 124 | Box | 1 an, 0 aus, sonst weg |
 | 126 | `Cfun` | Wiederholungen des Satzes a |
 
-Die Skriptoperation 0x3B (Netz, 1 oder 0, Knoten) sperrt oder öffnet einen Knoten. Wer nirgends weiter kann, hält an und braucht 19.
+Die Skriptoperation 0x3B (Netz, 1 oder 0, Knoten) sperrt oder öffnet einen Knoten. Das Netz ist seine Stelle in der Datei, ab 0 gezählt, nicht die Nummer der Ressource (am Programm abgelesen; belegt an `M3A` und `M2C`: nur so gibt es jeden genannten Knoten). Wer nirgends weiter kann, hält an und braucht 19.
 
 Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 
@@ -510,8 +512,11 @@ Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 |---|---|---|
 | 80 | Gegenstand (11) 115 | im Programm liest nur Klasse 25 die 80: ohne Wirkung auch im Original |
 | 19 | Szenerie 255 | ohne Weg: ohne Wirkung auch im Original |
+| 30 | Turm 358 | die Waffe des Sockels zielt nicht auf den Spieler, die Engine legt sie deshalb nicht an |
 
 Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe. Teamnachrichten (0x3A) und die Operation für Kartenmarken (0x3E) sendet `M2C` nicht, sie bleiben offen.
+
+`M3A` sendet nur Nachrichten mit einer Wirkung (`every_message_of_mission_2_has_an_effect`), und im Lauf des Autopiloten bleibt keine Zeile `unknown ...` oder `unhandled ...` (`the_autopilot_wins_mission_2`).
 
 ### Ende des Einsatzes
 
@@ -529,13 +534,17 @@ Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am P
 | 10 | 18, 24 | drei `i16` Höhen über Grund (1/512 Zelle), drei `i16` Wartezeiten (Takte = Wert × 256 / 218) |
 | 10 | 30, 32 | `i16` Tempo auf und ab (Positionen je Takt = Wert × 16 / 300) |
 | 10 | 36 | `u8` Flags: 1 wartet auf die Aktionstaste des Spielers darauf, 4 fährt nur auf Nachricht 82, 2 steht still |
-| 25 | 16, 17 | `u8` Art (1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 8 fährt gleich los |
+| 25 | 16, 17 | `u8` Art (0 schwenkt um die Senkrechte, 1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht, 4 und 5 kippen), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 8 fährt gleich los |
 | 25 | 18, 20, 22 | Boden, `i16` Höhe darüber, `i16` Drehung |
-| 25 | 24, 28 | `i32` Weg (8192 je Zelle), `i32` Tempo (Positionen je Takt = Wert / 300) |
+| 25 | 24, 28 | `i32` Weg (8192 je Zelle), `i32` Tempo (Positionen je Takt = Wert / 300). Bei Art 0, 4 und 5 ein Winkel: Weg / 65536 von 4096 je Umdrehung, Tempo ebenso |
+| 31 | 36, 38 | `i16` Radius (1/512 Zelle), `i16` Stärke (Positionen je Takt = Wert × 256 / 300 / 16), positiv zieht zur Mitte, negativ schiebt weg |
+| 31 | 40, 42 | `i16` Dauer an und aus (Takte = Wert × 300 / 256), 0 dauernd |
+| 31 | 44, 45 | `u8` Abfall mit dem Abstand (0 keiner, 1 schwächer zum Rand, 2 dasselbe im Quadrat, 3 schwächer zur Mitte, 4 im Quadrat), `u8` Form (1 rund, 2 nur nach Norden und Süden, 3 nur nach Osten und Westen) |
+| 31 | 46 | `u8` Flags: 1 an, 2 wirkt auch senkrecht, 4 nur auf den Hover |
 
 Ein Gegenstand der Klasse 25 mit Aktorflag `0x40` steht dem Spieler im Weg und nimmt seinen Quader mit.
 
-Belegt an `M2C`: Tor 68 schiebt sich um 0,8 Zellen auf, Aufzug 61 kommt aus 2 Zellen herunter, Aufzug 658 trägt den Spieler 1 Zelle hoch.
+Belegt an `M2C`: Tor 68 schiebt sich um 0,8 Zellen auf, Aufzug 61 kommt aus 2 Zellen herunter, Aufzug 658 trägt den Spieler 1 Zelle hoch. Belegt an `M3A`: die Torhälften 22 und 23 schwenken auf, wenn der Generator 91 fällt, und der Magnet 284 zieht erst nach Nachricht 110 zur Mitte. Code der Kraftfelder: `engine/sim/force_field.cpp`.
 
 Wann ein Aufzug losfährt (am Programm abgelesen, die Fälle in `tests/test_movers.cpp`):
 
@@ -548,7 +557,7 @@ Vermutet oder noch nicht nachgebaut:
 
 - Auf einem Aufzug steht, wer höchstens 0,6 Zellen über seinem Boden ist, auch schwebend.
 - Nachricht 83 an einen Aufzug (0 hält ihn an, sonst fährt er wieder: Flag 2) ist am Programm abgelesen und noch nicht gebaut.
-- Die drehenden Arten (0, 4, 5) stehen still.
+- Die kippenden Arten 4 und 5 der Klasse 25 (`M3B`, `M4A1`) stehen still.
 
 ## Offen
 

@@ -28,6 +28,7 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 ## Hover und Umbau
 
 - Der Umbau dauert 52 Schritte (1,4 s), solange zählt keine Eingabe außer der Kamera.
+- Ein Einsatz beginnt als Hover, wenn die Blickrichtung des Spieler-Aktors negativ ist (am Programm abgelesen). Belegt an `M3A` (`mission_2_begins_as_a_hover_with_the_picked_weapons`).
 - Der Hover schwebt eine halbe Zelle über dem Boden, fährt bis 9,4 Zellen/s, dreht träge an (bis 158 Grad/s) und gleitet nach. Nach etwa 6 s ohne Richtung bremst er stärker. Die Sprungtaste bremst.
 - Am Hang zeigt der Antrieb entlang des Bodens, die Geschwindigkeit hat dann einen Anteil nach oben: hinter einer Kuppe fliegt der Hover ein Stück.
 - Die Umbautasten wirken, solange sie gehalten werden: wer sie nicht loslässt, baut gleich wieder zurück.

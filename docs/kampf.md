@@ -140,12 +140,14 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
 
 ## Gegner
 
-Ein Gegner hat bis zu drei Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er schießt auf den Spieler, wenn der Block die Klasse 1 oder das Team 31 als Ziel nennt. Die Waffe selbst ist eine Definition der Klasse 98.
+Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er schießt auf den Spieler, wenn der Block die Klasse 1 oder das Team 31 als Ziel nennt. Die Waffe selbst ist eine Definition der Klasse 98.
 
 - **Sehen:** alle paar Takte (Block +14) sucht er den Spieler in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält ihn, solange er in Reichweite und im Haltekegel (+10) ist.
 - **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf den Spieler zeigt.
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
-- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 14 (ohne 13) treffen sofort, Flächenschaden fällt bis zum Radius ab.
+- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers, Flächenschaden fällt bis zum Radius ab.
+- **Feuerstöße der Kulisse:** nennt ein Block mit Typ 14 einen anderen Aktor als Ziel (Zielart 0), brennt er auf diesen zu, auch ohne den Spieler zu sehen. So arbeiten die Öfen von `M3A`. Der Spieler nimmt Schaden, wenn er im Strahl steht.
+- **Mehrfachturm (28):** Türme mit eigenen Trefferpunkten sind eigene Ziele. Ist einer weg, fehlen sein Modell und seine Waffe, der Träger fährt weiter. Fällt der Träger, fallen alle.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
 - **Auftauchen:** Klasse 27 wartet versteckt (Feld 46). Ist die Waffe geladen und würde sie den Spieler von oben sehen, kommt sie heraus, schießt nur dann, bleibt die Zeit aus Feld 48 und taucht wieder ab. Ohne Flag `0x20` dauert jede Wartezeit bis zur Hälfte länger. Heraus kommt sie über eine Animation ihres Modells (Spuren aus den Feldern 50 bis 53), über eine Fahrt um den Versatz (Felder 38 bis 44) oder beides. Mit Flag 4 dreht sie sich oben zum Spieler, mit `0x10` dreht sie sich oben im Kreis, mit Flag 2 nimmt sie versteckt keinen direkten Treffer, mit `0x40` hört man sie beim Auf- und Abtauchen (im Original als Dauerton, hier einmal je Bewegung), mit `0x80` wartet sie auf das letzte Bild ihrer versteckten Spur.
 - **Schuss der Klasse 27:** Oben meldet ein Bild ihrer Spur (Marke 1), dass sie schießen darf, dann läuft die Schussspur (Feld 54), und deren Marke 2 lässt den Schuss los. Die Waffe lädt nur, solange sie gefragt wird: versteckt nach der Wartezeit, oben an der Marke 1. Vor dem Ende der Schussspur taucht sie nicht ab.
@@ -181,6 +183,14 @@ Alles kommt aus Skripten und Aktordaten. **Belegt** (`tests/test_movers.cpp`):
 - **Boss:** steht der Spieler vor der Sternwarte, verlieren die Türme 110 und 345 ihren Schutz. Sind beide weg, öffnet die Kuppel 115, Kanone 358 und Schildblätter 155 erscheinen. Die Blätter zeigen ihren Schaden in vier Stufen, der Tod der Kanone gewinnt den Einsatz nach 6 s.
 
 Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und sich per Nachricht 50 geöffnet hat, hält keine Schüsse mehr auf. Ohne diese Regel fängt der Quader der offenen Kuppel fast alles ab, was zur Kanone fliegt.
+
+## Zuma Beach
+
+**Belegt** an `M3A` (`tests/test_movers.cpp`, `tests/test_mission.cpp`), die Reihenfolge steht in `durchspielen.md`:
+
+- **Magnetfalle:** das Kraftfeld 284 (Klasse 31, Radius 9,2 Zellen) zieht zur Mitte. Seine Kraft wächst mit dem Quadrat des Abstands, am Rand ist sie am größten. Es geht aus, wenn die vier Anlagen am Rand zerstört sind.
+- **Unterboss:** der Riesenpanzer kommt aus Spawner 65, hat 1200 Trefferpunkte auf Normal und vier Waffen, zwei davon einzeln abzuschießen.
+- **Boss:** die Kanzel ist erst zu treffen, wenn Schild und Schaft des Turms weg sind. Dann fliegt sie ihren Weg ab, ihr Tod gewinnt den Einsatz.
 
 ## Berührung und Tod
 
@@ -224,7 +234,8 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
-- Die Flammen der Gegner (Art 14) treffen noch sofort. Sofortschüsse der Gegner hält der Schild nicht auf.
+- Feuer auf Wracks: im Original steigt sekundenlang eine große Flamme auf (Aufnahmen von `M3A`), in der Engine liegen die Partikel der Klasse 93 auf einem Punkt und sind ein kleiner heller Fleck.
+- Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
 - Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.
