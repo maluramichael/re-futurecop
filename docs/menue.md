@@ -43,7 +43,7 @@ MPEG-1 aus `Video/`, gesucht neben `missions` oder eine Ebene darüber. Gespielt
 
 ## Vergleich mit dem Original
 
-Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nur im Speicher zeichnet. Ton, Meldungsfenster, Cursor und Registry-Schreiben waren abgeschaltet, die Bilder kamen aus den Oberflächen des Spiels, nie vom Bildschirm. Das Werkzeug gehört nicht ins Repo.
+Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nur im Speicher zeichnet. Ton, Meldungsfenster, Cursor und Registry-Schreiben waren abgeschaltet, die Bilder kamen aus den Oberflächen des Spiels, nie vom Bildschirm. Das Werkzeug liegt in `tools/oracle/` ([oracle.md](oracle.md)).
 
 ## Offen
 

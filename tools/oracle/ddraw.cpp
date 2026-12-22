@@ -1,0 +1,585 @@
+// Stand-in ddraw.dll for a run of the original that shows nothing and makes no sound (see run.py, docs/oracle.md).
+// DirectDraw is replaced by surfaces in memory, and the pictures written out are the ones the game drew into them:
+// nothing is ever read from a screen. Sound, message boxes, the cursor, DirectShow and registry writes are switched
+// off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
+//   ORACLE_OUT    folder for pictures and logs
+//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, lock, run, place, corners), the process ends
+//                 after the last one
+// All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
+#include <windows.h>
+
+#include <mmsystem.h>
+
+#include <ddraw.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+
+std::string g_out = ".";
+HWND g_window = nullptr;
+int g_width = 1024, g_height = 768;
+
+void say(const char* format, ...) {
+    FILE* f = std::fopen((g_out + "\\oracle.log").c_str(), "a");
+    if (!f) return;
+    va_list args;
+    va_start(args, format);
+    std::vfprintf(f, format, args);
+    va_end(args);
+    std::fputc('\n', f);
+    std::fclose(f);
+}
+
+// --- lockstep: the clock of the game advances one step per presented picture, keys and a log per step ---
+LONGLONG kTick = 1;  // counts of the performance counter per 1/300 s
+volatile bool g_lockstep = false;
+volatile LONG g_left = 0;  // steps still to run
+LONGLONG g_now = 0;
+int g_calls = 0, g_step = 0;
+bool g_held[256] = {};
+FILE* g_trace = nullptr;
+
+BOOL WINAPI virtual_counter(LARGE_INTEGER* out) {
+    if (++g_calls > 20000) {  // a wait without a picture
+        g_calls = 0;
+        g_now += kTick;
+    }
+    out->QuadPart = g_now;
+    return TRUE;
+}
+SHORT WINAPI held_key(int vk) { return g_held[vk & 255] ? static_cast<SHORT>(0x8000) : 0; }
+
+template <class T> T at(DWORD address) {
+    T v = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), &v, sizeof(v), &got);
+    return v;
+}
+
+void record() {
+    const DWORD p = at<DWORD>(0x511fd0), c = at<DWORD>(0x511f48);
+    if (!g_trace) {
+        g_trace = std::fopen((g_out + "\\trace.csv").c_str(), "w");
+        std::fputs("step,ticks,x,y,z,heading,vx,vy,vz,air,anim,form,transform,view,level,camx,camy,camz,campitch,camyaw,"
+                   "height,legs_track,legs_frame,body_track,body_frame,health,radius,cx,cy,cz,preset,mode\n", g_trace);
+    }
+    if (!p) return;
+    const DWORD m = at<DWORD>(p + 0xac), legs = at<DWORD>(p + 0xdc);
+    std::fprintf(g_trace, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", g_step,
+                 at<int>(0x511f58), at<int>(p + 0x50), at<int>(p + 0x54), at<int>(p + 0x58), at<short>(p + 0xb0),
+                 at<int>(m + 0x15c), at<int>(m + 0x160), at<int>(m + 0x164), at<BYTE>(p + 0xb9), at<BYTE>(p + 0xbb),
+                 at<BYTE>(m + 0xad), at<int>(m + 0xbc), at<BYTE>(m + 0xa4), at<BYTE>(m + 0xa6), at<int>(c),
+                 at<int>(c + 4), at<int>(c + 8), at<int>(c + 0x1c), at<int>(c + 0x20), at<int>(m + 0xd4),
+                 at<BYTE>(legs + 0xa0 + 0x11), at<short>(legs + 0xa0 + 0xc), at<BYTE>(p + 0xc8 + 0x11),
+                 at<short>(p + 0xc8 + 0xc), at<short>(p + 0x1c), at<int>(p + 0x68), at<int>(p + 0x5c), at<int>(p + 0x60), at<int>(p + 0x64),
+                 static_cast<signed char>(at<BYTE>(m + 0x311)), at<int>(at<DWORD>(0x511f80) + 0x5c));
+    std::fflush(g_trace);
+    static bool boxed = false;
+    if (boxed) return;
+    boxed = true;
+    FILE* b = std::fopen((g_out + "\\boxes.txt").c_str(), "w");
+    for (DWORD a = at<DWORD>(0x4a05ac), n = 0; a && n < 2000; a = at<DWORD>(a + 0x24), ++n)
+        std::fprintf(b, "x %.3f z %.3f hx %.3f hz %.3f flags %02x\n", at<short>(a) * 256 / 8192.0, at<short>(a + 4) * 256 / 8192.0,
+                     at<short>(a + 12) * 16 / 8192.0, at<short>(a + 16) * 16 / 8192.0, at<BYTE>(a + 20));
+    std::fclose(b);
+}
+
+// Called once per presented picture.
+void presented() {
+    if (!g_lockstep || g_left <= 0) return;
+    record();
+    ++g_step;
+    g_calls = 0;
+    g_now += 8 * kTick;
+    InterlockedDecrement(&g_left);
+    // Hold the game until the next keys are there, so that they count from the very next step.
+    for (int i = 0; g_left <= 0 && i < 5000; ++i) Sleep(1);
+}
+
+struct Surface;
+std::vector<Surface*> g_surfaces;
+Surface* g_primary = nullptr;
+
+void save(const std::string& path, const WORD* pixels, int pitch, int w, int h) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return;
+    BITMAPFILEHEADER file = {0x4D42, 0, 0, 0, 54};
+    BITMAPINFOHEADER info = {40, w, -h, 1, 32, BI_RGB};
+    file.bfSize = 54 + w * h * 4;
+    std::fwrite(&file, sizeof(file), 1, f);
+    std::fwrite(&info, sizeof(info), 1, f);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const unsigned p = pixels[y * pitch + x];
+            const unsigned r = p >> 11, g = (p >> 5) & 63, b = p & 31;
+            const DWORD out = ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) | (b << 3 | b >> 2);
+            std::fwrite(&out, 4, 1, f);
+        }
+    std::fclose(f);
+}
+
+struct Clipper : IDirectDrawClipper {
+    STDMETHOD(QueryInterface)(REFIID, void**) { return E_NOINTERFACE; }
+    STDMETHOD_(ULONG, AddRef)() { return 1; }
+    STDMETHOD_(ULONG, Release)() { return 1; }
+    STDMETHOD(GetClipList)(LPRECT, LPRGNDATA, LPDWORD) { return DD_OK; }
+    STDMETHOD(GetHWnd)(HWND* w) { *w = g_window; return DD_OK; }
+    STDMETHOD(Initialize)(LPDIRECTDRAW, DWORD) { return DD_OK; }
+    STDMETHOD(IsClipListChanged)(BOOL* changed) { *changed = FALSE; return DD_OK; }
+    STDMETHOD(SetClipList)(LPRGNDATA, DWORD) { return DD_OK; }
+    STDMETHOD(SetHWnd)(DWORD, HWND) { return DD_OK; }
+} g_clipper;
+
+DDPIXELFORMAT pixel_format() {
+    DDPIXELFORMAT f = {sizeof(DDPIXELFORMAT), DDPF_RGB};
+    f.dwRGBBitCount = 16;
+    f.dwRBitMask = 0xF800;
+    f.dwGBitMask = 0x07E0;
+    f.dwBBitMask = 0x001F;
+    return f;
+}
+
+void note(const char* what) {
+    static int n = 0;
+    if (g_lockstep && n < 12) { ++n; say("present by %s at step %d", what, g_step); }
+}
+
+void trace_call(const char* what, const void* surface, const void* other) {
+    static int n = 0;
+    if (g_lockstep && n < 60) { ++n; say("%s on %p from %p (primary %p)", what, surface, other, (void*)g_primary); }
+}
+
+struct Surface : IDirectDrawSurface {
+    int w, h, pitch;  // pitch in pixels
+    DWORD caps;
+    HDC dc;
+    WORD* bits = nullptr;
+    Surface* back = nullptr;
+    int key = -1;
+
+    Surface(int width, int height, DWORD c) : w(width), h(height), pitch((width + 1) & ~1), caps(c) {
+        struct {
+            BITMAPINFOHEADER header;
+            DWORD masks[3];
+        } info = {{40, pitch, -height, 1, 16, BI_BITFIELDS}, {0xF800, 0x07E0, 0x001F}};
+        dc = CreateCompatibleDC(nullptr);
+        void* memory = nullptr;
+        SelectObject(dc, CreateDIBSection(dc, reinterpret_cast<BITMAPINFO*>(&info), DIB_RGB_COLORS, &memory, nullptr, 0));
+        bits = static_cast<WORD*>(memory);
+        g_surfaces.push_back(this);
+    }
+
+    void describe(LPDDSURFACEDESC d) {
+        std::memset(d, 0, sizeof(*d));
+        d->dwSize = sizeof(*d);
+        d->dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PITCH | DDSD_PIXELFORMAT | DDSD_LPSURFACE;
+        d->dwWidth = w;
+        d->dwHeight = h;
+        d->lPitch = pitch * 2;
+        d->lpSurface = bits;
+        d->ddsCaps.dwCaps = caps;
+        d->ddpfPixelFormat = pixel_format();
+    }
+
+    void copy(RECT to, Surface* from, RECT area, bool keyed) {
+        const int dw = to.right - to.left, dh = to.bottom - to.top;
+        const int sw = area.right - area.left, sh = area.bottom - area.top;
+        if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
+        std::vector<WORD> line(static_cast<size_t>(dw));
+        for (int y = 0; y < dh; ++y) {
+            const int ty = to.top + y, sy = area.top + static_cast<int>(static_cast<long long>(y) * sh / dh);
+            if (ty < 0 || ty >= h || sy < 0 || sy >= from->h) continue;
+            for (int x = 0; x < dw; ++x) {
+                const int tx = to.left + x, sx = area.left + static_cast<int>(static_cast<long long>(x) * sw / dw);
+                if (tx < 0 || tx >= w || sx < 0 || sx >= from->w) continue;
+                const WORD p = from->bits[sy * from->pitch + sx];
+                if (!keyed || p != from->key) bits[ty * pitch + tx] = p;
+            }
+        }
+    }
+
+    STDMETHOD(QueryInterface)(REFIID id, void**) {
+        say("surface QueryInterface %08lx", id.Data1);
+        return E_NOINTERFACE;
+    }
+    STDMETHOD_(ULONG, AddRef)() { return 1; }
+    STDMETHOD_(ULONG, Release)() { return 0; }
+    STDMETHOD(AddAttachedSurface)(LPDIRECTDRAWSURFACE) { return DD_OK; }
+    STDMETHOD(AddOverlayDirtyRect)(LPRECT) { return DD_OK; }
+    STDMETHOD(Blt)(LPRECT to, LPDIRECTDRAWSURFACE from, LPRECT area, DWORD flags, LPDDBLTFX fx) {
+        trace_call("Blt", this, from);
+        const RECT all = {0, 0, w, h};
+        const RECT target = to ? *to : all;
+        if (flags & DDBLT_COLORFILL) {
+            for (int y = target.top < 0 ? 0 : target.top; y < target.bottom && y < h; ++y)
+                for (int x = target.left < 0 ? 0 : target.left; x < target.right && x < w; ++x)
+                    bits[y * pitch + x] = static_cast<WORD>(fx->dwFillColor);
+        } else if (from) {
+            Surface* s = static_cast<Surface*>(from);
+            const RECT whole = {0, 0, s->w, s->h};
+            copy(target, s, area ? *area : whole, (flags & DDBLT_KEYSRC) != 0);
+        }
+        if (this == g_primary && from) { note("blt"); presented(); }
+        return DD_OK;
+    }
+    STDMETHOD(BltBatch)(LPDDBLTBATCH, DWORD, DWORD) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(BltFast)(DWORD x, DWORD y, LPDIRECTDRAWSURFACE from, LPRECT area, DWORD trans) {
+        trace_call("BltFast", this, from);
+        Surface* s = static_cast<Surface*>(from);
+        const RECT whole = {0, 0, s->w, s->h};
+        const RECT a = area ? *area : whole;
+        const RECT to = {static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x) + a.right - a.left,
+                         static_cast<LONG>(y) + a.bottom - a.top};
+        copy(to, s, a, (trans & DDBLTFAST_SRCCOLORKEY) != 0);
+        if (this == g_primary) { note("bltfast"); presented(); }
+        return DD_OK;
+    }
+    STDMETHOD(DeleteAttachedSurface)(DWORD, LPDIRECTDRAWSURFACE) { return DD_OK; }
+    STDMETHOD(EnumAttachedSurfaces)(LPVOID, LPDDENUMSURFACESCALLBACK) { return DD_OK; }
+    STDMETHOD(EnumOverlayZOrders)(DWORD, LPVOID, LPDDENUMSURFACESCALLBACK) { return DD_OK; }
+    STDMETHOD(Flip)(LPDIRECTDRAWSURFACE, DWORD) {
+        if (back) {
+            std::swap(dc, back->dc);
+            std::swap(bits, back->bits);
+        }
+        note("flip");
+        presented();
+        return DD_OK;
+    }
+    STDMETHOD(GetAttachedSurface)(LPDDSCAPS, LPDIRECTDRAWSURFACE* out) {
+        if (!back) return DDERR_NOTFOUND;
+        *out = back;
+        return DD_OK;
+    }
+    STDMETHOD(GetBltStatus)(DWORD) { return DD_OK; }
+    STDMETHOD(GetCaps)(LPDDSCAPS c) { c->dwCaps = caps; return DD_OK; }
+    STDMETHOD(GetClipper)(LPDIRECTDRAWCLIPPER*) { return DDERR_NOCLIPPERATTACHED; }
+    STDMETHOD(GetColorKey)(DWORD, LPDDCOLORKEY) { return DDERR_NOCOLORKEY; }
+    STDMETHOD(GetDC)(HDC* out) { *out = dc; return DD_OK; }
+    STDMETHOD(GetFlipStatus)(DWORD) { return DD_OK; }
+    STDMETHOD(GetOverlayPosition)(LPLONG, LPLONG) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(GetPalette)(LPDIRECTDRAWPALETTE*) { return DDERR_NOPALETTEATTACHED; }
+    STDMETHOD(GetPixelFormat)(LPDDPIXELFORMAT f) { *f = pixel_format(); return DD_OK; }
+    STDMETHOD(GetSurfaceDesc)(LPDDSURFACEDESC d) { describe(d); return DD_OK; }
+    STDMETHOD(Initialize)(LPDIRECTDRAW, LPDDSURFACEDESC) { return DD_OK; }
+    STDMETHOD(IsLost)() { return DD_OK; }
+    STDMETHOD(Lock)(LPRECT area, LPDDSURFACEDESC d, DWORD, HANDLE) {
+        GdiFlush();
+        if (this == g_primary) presented();  // the software renderer locks the screen once per picture
+        describe(d);
+        if (area) d->lpSurface = bits + area->top * pitch + area->left;
+        return DD_OK;
+    }
+    STDMETHOD(ReleaseDC)(HDC) { return DD_OK; }
+    STDMETHOD(Restore)() { return DD_OK; }
+    STDMETHOD(SetClipper)(LPDIRECTDRAWCLIPPER) { return DD_OK; }
+    STDMETHOD(SetColorKey)(DWORD, LPDDCOLORKEY k) { key = k ? static_cast<int>(k->dwColorSpaceLowValue) : -1; return DD_OK; }
+    STDMETHOD(SetOverlayPosition)(LONG, LONG) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(SetPalette)(LPDIRECTDRAWPALETTE) { return DD_OK; }
+    STDMETHOD(Unlock)(LPVOID) { return DD_OK; }
+    STDMETHOD(UpdateOverlay)(LPRECT, LPDIRECTDRAWSURFACE, LPRECT, DWORD, LPDDOVERLAYFX) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(UpdateOverlayDisplay)(DWORD) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(UpdateOverlayZOrder)(DWORD, LPDIRECTDRAWSURFACE) { return DDERR_UNSUPPORTED; }
+};
+
+struct Draw : IDirectDraw {
+    STDMETHOD(QueryInterface)(REFIID id, void**) {
+        say("ddraw QueryInterface %08lx", id.Data1);
+        return E_NOINTERFACE;
+    }
+    STDMETHOD_(ULONG, AddRef)() { return 1; }
+    STDMETHOD_(ULONG, Release)() { return 0; }
+    STDMETHOD(Compact)() { return DD_OK; }
+    STDMETHOD(CreateClipper)(DWORD, LPDIRECTDRAWCLIPPER* out, IUnknown*) { *out = &g_clipper; return DD_OK; }
+    STDMETHOD(CreatePalette)(DWORD, LPPALETTEENTRY, LPDIRECTDRAWPALETTE*, IUnknown*) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(CreateSurface)(LPDDSURFACEDESC d, LPDIRECTDRAWSURFACE* out, IUnknown*) {
+        const DWORD caps = (d->dwFlags & DDSD_CAPS) ? d->ddsCaps.dwCaps : 0;
+        const bool primary = (caps & DDSCAPS_PRIMARYSURFACE) != 0;
+        const int w = (d->dwFlags & DDSD_WIDTH) && !primary ? d->dwWidth : g_width;
+        const int h = (d->dwFlags & DDSD_HEIGHT) && !primary ? d->dwHeight : g_height;
+        say("CreateSurface %dx%d caps %08lx", w, h, caps);
+        Surface* s = new Surface(w, h, caps);
+        if ((d->dwFlags & DDSD_BACKBUFFERCOUNT) && d->dwBackBufferCount) s->back = new Surface(w, h, DDSCAPS_BACKBUFFER);
+        if (primary) g_primary = s;
+        *out = s;
+        return DD_OK;
+    }
+    STDMETHOD(DuplicateSurface)(LPDIRECTDRAWSURFACE, LPDIRECTDRAWSURFACE*) { return DDERR_UNSUPPORTED; }
+    STDMETHOD(EnumDisplayModes)(DWORD, LPDDSURFACEDESC, LPVOID context, LPDDENUMMODESCALLBACK callback) {
+        const int modes[3][2] = {{640, 480}, {800, 600}, {1024, 768}};
+        for (const auto& m : modes) {
+            DDSURFACEDESC d = {sizeof(d), DDSD_WIDTH | DDSD_HEIGHT | DDSD_PITCH | DDSD_PIXELFORMAT};
+            d.dwWidth = m[0];
+            d.dwHeight = m[1];
+            d.lPitch = m[0] * 2;
+            d.ddpfPixelFormat = pixel_format();
+            if (callback(&d, context) == DDENUMRET_CANCEL) break;
+        }
+        return DD_OK;
+    }
+    STDMETHOD(EnumSurfaces)(DWORD, LPDDSURFACEDESC, LPVOID, LPDDENUMSURFACESCALLBACK) { return DD_OK; }
+    STDMETHOD(FlipToGDISurface)() { return DD_OK; }
+    STDMETHOD(GetCaps)(LPDDCAPS driver, LPDDCAPS hel) {
+        for (LPDDCAPS c : {driver, hel})
+            if (c) std::memset(reinterpret_cast<char*>(c) + 4, 0, c->dwSize - 4);
+        return DD_OK;
+    }
+    STDMETHOD(GetDisplayMode)(LPDDSURFACEDESC d) {
+        std::memset(d, 0, sizeof(*d));
+        d->dwSize = sizeof(*d);
+        d->dwWidth = g_width;
+        d->dwHeight = g_height;
+        d->lPitch = g_width * 2;
+        d->ddpfPixelFormat = pixel_format();
+        return DD_OK;
+    }
+    STDMETHOD(GetFourCCCodes)(LPDWORD n, LPDWORD) { *n = 0; return DD_OK; }
+    STDMETHOD(GetGDISurface)(LPDIRECTDRAWSURFACE*) { return DDERR_NOTFOUND; }
+    STDMETHOD(GetMonitorFrequency)(LPDWORD f) { *f = 60; return DD_OK; }
+    STDMETHOD(GetScanLine)(LPDWORD line) { *line = 0; return DD_OK; }
+    STDMETHOD(GetVerticalBlankStatus)(LPBOOL blank) { *blank = TRUE; return DD_OK; }
+    STDMETHOD(Initialize)(GUID*) { return DD_OK; }
+    STDMETHOD(RestoreDisplayMode)() { return DD_OK; }
+    STDMETHOD(SetCooperativeLevel)(HWND window, DWORD flags) {
+        say("SetCooperativeLevel %08lx", flags);
+        g_window = window;
+        return DD_OK;
+    }
+    STDMETHOD(SetDisplayMode)(DWORD w, DWORD h, DWORD bpp) {
+        say("SetDisplayMode %lux%lux%lu (kept in memory)", w, h, bpp);
+        g_width = w;
+        g_height = h;
+        return DD_OK;
+    }
+    STDMETHOD(WaitForVerticalBlank)(DWORD, HANDLE) { Sleep(2); return DD_OK; }
+} g_draw;
+
+// --- imports of the exe that would be seen or heard, or write outside the run ---
+
+BOOL WINAPI no_sound(LPCSTR, HMODULE, DWORD) { return TRUE; }
+int WINAPI no_box(HWND, LPCSTR text, LPCSTR title, UINT) {
+    say("MessageBox %s: %s", title ? title : "", text ? text : "");
+    static int boxes = 0;
+    if (++boxes > 3) TerminateProcess(GetCurrentProcess(), 3);
+    return IDOK;
+}
+HRESULT WINAPI no_dsound(const GUID*, void**, IUnknown*) { return E_FAIL; }
+HRESULT WINAPI no_dsound_list(void*, void*) { return S_OK; }
+HRESULT WINAPI no_com(REFCLSID id, IUnknown*, DWORD, REFIID, void** out) {
+    say("CoCreateInstance %08lx refused", id.Data1);
+    *out = nullptr;
+    return E_FAIL;
+}
+LONG WINAPI no_reg_create(HKEY, LPCSTR, DWORD, LPSTR, DWORD, REGSAM, LPSECURITY_ATTRIBUTES, PHKEY, LPDWORD) {
+    return ERROR_ACCESS_DENIED;
+}
+LONG WINAPI no_reg_set(HKEY, LPCSTR, DWORD, DWORD, const BYTE*, DWORD) { return ERROR_SUCCESS; }
+int WINAPI no_cursor(BOOL) { return 0; }
+BOOL WINAPI no_clip(const RECT*) { return TRUE; }
+BOOL WINAPI no_cursor_pos(int, int) { return TRUE; }
+
+// The disc question: the game wants a CD drive with the label of its disc. The run plays the own disc image from
+// a copy of its files, so the drive the copy is on answers to it.
+char g_drive = 'C';
+DWORD WINAPI one_drive() { return 1u << (g_drive - 'A'); }
+UINT WINAPI as_cd(LPCSTR) { return DRIVE_CDROM; }
+BOOL WINAPI disc_label(LPCSTR, LPSTR label, DWORD size, LPDWORD, LPDWORD, LPDWORD, LPSTR, DWORD) {
+    lstrcpynA(label, "FCOP_CD", size);
+    return TRUE;
+}
+HANDLE WINAPI watched_open(LPCSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD how, DWORD flags,
+                           HANDLE other) {
+    const HANDLE file = CreateFileA(path, access, share, sa, how, flags, other);
+    const DWORD error = GetLastError();
+    say("open %s%s", path, file == INVALID_HANDLE_VALUE ? " (missing)" : "");
+    SetLastError(error);
+    return file;
+}
+LONG WINAPI watched_query(HKEY key, LPCSTR name, LPDWORD reserved, LPDWORD type, LPBYTE data, LPDWORD size) {
+    say("registry %s", name ? name : "");
+    return RegQueryValueExA(key, name, reserved, type, data, size);
+}
+
+void hook(const char* dll, const char* name, const void* replacement) {
+    BYTE* base = reinterpret_cast<BYTE*>(GetModuleHandleA(nullptr));
+    const auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const auto* imports = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(
+        base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    for (; imports->Name; ++imports) {
+        if (lstrcmpiA(reinterpret_cast<const char*>(base + imports->Name), dll) != 0) continue;
+        auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imports->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imports->FirstThunk);
+        for (; names->u1.AddressOfData; ++names, ++slots) {
+            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
+            const auto* by = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
+            if (std::strcmp(reinterpret_cast<const char*>(by->Name), name) != 0) continue;
+            DWORD old = 0;
+            VirtualProtect(slots, sizeof(*slots), PAGE_READWRITE, &old);
+            slots->u1.Function = reinterpret_cast<DWORD_PTR>(replacement);
+            VirtualProtect(slots, sizeof(*slots), old, &old);
+            return;
+        }
+    }
+    say("import %s!%s not found", dll, name);
+}
+
+void shot(const std::string& name) {
+    GdiFlush();
+    for (size_t i = 0; i < g_surfaces.size(); ++i) {
+        const Surface* s = g_surfaces[i];
+        if (s->w >= 640 && s->h >= 480)
+            save(g_out + "\\" + name + "-" + std::to_string(i) + ".bmp", s->bits, s->pitch, s->w, s->h);
+    }
+    // What the window would show: its client area of the primary surface.
+    RECT client = {};
+    POINT at = {0, 0};
+    if (g_primary && g_window && GetClientRect(g_window, &client) && ClientToScreen(g_window, &at) && at.x >= 0 &&
+        at.y >= 0 && at.x + client.right <= g_primary->w && at.y + client.bottom <= g_primary->h && client.right > 0)
+        save(g_out + "\\" + name + ".bmp", g_primary->bits + at.y * g_primary->pitch + at.x, g_primary->pitch,
+             client.right, client.bottom);
+    say("shot %s, window %ldx%ld", name.c_str(), client.right, client.bottom);
+}
+
+DWORD WINAPI drive(void*) {
+    const char* steps = std::getenv("ORACLE_STEPS");
+    std::string all = steps ? steps : "wait 10000;shot end";
+    all += ';';
+    for (size_t from = 0, to; (to = all.find(';', from)) != std::string::npos; from = to + 1) {
+        const std::string step = all.substr(from, to - from);
+        int x = 0, y = 0, z = 0;
+        char name[64] = {};
+        if (std::sscanf(step.c_str(), "wait %d", &x) == 1) {
+            Sleep(x);
+        } else if (std::sscanf(step.c_str(), "shot %63s", name) == 1) {
+            shot(name);
+        } else if (std::sscanf(step.c_str(), "click %d %d", &x, &y) == 2) {
+            const LPARAM at = MAKELPARAM(x, y);
+            PostMessageA(g_window, WM_MOUSEMOVE, 0, at);
+            Sleep(100);
+            PostMessageA(g_window, WM_LBUTTONDOWN, MK_LBUTTON, at);
+            Sleep(150);
+            PostMessageA(g_window, WM_LBUTTONUP, 0, at);
+            say("click %d %d", x, y);
+        } else if (step.compare(0, 4, "lock") == 0) {
+            if (!at<DWORD>(0x511fd0)) {
+                say("no mission");
+                TerminateProcess(GetCurrentProcess(), 4);
+            }
+            LARGE_INTEGER c, f;
+            QueryPerformanceCounter(&c);
+            QueryPerformanceFrequency(&f);
+            kTick = f.QuadPart / 300;
+            g_now = c.QuadPart;
+            g_lockstep = true;
+            // Sound is refused, so releasing a sound that was never made must do nothing.
+            DWORD old = 0;
+            VirtualProtect(reinterpret_cast<void*>(0x431A10), 1, PAGE_EXECUTE_READWRITE, &old);
+            *reinterpret_cast<BYTE*>(0x431A10) = 0xC3;
+            hook("KERNEL32.dll", "QueryPerformanceCounter", reinterpret_cast<const void*>(virtual_counter));
+            hook("USER32.dll", "GetAsyncKeyState", reinterpret_cast<const void*>(held_key));
+            for (int i = 0; i < 14; ++i)
+                say("key %d: player0 type %d code %d", i, at<int>(0x511c20 + i * 8), at<int>(0x511c24 + i * 8));
+            const DWORD p = at<DWORD>(0x511fd0);
+            say("player %08lx at %d %d %d heading %d", p, at<int>(p + 0x50), at<int>(p + 0x54), at<int>(p + 0x58),
+                at<short>(p + 0xb0));
+        } else if (step.compare(0, 4, "run ") == 0) {
+            // run <steps> [vk vk ...]: that many steps with these keys held
+            std::memset(g_held, 0, sizeof(g_held));
+            const char* rest = step.c_str() + 4;
+            char* end = nullptr;
+            const long n = std::strtol(rest, &end, 10);
+            for (rest = end; *rest; rest = end) {
+                const long vk = std::strtol(rest, &end, 10);
+                if (end == rest) break;
+                g_held[vk & 255] = true;
+            }
+            g_left = n;
+            for (int i = 0; g_left > 0 && i < 3000; ++i) Sleep(1);
+            if (g_left > 0) say("run stalled, %ld steps left, now %lld calls %d", g_left, g_now, g_calls);
+        } else if (std::sscanf(step.c_str(), "place %d %d %d", &x, &y, &z) == 3) {
+            const DWORD p = at<DWORD>(0x511fd0);
+            if (p) {
+                *reinterpret_cast<int*>(p + 0x50) = x;
+                *reinterpret_cast<int*>(p + 0x58) = y;
+                *reinterpret_cast<short*>(p + 0xb0) = static_cast<short>(z);
+                const DWORD m = at<DWORD>(p + 0xac);
+                std::memset(reinterpret_cast<void*>(m + 0x15c), 0, 12);
+                say("place %d %d %d", x, y, z);
+            }
+        } else if (step == "corners") {
+            const DWORD m = at<DWORD>(at<DWORD>(0x511fd0) + 0xac);
+            for (int k = 0; k < 4; ++k)
+                say("corner %d: %d %d %d", k, at<short>(m + 0xec + 8 * k), at<short>(m + 0xee + 8 * k),
+                    at<short>(m + 0xf0 + 8 * k));
+        } else if (std::sscanf(step.c_str(), "key %d", &x) == 1) {
+            PostMessageA(g_window, WM_KEYDOWN, x, 0);
+            Sleep(150);
+            PostMessageA(g_window, WM_KEYUP, x, 0);
+            say("key %d", x);
+        }
+    }
+    say("done");
+    TerminateProcess(GetCurrentProcess(), 0);
+    return 0;
+}
+
+}  // namespace
+
+extern "C" HRESULT WINAPI DirectDrawCreate(GUID*, LPDIRECTDRAW* out, IUnknown*) {
+    static bool started = false;
+    if (!started) CloseHandle(CreateThread(nullptr, 0, drive, nullptr, 0, nullptr));
+    started = true;
+    *out = &g_draw;
+    return DD_OK;
+}
+
+extern "C" HRESULT WINAPI DirectDrawEnumerateA(LPDDENUMCALLBACKA callback, LPVOID context) {
+    char name[] = "Primary Display Driver", driver[] = "display";
+    callback(nullptr, name, driver, context);
+    return DD_OK;
+}
+
+LONG CALLBACK crashed(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    // A race of the game's own file reader: a read that ends after the reader was reset. Drop it.
+    if (e->ContextRecord->Eip == 0x416C32 && e->ContextRecord->Ebx == 0) {
+        e->ContextRecord->Eip = 0x416C06;  // the callback's way out
+        *reinterpret_cast<BYTE*>(0x4a03d8) = 0;
+        say("late read dropped");
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    say("access violation at %p, data %08lx, step %d", e->ExceptionRecord->ExceptionAddress,
+        static_cast<unsigned long>(e->ExceptionRecord->ExceptionInformation[1]), g_step);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+    if (reason != DLL_PROCESS_ATTACH) return TRUE;
+    if (const char* out = std::getenv("ORACLE_OUT")) g_out = out;
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    AddVectoredExceptionHandler(1, crashed);
+    char self[MAX_PATH] = {};
+    GetModuleFileNameA(nullptr, self, MAX_PATH);
+    g_drive = static_cast<char>(self[0] & ~0x20);
+    hook("KERNEL32.dll", "GetLogicalDrives", reinterpret_cast<const void*>(one_drive));
+    hook("KERNEL32.dll", "GetDriveTypeA", reinterpret_cast<const void*>(as_cd));
+    hook("KERNEL32.dll", "GetVolumeInformationA", reinterpret_cast<const void*>(disc_label));
+    hook("KERNEL32.dll", "CreateFileA", reinterpret_cast<const void*>(watched_open));
+    hook("ADVAPI32.dll", "RegQueryValueExA", reinterpret_cast<const void*>(watched_query));
+    hook("WINMM.dll", "PlaySoundA", reinterpret_cast<const void*>(no_sound));
+    hook("USER32.dll", "MessageBoxA", reinterpret_cast<const void*>(no_box));
+    hook("USER32.dll", "ShowCursor", reinterpret_cast<const void*>(no_cursor));
+    hook("USER32.dll", "ClipCursor", reinterpret_cast<const void*>(no_clip));
+    hook("USER32.dll", "SetCursorPos", reinterpret_cast<const void*>(no_cursor_pos));
+    hook("DSOUND.dll", "DirectSoundCreate", reinterpret_cast<const void*>(no_dsound));
+    hook("DSOUND.dll", "DirectSoundEnumerateA", reinterpret_cast<const void*>(no_dsound_list));
+    hook("ole32.dll", "CoCreateInstance", reinterpret_cast<const void*>(no_com));
+    hook("ADVAPI32.dll", "RegCreateKeyExA", reinterpret_cast<const void*>(no_reg_create));
+    hook("ADVAPI32.dll", "RegSetValueExA", reinterpret_cast<const void*>(no_reg_set));
+    return TRUE;
+}

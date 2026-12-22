@@ -1,0 +1,28 @@
+# Mission 1: seven transforms between walker and hover (trace.csv).
+# 98 + 96 = numpad 2 + 0 (action + switch target = transform), 100 = numpad 4 (turn).
+wait 9000
+click 495 312
+wait 20000
+lock
+run 5
+run 40
+run 3 98 96
+run 100
+run 3 98 96
+run 100
+run 25 100
+run 60
+run 3 98 96
+run 100
+run 3 98 96
+run 100
+run 25 100
+run 60
+run 3 98 96
+run 100
+run 3 98 96
+run 100
+run 25 100
+run 60
+run 3 98 96
+run 100

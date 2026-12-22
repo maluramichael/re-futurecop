@@ -58,5 +58,5 @@ The mixer was checked by writing its output into a file: a test tone comes out w
 - The Preferences button only names `futurecop.ini`, there is no dialog.
 - No launcher, no setup, no app bundle. Settings and the saved game are next to the program.
 - Not tried yet: the visible window with full screen and a high-DPI screen, sound through speakers, a real gamepad.
-- The comparison with the original program (`tools/slice.ps1`, the oracle) and the pictures of the README (`tools/shots.ps1`) need Windows.
+- The comparison with the original program (`tools/slice.ps1`, `tools/oracle/`) and the pictures of the README (`tools/shots.ps1`) need Windows.
 - Results of the tests on the Mac do not count for `progress/results.json`, that file takes the full run on Windows.

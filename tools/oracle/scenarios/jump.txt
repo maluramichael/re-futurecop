@@ -1,0 +1,34 @@
+# Mission 1: jumps from standing and running, each attempt from the same spot (trace.csv).
+# run <steps> [virtual key ...]: 90 = Z (jump), 104 = numpad 8 (forward).
+wait 9000
+click 495 312
+wait 20000
+lock
+run 20
+run 3 90
+run 70 104
+run 30
+place 1085440 1158814 3072
+run 30
+run 25 104
+run 3 104 90
+run 50 104
+run 40
+place 1085440 1158814 0
+run 30
+run 20 104
+run 30
+run 3 90
+run 60
+place 1085440 1158814 2048
+run 30
+run 20 104
+run 30
+run 3 90
+run 60
+place 1085440 1158814 1024
+run 30
+run 20 104
+run 30
+run 3 90
+run 60

@@ -7,6 +7,7 @@
 | [macos.md](macos.md) | Nativer Mac-Build: bauen, starten, testen, Unterschiede zu Windows, Lücken |
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |
 | [steuerung.md](steuerung.md) | X1-Alpha: Bewegung, Kamera, Kollision, Tasten |
+| [oracle.md](oracle.md) | Running the original unattended: stand-in DirectDraw, key scripts, step-by-step recordings |
 | [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Route durch den ersten Einsatz, Lücken |
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |

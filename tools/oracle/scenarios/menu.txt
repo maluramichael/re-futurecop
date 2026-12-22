@@ -1,0 +1,5 @@
+# The first menu. Pictures only, no mission.
+wait 8000
+shot menu
+click 90 464
+shot hard

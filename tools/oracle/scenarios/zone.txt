@@ -1,0 +1,45 @@
+# Mission 1: the zone cameras, entered from several sides (trace.csv, boxes.txt).
+# 9 = Tab (camera), 100/101/102/104 = numpad 4/5/6/8, 110 = numpad decimal.
+wait 9000
+click 495 312
+wait 20000
+lock
+run 20
+place 999424 1105920 3072
+run 40
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 110
+run 40 100
+run 60
+run 2 9
+run 120
+run 40 102
+run 60
+run 30 104
+run 60
+run 2 9
+run 40
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 2 9
+run 20
+run 110
+run 140 101
+run 90
+run 140 104
+run 60

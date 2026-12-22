@@ -1,0 +1,82 @@
+# Oracle: running the original unattended
+
+`tools/oracle/` runs your own copy of the original unseen and unheard on your own machine and records what it draws and what the walker and camera do, step by step. Engine behaviour is checked against these recordings. Nothing is read from the screen, the game folder is not changed, and no game file or recording goes into the repo.
+
+## Requirements
+
+- Windows, Visual Studio 2022 with C++ (builds the 32-bit stand-in DLL), [uv](https://docs.astral.sh/uv/).
+- The game data in `.local/game` (the folder that holds `FCopLAPD/`). A linked worktree uses the data of the main work tree.
+- `FCopLAPD.exe` of the CD of 1998-10-29 (SHA256 `2dcdd1e78b99947d125712e1a159548e6f5f3929020c29af9e156314ed1c7e5e`). The addresses in `ddraw.cpp` belong to this build, `run.py` refuses any other.
+
+## Run
+
+```sh
+uv run --no-project python -I tools/oracle/run.py tools/oracle/scenarios/menu.txt
+uv run --no-project python -I tools/oracle/run.py --seconds 60 "wait 8000;shot menu"
+```
+
+| Option | Effect |
+|---|---|
+| `--game <folder>` | folder with `FCopLAPD/` (default `.local/game`) |
+| `--work <folder>` | copy of the game, the DLL and the runs (default `.local/oracle`) |
+| `--seconds <n>` | time limit, then the game is ended (default 280) |
+
+Every run gets its own folder `<work>/runs/<name>-<time>/`. The exit code is that of the game: 0 the script ran to its end, 1 time limit, 3 too many message boxes, 4 `lock` without a loaded mission (tried five times).
+
+## Parts
+
+| File | Job |
+|---|---|
+| `tools/oracle/run.py` | builds the DLL, copies the game, starts it on its own desktop under `tools/guard.py` with a time limit, waits while another `FCopLAPD.exe` runs (two at once hang while loading) |
+| `tools/oracle/ddraw.cpp`, `ddraw.def` | stand-in `ddraw.dll` beside the exe: DirectDraw in memory, inputs, clock, recording |
+| `tools/oracle/scenarios/` | scripts as text files |
+
+The DLL patches the import table of the exe: no sound (`PlaySound`, DirectSound), no DirectShow, no message boxes, no cursor capture, no registry writes. The disc question (CD drive with the label of the disc) is answered in the process, because the run plays from a copy of the files of your own disc.
+
+## Scripts
+
+One step per line, `#` starts a comment. On the command line the steps are separated by `;`.
+
+| Step | Effect |
+|---|---|
+| `wait <ms>` | real time passes |
+| `shot <name>` | writes `<name>-<n>.bmp` for every surface of 640x480 or more |
+| `click <x> <y>` | left click by window message |
+| `key <vk>` | key by window message (virtual-key code, decimal) |
+| `lock` | from here on the game runs in steps, see below; needs a loaded mission |
+| `run <n> [vk ...]` | n simulation steps with these keys held |
+| `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
+| `corners` | writes the four corners of the walker's body to `oracle.log` |
+
+| Scenario | What it does |
+|---|---|
+| `menu.txt` | pictures of the first menu, normal and hard |
+| `jump.txt` | mission 1: jumps from standing and running |
+| `transform.txt` | mission 1: seven transforms between walker and hover |
+| `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
+
+In the menu the screen is `<name>-0.bmp`. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).
+
+## Steps and recordings
+
+After `lock`, `QueryPerformanceCounter` advances only when a picture is presented, by 8 ticks of 1/300 s: one picture is exactly one simulation step, on any machine. `GetAsyncKeyState` returns what the script holds. After the last step of a `run` the game is held until the next line is there, so new keys count from the very next step.
+
+| File | Content |
+|---|---|
+| `trace.csv` | one row per step: walker position, heading, speed, jump and animation state, camera position and angles, model centre, camera preset and mode |
+| `boxes.txt` | the trigger boxes of the loaded mission |
+| `oracle.log` | what the DLL did, files the game opened, crashes |
+
+Positions in the original are x south, z east. The engine's are x = z / 8192 and z = -x / 8192.
+
+## Comparing with the engine
+
+Play the same key sequence through the engine (a temporary test that writes one row per step) and lay the rows side by side: the first differing step shows where a rule is missing.
+
+- After a `place`, take position and heading from the trace only at the first key press: the original checks the way from the old position and pushes the walker back.
+- Cut positions the way the original does (speed >> 8), otherwise wall contacts tip over by one step.
+
+## Limits
+
+- Without sound the original never loads its radio streams, so there is no picture with a radio window.
+- The stand-in replaces DirectDraw only, there is no Direct3D.

@@ -1,0 +1,19 @@
+# Mission 1: the walker crosses the camera trigger boxes (trace.csv, boxes.txt).
+# 104/101 = numpad 8/5 (forward/back), 100/102 = numpad 4/6 (turn), 9 = Tab (camera).
+wait 9000
+click 495 312
+wait 20000
+lock
+run 40
+run 80 104
+run 60
+run 20 100
+run 60
+run 2 9
+run 60
+run 20 102
+run 60
+run 80 101
+run 60
+run 80 104
+run 60
