@@ -40,10 +40,17 @@ inline std::wstring wide(const std::string& text) {
 }
 #endif
 
-// Runs a program of the build and waits for it, its stderr goes into text. Returns the exit code, -1 when it did not
-// start.
+// How long a started program may take. tools/check.ps1 runs below normal priority, on a saturated machine a run of
+// seconds took 83 s. The limit of a whole case (FUTURECOP_TEST_TIMEOUT_S, 1800 s unless set) has to stay above the
+// waits of its programs, else the runner ends the test and leaves the program running: the setup case starts five.
+constexpr DWORD kProgramWaitMs = 5 * 60 * 1000;
+
+// Runs a program of the build and waits for it, its stderr goes into text. Prints exit code and duration, a program
+// that does not end in time is ended. Returns the exit code, -1 when it did not start.
 inline int run_program(const std::wstring& exe, const std::wstring& args, std::string& text) {
     const std::wstring log = exe_folder() + L"\\test-app.log";
+    const std::string name = utf8(exe.substr(exe.rfind(L'\\') + 1));
+    const DWORD start = GetTickCount();
 #ifdef _WIN32
     SECURITY_ATTRIBUTES inherit = {sizeof(inherit), nullptr, TRUE};
     const HANDLE out = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, 0, nullptr);
@@ -54,7 +61,12 @@ inline int run_program(const std::wstring& exe, const std::wstring& args, std::s
     std::wstring line = L"\"" + exe + L"\" " + args;
     DWORD code = static_cast<DWORD>(-1);
     if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        if (WaitForSingleObject(pi.hProcess, 60000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 99);
+        if (WaitForSingleObject(pi.hProcess, kProgramWaitMs) != WAIT_OBJECT_0) {
+            std::printf("     %s: no end in time, ending pid %lu\n", name.c_str(), pi.dwProcessId);
+            TerminateProcess(pi.hProcess, 99);
+            // TerminateProcess only asks for the end: without this wait the code reads STILL_ACTIVE.
+            WaitForSingleObject(pi.hProcess, 10000);
+        }
         GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
@@ -88,15 +100,16 @@ inline int run_program(const std::wstring& exe, const std::wstring& args, std::s
     int code = -1;
     if (posix_spawn(&child, argv[0], &actions, nullptr, argv.data(), environ) == 0) {
         int status = 0;
-        const DWORD start = GetTickCount();
         while (waitpid(child, &status, WNOHANG) == 0) {
-            if (GetTickCount() - start > 60000) kill(child, SIGKILL);
+            if (GetTickCount() - start > kProgramWaitMs) kill(child, SIGKILL);
             Sleep(5);
         }
         code = WIFEXITED(status) ? WEXITSTATUS(status) : 99;
     }
     posix_spawn_file_actions_destroy(&actions);
 #endif
+    std::printf("     %s: exit %d after %.1f s\n", name.c_str(), static_cast<int>(code),
+                (GetTickCount() - start) / 1000.0);
     text.clear();
     if (FILE* f = _wfopen(log.c_str(), L"rb")) {
         char buf[512];

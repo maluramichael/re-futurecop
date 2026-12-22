@@ -41,7 +41,6 @@ Write-Host "gebaut: $bin/futurecop.exe, $bin/futurecop_test.exe"
 
 if (-not $NoTest) {
 	$env:FUTURECOP_BACKGROUND = "1"
-	if (-not $env:FUTURECOP_TEST_TIMEOUT_S) { $env:FUTURECOP_TEST_TIMEOUT_S = "300" }
 	if ($Filter) { & (Join-Path $bin "futurecop_test.exe") $Data $Filter }
 	else { & (Join-Path $bin "futurecop_test.exe") $Data }
 	if ($LASTEXITCODE -ne 0) { throw "futurecop_test fehlgeschlagen" }

@@ -23,5 +23,5 @@ if [ -z "$game" ]; then
     if [ -d "$dir" ]; then game=$dir; break; fi
   done
 fi
-export FUTURECOP_BACKGROUND=1 SDL_AUDIODRIVER=dummy FUTURECOP_TEST_TIMEOUT_S="${FUTURECOP_TEST_TIMEOUT_S:-300}"
+export FUTURECOP_BACKGROUND=1 SDL_AUDIODRIVER=dummy
 nice "$bin/futurecop_test" "${game:-$root/.local/no-game}" ${2:+"$2"}
