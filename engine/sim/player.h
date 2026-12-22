@@ -51,6 +51,8 @@ struct Player {
 
     // Standing on the highest floor at (x, z).
     void place(float east, float north, int towards, const World& world);
+    // As if it had transformed already.
+    void start_as_hover();
     // One step. turn: extra heading change asked for by the mouse or a stick.
     void step(unsigned buttons, const World& world, int turn = 0);
 

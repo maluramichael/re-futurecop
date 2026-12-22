@@ -16,7 +16,7 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 // The messages.
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, kPopUpPace = 86, kStage = 46,
               kAnimate = 50, kAttach = 100, kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
-              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97;
+              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97, kHundreds = 56, kField = 110;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 
@@ -57,6 +57,7 @@ void Triggers::gone(std::uint32_t actor, int argument, World& world) {
         if (box.at.actor == actor) box.used = true;
     combat_->take_out(actor, world);
     world.remove(actor);
+    fields_->remove(actor);
     gone_.insert(actor);
     if (argument >= 0) removed(actor, argument);
 }
@@ -168,6 +169,10 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         case kHitPoints:
             if (body) body->vitals.hit_points = value;
             return body != nullptr;
+        case kHundreds:
+            return combat_->set_hit_points(target, value * 100);
+        case kField:
+            return fields_->order(target, value);
         case kMark: {
             // The mark is value / 8, its new flags the rest: three bits a mark.
             const int mark = value >> 3;

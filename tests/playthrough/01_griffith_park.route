@@ -36,8 +36,8 @@ goto 131.6 -94.8
 kill 345
 goto 123.5 -108.7
 kill 110
-# Two steps on: the autopilot's search finds the jump into the pit only from some spots.
-hold forward 2
+# A step aside: the autopilot's search finds the jump into the pit only from some spots.
+hold jinkright 6
 
 # The cannon from the ledge north of the pit: the gun has a clear line from there.
 goto 130 -108

@@ -19,6 +19,7 @@
 #include "sim/chase_camera.h"
 #include "sim/combat.h"
 #include "sim/enemies.h"
+#include "sim/force_field.h"
 #include "sim/movers.h"
 #include "sim/player.h"
 #include "sim/radio.h"
@@ -82,6 +83,8 @@ public:
 private:
     void start();
     void step(unsigned buttons, int turn);
+    // What a command fires at the locked target: the gun, and the heavy weapon at what is worth it.
+    unsigned arms() const;
     // A step of a command, filmed.
     void act(unsigned buttons, int turn);
     void animate();
@@ -111,6 +114,7 @@ private:
     std::unique_ptr<fcop::Enemies> enemies_;
     std::unique_ptr<fcop::Combat> combat_;
     std::unique_ptr<fcop::Movers> movers_;
+    std::unique_ptr<fcop::ForceFields> fields_;
     std::unique_ptr<fcop::Effects> effects_;
     fcop::Voices voices_;
     std::unique_ptr<fcop::Radio> radio_;

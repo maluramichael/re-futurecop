@@ -38,6 +38,7 @@ struct Sim {
     fcop::World world;
     fcop::Combat combat;
     fcop::Movers movers;
+    fcop::ForceFields fields;
     fcop::Radio radio;
     fcop::Player player;
 
@@ -52,8 +53,9 @@ struct Sim {
           world(m.terrain, scene),
           combat(scene),
           movers(scene, world, combat),
+          fields(scene),
           radio(m.clips) {
-        triggers.start(scene, combat, enemies, movers, radio);
+        triggers.start(scene, combat, enemies, movers, fields, radio);
         for (const fcop::Actor& a : scene.actors)
             if (a.kind == 1) player.place(a.east, -a.south, 0, world);
     }

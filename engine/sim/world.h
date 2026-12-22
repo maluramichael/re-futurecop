@@ -45,6 +45,8 @@ public:
     // An actor's floors and boxes go along: up by dy, or anywhere with its box.
     void raise(std::uint32_t actor, float dy);
     void shift(std::uint32_t actor, const Vec3& by);
+    // Another box for an actor that has one.
+    void reshape(std::uint32_t actor, const Bounds& box);
     // Whether moving this actor's box by `by` brings it nearer than `radius` to whoever stands at `feet`.
     bool runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, float radius, float tall) const;
 

@@ -10,6 +10,7 @@
 #include "data/scripts.h"
 #include "sim/combat.h"
 #include "sim/enemies.h"
+#include "sim/force_field.h"
 #include "sim/movers.h"
 #include "sim/player.h"
 #include "sim/radio.h"
@@ -44,11 +45,12 @@ public:
     Triggers(const Triggers&) = delete;
     Triggers& operator=(const Triggers&) = delete;
 
+    // difficulty: 0 hard, 1 normal, 2 easy, as the menu counts. ponytail: the engine's own numbers are those of normal.
     // As the mission begins, before anything is built from the scene: the actors whose load condition fails leave it.
     // weapons: the player's, the conditions of the weapon definitions ask for them.
-    void load(Scene& scene, const Loadout& weapons = kStartLoadout);
-    // Once the sim stands: the load actions of the actors that stayed. All five have to outlive the triggers.
-    void start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, Radio& radio);
+    void load(Scene& scene, const Loadout& weapons = kStartLoadout, int difficulty = 1);
+    // Once the sim stands: the load actions of the actors that stayed. All six have to outlive the triggers.
+    void start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, ForceFields& fields, Radio& radio);
     // For Enemies::step: the spawn condition and what follows a spawn.
     SpawnScript spawns();
     // One step, after the combat's: timers, timed events, self-running use scripts, trigger boxes, what happened to
@@ -100,6 +102,7 @@ private:
     Combat* combat_ = nullptr;
     Enemies* enemies_ = nullptr;
     Movers* movers_ = nullptr;
+    ForceFields* fields_ = nullptr;
     Radio* radio_ = nullptr;
     std::vector<Box> boxes_;
     std::vector<ScriptTimer> timers_;

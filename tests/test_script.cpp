@@ -135,6 +135,7 @@ struct Run {
     fcop::World world;
     fcop::Combat combat;
     fcop::Movers movers;
+    fcop::ForceFields fields;
     fcop::Radio radio;
     fcop::Player player;
 
@@ -149,8 +150,9 @@ struct Run {
           world(g.terrain, g.scene),
           combat(g.scene),
           movers(g.scene, world, combat),
+          fields(g.scene),
           radio(clips) {
-        triggers.start(g.scene, combat, enemies, movers, radio);
+        triggers.start(g.scene, combat, enemies, movers, fields, radio);
     }
     void step(float x, bool action = false) {
         player.place(x, -32, 0, world);

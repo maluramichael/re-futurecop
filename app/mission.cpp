@@ -21,6 +21,8 @@ constexpr float kEarshot = 24;     // vermutet: cells, farther sounds are not pl
 constexpr float kArrived = 0.75f;  // cells: goto is there
 constexpr int kPatience = 3000;    // steps for one actor to fall
 constexpr float kMortarFrom = 5;   // cells, nearer the own blast reaches
+constexpr float kRocketsFrom = 3;
+constexpr int kWorthRockets = 40;  // hit points
 // ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
 // definition.
 constexpr int kAttachedTicks = 12 * fcop::kStepTicks;
@@ -128,11 +130,15 @@ void Mission::start() {
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
     combat_ = std::make_unique<fcop::Combat>(level_.scene, weapons_, &level_.effects);
     movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
+    fields_ = std::make_unique<fcop::ForceFields>(level_.scene);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
     player_ = fcop::Player{};
-    player_.place(actor_.east, -actor_.south, actor_.i16(kYaw), *world_);
+    // A negative heading starts it as hover.
+    const int yaw = actor_.i16(kYaw);
+    player_.place(actor_.east, -actor_.south, std::abs(yaw), *world_);
+    if (yaw < 0) player_.start_as_hover();
     camera_.reset(player_, *world_);
     destroyed_ = true;
     dead_ = 0;
@@ -141,7 +147,7 @@ void Mission::start() {
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
-    script_->start(level_.scene, *combat_, *enemies_, *movers_, *radio_);
+    script_->start(level_.scene, *combat_, *enemies_, *movers_, *fields_, *radio_);
     read_radar();
     say_script();
     run_radio(0);
@@ -241,6 +247,7 @@ void Mission::step(unsigned buttons, int turn) {
     // A supply station holds the walker until it has served.
     const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
     movers_->step(level_.scene, *world_, *combat_, player_, (pressed & fcop::kAction) != 0);
+    fields_->step(player_);
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
@@ -450,12 +457,20 @@ void Mission::hold(unsigned buttons, int steps) {
     animate();
 }
 
+unsigned Mission::arms() const {
+    const fcop::Body* t = combat_->target();
+    if (!t) return 0;
+    const bool rockets = t->vitals.hit_points >= kWorthRockets &&
+                         std::hypot(t->centre().x - player_.x, t->centre().z - player_.z) > kRocketsFrom;
+    return rockets ? fcop::kGun | fcop::kHeavy : fcop::kGun;
+}
+
 bool Mission::walk_to(float x, float z) {
     const int restarts = restarts_;
     const auto there = [&] { return std::hypot(player_.x - x, player_.z - z) < kArrived; };
-    // The gun fires at whatever gets locked on along the way, as a player would.
+    // It fires at whatever gets locked on along the way, as a player would.
     const fcop::Stepper step = [this](unsigned buttons, int turn) {
-        act(combat_->target() ? buttons | fcop::kGun : buttons, turn);
+        act(buttons | arms(), turn);
     };
     for (int tries = 0, lost = 0; tries < 40 && lost < 2 && !there() && restarts == restarts_ && !won_; ++tries) {
         const std::vector<fcop::Move> way = fcop::find_way(*world_, player_, x, z, kArrived);
@@ -480,7 +495,7 @@ bool Mission::destroy(std::uint32_t actor) {
     float nearest = 1e9f;
     for (const fcop::Body& b : combat_->bodies()) {
         const float away = std::hypot(b.centre().x - player_.x, b.centre().z - player_.z);
-        if ((b.actor & 0xFFFF) == actor && b.alive && away < nearest) {
+        if ((b.actor & 0xFFFF) == actor && b.part < 0 && b.alive && away < nearest) {
             chosen = b.actor;
             nearest = away;
         }
@@ -495,10 +510,13 @@ bool Mission::destroy(std::uint32_t actor) {
         const fcop::Vec3 at = body->centre();
         const int turn = fcop::turn_to(player_.heading, fcop::heading_to(player_, at.x, at.z));
         const bool locked = combat_->target() && combat_->target()->actor == chosen;
-        // The gun takes whatever is locked on, the mortar helps and the rockets take over when the gun is empty. The
+        const float away = std::hypot(at.x - player_.x, at.z - player_.z);
+        // The gun takes whatever is locked on, mortar and rockets help. The
         // key that changes the target only goes between the two nearest, so what is in front has to go first.
-        unsigned buttons = combat_->target() ? fcop::kGun : 0;  // the gun hurts only what it is locked on
-        if (locked && std::hypot(at.x - player_.x, at.z - player_.z) > kMortarFrom) buttons |= fcop::kSpecial;
+        unsigned buttons = arms();  // the gun hurts only what it is locked on
+        if (locked && away > kMortarFrom) buttons |= fcop::kSpecial;
+        // A force field draws it off, behind the next edge: it walks against that while it shoots.
+        if (fields_->draws() && away > kMortarFrom && std::abs(turn) < 128) buttons |= fcop::kForward;
         if (locked && combat_->weapon(0).ammo == 0) buttons |= fcop::kHeavy;
         if (!locked && std::abs(turn) < 32 && i % 16 == 0) buttons |= fcop::kTarget;
         act(buttons, turn);

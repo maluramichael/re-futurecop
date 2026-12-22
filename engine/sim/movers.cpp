@@ -49,19 +49,30 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
             raise(scene, world, combat, lifts_.back(), l.stop[l.at]);
             continue;
         }
-        // Fields: 16 how it moves (1 and 2 along its own axes, 3 up), 17 flags, 22 yaw, 24 how far (16.16, 8192 to
-        // a cell), 28 speed.
+        // Fields: 16 how it moves (0 swings around its own place, 1 and 2 along its own axes, 3 up), 17 flags, 22 yaw,
+        // 24 how far (16.16, 8192 to a cell, of a swinging one 4096 to the full turn), 28 speed.
         const int type = a.u8(16), flags = a.u8(17);
-        if (type < 1 || type > 3) continue;  // ponytail: turning ones (0, 4, 5) stand until a mission needs them
-        const float yaw = a.i16(22) * 2 * 3.14159265f / 4096, far = a.i32(24) / 8192.0f;
+        if (type < 0 || type > 3) continue;  // ponytail: those that tip over (4, 5) stand until a mission needs them
+        constexpr float kUnitTurn = 2 * 3.14159265f / 4096;
+        const float yaw = a.i16(22) * kUnitTurn;
+        float far = a.i32(24) / 8192.0f;
         Slider s;
         s.actor = a.number;
+        if (type == 0) {
+            // The shorter way round to the second heading. The program counts headings from east to south.
+            const int turn = (((a.i32(24) >> 16) + 2048) & 4095) - 2048;
+            far = turn * kUnitTurn;
+            s.swings = turn < 0 ? -1 : 1;
+            for (const Instance& i : scene.instances)
+                if (i.actor == a.number) s.hinge = i.place.t;
+        }
         s.way = type == 3   ? Vec3{0, 1, 0}
                 : type == 1 ? Vec3{-std::sin(yaw), 0, -std::cos(yaw)}
                             : Vec3{std::cos(yaw), 0, -std::sin(yaw)};
         if (far < 0) s.way = {-s.way.x, -s.way.y, -s.way.z};
         s.length = std::abs(far);
-        s.speed = per_step(std::max(a.i32(28), 0));
+        s.speed = type == 0 ? std::max(a.i32(28), 0) / 300 * kStepTicks / 65536.0f * kUnitTurn
+                            : per_step(std::max(a.i32(28), 0));
         s.flags = flags;
         s.forward = (flags & kStartsAtEnd) != 0;
         if (s.forward) s.gone = s.length;
@@ -69,7 +80,10 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
         sliders_.push_back(s);
         for (Instance& i : scene.instances)
             if (i.actor == a.number) i.moves = 1;
-        move(scene, world, combat, a.number, {s.way.x * s.gone, s.way.y * s.gone, s.way.z * s.gone});
+        if (s.swings)
+            swing(scene, world, combat, s, s.gone);
+        else
+            move(scene, world, combat, a.number, {s.way.x * s.gone, s.way.y * s.gone, s.way.z * s.gone});
         if (flags & kSetsOff) sliders_.back().forward = !s.forward;
     }
 }
@@ -80,6 +94,22 @@ void Movers::move(Scene& scene, World& world, Combat& combat, std::uint32_t acto
         if (i.actor == actor) i.place.t = {i.place.t.x + by.x, i.place.t.y + by.y, i.place.t.z + by.z};
     world.shift(actor, by);
     combat.move(actor, by);
+}
+
+void Movers::swing(Scene& scene, World& world, Combat& combat, const Slider& s, float by) {
+    if (by == 0) return;
+    Bounds box = kNothing;
+    const Transform turn = stand({}, by * static_cast<float>(s.swings));
+    for (Instance& i : scene.instances) {
+        if (i.actor != s.actor) continue;
+        const Vec3 arm = apply(turn, {i.place.t.x - s.hinge.x, i.place.t.y - s.hinge.y, i.place.t.z - s.hinge.z});
+        i.place = combine(turn, i.place);
+        i.place.t = {s.hinge.x + arm.x, s.hinge.y + arm.y, s.hinge.z + arm.z};
+        enclose(box, scene.models.at(i.model), i.place);
+    }
+    if (box.low.x > box.high.x) return;
+    world.reshape(s.actor, box);
+    combat.reshape(s.actor, box);
 }
 
 void Movers::raise(Scene& scene, World& world, Combat& combat, Lift& l, float height) {
@@ -135,7 +165,10 @@ void Movers::step(Scene& scene, World& world, Combat& combat, const Player& play
         const float by = gone - s.gone;
         s.gone = gone;
         if (gone == goal && (s.flags & kTurnsRound)) s.forward = !s.forward;
-        move(scene, world, combat, s.actor, {s.way.x * by, s.way.y * by, s.way.z * by});
+        if (s.swings)
+            swing(scene, world, combat, s, by);
+        else
+            move(scene, world, combat, s.actor, {s.way.x * by, s.way.y * by, s.way.z * by});
     }
 }
 

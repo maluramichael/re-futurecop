@@ -22,6 +22,8 @@ struct EnemyWeapon {
     int search = 0;  // ticks until it looks for the player again
     bool seen = false;
     bool off = false;  // until a script turns it on
+    int part = -1;     // of a carrier: gone when that one is shot off
+    int at_actor = -1;  // a flamethrower that burns towards another actor, not at the player
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -125,6 +127,8 @@ private:
                      const World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);
     void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, const World& world);
+    // Its flamethrowers that burn towards another actor.
+    static void flare(Enemy& enemy, Combat& combat, Player& player, const World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }
@@ -132,7 +136,7 @@ private:
     std::vector<Enemy> enemies_;
     std::vector<Spawner> spawners_;
     std::map<std::uint32_t, WeaponStats> weapons_;
-    int team_ = 0;
+    int team_ = 0, player_ = -1;  // the player's team and actor number
     unsigned rng_ = 1;
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     int ticks_ = 0;       // of the mission, for when an animation started

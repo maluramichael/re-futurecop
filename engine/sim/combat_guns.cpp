@@ -20,6 +20,7 @@ constexpr float kJumpReach = 4;
 constexpr std::uint32_t kNoJump = 1;  // flag
 
 constexpr float kFlameReach = 8;  // around the walker, along each axis
+constexpr float kJetSeen = 16;    // from the player, farther ones make no flames
 constexpr int kFlameFades = 10;   // steps a flame is still seen after it has burned somebody
 constexpr std::size_t kMostFlames = 48;
 
@@ -71,7 +72,7 @@ void Combat::fade() {
 }
 
 // One step of a flame. false when it has ended.
-bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
+bool Combat::fly(Flame& f, Player& player, World& world) {
     if (f.spent > 0) {
         --f.spent;
         if (!f.spent) return false;
@@ -87,6 +88,13 @@ bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
     f.radius += f.grow * kSeconds;
     if (f.age >= f.life) return false;
     if (f.spent > 0) return true;
+    const Vec3 walker{player.x, player.y, player.z};
+    if (f.owner) {
+        if (player.state == State::Dead || distance(f.at, player_box(player)) >= f.radius) return true;
+        wound(player, f.damage);
+        f.spent = kFlameFades;
+        return true;
+    }
     for (Body& b : bodies_) {
         if (!foe(b) || b.open || (b.vitals.flags & kNoDirectDamage)) continue;
         if (!within(b.centre() - walker, kFlameReach) || distance(f.at, b.box) >= f.radius) continue;
@@ -97,17 +105,33 @@ bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
 }
 
 // The flames on their way, and a new one while the flamethrower goes on and the last one has left the gun.
-void Combat::burn(const Player& player, World& world) {
+void Combat::burn(Player& player, World& world) {
     for (std::size_t i = 0; i < flames_.size();) {
-        if (fly(flames_[i], {player.x, player.y, player.z}, world))
+        if (fly(flames_[i], player, world))
             ++i;
         else
             flames_.erase(flames_.begin() + i);
     }
+    const auto last = [this](std::uint32_t owner) {
+        const auto found = std::find_if(flames_.rbegin(), flames_.rend(), [owner](const Flame& f) { return f.owner == owner; });
+        return found == flames_.rend() ? nullptr : &*found;
+    };
+    for (Jet& j : jets_) {
+        j.ticks -= kStepTicks;
+        const EffectDef& look = j.look;
+        if (look.life <= 0 || length(j.from - Vec3{player.x, player.y, player.z}) > kJetSeen) continue;
+        const Flame* before = last(j.owner);
+        if (before && length(j.from - before->at) < look.gap) continue;
+        flames_.push_back({j.from, unit(j.to - j.from) * look.speed, look.radius, look.grow, look.life, 0, j.stats.damage,
+                           j.stats.hit, 0, look.from, j.owner});
+    }
+    jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [](const Jet& j) { return j.ticks <= 0; }), jets_.end());
     burning_ = std::max(0, burning_ - kStepTicks);
-    if (!burning_ || player.state == State::Dead || flame_.life <= 0 || flames_.size() >= kMostFlames) return;
+    const auto own = static_cast<std::size_t>(
+        std::count_if(flames_.begin(), flames_.end(), [](const Flame& f) { return !f.owner; }));
+    if (!burning_ || player.state == State::Dead || flame_.life <= 0 || own >= kMostFlames) return;
     const Vec3 from = gun_point(player);
-    if (!flames_.empty() && length(from - flames_.back().at) < flame_.gap) return;
+    if (const Flame* before = last(0); before && length(from - before->at) < flame_.gap) return;
     constexpr float kPace = 1 / 2097152.0f / kSeconds;  // of the walker, in cells per second
     const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
     flames_.push_back({from, way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace, flame_.radius,

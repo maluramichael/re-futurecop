@@ -331,10 +331,17 @@ bool World::runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, flo
 }
 
 void World::shift(std::uint32_t actor, const Vec3& by) {
+    for (const Box& b : boxes_)
+        if (b.actor == actor)
+            return reshape(actor, {{b.west + by.x, b.low + by.y, b.south + by.z},
+                                   {b.east + by.x, b.high + by.y, b.north + by.z}});
+}
+
+void World::reshape(std::uint32_t actor, const Bounds& to) {
     for (std::size_t n = 0; n < boxes_.size(); ++n) {
         Box& b = boxes_[n];
         if (b.actor != actor) continue;
-        b = {b.west + by.x, b.south + by.z, b.east + by.x, b.north + by.z, b.low + by.y, b.high + by.y, actor};
+        b = {to.low.x, to.low.z, to.high.x, to.high.z, to.low.y, to.high.y, actor};
         const std::uint32_t index = static_cast<std::uint32_t>(n);
         over(b.west - 1, b.south - 1, b.east + 1, b.north + 1, [index](Cell& cell) {
             if (std::find(cell.boxes.begin(), cell.boxes.end(), index) == cell.boxes.end()) cell.boxes.push_back(index);

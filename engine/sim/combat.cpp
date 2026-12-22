@@ -14,7 +14,7 @@ namespace {
 constexpr int kPlayerClass = 1, kWeaponClass = 99;
 // Read from the program, where it turns the choice of the menu into a weapon.
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
-constexpr int kLaser = 12, kElectric = 11, kShieldType = 13, kFlamethrower = 14;
+constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBoltTicks = 15, kBurnTicks = 50;
 constexpr int kHoming = 3;                   // the type of a homing shot
 constexpr int kWearsOff = 2, kOnce = 4;      // flags of a weapon: once per press, and the next press sets the shot off
@@ -56,9 +56,8 @@ bool can_touch(int kind) {
     return false;
 }
 
-// Of an enemy also 14. vermutet: its flames are not rebuilt, so they hit at once.
 bool hits_at_once(int type) {
-    return type >= 10 && type != kShieldType && type <= kFlamethrower;
+    return type >= 10 && type < kShieldType;
 }
 
 // The velocity that lobs a shot from from onto to in the high arc, or as far as it goes.
@@ -107,7 +106,7 @@ Vec3 Body::centre() const {
     return (box.low + box.high) * 0.5f;
 }
 
-Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects) {
+Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects) : effects_(effects) {
     const auto flame = [effects](const WeaponStats& s) {
         const bool flies = lobbed(s.type) || s.type == kGrenadeType;
         if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
@@ -155,6 +154,27 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         for (const Instance& i : scene.instances)
             if (i.actor == a.number) enclose(box, scene.models.at(i.model), i.place);
         add(a, box, !falls(scene, a).empty());
+        add_parts(scene, a, scene.instances);
+    }
+}
+
+void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Instance>& instances) {
+    constexpr int kCarrier = 28;
+    constexpr std::size_t kPartFlags = 56, kPartEffects = 60;
+    constexpr int kOwnHitPoints = 1;
+    if (a.kind != kCarrier) return;
+    for (const Instance& i : instances) {
+        if (i.actor != a.number || i.mount < 0 || !(a.u8(kPartFlags + i.mount) & kOwnHitPoints)) continue;
+        Body part;
+        part.actor = a.number;
+        part.kind = a.kind;
+        part.part = i.mount;
+        enclose(part.box, scene.models.at(i.model), i.place);
+        part.vitals = vitals(a);
+        part.vitals.flags &= ~0x20001u;  // it can be locked on, whatever the carrier says
+        part.vitals.effects = a.u8(kPartEffects + i.mount);
+        part.full = part.vitals.hit_points;
+        bodies_.push_back(part);
     }
 }
 
@@ -179,6 +199,10 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls) {
 void Combat::move(std::uint32_t actor, const Vec3& by) {
     for (Body& b : bodies_)
         if (b.actor == actor) b.box = {b.box.low + by, b.box.high + by};
+}
+
+void Combat::reshape(std::uint32_t actor, const Bounds& box) {
+    if (Body* b = edit(actor)) b->box = box;
 }
 
 void Combat::shield(std::uint32_t actor, bool on) {
@@ -223,10 +247,24 @@ void Combat::touch(Player& player, World& world) {
     }
 }
 
-void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player,
-                   const World& world) {
+void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world,
+                   const Vec3* target) {
     fired_.push_back(owner);
     const Vec3 to{player.x, player.y + kMuzzleUp, player.z};
+    if (stats.type == kFlamethrower) {
+        events_.push_back({from, 0, 1, stats.sound});
+        auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
+        if (jet == jets_.end()) jet = jets_.insert(jets_.end(), Jet{});
+        jet->owner = owner;
+        jet->from = from;
+        jet->to = target ? *target : to;
+        jet->stats = stats;
+        jet->ticks = kBurnTicks;
+        if (!effects_) return;
+        const auto look = effects_->defs[0].find(stats.muzzle);
+        if (look != effects_->defs[0].end()) jet->look = look->second;
+        return;
+    }
     Vec3 at;
     if (hits_at_once(stats.type)) {
         const bool stopped = world.blocked(from, to, at);
@@ -287,11 +325,22 @@ std::vector<std::uint32_t> Combat::take_fired() {
 bool Combat::take_out(std::uint32_t actor, World& world) {
     for (Body& b : bodies_)
         if (b.actor == actor && b.alive) {
-            b.alive = false;
+            for (Body& part : bodies_)
+                if (part.actor == actor) part.alive = false;
             world.remove(actor);
             return true;
         }
     return false;
+}
+
+bool Combat::set_hit_points(std::uint32_t actor, int points) {
+    bool found = false;
+    for (Body& b : bodies_) {
+        if (b.actor != actor || !b.alive) continue;
+        b.vitals.hit_points = b.full = points;
+        found = true;
+    }
+    return found;
 }
 
 Body* Combat::edit(std::uint32_t actor) {
@@ -302,6 +351,12 @@ Body* Combat::edit(std::uint32_t actor) {
 
 void Combat::damage(std::uint32_t actor, int points, World& world) {
     if (Body* b = edit(actor)) hurt(*b, points, world);
+}
+
+std::vector<std::pair<std::uint32_t, int>> Combat::take_lost() {
+    std::vector<std::pair<std::uint32_t, int>> out;
+    out.swap(lost_);
+    return out;
 }
 
 std::vector<EffectEvent> Combat::take_events() {
@@ -556,7 +611,7 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
     if (body.vitals.flags & kNoDirectDamage) return;
     body.vitals.hit_points -= damage;
     if (kind != kCrushing) body.kinds |= kind & ~1;
-    hits_.push_back({body.actor, body.vitals.hit_points < 0});
+    hits_.push_back({body.actor, body.vitals.hit_points < 0 && body.part < 0});
     if (body.vitals.hit_points >= 0) {  // destroyed below zero, not at it
         // Smoke and fire once each, as the hit points fall below 3/4, 1/2 and 1/4.
         const int points = body.vitals.hit_points;
@@ -571,6 +626,13 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
         return;
     }
     body.alive = false;
+    if (body.part >= 0) {
+        events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, 0});
+        lost_.push_back({body.actor, body.part});
+        return;
+    }
+    for (Body& part : bodies_)
+        if (part.actor == body.actor) part.alive = false;
     world.remove(body.actor);
     // Program: four times its hit points below zero is too much to fall over, if only bullets did it.
     const bool torn = body.tears && (kind == kCrushing || (!body.kinds && body.vitals.hit_points <= -4 * body.full));

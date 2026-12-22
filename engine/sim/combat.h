@@ -56,6 +56,7 @@ struct Body {
     int full = 0;    // hit points at the start
     int column = 0;  // of its damage table, how badly it is hurt
     int kind = 0;    // class
+    int part = -1;   // a gun of a carrier (class 28) with hit points of its own; the carrier comes before its parts
     Vec3 centre() const;
 };
 
@@ -89,6 +90,16 @@ struct Flame {
     int damage = 0, hit = 0;
     int spent = 0;  // steps it is still seen after it has burned somebody
     std::uint32_t color = 0;
+    std::uint32_t owner = 0;  // 0 the player, else the enemy whose flame it is: it burns only the player
+};
+
+// The flamethrower of an enemy: it goes on for a while after each shot.
+struct Jet {
+    std::uint32_t owner = 0;
+    Vec3 from, to;
+    WeaponStats stats;
+    EffectDef look;
+    int ticks = 0;
 };
 
 // The bolt of the electric gun, and what the powered riot shield strikes with.
@@ -153,10 +164,13 @@ public:
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
-    // An enemy's shot from from at the player.
-    void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
+    // An enemy's shot from from at the player, of a flamethrower also at another place.
+    void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world,
+               const Vec3* at = nullptr);
     // An actor that came into the world later, and one that moved.
     void add(const Actor& actor, const Bounds& box, bool falls = false);
+    // The guns of a carrier that take their own damage, as targets of their own. After add() of the carrier.
+    void add_parts(const Scene& scene, const Actor& actor, const std::vector<Instance>& instances);
     // The animation of a falling actor is over: now it is destroyed.
     void lies(std::uint32_t actor);
     // A hidden actor takes no direct hit and is no target (flags 0x81), and loses both when it shows itself.
@@ -164,9 +178,12 @@ public:
     // Takes a living actor out without wreck or effects. false when it has no living body.
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
+    void reshape(std::uint32_t actor, const Bounds& box);
     // For the mission script: the living body to change, and damage as a hit does it.
     Body* edit(std::uint32_t actor);
     void damage(std::uint32_t actor, int points, World& world);
+    // New hit points for an actor and its parts. false when it has no living body.
+    bool set_hit_points(std::uint32_t actor, int points);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
     const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }
@@ -190,6 +207,8 @@ public:
     // Who got hurt and which enemies fired since the last call.
     std::vector<Hit> take_hits();
     std::vector<std::uint32_t> take_fired();
+    // The parts shot off since the last call, as actor and part.
+    std::vector<std::pair<std::uint32_t, int>> take_lost();
 
 private:
     void aim(unsigned pressed, const Player& player);
@@ -197,8 +216,8 @@ private:
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
     void trace(const Vec3& from, const Vec3& to, bool powered);
     void chain(const Vec3& at, int damage, World& world);
-    bool fly(Flame& flame, const Vec3& walker, World& world);
-    void burn(const Player& player, World& world);
+    bool fly(Flame& flame, Player& player, World& world);
+    void burn(Player& player, World& world);
     void hold_shield(Weapon& weapon, bool held);
     void push_shield(const Player& player, World& world);
     void fade();
@@ -228,6 +247,7 @@ private:
     std::vector<Body> bodies_;
     std::vector<Shot> shots_;
     std::vector<Flame> flames_;
+    std::vector<Jet> jets_;
     std::vector<Beam> beams_;
     std::vector<Tracer> tracers_;
     std::vector<Ray> rays_;
@@ -246,6 +266,8 @@ private:
     std::vector<std::uint32_t> destroyed_, falling_;
     std::vector<Hit> hits_;
     std::vector<std::uint32_t> fired_;
+    std::vector<std::pair<std::uint32_t, int>> lost_;
+    const EffectData* effects_;
     int target_ = -1;
     int team_ = 0;
     float player_points_ = 1;

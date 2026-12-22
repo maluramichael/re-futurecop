@@ -168,7 +168,10 @@ Enemies::Enemies(Scene& scene) {
         int id = 0;
         WeaponStats stats;
         if (weapon_def(a, id, stats)) weapons_.emplace(id, stats);
-        if (a.kind == kPlayerClass && team_ == 0) team_ = vitals(a).team;
+        if (a.kind == kPlayerClass && player_ < 0) {
+            team_ = vitals(a).team;
+            player_ = static_cast<int>(a.number);
+        }
     }
     for (const Actor& a : scene.actors) {
         if (!acts(a.kind)) continue;
@@ -222,15 +225,20 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         if (e.popup.on) e.at = e.start = e.popup.hidden;
     }
 
-    const auto add = [&](std::size_t offset) {
+    const auto add = [&](std::size_t offset, int part = -1) {
         EnemyWeapon w;
+        w.part = part;
         w.block = gun_block(a, offset);
         const auto found = weapons_.find(w.block.weapon);
         if (w.block.weapon < 0 || found == weapons_.end()) return;
         // Only those that shoot at the player: at its class or its team, and never its own side.
-        const bool at_player = (w.block.target_type == 1 && w.block.target == kPlayerClass) ||
+        const bool at_player = (w.block.target_type == 0 && w.block.target == player_) ||
+                               (w.block.target_type == 1 && w.block.target == kPlayerClass) ||
                                (w.block.target_type == 4 && w.block.target == team_);
-        if (!at_player || vitals(a).team == team_) return;
+        if (w.block.target_type == 0 && !at_player && found->second.type == combat_math::kFlamethrower)
+            w.at_actor = w.block.target;
+        else if (!at_player || vitals(a).team == team_)
+            return;
         w.off = (w.block.flags & kOff) != 0;
         w.stats = found->second;
         if (w.block.flags & kSpinningShots) w.stats.flags |= combat_math::kSpins;
@@ -239,9 +247,10 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         e.weapons.push_back(w);
     };
     if (a.kind == 28) {
-        // Guns on the slots 5 to 7, one block each; flag 4 of the gun's byte takes it away.
-        for (std::size_t i = 1; i <= 3; ++i)
-            if (4 + i < a.slots.size() && a.slots[4 + i].type == "Cobj" && !(a.u8(56 + i) & 4)) add(48 + 16 * i);
+        // Guns on the slots 3 to 6, one block each; flag 4 of the gun's byte takes the weapon away.
+        for (std::size_t i = 0; i < 4; ++i)
+            if (3 + i < a.slots.size() && a.slots[3 + i].type == "Cobj" && !(a.u8(56 + i) & 4))
+                add(i ? 48 + 16 * i : 16, static_cast<int>(i));
     } else {
         add(16);
     }
@@ -481,6 +490,22 @@ void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
     }
 }
 
+void Enemies::flare(Enemy& e, Combat& combat, Player& player, const World& world) {
+    for (EnemyWeapon& w : e.weapons) {
+        if (w.at_actor < 0) continue;
+        const Body* goal = combat.body(static_cast<std::uint32_t>(w.at_actor));
+        Sight s;
+        s.muzzle = combat.body(e.actor)->centre();
+        s.clear = true;
+        s.bearing = e.aim;
+        if (w.off || !goal || !goal->alive || flat(s.muzzle, goal->centre()) >= w.block.range || !ready(e, w, s)) continue;
+        w.timer -= w.stats.delay;
+        --w.burst;
+        const Vec3 at = goal->centre();
+        combat.shoot(e.actor, w.stats, s.muzzle, player, world, &at);
+    }
+}
+
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world) {
     const Sight s = sight(e, combat, player, world);
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
@@ -490,6 +515,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world
         const float range = w.block.range;
         if (w.off || player.state == State::Dead || s.away >= range) w.seen = false;
         if (w.seen && !facing(w.block.keep)) w.seen = false;
+        if (w.at_actor >= 0) continue;
         w.search -= kStepTicks;
         if (w.off || w.search > 0 || w.seen) continue;
         w.search = w.block.interval;
@@ -559,6 +585,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
     combat.add(made, box, !falls(scene, made).empty());
+    combat.add_parts(scene, made, parts);
     if (World::stands_in_the_way(made)) world.add_solid(made.number, box);
     enemies_.push_back(std::move(e));
     if (script.made) script.made(s.actor.number, made.number);
@@ -583,6 +610,16 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         if (s.wait > 0) continue;
         s.wait += s.actor.spawn_every;
         spawn(n, scene, combat, world, script);
+    }
+    for (const auto& [actor, part] : combat.take_lost()) {
+        const auto lost = [actor = actor, part = part](const Instance& i) { return i.actor == actor && i.mount == part; };
+        scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(), lost),
+                              scene.instances.end());
+        for (Enemy& e : enemies_)
+            if (e.actor == actor)
+                e.weapons.erase(std::remove_if(e.weapons.begin(), e.weapons.end(),
+                                               [part = part](const EnemyWeapon& w) { return w.part == part; }),
+                                e.weapons.end());
     }
     for (const std::uint32_t actor : combat.take_falling())
         for (Enemy& e : enemies_)
@@ -616,7 +653,9 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         combat.move(e.actor, by);
         if (e.path) world.shift(e.actor, by);
         if (e.popup.on && (e.popup.flags & kShielded)) combat.shield(e.actor, e.popup.state == Hide::Down);
-        if (!e.weapons.empty()) shoot(e, combat, player, world);
+        if (e.weapons.empty()) continue;
+        flare(e, combat, player, world);
+        shoot(e, combat, player, world);
     }
 }
 

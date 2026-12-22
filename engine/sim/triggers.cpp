@@ -50,8 +50,9 @@ std::vector<std::string> Triggers::take_log() {
     return out;
 }
 
-void Triggers::load(Scene& scene, const Loadout& weapons) {
-    constexpr int kFirstWeapon = 10;  // variables 10 to 12
+void Triggers::load(Scene& scene, const Loadout& weapons, int difficulty) {
+    constexpr int kDifficulty = 2, kFirstWeapon = 10;  // variables 10 to 12
+    machine_.set_variable(kDifficulty, difficulty);
     for (int slot = 0; slot < kWeapons; ++slot) machine_.set_variable(kFirstWeapon + slot, weapons[slot]);
     std::set<std::uint32_t> left;
     for (const Actor& a : scene.actors) {
@@ -68,11 +69,13 @@ void Triggers::load(Scene& scene, const Loadout& weapons) {
     drop(scene.triggers, [](const TriggerBox& b) { return b.actor; });
 }
 
-void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, Radio& radio) {
+void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, ForceFields& fields,
+                     Radio& radio) {
     scene_ = &scene;
     combat_ = &combat;
     enemies_ = &enemies;
     movers_ = &movers;
+    fields_ = &fields;
     radio_ = &radio;
     for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
     for (const Actor& a : scene.actors) {
@@ -231,7 +234,7 @@ bool Triggers::boxes(const Player& player, World& world, bool action) {
         }
         for (const Body& b : combat_->bodies()) {
             const int number = static_cast<int>(file_number(b.actor));
-            if (!b.alive || number == player_ || !wanted(number)) continue;
+            if (!b.alive || b.part >= 0 || number == player_ || !wanted(number)) continue;
             const Vec3 c = b.centre();
             const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
             if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);

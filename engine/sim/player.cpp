@@ -107,6 +107,12 @@ void Player::place(float east, float north, int towards, const World& world) {
     if (world.floor(x, z, 1e9f, f)) y = f.height;
 }
 
+void Player::start_as_hover() {
+    form = Form::Hover;
+    transform = 1;
+    y += kHoverHeight;
+}
+
 void Player::step(unsigned buttons, const World& world, int turn) {
     if (state == State::Dead) return;
     const unsigned pressed = buttons & ~last_;
