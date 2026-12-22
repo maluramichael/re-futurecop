@@ -72,7 +72,10 @@ void Combat::fade() {
 
 // One step of a flame. false when it has ended.
 bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
-    if (f.spent > 0 && --f.spent == 0) return false;
+    if (f.spent > 0) {
+        --f.spent;
+        if (!f.spent) return false;
+    }
     const Vec3 next = f.at + f.way * kSeconds;
     Vec3 wall;
     if (world.blocked(f.at, next, wall)) {
