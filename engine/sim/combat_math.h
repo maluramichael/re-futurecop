@@ -14,6 +14,14 @@ constexpr int kCrushing = -1, kBurning = 2, kShock = 8;
 // Types of the heavy weapons that work in their own way: concussion beam and K-9 drone. The fusion torpedo is a homing
 // shot with a splash.
 constexpr int kBeamType = 17, kDroneType = 21;
+// Of the special weapons: a shell that flies in an arc, one that splits up where it is highest, the bouncing mine, the
+// grenade and the shockwave.
+constexpr float kMineGravity = 8;  // cells per second squared, program
+constexpr int kShellType = 4, kSplitType = 20, kMineType = 5, kGrenadeType = 9, kRingType = 15;
+
+inline bool lobbed(int type) {
+    return type == kShellType || type == kSplitType;
+}
 
 inline Vec3 operator+(const Vec3& a, const Vec3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
@@ -46,8 +54,15 @@ inline float distance(const Vec3& p, const Bounds& b) {
     return length({std::max({b.low.x - p.x, p.x - b.high.x, 0.0f}), std::max({b.low.y - p.y, p.y - b.high.y, 0.0f}),
                    std::max({b.low.z - p.z, p.z - b.high.z, 0.0f})});
 }
+// The program's distance for everything that hurts around it: level, the longer axis and half the shorter one.
+inline float around(const Vec3& a, const Vec3& b) {
+    const float x = std::abs(a.x - b.x), z = std::abs(a.z - b.z);
+    return std::max(x, z) + std::min(x, z) / 2;
+}
 // How far along from..to (0 to 1) the line enters the box, or 2 when it does not.
 float enters(const Vec3& from, const Vec3& to, const Bounds& box);
+// The player for shots and touch.
+Bounds player_box(const Player& player);
 inline Vec3 forward_of(const Player& p) {
     const float a = p.heading * (2 * 3.14159265f / kTurn);
     return {std::cos(a), 0, -std::sin(a)};

@@ -88,6 +88,7 @@ WeaponStats weapon_stats(const Actor& a, std::size_t at) {
     const int accel = a.i16(at + 20) * 256 / 300;  // whole, as the program rounds it
     w.accel = accel / 16.0f * 300 * 300 / 8192;
     w.range = cells(a.i16(at + 22));
+    w.fuse = ticks(a.i16(at + 24));
     w.hit = a.u8(at + 26);
     w.muzzle = a.u8(at + 27);
     w.sound = a.u8(at + 28);
@@ -101,6 +102,11 @@ bool player_weapon(const Actor& a, PlayerWeapon& out) {
     out.slot = a.u8(1);
     out.normal = weapon_stats(a, 4);
     out.powered = weapon_stats(a, 36);
+    const auto model = [&a](std::size_t slot) {
+        return slot < a.slots.size() && a.slots[slot].type == "Cobj" ? static_cast<int>(a.slots[slot].number) : 0;
+    };
+    out.normal.model = model(0);
+    out.powered.model = model(3);
     return true;
 }
 

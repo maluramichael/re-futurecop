@@ -18,6 +18,7 @@ namespace {
 struct Block {
     int type, flags, ammo, burst, reload, delay, damage, radius, speed, accel, range;
     int reach = 0;
+    int fuse = 0;
 };
 constexpr Block kMiniGun{10, 0, 6000, 1, 0, 0, 1, 0, 8192, 0, 6144};
 constexpr Block kHellfire{3, 1, 145, 1, 8, 0, 25, 0, 8192, 122, 8192};
@@ -41,6 +42,21 @@ constexpr Gun kHyper{19, {2, 0, 120, 4, 24, -2, 30, 0, 10240, 40, 8192}, {2, 8, 
 constexpr Gun kFusion{
     20, {3, 3, 40, 1, 16, 16, 100, 512, 6144, 24, 8192}, {3, 3, 10, 1, 16, 16, 150, 1024, 6144, 24, 8192}};
 constexpr Gun kDrone{21, {21, 1, 25, 1, 48, 0, 150, 0, 2457, 40, 8192}, {21, 1, 18, 3, 64, 0, 200, 0, 2457, 40, 8192}};
+// The special slot besides the mortar: plasma flare, bouncing mine, shockwave generator and grenade launcher.
+// special_weapons_in_every_map checks them against the files.
+constexpr Gun kFlare{33,
+                     {4, 13, 30, 1, 32, 32, 250, 3072, 4096, 0, 2662, 0, 48},
+                     {20, 13, 15, 1, 48, 0, 200, 3072, 4096, 0, 2662, 0, 48}};
+constexpr Gun kMine{34,
+                    {5, 1, 30, 1, 16, 16, 600, 2867, 4096, 0, 3072, 1024, 80},
+                    {5, 1, 15, 1, 16, 0, 1000, 4096, 4096, 0, 4096, 1024, 80}};
+constexpr Gun kWave{35,
+                    {15, 1, 20, 1, 48, 48, 300, 3072, 4096, 0, 3072, 0, 48},
+                    {15, 1, 10, 1, 16, 16, 300, 4096, 4096, 0, 4096, 0, 48}};
+constexpr Gun kGrenade{36,
+                       {9, 13, 30, 1, 16, 0, 400, 2150, 4096, 4096, 4096, 0, 48},
+                       {9, 13, 16, 2, 16, 1, 600, 2150, 4096, 4096, 4096, 0, 48}};
+constexpr int kWaveEffect = 170, kPoweredWave = 175;
 constexpr int kBeamEffect = 100, kPoweredBeam = 105;
 constexpr int kFlameEffect = 40, kPoweredFlame = 45;  // their muzzle effects (block+27)
 
@@ -63,6 +79,7 @@ void put_block(fcop::Actor& a, std::size_t at, const Block& b) {
     put16(a.fields, at + 18, b.speed);
     put16(a.fields, at + 20, b.accel);
     put16(a.fields, at + 22, b.range);
+    put16(a.fields, at + 24, b.fuse);
 }
 
 fcop::Actor weapon(std::uint32_t number, int id, const Block& b) {
@@ -86,6 +103,10 @@ fcop::Actor weapon(std::uint32_t number, const Gun& gun) {
     if (gun.normal.type == 17) {
         a.fields[4 + 27] = kBeamEffect;
         a.fields[36 + 27] = kPoweredBeam;
+    }
+    if (gun.normal.type == 15) {
+        a.fields[4 + 27] = kWaveEffect;
+        a.fields[36 + 27] = static_cast<std::uint8_t>(kPoweredWave);
     }
     return a;
 }
@@ -145,7 +166,11 @@ struct Game {
     // With another weapon in the gun slot, the scene already has its definition.
     Game(const Range& r, const Gun& gun, const fcop::EffectData* effects = nullptr)
         : world(r.terrain, r.scene),
-          combat(r.scene, gun.id < 16 ? fcop::Loadout{gun.id, 16, 32} : fcop::Loadout{0, gun.id, 32}, effects) {
+          combat(r.scene,
+                 gun.id < 16   ? fcop::Loadout{gun.id, 16, 32}
+                 : gun.id < 32 ? fcop::Loadout{0, gun.id, 32}
+                               : fcop::Loadout{0, 16, gun.id},
+                 effects) {
         player.place(4, -16, 0, world);
     }
     void boost(unsigned slot = fcop::kPowerGun) { combat.give(slot, -1, player); }
@@ -179,7 +204,8 @@ void same_in_every_map(const std::string& game_dir, std::initializer_list<const 
                                       a.i16(at + 12) == b.damage && a.i16(at + 14) == b.radius &&
                                       a.i16(at + 22) == b.range &&
                                       (gun->id < 16 || (a.i16(at + 18) == b.speed && a.i16(at + 20) == b.accel)) &&
-                                      (gun->normal.type != 13 || a.i16(at + 16) == b.reach);
+                                      ((gun->normal.type != 13 && gun->id < 32) || a.i16(at + 16) == b.reach) &&
+                                      (gun->id < 32 || a.i16(at + 24) == b.fuse);
                     check(same,
                           fcop::test::utf8(name) + " weapon " + std::to_string(gun->id) + (powered ? " powered" : ""));
                 }
@@ -621,6 +647,241 @@ RE_TEST(drone_bites_its_way_on) {
     check(g.power(1) == 19, "three to a volley when powered");
 }
 
+// Damage 250 (block+12) falling off to nothing at 3072 * 16 / 8192 = 6 cells, 30 shells (block+2) and a quarter more,
+// reload 32 (block+8) = 601 ticks. Flag 4 (block+1): one shell a press, and a press while it flies sets it off for
+// nothing (program).
+RE_TEST(plasma_flare_is_set_off_by_the_button) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFlare));
+    r.turret(10, 6, 0, 1000);
+    Game g(r, kFlare);
+    check(g.ammo(2) == 37, "37 shells");
+    g.hold(fcop::kSpecial, 40);
+    check(g.ammo(2) == 36 && g.combat.shots().size() == 1 && g.points(10) == 1000, "one shell while it is held");
+    const float high = g.combat.shots()[0].at.y;
+    g.hold(0, 1);
+    g.hold(fcop::kSpecial, 1);
+    check(high > 1 && g.combat.shots().empty() && g.ammo(2) == 36, "the second press sets it off in the air");
+    const int early = 1000 - g.points(10);
+    check(early > 0 && early < 250, "a share of 250 points: " + std::to_string(early));
+    g.hold(0, 40);
+    g.hold(fcop::kSpecial, 1);
+    check(g.ammo(2) == 35, "the next one after the reload");
+    const int before = g.points(10);
+    g.hold(0, 120);
+    const int whole = before - g.points(10);
+    check(g.combat.shots().empty() && whole > 200 && whole <= 250,
+          "nearly all 250 where it lands: " + std::to_string(whole));
+}
+
+// Powered (type 20): where it is highest four more fly out of it (program), 200 points each within 6 cells. 15 shells
+// and a quarter more. One press sets off all five.
+RE_TEST(powered_flare_splits_up) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFlare));
+    r.turret(10, 6, 0, 5000);
+    Game g(r, kFlare);
+    g.boost(fcop::kPowerSpecial);
+    check(g.power(2) == 18, "18 boosted shells");
+    const auto until_split = [&g] {
+        g.hold(fcop::kSpecial, 1);
+        for (int i = 0; i < 100 && g.combat.shots().size() == 1; ++i) g.hold(0, 1);
+        return g.combat.shots().size();
+    };
+    check(until_split() == 5 && g.power(2) == 17, "five shells for one");
+    g.hold(0, 200);
+    const int rain = 5000 - g.points(10);
+    check(g.combat.shots().empty() && rain > 400 && rain < 1000, "most of 5 times 200: " + std::to_string(rain));
+    check(until_split() == 5, "again");
+    g.hold(fcop::kSpecial, 1);
+    check(g.combat.shots().empty() && g.power(2) == 16, "all five at once by the button, for nothing");
+}
+
+// The mortar does not have flag 4: it fires while the button is held, and powered its shell splits as well.
+RE_TEST(powered_mortar_splits_up) {
+    Range r;
+    put_block(r.scene.actors[3], 36, {20, 1, 10, 1, 16, 16, 100, 2048, 4096, 0, 3072, 0, 48});
+    Game g(r);
+    g.boost(fcop::kPowerSpecial);
+    check(g.power(2) == 12, "12 boosted shells");
+    g.hold(fcop::kSpecial, 39);
+    check(g.power(2) == 10, "two in 39 steps, reload 16 = 300 ticks");
+    std::size_t most = 0;
+    for (int i = 0; i < 60; ++i) {
+        g.hold(0, 1);
+        most = std::max(most, g.combat.shots().size());
+    }
+    check(most > 5, "more shells than were fired: " + std::to_string(most));
+}
+
+// Damage 600 (block+12) within 2867 * 16 / 8192 = 5.6 cells, whoever they belong to, 30 mines and a quarter more,
+// reload 16 = 300 ticks. It falls from the gun with 8 cells/s2, bounces with 5/8 of its speed and goes off when it lies
+// still. Somebody within 1024 * 16 / 8192 = 2 cells and their own radius makes it jump up and go off 300 ticks later
+// (program).
+RE_TEST(bouncing_mine_waits_jumps_and_hurts_everybody) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kMine));
+    r.turret(10, 4, 0, 5000);
+    r.turret(11, 7, 0, 5000);  // beyond the radius
+    Game g(r, kMine);
+    check(g.ammo(2) == 37, "37 mines");
+    g.hold(fcop::kSpecial, 1);
+    check(g.ammo(2) == 36 && g.combat.shots().size() == 1, "one mine");
+    int steps = 1, bounces = 0;
+    float before = g.combat.shots()[0].way.y;
+    for (; steps < 200 && !g.combat.shots().empty(); ++steps) {
+        if (before < 0 && g.combat.shots()[0].way.y > 0) ++bounces;
+        before = g.combat.shots()[0].way.y;
+        check(!g.combat.shots()[0].armed, "nobody is near it");
+        g.hold(0, 1);
+    }
+    check(bounces >= 2 && steps > 30 && steps < 85, "it bounces for about 2 s: " + std::to_string(steps));
+    const int lost = 5000 - g.points(10);
+    check(lost > 150 && lost < 250 && g.points(11) == 5000, "4 of 5.6 cells away: " + std::to_string(lost));
+    // 5000 hit points and a quarter more, nearly all of the damage at 0.3 cells.
+    check(g.player.health < 1 - 500 / 6250.0f && g.player.health > 1 - 600 / 6250.0f, "it hurts the walker");
+    g.hold(fcop::kSpecial, 38);
+    check(g.ammo(2) == 35, "one in 38 steps");
+    g.hold(fcop::kSpecial, 1);
+    check(g.ammo(2) == 34, "the next one in the 39th");
+
+    Range near;
+    near.scene.actors.push_back(weapon(5, kMine));
+    near.turret(10, 2, 0, 5000);
+    Game n(near, kMine);
+    n.boost(fcop::kPowerSpecial);
+    check(n.power(2) == 18, "18 boosted mines");
+    n.hold(fcop::kSpecial, 1);
+    check(n.combat.shots().size() == 1 && n.combat.shots()[0].armed, "somebody is near");
+    float highest = 0;
+    for (steps = 1; steps < 200 && !n.combat.shots().empty(); ++steps) {
+        highest = std::max(highest, n.combat.shots()[0].at.y);
+        n.hold(0, 1);
+    }
+    check(highest > 2 && steps >= 37 && steps <= 39,
+          "it jumps up and goes off after 300 ticks: " + std::to_string(steps));
+    check(5000 - n.points(10) > 700 && 5000 - n.points(10) < 1000, "1000 points within 8 cells when powered");
+}
+
+// The definition of effect 170 (powered 175) as special_effects_of_the_program checks it.
+fcop::EffectData wave_effects() {
+    fcop::EffectData out;
+    fcop::EffectDef d;
+    d.kind = 92;
+    d.start = -6554 / 4096.0f;
+    d.end = 4;
+    d.swell = 2454 / 512.0f * 300 / 256;
+    d.width = 1228 / 512.0f;
+    d.fade = 1;
+    out.defs[1][kWaveEffect] = d;
+    d.end = 2866 / 512.0f;
+    d.swell = d.end * 300 / 256;
+    d.width = 407 / 512.0f;
+    d.fade = 3686 / 4096.0f;
+    d.repeats = 3;
+    d.every = 407 / 4096.0f;
+    out.defs[1][kPoweredWave] = d;
+    return out;
+}
+
+// Damage 300 (block+12), 20 waves and a quarter more, reload 48 = 901 ticks. The ring of effect 170 grows from 1.6
+// times half the walker's height to 4 cells and hurts 2.4 cells beyond, every fourth step (program). The walker that
+// made it is spared.
+RE_TEST(shockwave_hurts_all_around_but_not_the_walker) {
+    const fcop::EffectData effects = wave_effects();
+    Range r;
+    r.scene.actors.push_back(weapon(5, kWave));
+    r.turret(10, 3, 0, 5000);
+    r.turret(11, -3, 0, 5000);
+    r.turret(12, 0, 5, 5000);
+    r.turret(13, 7, 0, 5000);  // too far
+    Game g(r, kWave, &effects);
+    check(g.ammo(2) == 25, "25 waves");
+    g.hold(fcop::kSpecial, 1);
+    check(g.ammo(2) == 24 && g.combat.rings().size() == 1 && g.combat.shots().empty(), "a ring, not a shot");
+    g.hold(0, 40);
+    check(g.combat.rings().empty(), "over within a second");
+    const int ahead = 5000 - g.points(10), behind = 5000 - g.points(11), beside = 5000 - g.points(12);
+    check(ahead > 200 && ahead == behind, "the same in front and behind: " + std::to_string(ahead));
+    check(beside > 0 && beside < ahead && g.points(13) == 5000, "less farther out: " + std::to_string(beside));
+    check(g.player.health == 1, "none for the walker");
+    g.hold(0, 80);
+    g.hold(fcop::kSpecial, 113);
+    check(g.ammo(2) == 23, "one in 113 steps");
+    g.hold(fcop::kSpecial, 1);
+    check(g.ammo(2) == 22, "the next one in the 114th");
+    g.hold(0, 120);
+    g.boost(fcop::kPowerSpecial);
+    check(g.power(2) == 12, "12 boosted waves");
+    g.hold(fcop::kSpecial, 1);
+    check(g.power(2) == 11 && g.combat.rings().size() == 3, "three rings when powered");
+    g.hold(0, 60);
+    check(g.combat.rings().empty() && g.player.health == 1, "they end as well");
+}
+
+// Damage 400 (block+12) within 2150 * 16 / 8192 = 4.2 cells, 30 grenades and a quarter more, reload 16 = 300 ticks. It
+// bounces off the ground, goes off where it lies still, at whoever it touches, or by the button (flag 4, program).
+RE_TEST(grenade_bounces_and_is_set_off_by_the_button) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kGrenade));
+    r.turret(10, 10, 3, 5000);  // beside its way, no target: 17 degrees
+    Game g(r, kGrenade);
+    check(g.ammo(2) == 37, "37 grenades");
+    g.hold(fcop::kSpecial, 1);
+    int bounces = 0, steps = 0;
+    float before = 1, end = 0;
+    for (; steps < 300 && !g.combat.shots().empty(); ++steps) {
+        if (before < 0 && g.combat.shots()[0].way.y > 0) ++bounces;
+        before = g.combat.shots()[0].way.y;
+        end = g.combat.shots()[0].at.x - 4;
+        g.hold(0, 1);
+    }
+    check(g.combat.shots().empty() && bounces >= 1 && end > 7, "it bounces on: " + std::to_string(end));
+    // The fuse: 48 = 901 ticks and up to half as long again.
+    check(steps * 8 <= 901 + 901 * 31 / 64 + 8, "not later than its fuse: " + std::to_string(steps));
+    const int lost = 5000 - g.points(10);
+    check(lost > 0 && lost < 400 && g.player.health == 1,
+          "a share of 400: " + std::to_string(lost) + " from " + std::to_string(end));
+
+    g.hold(fcop::kSpecial, 1);
+    g.hold(0, 5);
+    g.hold(fcop::kSpecial, 1);
+    check(g.combat.shots().empty() && g.ammo(2) == 35, "set off by the button, for nothing");
+    check(g.player.health < 1, "too near: it hurts the walker");
+
+    Range direct;
+    direct.scene.actors.push_back(weapon(5, kGrenade));
+    direct.turret(10, 6, 0, 5000);
+    Game d(direct, kGrenade);
+    d.boost(fcop::kPowerSpecial);
+    check(d.power(2) == 20, "20 boosted grenades");
+    d.hold(fcop::kSpecial, 1);
+    d.hold(0, 120);
+    check(5000 - d.points(10) > 480 && 5000 - d.points(10) <= 600, "nearly 600 at whom it hits when powered");
+}
+
+// An enemy's grenade (class 98, type 9) flies in an arc and hurts the player only.
+RE_TEST(enemy_grenade_is_lobbed) {
+    fcop::WeaponStats grenade;
+    grenade.type = 9;
+    grenade.damage = 100;
+    grenade.radius = 2;
+    grenade.speed = 8;
+    grenade.range = 8;
+    grenade.fuse = 900;
+    Range r;
+    r.turret(10, 1.5f, 0, 50);
+    Game g(r);
+    g.combat.shoot(99, grenade, {8, 0.6f, -16}, g.player, g.world);
+    float highest = 0;
+    for (int i = 0; i < 200 && !g.combat.shots().empty(); ++i) {
+        highest = std::max(highest, g.combat.shots()[0].at.y);
+        g.hold(0, 1);
+    }
+    check(highest > 1.5f && g.combat.shots().empty() && g.player.health < 1, "an arc onto the walker");
+    check(g.points(10) == 50, "nobody else");
+}
+
 // The order of the menu (program), and the numbers by name: flamethrower 2, gatling laser 1, electric gun 3, riot 5.
 RE_TEST(menu_choice_becomes_weapon_numbers) {
     check(fcop::loadout({0, 0, 0}) == fcop::kStartLoadout, "the first of each slot are the start weapons");
@@ -637,6 +898,38 @@ RE_TEST_DATA(gun_weapons_in_every_map) {
 
 RE_TEST_DATA(heavy_weapons_in_every_map) {
     same_in_every_map(game_dir, {&kConcussion, &kHyper, &kFusion, &kDrone});
+}
+
+RE_TEST_DATA(special_weapons_in_every_map) {
+    same_in_every_map(game_dir, {&kFlare, &kMine, &kWave, &kGrenade});
+}
+
+// What the shockwave takes from its effects, and the models of the shots: their height says how far from the ground a
+// mine or grenade lies.
+RE_TEST_DATA(special_weapon_effects_and_models) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::MissionFile mission = fcop::load_mission(missions + L"M2C");
+    const fcop::EffectData effects = fcop::load_effects(fcop::load_mission(missions + L"GlblData"), mission);
+    const fcop::EffectData want = wave_effects();
+    for (const int id : {kWaveEffect, kPoweredWave}) {
+        const fcop::EffectDef &a = effects.defs[1].at(id), &b = want.defs[1].at(id);
+        check(a.kind == b.kind && a.start == b.start && a.end == b.end && a.swell == b.swell && a.width == b.width &&
+                  a.fade == b.fade && a.repeats == b.repeats && (b.repeats == 1 || a.every == b.every),
+              "effect " + std::to_string(id));
+    }
+    for (const fcop::Actor& a : fcop::load_actors(mission).actors) {
+        fcop::PlayerWeapon w;
+        if (!fcop::player_weapon(a, w) || w.id < 32) continue;
+        for (const fcop::WeaponStats& s : {w.normal, w.powered}) {
+            check((s.model != 0) == (s.type != 15), "a model for all but the shockwave: " + std::to_string(w.id));
+            for (const fcop::Resource& r : mission.resources) {
+                if (r.type != "Cobj" || static_cast<int>(r.number) != s.model) continue;
+                const fcop::Model m = fcop::parse_model(r.data);
+                const float half = m.bounds.empty() ? -1 : m.bounds[0].half;
+                check(m.error.empty() && half >= 0 && half < 0.2f, "its height: " + std::to_string(half));
+            }
+        }
+    }
 }
 
 // Every map defines the same fifteen player weapons; the three the walker starts with have the values the tests above

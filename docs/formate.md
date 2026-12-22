@@ -240,25 +240,25 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 | 6 | `i16` | Kontaktschaden | Programm |
 | 8 | `u8` | Team, der Spieler hat 31 | Programm |
 
-Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell.
+Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell, bei Klasse 99 Steckplatz 3 das verstärkte (Test `special_weapon_effects_and_models`).
 
 - Belegt: die Längen 32 und 68 an allen 15 Karten, `GlblData` hat keine. Jede Karte hat dieselben 15 Spielerwaffen (Nummern 0, 1, 2, 3, 5, 16, 18 bis 21, 32 bis 36), Platz = Nummer / 16.
-- Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) und Heavy-Waffen (18 bis 21) sind an allen Karten gleich.
+- Belegt: die Werte der drei Startwaffen (0, 16, 32) und der vier anderen Gun-Waffen (1, 2, 3, 5) Heavy-Waffen (18 bis 21) und Special-Waffen (33 bis 36) sind an allen Karten gleich.
 
 | Offset im Block | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 und 20 Bogen, 17 Strahl, 21 Drohne, 3 folgt dem Ziel, 2 ebenso, wenn es eines gibt, sonst geradeaus (`kampf.md`) | Programm |
-| 1 | `u8` | Flags (2: Flächenschaden sinkt mit dem Weg, 4: Spezialwaffe nur je Tastendruck, 8: das Geschoss dreht sich) | Programm |
+| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 Bogen, 20 Bogen mit Teilung am höchsten Punkt, 5 Mine, 9 Granate, 15 Druckwelle, 17 Strahl, 21 Drohne, 3 folgt dem Ziel, 2 ebenso, wenn es eines gibt, sonst geradeaus (`kampf.md`) | Programm |
+| 1 | `u8` | Flags (2: Flächenschaden sinkt mit dem Weg, 4: Spezialwaffe nur je Tastendruck, der nächste zündet den Schuss, 8: das Geschoss dreht sich) | Programm |
 | 2, 4 | `i16` | Munition zu Beginn und höchstens | Programm |
 | 6 | `u8` | Schüsse bis zum Nachladen | Programm |
 | 8, 10 | `i16` | Nachladezeit und Abstand: Wert × 4096 / 218 Takte zu 1/300 s, ein negativer Abstand verkürzt das Nachladen | Programm |
 | 12 | `i16` | Schaden | Programm |
 | 14 | `i16` | Streuradius: Wert × 16, 8192 ist eine Zelle | Programm |
-| 16 | `i16` | Art 13: wie weit er je Achse sucht, Wert × 16. Kleiner als der Radius: Radius × 8 / 5 | Programm |
+| 16 | `i16` | Art 13: wie weit er je Achse sucht, Wert × 16. Kleiner als der Radius: Radius × 8 / 5. Art 5: wie nah ein Gegner der Mine kommen darf, ebenso | Programm |
 | 18 | `i16` | Tempo: Wert / 300 × 16 Positionseinheiten je Takt | Programm |
 | 20 | `i16` | Beschleunigung: Wert × 256 / 300 / 16 je Takt und Takt | Programm |
 | 22 | `i16` | Reichweite: Wert × 16. Bei Bogenschüssen die Schwerkraft je Sekunde² | Programm |
-| 24 | `i16` | Drehrate der Lenkgeschosse | vermutet |
+| 24 | `i16` | Art 5 und 9: Zünder, wie die Zeiten bei +8. Bei den übrigen offen | Programm |
 | 26, 27, 28 | `u8` | Trefferwirkung, Mündungswirkung, Ton | vermutet |
 
 Ein Block der Klasse 98 hat denselben Aufbau, nur steht bei +0 die Nummer der Waffe und bei +1 die Art. Munition -1 heißt unbegrenzt.
@@ -365,7 +365,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
 | 91 | Schadenstabelle, siehe unten | |
 | 87 als Flamme einer Waffe | wächst im Flug | 32 `i16` Radius am Anfang, 34 `i16` Zuwachs über die ganze Dauer, 46 bis 50 drei Dauern, 52 `i16` Abstand zur nächsten, 58 `i16` Tempo |
-| 92 | wachsender Ring | 32 `i16` Tempo, 46 Farbe, 49 Endfarbe |
+| 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
 | 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
 | 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |
 

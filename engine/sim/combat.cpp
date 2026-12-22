@@ -16,7 +16,9 @@ constexpr int kPlayerClass = 1, kWeaponClass = 99;
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13, kFlamethrower = 14;
 constexpr int kBoltTicks = 15, kBurnTicks = 50;
-constexpr int kHoming = 3, kWearsOff = 2;    // the type of a homing shot, a flag of the weapon
+constexpr int kHoming = 3;                   // the type of a homing shot
+constexpr int kWearsOff = 2, kOnce = 4;      // flags of a weapon: once per press, and the next press sets the shot off
+constexpr float kWalkerHalf = 189 / 512.0f;  // half its height, of a scene without its model
 constexpr float kClimb = 0xa000 / 65536.0f;  // how much steeper the K-9 drone aims while it rises
 
 // Bits of an actor's flags.
@@ -54,18 +56,9 @@ bool can_touch(int kind) {
     return false;
 }
 
-Bounds player_box(const Player& p) {
-    return {{p.x - kPlayerRadius, p.y, p.z - kPlayerRadius},
-            {p.x + kPlayerRadius, p.y + kPlayerTall, p.z + kPlayerRadius}};
-}
-
 // Of an enemy also 14. vermutet: its flames are not rebuilt, so they hit at once.
 bool hits_at_once(int type) {
     return type >= 10 && type != kShieldType && type <= kFlamethrower;
-}
-
-bool lobbed(int type) {
-    return type == 4 || type == 20;
 }
 
 // The velocity that lobs a shot from from onto to in the high arc, or as far as it goes.
@@ -80,6 +73,11 @@ Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
 }
 
 }  // namespace
+
+Bounds combat_math::player_box(const Player& p) {
+    return {{p.x - kPlayerRadius, p.y, p.z - kPlayerRadius},
+            {p.x + kPlayerRadius, p.y + kPlayerTall, p.z + kPlayerRadius}};
+}
 
 float combat_math::enters(const Vec3& from, const Vec3& to, const Bounds& box) {
     float in = 0, out = 1;
@@ -111,23 +109,43 @@ Vec3 Body::centre() const {
 
 Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects) {
     const auto flame = [effects](const WeaponStats& s) {
-        if (!effects || (s.type != kFlamethrower && s.type != kBeamType)) return EffectDef{};
-        const auto found = effects->defs[1].find(s.muzzle);
+        const bool flies = lobbed(s.type) || s.type == kGrenadeType;
+        if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
+            return EffectDef{};
+        auto found = effects->defs[1].find(s.muzzle);
+        // With a shell flies the first picture of the chain.
+        for (int n = 0; flies && n < 4 && found != effects->defs[1].end() && found->second.kind != 93; ++n)
+            found = effects->defs[1].find(found->second.chain);
         return found == effects->defs[1].end() ? EffectDef{} : found->second;
     };
+    const auto half = [&scene](int model, float otherwise) {
+        const auto found = scene.models.find(static_cast<std::uint32_t>(model));
+        return found == scene.models.end() || found->second.bounds.empty() ? otherwise : found->second.bounds[0].half;
+    };
+    walker_half_ = kWalkerHalf;
     for (const Actor& a : scene.actors) {
         PlayerWeapon w;
         if (a.kind == kWeaponClass && player_weapon(a, w))
             for (int slot = 0; slot < kWeapons; ++slot)
                 if (w.id == weapons[slot])
-                    weapons_[slot] = {
-                        w.id,           w.normal,        w.powered,       normal_difficulty(w.normal.ammo), 0, 0,
-                        w.normal.burst, flame(w.normal), flame(w.powered)};
+                    weapons_[slot] = {w.id,
+                                      w.normal,
+                                      w.powered,
+                                      normal_difficulty(w.normal.ammo),
+                                      0,
+                                      0,
+                                      w.normal.burst,
+                                      flame(w.normal),
+                                      flame(w.powered),
+                                      half(w.normal.model, 0),
+                                      half(w.powered.model, 0)};
         if (a.kind == kPlayerClass && team_ == 0) {
             const Vitals v = vitals(a);
             team_ = v.team;
             player_points_ = static_cast<float>(std::max(1, normal_difficulty(v.hit_points)));
             player_contact_ = a.i16(6);
+            if (!a.slots.empty() && a.slots[0].type == "Cobj")
+                walker_half_ = half(static_cast<int>(a.slots[0].number), kWalkerHalf);
         }
     }
     for (const Actor& a : scene.actors) {
@@ -143,6 +161,7 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls) {
     if (box.low.x > box.high.x) return;
     Body body;
     body.actor = a.number;
+    body.kind = a.kind;
     body.box = box;
     body.vitals = vitals(a);
     // The original gives a path turret (class 20) its gun as an actor of its own. With bit 0 or 6 of byte 56 that one
@@ -220,8 +239,10 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     shot.stats = stats;
     shot.owner = owner;
     shot.at = shot.start = from;
-    if (lobbed(stats.type)) {
+    if (lobbed(stats.type) || stats.type == kGrenadeType) {
         shot.way = lob(from, to, stats.speed, stats.range);
+        shot.gravity = stats.range;
+        shot.fuse = stats.fuse;
     } else {
         shot.way = unit(to - from);
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
@@ -314,6 +335,7 @@ void Combat::aim(unsigned pressed, const Player& player) {
 void Combat::step(unsigned buttons, Player& player, World& world) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
+    ++steps_;
     const bool able = player.state != State::Dead && !player.transforming;
     if (able) aim(pressed, player);
     for (int slot = 0; slot < kWeapons; ++slot) {
@@ -322,7 +344,9 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
         // after the last one is that much shorter.
         if (w.wait > 0) w.wait = std::max(0, w.wait - kStepTicks);
         const bool powered = w.power > 0;
-        const bool held = able && (buttons & (kGun << slot));
+        const bool once = w.stats.flags & kOnce;
+        const bool held = able && ((once ? pressed : buttons) & (kGun << slot));
+        if (held && once && set_off()) continue;
         if (w.stats.type == kShieldType) hold_shield(w, held && (powered || w.ammo > 0));
         if (!held || w.wait > 0 || (!powered && w.ammo <= 0)) continue;
         if (w.stats.type == kShieldType && !shield_.on) continue;
@@ -344,8 +368,11 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
         else
             shots_.erase(shots_.begin() + i);
     }
+    shots_.insert(shots_.end(), pieces_.begin(), pieces_.end());
+    pieces_.clear();
     fade();
     shine(world);
+    spread(player, world);
     burn(player, world);
     push_shield(player, world);
     if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
@@ -361,8 +388,9 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const Vec3 ahead = forward_of(player);
     const Vec3 from = gun_point(player);
     const Body* locked = target();
-    // What these three show at the gun is their own picture, not an effect that is played.
-    const bool own = stats.type == kElectric || stats.type == kShieldType || stats.type == kFlamethrower;
+    // What these show at the gun is their own picture, not an effect that is played.
+    const bool own =
+        stats.type == kElectric || stats.type == kShieldType || stats.type == kFlamethrower || stats.type == kRingType;
     const EffectDef& light = powered ? weapon.powered_flame : weapon.flame;
     const int flash = stats.type == kBeamType ? light.chain : own ? 0 : stats.muzzle;
     events_.push_back({from, flash, 1, stats.sound, true});
@@ -373,6 +401,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         flame_ = light;
         return;
     }
+    if (stats.type == kRingType) return spread(stats, light, from);
     if (stats.type == kBeamType) {
         if (light.speed <= 0) return;
         Ray ray;
@@ -402,7 +431,17 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     Shot shot;
     shot.stats = stats;
     shot.at = shot.start = from;
-    if (lobbed(stats.type)) {
+    shot.id = ++shots_fired_;
+    if (weapon.stats.flags & kOnce) remote_ = shot.id;
+    shot.half = powered ? weapon.powered_half : weapon.half;
+    shot.fuse = stats.fuse;
+    if (stats.type == kMineType) {
+        shot.gravity = kMineGravity;  // it is dropped where the gun is
+    } else if (lobbed(stats.type) || stats.type == kGrenadeType) {
+        shot.light = light;
+        shot.gravity = stats.range;
+        // Up to half as long again.
+        if (stats.type == kGrenadeType) shot.fuse += (random() & 31) * stats.fuse / 64;
         Vec3 aim_at = locked ? locked->centre() : from + ahead * kLobAhead;
         World::Floor f;
         if (!locked && world.floor(aim_at.x, aim_at.z, from.y + 1, f)) aim_at.y = f.height;
@@ -420,8 +459,15 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     const WeaponStats& stats = shot.stats;
     Vec3 next;
     shot.ticks += kStepTicks;
+    if (stats.type == kGrenadeType || (stats.type == kMineType && !shot.owner)) return roll(shot, player, world);
+    if (shot.over) {
+        explode(shot, player, world);
+        return false;
+    }
     if (lobbed(stats.type)) {
+        const bool rose = shot.way.y >= 0;
         shot.way.y -= stats.range * kSeconds;  // the range field is its gravity
+        if (stats.type == kSplitType && rose && shot.way.y < 0) split(shot);
         next = shot.at + shot.way * kSeconds;
     } else {
         shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
@@ -466,6 +512,10 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     const bool spent = !lobbed(stats.type) && length(shot.at - shot.start) >= stats.range;
     if (struck && stats.type == kDroneType) return bite(shot, *struck, player, world);
     if (!struck && !on_player && !stopped && !spent && shot.ticks < kShotTicks) return true;
+    if (lobbed(stats.type)) {
+        explode(shot, player, world);
+        return false;
+    }
     events_.push_back({shot.at, stats.hit});
     if (!shot.owner && stats.type == kHoming && stats.radius > 0) {
         // Whom it strikes takes the whole damage and then its share of the splash, which wears off along the way.
@@ -488,14 +538,14 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
 // player only.
 void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world) {
     const auto share = [&](const Vec3& to) {
-        const float far = length(to - at);
+        const float far = around(to, at);
         return far < stats.radius ? static_cast<int>(stats.damage * (stats.radius - far) / stats.radius) : 0;
     };
     if (!owner)
         for (Body& b : bodies_)
             if (b.alive && !(b.vitals.flags & kNoSplashDamage))
                 if (const int damage = share(b.centre())) hurt(b, damage, world, kCrushing);
-    wound(player, share({player.x, player.y + kMuzzleUp, player.z}));
+    wound(player, share({player.x, player.y, player.z}));
 }
 
 void Combat::hurt(Body& body, int damage, World& world, int kind) {

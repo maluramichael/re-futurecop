@@ -1,6 +1,6 @@
 # Kampf: Waffen, Ziele, Schaden, Gegner
 
-Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/combat_guns.cpp` (Flamme, Kettenblitz, Schild), `engine/sim/combat_heavy.cpp` (Strahl, Drohne), `engine/sim/gun_view.cpp` (deren Aussehen), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
+Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engine/sim/combat_guns.cpp` (Flamme, Kettenblitz, Schild), `engine/sim/combat_heavy.cpp` (Strahl, Drohne), `engine/sim/combat_special.cpp` (Mine, Granate, Druckwelle), `engine/sim/gun_view.cpp` (deren Aussehen), `engine/sim/enemies.cpp` (Gegner) und `engine/data/actors.cpp` (Felder). Die Regeln sind am Programmcode von `FCopLAPD.exe` abgelesen, die Werte stehen in den Missionsdateien. Sie sind **nicht** am laufenden Original nachgemessen. `tests/test_combat.cpp` prüft das Verhalten an einem künstlichen Schießstand und die Werte an allen Karten, `tests/test_enemies.cpp` stellt je Gegnerklasse einen Aktor aus `M2C` auf eine ebene Fläche. Felder und Offsets: `formate.md`.
 
 ## Die drei Startwaffen
 
@@ -15,8 +15,8 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Tempo | | 2 bis 15,8 Zellen/s | 7,6 Zellen/s | Block +18, +20 |
 | Reichweite | 12 Zellen | 16 Zellen | Wurfbogen, Schwerkraft 6 Zellen/s² | Block +22 |
 
-- Feuern, solange die Taste gehalten wird. Ein Schritt sind 8 Takte zu 1/300 s.
-- Die Startwaffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Die Geschossmodelle werden noch nicht gezeichnet, kleine Rauten markieren Geschosse. Das Ziel zeigt die Zielmarke (`anzeige.md`).
+- Feuern, solange die Taste gehalten wird (Ausnahme: Special 33 und 36). Ein Schritt sind 8 Takte zu 1/300 s.
+- Die Startwaffen sind die Definitionen der Klasse 99 mit den Nummern 0, 16 und 32. Nur die Geschosse des Special-Platzes haben ihr Modell, die übrigen sind kleine Rauten. Das Ziel zeigt die Zielmarke (`anzeige.md`).
 
 ## Waffenwahl
 
@@ -26,12 +26,11 @@ Das Menü zählt je Platz 0 bis 4, die Nummern der Klasse 99 steigen damit **nic
 |---|---|---|---|---|---|
 | Gun | 0 Mini-Gun | 2 Flammenwerfer | 1 Gatling-Laser | 3 Elektrowaffe | 5 Schild |
 | Heavy | 16 | 18 | 19 | 20 | 21 |
-| Special | 32 | 34 | 33 | 35 | 36 |
+| Special | 32 Mörser | 34 Bouncing Mine | 33 Plasma Flare | 35 Shockwave Generator | 36 Grenade Launcher |
 
 - Die Wahl von Spieler 1 geht an `Mission` und `Combat`. Die Skriptvariablen 10 bis 12 bekommen die Nummern, denn die Ladebedingungen der Waffendefinitionen fragen danach. Test: `menu_weapons_reach_the_mission`.
 - `-weapons <Gun> <Heavy> <Special>` gibt die Wahl von außen vor, gezählt wie im Menü (`architecture.md`).
 - Die Symbole der Anzeige hängen im Original nur am Platz, nicht an der Waffe. Die Engine hält es genauso.
-- Special 33 bis 36 lassen sich wählen, fliegen aber noch als einfache Geschosse.
 
 ## Die vier weiteren Gun-Waffen
 
@@ -73,6 +72,28 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `heavy_weapons_in_ev
 - **Fusion Torpedo:** folgt dem Ziel. Wen er trifft, der bekommt den vollen Schaden und dazu seinen Anteil am Flächenschaden. Der Flächenschaden sinkt mit dem Weg vom Abschuss bis auf null am Ende der Reichweite (Flag 2).
 - **K-9 Drone:** hat 40 Punkte. Jeder Biss kostet sie die Trefferpunkte des Gebissenen, mindestens 2. Bleibt etwas übrig, läuft sie zum nächsten Gegner im Umkreis der Reichweite um den Walker und beginnt mit einem Sechzehntel des Tempos. Kommt sie dem Boden näher als ein Viertel einer Zelle, steigt sie und verliert dabei die Hälfte des Tempos.
 
+## Die vier weiteren Special-Waffen
+
+Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_every_map`), das Verhalten ist am Programm abgelesen. Hinter dem Schrägstrich: verstärkt.
+
+| | Plasma Flare (33) | Bouncing Mine (34) | Shockwave Generator (35) | Grenade Launcher (36) | Quelle |
+|---|---|---|---|---|---|
+| Art | 4 / 20 | 5 | 15 | 9 | Block +0 |
+| Munition auf "normal" | 37 / 18 | 37 / 18 | 25 / 12 | 37 / 20 | Block +2, +4 und ein Viertel mehr |
+| Schaden | 250 / 200 | 600 / 1000 | 300 / 300 | 400 / 600 | Block +12 |
+| Streuradius | 6 / 6 Zellen | 5,6 / 8 Zellen | Feld ungenutzt | 4,2 / 4,2 Zellen | Block +14 |
+| Nachladen | 601 / 901 Takte | 300 / 300 Takte | 901 / 300 Takte | 300 / 300 Takte | Block +8 |
+| Schwerkraft | 5,2 Zellen/s² | 8 Zellen/s² | | 8 Zellen/s² | Block +22, Mine: Programm |
+| Zünder | keiner | 1503 Takte | | 901 bis 1337 Takte | Block +24, Programm |
+| Verletzt den Walker | ja | ja | nein | ja | Programm |
+
+- **Plasma Flare und Grenade Launcher** (Flag 4): ein Schuss je Tastendruck. Fliegt der letzte Schuss noch, zündet der nächste Druck ihn und alle übrigen dieser Waffe, statt zu feuern. Das kostet keine Munition und geht auch während des Nachladens. Mörser und Mine haben das Flag nicht.
+- **Art 20** (verstärkter Mörser und verstärkte Flare): am höchsten Punkt fliegen vier weitere Granaten aus der ersten, bis 2 Zellen/s zur Seite und 0 bis 4 Zellen/s nach oben. Jede hat den vollen Schaden.
+- **Bouncing Mine:** fällt an der Mündung ohne Tempo herunter, prallt mit 5/8 des senkrechten und 7/8 des waagrechten Tempos ab und geht hoch, sobald sie liegt (unter 0,75 Zellen/s je Achse). Kommt ein Gegner näher als 2 Zellen plus seinen Radius, springt sie einmal mit 4 Zellen/s hoch und zündet nach 300 Takten. Requisiten der Klasse 11 lösen sie nicht aus. Berührt sie einen Aktor oder eine Wand, geht sie sofort hoch.
+- **Grenade Launcher:** Wurfbogen wie der Mörser mit 7,6 Zellen/s, auf dem Boden wie die Mine, aber ohne Annäherung. Der Zünder ist um bis zu 31/64 länger, gewürfelt.
+- **Shockwave Generator:** kein Geschoss. Ein Ring um den Walker wächst mit 5,6 Zellen/s (verstärkt 6,6) von 0,6 auf 4 (5,6) Zellen und trifft bis 2,4 (0,8) Zellen darüber hinaus. Er schadet jeden vierten Schritt allen zwischen dem Radius beim vorigen Mal und dem äußeren Rand, wer weit draußen steht also mehrmals. Wer dichter am Walker steht als der Anfangsradius, bleibt verschont, ebenso, wer eine halbe Zelle unter der Mitte endet. Verstärkt sind es drei Ringe im Abstand von 0,1 s. Alle Maße kommen aus den Effekten 170 und 175 (Test `special_weapon_effects_and_models`). Gezeichnet wird er als Halbkugel in den beiden Farben des Effekts, wie im Original.
+- **Gegner mit Art 9** (Waffe 3 in `M2C`) werfen dieselbe Granate, sie trifft wie alle ihre Geschosse nur den Spieler.
+
 ## Zielerfassung
 
 - Ohne Ziel sucht der Walker in jedem Schritt den nächsten Aktor, der höchstens 12 Zellen entfernt und höchstens 12,5 Grad neben der Blickrichtung steht.
@@ -85,7 +106,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `heavy_weapons_in_ev
 
 - Die Mini-Gun prüft nur, ob Boden oder Wand zwischen Walker und erfasstem Ziel liegen. Ohne Ziel richtet sie nichts an.
 - Raketen und Granaten enden am ersten Körper, an Boden, Wand oder am Ende ihrer Reichweite.
-- Flächenschaden fällt linear bis zum Radius auf null, ganzzahlig abgerundet. Er trifft jeden, auch den Spieler selbst.
+- Flächenschaden fällt linear bis zum Radius auf null, ganzzahlig abgerundet. Der Abstand ist waagrecht gemessen, längere Achse plus halbe kürzere, die Höhe zählt nicht (Programm). Er trifft jeden, auch den Spieler selbst.
 - Ein Aktor mit dem Flag `0x80` nimmt keinen direkten Schaden, mit `0x200080` auch keinen Flächenschaden.
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.
 - Der Spieler hat die 5000 Trefferpunkte seines Aktors und auf "normal" ein Viertel mehr.
@@ -159,7 +180,9 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 ## Vermutet
 
 - Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
-- Ohne Ziel wirft der Mörser 6 Zellen weit.
+- Ohne Ziel werfen Mörser, Flare und Granate 6 Zellen weit.
+- Der Radius, mit dem ein Aktor die Mine auslöst, ist der des Quaders um sein Modell. Boden bis eine halbe Zelle über Mine oder Granate gilt als der, auf dem sie rollen.
+- Von den beiden Farben der Druckwelle liegt die erste oben. Das Licht, das mit Mörser und Flare fliegt, hat 0,25 Zellen Radius. Die gesprungene Mine dreht sich um die Hochachse.
 - Flamme und Schild berühren einen Aktor, wenn sie seinen Quader erreichen. Das Original rechnet mit einem Radius je Aktor.
 - Die K-9 Drone bezahlt mit den Trefferpunkten vor dem Biss. Im Original hängt das an der Reihenfolge der Aktoren. Das nächste Ziel sucht sie nur vor dem Walker.
 - Der Strahl trifft, wer mit seinem Quader so nah an ihm steht, wie er am fernen Ende dick ist. Das Original rechnet mit einem Radius je Aktor. Seine Helligkeit ist an einer Aufnahme gemessen.
@@ -182,10 +205,10 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 ## Offen
 
-- Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
+- Geschossmodelle nur im Special-Platz (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
-- Special 33 bis 36 haben noch nicht ihr eigenes Verhalten (S7).
+- Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor, die Drehung der verstärkten Raketen (Flag 8) fehlt. Torpedo, Raketen und Drohne sind wie alle Geschosse Rauten. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.

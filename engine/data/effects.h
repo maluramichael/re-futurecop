@@ -29,6 +29,11 @@ struct EffectDef {
     // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
     // one has to be away for the next.
     float radius = 0, grow = 0, gap = 0;
+    // Class 92 as the shockwave of a weapon: from start (below 0: that many times half the height of whoever makes it)
+    // to end, swell cells a second, width beyond it still hurts, it fades within fade seconds; repeats rings, one every
+    // `every` seconds.
+    float start = 0, end = 0, swell = 0, width = 0, fade = 0;
+    int repeats = 1;
     std::uint32_t from = 0, to = 0;
 };
 

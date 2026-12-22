@@ -208,7 +208,17 @@ void Mission::animate() {
     destroyed_ = false;
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
-    for (const fcop::Shot& shot : combat_->shots()) diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
+    for (const fcop::Shot& shot : combat_->shots()) {
+        const auto found = level_.scene.models.find(static_cast<std::uint32_t>(shot.stats.model));
+        if (!shot.id || !shot.gravity || found == level_.scene.models.end()) {
+            diamond(moving_, shot.at, 0.08f, 0xFFFF6000);
+            continue;
+        }
+        // It looks where it flies; a mine that jumps up turns.
+        const float turned = shot.armed ? shot.ticks / 40.0f : std::atan2(-shot.way.z, shot.way.x);
+        fcop::add_frame(moving_, found->second, fcop::stand(shot.at, turned + 3.14159265f / 2), 0, time,
+                        camera_.camera());
+    }
     fcop::add_guns(moving_, *combat_, ticks_, camera_.camera());
     fcop::add_particles(moving_, *effects_, camera_.camera());
     supplies_->draw(moving_, level_.scene, time, camera_.camera());

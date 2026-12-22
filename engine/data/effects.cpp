@@ -149,6 +149,13 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.life = 0.4f;
             d.size = 0.15f;
             d.speed = cells(word(0x34));
+            d.start = word(0x4c) < 0 ? word(0x4c) / 4096.0f : cells(word(0x4c));
+            d.end = cells(word(0x38));
+            d.swell = cells(word(0x34)) * 300 / 256;
+            d.width = cells(word(0x3a));
+            d.fade = seconds(word(0x48));
+            d.repeats = std::clamp(static_cast<int>(static_cast<std::int8_t>(byte(0x28))), 1, 8);
+            d.every = seconds(word(0x2a));
             break;
         case 93:  // one sprite
             d.sprite = byte(0x34);

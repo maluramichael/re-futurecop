@@ -77,6 +77,7 @@ struct Track {
 struct FrameBound {
     Vec3 centre;
     float radius = 0;
+    float half = 0;  // of its height
 };
 
 struct Model {

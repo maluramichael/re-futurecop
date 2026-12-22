@@ -203,7 +203,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
                 for (std::uint32_t i = 0; i < le32(c.data + 4); ++i) {
                     const std::uint8_t* p = c.data + 8 + i * 16;
                     const auto cells = [p](int at) { return static_cast<std::int16_t>(le16(p + at)) / 512.0f; };
-                    model.bounds.push_back({{cells(0), cells(2), cells(4)}, cells(12)});
+                    model.bounds.push_back({{cells(0), cells(2), cells(4)}, cells(12), cells(8)});
                 }
         } else if (c.tag == "3DRF") {
             if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";

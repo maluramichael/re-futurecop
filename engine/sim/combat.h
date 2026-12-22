@@ -25,10 +25,12 @@ struct Weapon {
     int id = 0;
     WeaponStats stats, powered;
     int ammo = 0;
-    int power = 0;                   // boosted shots left; they do not use the ammunition
-    int wait = 0;                    // ticks of 1/300 s until it fires again
-    int burst = 0;                   // shots left until the reload
-    EffectDef flame, powered_flame;  // of the flamethrower and the concussion beam
+    int power = 0;  // boosted shots left; they do not use the ammunition
+    int wait = 0;   // ticks of 1/300 s until it fires again
+    int burst = 0;  // shots left until the reload
+    // Of the flamethrower, the concussion beam and the shockwave, and the light that flies with a shell or a grenade.
+    EffectDef flame, powered_flame;
+    float half = 0, powered_half = 0;  // the height of the shot's model
     const WeaponStats& used() const { return power > 0 ? powered : stats; }
 };
 
@@ -53,6 +55,7 @@ struct Body {
     int kinds = 0;   // of the damage it took, collected; 8 alone is the electric death
     int full = 0;    // hit points at the start
     int column = 0;  // of its damage table, how badly it is hurt
+    int kind = 0;    // class
     Vec3 centre() const;
 };
 
@@ -67,6 +70,14 @@ struct Shot {
     Vec3 start;           // its range counts from here
     int strength = 40;    // of the K-9 drone: what it can bite through
     bool rising = false;  // of the K-9 drone: it was too close to the ground
+    // Of shells, mines and grenades.
+    unsigned id = 0;     // of the player's, counted
+    bool over = false;   // set off by the button
+    int fuse = 0;        // ticks
+    float gravity = 0;   // cells per second squared
+    float half = 0;      // the height of its model: so far from the ground it lies
+    bool armed = false;  // a mine somebody came near to
+    EffectDef light;     // flies with it
 };
 
 constexpr int kAtPlayer = -2;
@@ -96,6 +107,15 @@ struct Ray {
     int sparks = 0;                     // steps until the wall shows the hit again
     std::vector<std::uint32_t> struck;  // each of them once
     float radius(float along) const { return look.radius + look.grow * along / look.speed; }
+};
+
+// One ring of the shockwave. It goes along with the walker.
+struct Ring {
+    Vec3 at;
+    WeaponStats stats;
+    EffectDef look;
+    float radius = 0, last = 0;  // now, and where it hurt last
+    float age = 0;               // seconds, below 0 until it starts
 };
 
 // The bolt of light of the gatling laser, only to look at: the hit has happened by then.
@@ -157,6 +177,7 @@ public:
     const std::vector<Beam>& beams() const { return beams_; }
     const std::vector<Tracer>& tracers() const { return tracers_; }
     const std::vector<Ray>& rays() const { return rays_; }
+    const std::vector<Ring>& rings() const { return rings_; }
     const Shield& riot_shield() const { return shield_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
@@ -187,6 +208,14 @@ private:
     void shine(World& world);
     void keep_up(Shot& shot, Vec3& next, const World& world) const;
     bool bite(Shot& shot, Body& body, const Player& player, World& world);
+    // The special weapons of their own kind, sim/combat_special.cpp.
+    bool set_off();
+    void split(const Shot& shot);
+    bool roll(Shot& shot, Player& player, World& world);
+    void explode(const Shot& shot, Player& player, World& world);
+    void spread(const WeaponStats& stats, const EffectDef& look, const Vec3& from);
+    bool spread(Ring& ring, const Player& player, World& world);
+    void spread(const Player& player, World& world);
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
     void wound(Player& player, int points) const;
@@ -200,6 +229,11 @@ private:
     std::vector<Beam> beams_;
     std::vector<Tracer> tracers_;
     std::vector<Ray> rays_;
+    std::vector<Ring> rings_;
+    std::vector<Shot> pieces_;               // of a shell that split in this step
+    unsigned shots_fired_ = 0, remote_ = 0;  // the shot the button sets off, 0 none
+    unsigned steps_ = 0;
+    float walker_half_;  // the height of the walker
     Shield shield_;
     int burning_ = 0;  // ticks the flamethrower goes on after its last shot
     EffectDef flame_;  // it burns with, and the shot it belongs to
