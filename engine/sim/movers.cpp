@@ -71,8 +71,9 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
                             : Vec3{std::cos(yaw), 0, -std::sin(yaw)};
         if (far < 0) s.way = {-s.way.x, -s.way.y, -s.way.z};
         s.length = std::abs(far);
-        s.speed = type == 0 ? std::max(a.i32(28), 0) / 300 * kStepTicks / 65536.0f * kUnitTurn
-                            : per_step(std::max(a.i32(28), 0));
+        const int turn = std::max(a.i32(28), 0) / 300;  // whole units per tick, as in the original
+        s.speed =
+            type == 0 ? static_cast<float>(turn) * kStepTicks / 65536.0f * kUnitTurn : per_step(std::max(a.i32(28), 0));
         s.flags = flags;
         s.forward = (flags & kStartsAtEnd) != 0;
         if (s.forward) s.gone = s.length;

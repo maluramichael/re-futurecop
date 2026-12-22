@@ -465,7 +465,7 @@ RE_TEST(a_walker_on_its_path_is_in_the_way_with_flag_0x40) {
     }
 }
 
-// Class 28, the one path turret of M2C that is there without a script: hit points 60, its guns on the slots 5 to 7.
+// Class 28, the one path turret of M2C that is there without a script: hit points 60, its guns on the slots 3 to 6.
 // Class 30: the three of M2C have their weapon off (flag 0x100) until a script turns it on.
 RE_TEST_DATA(enemy_path_turret_and_scripted_gun) {
     const Records m2c(game_dir);

@@ -1,4 +1,4 @@
-// The barriers of mission 1 against its real file: what the messages of its scripts do.
+// The barriers of missions 1 and 2 against their real files: what the messages of their scripts do.
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -20,9 +20,9 @@ struct Mission1 {
     fcop::Scene scene;
     std::vector<fcop::SpeechClip> clips;
 
-    explicit Mission1(const std::string& game_dir) {
+    explicit Mission1(const std::string& game_dir, const wchar_t* map = L"M2C") {
         const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
-        const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\M2C");
+        const fcop::MissionFile mission = fcop::load_mission(root + L"\\missions\\" + map);
         fcop::TileShapes shapes;
         fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes);
         terrain = fcop::build_terrain(mission, shapes);
@@ -77,9 +77,10 @@ struct Sim {
 
 }  // namespace
 
+namespace {
+
 // 0x38 and 0x39 take target, number and value from the stack: the number is the push before the last.
-RE_TEST_DATA(every_message_of_mission_1_has_an_effect_or_is_listed_as_open) {
-    const Mission1 m(game_dir);
+std::set<int> messages_of(const Mission1& m) {
     std::set<int> sent;
     const auto scan = [&](const fcop::Code& code, std::size_t start) {
         if (start >= code.size() || !code[start]) return;
@@ -93,6 +94,13 @@ RE_TEST_DATA(every_message_of_mission_1_has_an_effect_or_is_listed_as_open) {
         scan(actor.action, 0);
     }
     for (const fcop::ScriptTimer& t : m.scripts.timers) scan(m.scripts.timer_code, t.action);
+    return sent;
+}
+
+}  // namespace
+
+RE_TEST_DATA(every_message_of_mission_1_has_an_effect_or_is_listed_as_open) {
+    const std::set<int> sent = messages_of(Mission1(game_dir));
     // With an effect (105, 124 and 126: trigger boxes and timers), and open in docs/formate.md.
     const std::set<int> handled{7, 19, 30, 60, 61, 62, 63, 64, 65, 75, 80, 82, 97, 105, 124, 126}, open{46, 50, 100};
     std::string all;
@@ -285,4 +293,112 @@ RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
     }
     check(s.triggers.outcome() == fcop::Outcome::Won && steps == 225,
           "won after six seconds, " + std::to_string(steps));
+}
+
+// Mission 2, Zuma Beach (M3A).
+
+RE_TEST_DATA(every_message_of_mission_2_has_an_effect) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"M3A"));
+    const std::set<int> handled{7,  19, 30, 46, 50, 56,  60,  61,  62,  63,  64,
+                                65, 75, 80, 82, 97, 100, 101, 105, 110, 124, 126};
+    for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
+    check(sent.count(110) && sent.count(80), "the field and the doors are among them");
+}
+
+// The low four bits of a node's height name the floor it stands on; read as a height they gave 512 cells.
+RE_TEST_DATA(path_nodes_of_mission_2_stand_on_the_floors_of_the_map) {
+    const Mission1 m(game_dir, L"M3A");
+    check(m.scene.path_order.size() == 22 && m.scene.path_order.front() == 1, "22 nets, the first is number 1");
+    int wrong = 0, nodes = 0;
+    std::string where;
+    for (const auto& [number, net] : m.scene.paths)
+        for (const fcop::PathNode& n : net) {
+            ++nodes;
+            if (n.at.y < -5 || n.at.y > 5) {
+                ++wrong;
+                where += " " + std::to_string(number) + ": " + std::to_string(n.at.y);
+            }
+        }
+    check(nodes > 1000 && wrong <= 2, std::to_string(wrong) + " nodes off the map's heights" + where);
+    check(std::abs(m.scene.paths.at(22)[0].at.y + 827 / 512.0f) < 1e-4f, "mode 5: the value is the height itself");
+}
+
+// Scripts count the nets from 0 in the order of the file: net 0 of the script is Cnet 1.
+RE_TEST_DATA(scripts_count_the_path_nets_from_0) {
+    Mission1 m(game_dir, L"M3A");
+    check(m.scene.net(0) == &m.scene.paths.at(1) && m.scene.net(21) == &m.scene.paths.at(22), "the first and the last");
+    check(!m.scene.net(22) && !m.scene.net(-1), "and none beyond");
+}
+
+RE_TEST_DATA(the_gate_of_mission_2_swings_open_when_its_generator_falls) {
+    const Mission1 m(game_dir, L"M3A");
+    Sim s(m);
+    // Shut, a half reaches across the way (east and west), open along it.
+    const auto across = [&](std::uint32_t half) {
+        const fcop::Bounds& b = s.combat.body(half)->box;
+        return b.high.x - b.low.x > b.high.z - b.low.z;
+    };
+    for (int i = 0; i < 10; ++i) s.step();
+    check(across(22) && across(23), "shut while generator 91 stands");
+    s.combat.damage(91, 100000, s.world);
+    for (int i = 0; i < 400; ++i) s.step();
+    check(!across(22) && !across(23), "both halves swung out of the way");
+    const fcop::Bounds &west = s.combat.body(22)->box, &east = s.combat.body(23)->box;
+    check(west.high.x < 87.75f && east.low.x > 88.25f,
+          "each around its own post, to " + std::to_string(west.high.x) + " and " + std::to_string(east.low.x));
+}
+
+// Actor 284: round, 9 cells, off until message 110. Its pull falls with the square of the distance, so the middle is
+// where it lets go.
+RE_TEST_DATA(the_magnet_trap_of_mission_2_draws_to_its_middle_until_it_is_off) {
+    const Mission1 m(game_dir, L"M3A");
+    Sim s(m);
+    const fcop::ForceField* f = nullptr;
+    for (const fcop::ForceField& one : s.fields.all())
+        if (one.actor == 284) f = &one;
+    check(f && f->shape == 1 && f->radius > 9 && f->radius < 10 && f->strength > 0, "a round field that draws in");
+    if (!f) return;
+    const auto away = [&] { return std::hypot(s.player.x - f->at.x, s.player.z - f->at.z); };
+    const auto run = [&](float from, int steps) {
+        s.player.x = f->at.x + from;
+        s.player.z = f->at.z;
+        for (int i = 0; i < steps; ++i) s.fields.step(s.player);
+        return away();
+    };
+    check(run(4, 100) == 4 && !s.fields.draws(), "off at the start");
+    check(s.fields.order(284, 1), "message 110 turns it on");
+    const float later = run(4, 100);
+    check(later < 3.9f && s.fields.draws(), "it draws in, to " + std::to_string(later));
+    const float last = run(4, 5000);
+    check(last < 0.1f && s.player.x >= f->at.x, "to the middle and not past it, " + std::to_string(last));
+    s.fields.order(284, 1);  // at rest again
+    check(run(f->radius + 1, 100) == f->radius + 1, "outside it does nothing");
+    check(s.fields.order(284, 0) && run(4, 100) == 4, "message 110 with 0 turns it off");
+    check(!s.fields.order(91, 1), "an actor that is no field");
+}
+
+// Spawner 65, class 28: guns on the slots 3 to 6, each with hit points of its own where flag 1 says so.
+RE_TEST_DATA(the_big_tank_of_mission_2_loses_its_guns_one_by_one) {
+    const Mission1 m(game_dir, L"M3A");
+    Sim s(m);
+    s.enemies.spawn_now(65, false);
+    live(s);
+    const std::uint32_t tank = copy_of(65);
+    const auto parts = [&] {
+        int alive = 0;
+        for (const fcop::Body& b : s.combat.bodies()) alive += b.actor == tank && b.part >= 0 && b.alive;
+        return alive;
+    };
+    const auto guns = [&] {
+        const fcop::Enemy* e = s.enemies.find(tank);
+        return e ? static_cast<int>(e->weapons.size()) : 0;
+    };
+    const int before = parts(), armed = guns();
+    check(before > 0 && armed > 0, "guns: " + std::to_string(armed) + ", with hit points: " + std::to_string(before));
+    check(s.combat.body(tank)->vitals.hit_points == 1200, "1200 hit points on normal");
+    check(s.combat.set_hit_points(tank, 100) && s.combat.body(tank)->vitals.hit_points == 100, "message 56 and 65");
+    s.combat.damage(tank, 100000, s.world);
+    live(s);
+    check(!s.combat.body(tank) || !s.combat.body(tank)->alive, "the tank falls");
+    check(parts() == 0, "and its guns with it");
 }

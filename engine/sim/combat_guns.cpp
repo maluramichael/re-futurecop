@@ -113,7 +113,8 @@ void Combat::burn(Player& player, World& world) {
             flames_.erase(flames_.begin() + i);
     }
     const auto last = [this](std::uint32_t owner) {
-        const auto found = std::find_if(flames_.rbegin(), flames_.rend(), [owner](const Flame& f) { return f.owner == owner; });
+        const auto found =
+            std::find_if(flames_.rbegin(), flames_.rend(), [owner](const Flame& f) { return f.owner == owner; });
         return found == flames_.rend() ? nullptr : &*found;
     };
     for (Jet& j : jets_) {
@@ -122,8 +123,8 @@ void Combat::burn(Player& player, World& world) {
         if (look.life <= 0 || length(j.from - Vec3{player.x, player.y, player.z}) > kJetSeen) continue;
         const Flame* before = last(j.owner);
         if (before && length(j.from - before->at) < look.gap) continue;
-        flames_.push_back({j.from, unit(j.to - j.from) * look.speed, look.radius, look.grow, look.life, 0, j.stats.damage,
-                           j.stats.hit, 0, look.from, j.owner});
+        flames_.push_back({j.from, unit(j.to - j.from) * look.speed, look.radius, look.grow, look.life, 0,
+                           j.stats.damage, j.stats.hit, 0, look.from, j.owner});
     }
     jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [](const Jet& j) { return j.ticks <= 0; }), jets_.end());
     burning_ = std::max(0, burning_ - kStepTicks);

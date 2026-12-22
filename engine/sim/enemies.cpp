@@ -498,7 +498,8 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, const World& world
         s.muzzle = combat.body(e.actor)->centre();
         s.clear = true;
         s.bearing = e.aim;
-        if (w.off || !goal || !goal->alive || flat(s.muzzle, goal->centre()) >= w.block.range || !ready(e, w, s)) continue;
+        if (w.off || !goal || !goal->alive || flat(s.muzzle, goal->centre()) >= w.block.range || !ready(e, w, s))
+            continue;
         w.timer -= w.stats.delay;
         --w.burst;
         const Vec3 at = goal->centre();
@@ -612,7 +613,9 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         spawn(n, scene, combat, world, script);
     }
     for (const auto& [actor, part] : combat.take_lost()) {
-        const auto lost = [actor = actor, part = part](const Instance& i) { return i.actor == actor && i.mount == part; };
+        const auto lost = [actor = actor, part = part](const Instance& i) {
+            return i.actor == actor && i.mount == part;
+        };
         scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(), lost),
                               scene.instances.end());
         for (Enemy& e : enemies_)

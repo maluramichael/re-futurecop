@@ -6,11 +6,13 @@
 
 #include "core/settings.h"
 #include "data/menu_art.h"
+#include "flow/flow.h"
 #include "menu/menu.h"
 #include "platform/film.h"
 #include "platform/sound.h"
 #include "platform/window.h"
 #include "re/test.h"
+#include "sim/combat.h"
 #include "support.h"
 
 using re::test::check;
@@ -232,6 +234,27 @@ RE_TEST_DATA(menu_new_game_state_and_clicks) {
     menu.reset();
     check(menu.choice.crime_war && menu.choice.progress == 0 && menu.choice.difficulty[0] == 1, "new game");
     check(plays(click(menu, fcop::kHelp), "cwrules"), "help film of Crime War");
+}
+
+// Mission 2 won: its film, then the menu with zone 3 open. The weapons that came with zone 2 can be picked.
+RE_TEST_DATA(winning_mission_2_plays_its_film_and_opens_zone_3) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 1;
+    click(flow.menu, fcop::kZone + 1);
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"M3A") == 0, "zone 2 is M3A");
+    click(flow.menu, fcop::kWeaponNext);
+    click(flow.menu, fcop::kWeaponNext + 1);
+    const fcop::Loadout picked = fcop::loadout(flow.menu.choice.weapon[0]);
+    check(picked[0] == 2 && picked[1] == 18, "Flamethrower and Concussion Beam");
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == fcop::mission_files(flow.menu.choice).film,
+          "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 2, "then the menu, two zones done");
+    click(flow.menu, fcop::kZone + 2);
+    check(flow.menu.choice.mission == 2, "zone 3 is open");
 }
 
 RE_TEST_DATA(menu_buttons_fire_on_release_over_the_same_button) {

@@ -22,7 +22,7 @@ constexpr float kArrived = 0.75f;  // cells: goto is there
 constexpr int kPatience = 3000;    // steps for one actor to fall
 constexpr float kMortarFrom = 5;   // cells, nearer the own blast reaches
 constexpr float kRocketsFrom = 3;
-constexpr float kReach = 12;  // the lock goes no further
+constexpr float kReach = 12;       // the lock goes no further
 constexpr int kWorthRockets = 40;  // hit points
 // ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
 // definition.
@@ -470,9 +470,7 @@ bool Mission::walk_to(float x, float z) {
     const int restarts = restarts_;
     const auto there = [&] { return std::hypot(player_.x - x, player_.z - z) < kArrived; };
     // It fires at whatever gets locked on along the way, as a player would.
-    const fcop::Stepper step = [this](unsigned buttons, int turn) {
-        act(buttons | arms(), turn);
-    };
+    const fcop::Stepper step = [this](unsigned buttons, int turn) { act(buttons | arms(), turn); };
     for (int tries = 0, lost = 0; tries < 40 && lost < 5 && !there() && restarts == restarts_ && !won_; ++tries) {
         const std::vector<fcop::Move> way = fcop::find_way(*world_, player_, x, z, kArrived);
         // Somebody may stand in the way for a moment. And some jumps are only found from the right spot (the search

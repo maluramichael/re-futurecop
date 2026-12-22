@@ -61,7 +61,8 @@ ForceFields::ForceFields(const Scene& scene) {
             if (i.actor == a.number) f.at.y = i.place.t.y;
         f.radius = a.i16(36) / 512.0f;
         // Per tick a sixteenth of the value in units of 1/8192 cell, after the program's conversion to ticks.
-        f.strength = static_cast<float>(a.i16(38) * 256 / 300) * kStepTicks / 16 / 8192;
+        const int per_tick = a.i16(38) * 256 / 300;  // whole units, as in the original
+        f.strength = static_cast<float>(per_tick) * kStepTicks / 16 / 8192;
         f.on_for = f.left = a.i16(40) * 300 / 256;
         f.off_for = a.i16(42) * 300 / 256;
         f.falloff = a.u8(44);
@@ -73,7 +74,9 @@ ForceFields::ForceFields(const Scene& scene) {
 
 void ForceFields::step(Player& player) {
     for (ForceField& f : fields_) {
-        if (f.on_for && f.off_for && (f.left -= kStepTicks) < 0) {
+        const bool pulses = f.on_for && f.off_for;
+        if (pulses) f.left -= kStepTicks;
+        if (pulses && f.left < 0) {
             f.active = !f.active;
             f.left = f.active ? f.on_for : f.off_for;
             if (f.active) f.push = {};
@@ -112,9 +115,9 @@ bool ForceFields::order(std::uint32_t actor, int value) {
 }
 
 void ForceFields::remove(std::uint32_t actor) {
-    fields_.erase(std::remove_if(fields_.begin(), fields_.end(),
-                                 [actor](const ForceField& f) { return f.actor == actor; }),
-                  fields_.end());
+    fields_.erase(
+        std::remove_if(fields_.begin(), fields_.end(), [actor](const ForceField& f) { return f.actor == actor; }),
+        fields_.end());
 }
 
 }  // namespace fcop

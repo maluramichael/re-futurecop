@@ -11,8 +11,8 @@ namespace fcop::combat_math {
 constexpr float kSeconds = kStepTicks / 300.0f;
 // Kinds of damage besides those the weapons name: run over or caught in a blast, flames, electric gun and shield.
 constexpr int kCrushing = -1, kBurning = 2, kShock = 8;
-// Types of the weapons that work in their own way: flamethrower, concussion beam and K-9 drone. The fusion torpedo is a homing
-// shot with a splash.
+// Types of the weapons that work in their own way: flamethrower, concussion beam and K-9 drone. The fusion torpedo is a
+// homing shot with a splash.
 constexpr int kFlamethrower = 14, kBeamType = 17, kDroneType = 21;
 // Of the special weapons: a shell that flies in an arc, one that splits up where it is highest, the bouncing mine, the
 // grenade and the shockwave.

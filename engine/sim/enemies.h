@@ -21,8 +21,8 @@ struct EnemyWeapon {
     int timer = 0;   // ticks of 1/300 s towards the next shot
     int search = 0;  // ticks until it looks for the player again
     bool seen = false;
-    bool off = false;  // until a script turns it on
-    int part = -1;     // of a carrier: gone when that one is shot off
+    bool off = false;   // until a script turns it on
+    int part = -1;      // of a carrier: gone when that one is shot off
     int at_actor = -1;  // a flamethrower that burns towards another actor, not at the player
 };
 

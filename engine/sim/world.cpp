@@ -333,8 +333,8 @@ bool World::runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, flo
 void World::shift(std::uint32_t actor, const Vec3& by) {
     for (const Box& b : boxes_)
         if (b.actor == actor)
-            return reshape(actor, {{b.west + by.x, b.low + by.y, b.south + by.z},
-                                   {b.east + by.x, b.high + by.y, b.north + by.z}});
+            return reshape(
+                actor, {{b.west + by.x, b.low + by.y, b.south + by.z}, {b.east + by.x, b.high + by.y, b.north + by.z}});
 }
 
 void World::reshape(std::uint32_t actor, const Bounds& to) {

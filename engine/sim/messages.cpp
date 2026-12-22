@@ -16,7 +16,8 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 // The messages.
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, kPopUpPace = 86, kStage = 46,
               kAnimate = 50, kAttach = 100, kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
-              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97, kHundreds = 56, kField = 110;
+              kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
+              kHundreds = 56, kField = 110;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 

@@ -12,11 +12,11 @@ namespace fcop {
 struct ForceField {
     std::uint32_t actor = 0;
     Vec3 at;
-    float radius = 0;           // cells
-    float strength = 0;         // cells per step where nothing weakens it, above 0 towards the middle
+    float radius = 0;             // cells
+    float strength = 0;           // cells per step where nothing weakens it, above 0 towards the middle
     int on_for = 0, off_for = 0;  // ticks of 1/300 s; it pulses when both are set
-    int falloff = 0;            // 0 none, 1 and 2 weaker towards the edge, 3 and 4 towards the middle, even ones squared
-    int shape = 0;              // 1 round, 2 along north and south, 3 along east and west
+    int falloff = 0;  // 0 none, 1 and 2 weaker towards the edge, 3 and 4 towards the middle, even ones squared
+    int shape = 0;    // 1 round, 2 along north and south, 3 along east and west
     int flags = 0;
     bool active = true;  // of a pulsing one: this half
     int left = 0;        // ticks until the other half

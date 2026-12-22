@@ -80,7 +80,11 @@ struct Scene {
     std::string error;
     std::map<std::uint32_t, Model> models;                 // every Cobj of the mission
     std::map<std::uint32_t, std::vector<PathNode>> paths;  // every Cnet
-    std::vector<std::uint32_t> path_order;                 // their numbers as the file has them, scripts count from 0
+    std::vector<std::uint32_t> path_order;                 // their numbers in the order of the file
+    // Scripts name a net by its place in the file, from 0. Null when there is none.
+    std::vector<PathNode>* net(int place) {
+        return place >= 0 && place < static_cast<int>(path_order.size()) ? &paths.at(path_order[place]) : nullptr;
+    }
     std::vector<Actor> actors;
     std::vector<Instance> instances;
     std::vector<Instance> waiting;  // of the spawners that wait for a script: not in the world
