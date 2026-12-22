@@ -20,13 +20,12 @@ struct EnemyWeapon {
     int burst = 0;   // shots left until the reload
     int timer = 0;   // ticks of 1/300 s towards the next shot
     int search = 0;  // ticks until it looks for the player again
-    int pause = 0;   // at least this long between two bursts
     bool seen = false;
     bool off = false;  // until a script turns it on
 };
 
-// Class 27 waits out of sight, comes out when it would see the player, fires and hides again. It comes out by an
-// animation of its model, by moving to an offset from where it hides, or both.
+// Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
+// comes out by an animation of its model, by moving to an offset from where it hides, or both.
 enum class Hide { Down, Rising, Up, Ducking };
 
 struct PopUp {
@@ -34,10 +33,21 @@ struct PopUp {
     Hide state = Hide::Down;
     int flags = 0;              // field 32
     int track[4] = {};          // the animation of each state, in the order of Hide
+    int fire = 0;               // the animation of a shot
     int timer = 0;              // ticks of 1/300 s left in this state
     int down = 0, up = 0;       // the two waits
-    int travel = 0;             // ticks to come out or to hide
+    int rate = 0;               // units of 1/8192 cell a tick it moves, 0: the animation brings it out
+    int travel = 0, moved = 0;  // ticks of the whole way out and of the part it is out
+    int pace = 0;               // a script's speed of the resting animations in sixteenths, 0 as they are
+    int sound = 0;              // heard when it starts to move
+    bool sounds = false;        // it has just started
+    int playing = 0;            // the animation that runs, for this long (ticks at its own speed)
+    int elapsed = 0;
+    bool fresh = false;  // its first frame has not told its marker yet
+    const std::vector<Track>* tracks = nullptr;
     Vec3 hidden, offset, lift;  // where it hides, the way out from there, hidden minus where the actor is placed
+    // Changes the state and starts its animation.
+    void enter(Hide next, int ticks);
 };
 
 struct Enemy {
@@ -78,7 +88,8 @@ public:
     // (field 9): switch it on or off, or have it make one now. Returns how many spawners heard it.
     int enable(std::uint32_t who, bool group, bool on);
     int spawn_now(std::uint32_t who, bool group);
-    // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 30 weapons off (0) or on.
+    // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 30 weapons off (0) or on, 85 a
+    // pop-up hides (0) or comes out, 86 the speed of its resting animations.
     // false when the message means nothing to it.
     bool order(std::uint32_t actor, int message, int value);
     // Writes where the movers are into their instances.
@@ -101,8 +112,19 @@ private:
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts) const;
     void move(Enemy& enemy, const World& world);
+    // Where a gun shoots from, the way to the player from there and whether nothing is between.
+    struct Sight {
+        Vec3 muzzle;
+        float away = 0, bearing = 0;
+        bool clear = false;
+    };
+    static Sight sight(const Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    // Runs the reload of a gun by one step: true when a shot may go now.
+    static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
+    static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
+                     const World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);
-    void peek(Enemy& enemy, Scene& scene);
+    void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, const World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }

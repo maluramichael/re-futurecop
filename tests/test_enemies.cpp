@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -231,8 +232,8 @@ RE_TEST_DATA(enemy_popup_shooter) {
     check(track() == 0, "hidden shows track 0");
     check(!next(steps) && steps == 76 && e->popup.state == fcop::Hide::Rising && track() == 1,
           "out after 601 ticks: " + std::to_string(steps));
-    check(!next(steps) && steps == 30 && e->popup.state == fcop::Hide::Up && track() == 3,
-          "up after its 8 frames: " + std::to_string(steps));
+    check(!next(steps) && steps == 30 && e->popup.state == fcop::Hide::Up && track() == 4,
+          "up after its 8 frames, at once firing (track 4): " + std::to_string(steps));
     const bool hit = next(steps);
     check(hit, "it shoots while it is out");
     check(steps >= 57 && steps <= 85 && e->popup.state == fcop::Hide::Ducking && track() == 2,
@@ -270,6 +271,123 @@ RE_TEST_DATA(enemy_popup_shooter_that_moves_out) {
               std::abs(r.scene.instances.at(0).place.t.y - 450 / 512.0f) < 0.01f,
           "up by 0.88 cells, body and model");
     check((g.combat.body(202)->vitals.flags & 0x81) == 0, "can be hit once out");
+}
+
+// A shooter of M2C with its own model, the player in front of it. Its flags (field 32) can be changed.
+struct PopUpScene {
+    Range r;
+    std::unique_ptr<Game> g;
+    const fcop::Enemy* e = nullptr;
+
+    PopUpScene(const Records& m2c, std::uint32_t actor, std::uint32_t model, int flags) {
+        const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", model);
+        check(cobj && m2c.range(actor, r), "act" + std::to_string(actor) + " and its model are in M2C");
+        if (!cobj) return;
+        r.scene.models[1] = fcop::parse_model(cobj->data);
+        put16(r.scene.actors.back().fields, 32, flags);
+        g = std::make_unique<Game>(r, 5.0f);
+        e = g->enemies.find(actor);
+        check(e && e->popup.on, "a pop-up");
+    }
+    // Steps until it is in this state, at most 2000.
+    int until(fcop::Hide state) {
+        int steps = 0;
+        for (; e->popup.state != state && steps < 2000; ++steps) g->step();
+        return steps;
+    }
+};
+
+// Field 32, flag 1 (as act101 of M3B): only a script moves it. Message 85 brings it out (value) or hides it (0),
+// message 86 sets the speed of the resting animations in sixteenths (program, 0x41dc80).
+RE_TEST_DATA(enemy_popup_waits_for_its_script) {
+    const Records m2c(game_dir);
+    PopUpScene s(m2c, 202, 44, 0x45);
+    if (!s.e) return;
+    s.g->run(400);
+    check(s.e->popup.state == fcop::Hide::Down && s.g->combat.shots().empty(), "hidden for good");
+    check(s.g->enemies.order(202, 85, 1), "it hears message 85");
+    s.until(fcop::Hide::Up);
+    s.g->run(400);
+    check(s.e->popup.state == fcop::Hide::Up, "out until told otherwise");
+    s.g->enemies.order(202, 85, 0);
+    check(s.e->popup.state == fcop::Hide::Ducking, "hides on 0");
+    s.until(fcop::Hide::Down);
+    s.g->run(400);
+    check(s.e->popup.state == fcop::Hide::Down, "and stays");
+
+    const auto ran = [&] {
+        const int before = s.e->popup.elapsed;
+        s.g->run(1);
+        return s.e->popup.elapsed - before;
+    };
+    check(ran() == 8, "8 ticks a step");
+    s.g->enemies.order(202, 86, 64);
+    check(ran() == 32, "64 sixteenths: four times as fast");
+    s.g->enemies.order(202, 86, 0);
+    check(ran() == 8, "0 is the normal speed");
+}
+
+// Flag 0x10 (act338 of M4A1): while out it turns 8 of 4096 a tick, without end (program).
+RE_TEST_DATA(enemy_popup_turns_around) {
+    const Records m2c(game_dir);
+    PopUpScene s(m2c, 202, 44, 0x10);
+    if (!s.e) return;
+    s.until(fcop::Hide::Up);
+    const float from = s.e->aim;
+    s.g->run(16);
+    const float turned = std::remainder(s.e->aim - from, 6.2831853f);
+    // 16 steps of 8 ticks are 1024 of 4096: a quarter turn.
+    check(std::abs(turned - 1.5707963f) < 0.01f, "a quarter turn in 128 ticks: " + std::to_string(turned));
+}
+
+// Flag 0x40 (the shooters of M2C): the sound of the actor (byte 13 of its class part) only while it moves.
+RE_TEST_DATA(enemy_popup_sounds_while_it_moves) {
+    const Records m2c(game_dir);
+    for (const int flags : {0x44, 0x04}) {
+        PopUpScene s(m2c, 202, 44, flags);
+        if (!s.e) return;
+        check(s.r.scene.actors.back().u8(13) == 72, "its sound is 72");
+        std::vector<fcop::Hide> heard;
+        for (int i = 0; i < 400; ++i) {
+            s.g->step();
+            for (const fcop::EffectEvent& event : s.g->combat.take_events())
+                if (event.sound == 72) heard.push_back(s.e->popup.state);
+        }
+        const std::vector<fcop::Hide> moving = {fcop::Hide::Rising, fcop::Hide::Ducking};
+        check(
+            flags & 0x40 ? heard.size() >= 2 && std::equal(moving.begin(), moving.end(), heard.begin()) : heard.empty(),
+            "heard " + std::to_string(heard.size()) + " times");
+    }
+}
+
+// Flag 0x80 (the shooters of M3B): it comes out only when the hidden animation stands at its last frame. The hidden
+// track of this test runs over the eight frames of Cobj44, 300 ticks each.
+RE_TEST_DATA(enemy_popup_leaves_at_the_end_of_its_animation) {
+    const Records m2c(game_dir);
+    PopUpScene s(m2c, 202, 44, 0x84);
+    if (!s.e) return;
+    fcop::Track& hidden = s.r.scene.models[1].tracks[0];
+    hidden.from = 0;
+    hidden.to = 7;
+    hidden.frame_time = 300;
+    // The wait of 601 ticks ends in frame 2, frame 7 comes after 2100 ticks.
+    const int steps = s.until(fcop::Hide::Rising);
+    check(steps >= 2100 / 8 && steps <= 2400 / 8, "out at frame 7: " + std::to_string(steps));
+}
+
+// The shot comes with the animation of field 54: marker 1 of the track it shows while out starts it, marker 2 of the
+// firing track lets the shot go. Soldier act193 with Cobj23: the firing track 22 runs frames 136 to 150, 30 ticks
+// each, marker 2 at frame 142.
+RE_TEST_DATA(enemy_popup_fires_with_its_animation) {
+    const Records m2c(game_dir);
+    PopUpScene s(m2c, 193, 23, 0x04);
+    if (!s.e) return;
+    s.until(fcop::Hide::Up);
+    int steps = 0;
+    while (s.e->popup.playing != 22 && steps < 100) s.g->step(), ++steps;
+    check(s.e->popup.playing == 22 && s.g->combat.shots().empty(), "the firing animation starts, nothing flies yet");
+    for (steps = 0; s.g->combat.shots().empty() && s.g->lost() == 0 && steps < 100; ++steps) s.g->step();
+    check(steps >= 21 && steps <= 24, "the shot leaves at frame 142, 180 ticks later: " + std::to_string(steps));
 }
 
 // A vehicle of the path turret kind (class 20, its box stands in the way like a standing one) on a straight path from

@@ -181,6 +181,8 @@ public:
     const Shield& riot_shield() const { return shield_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
+    // Something of the world is heard at this place.
+    void sound(const Vec3& at, int code) { events_.push_back({at, 0, 0, code}); }
     // The actors destroyed since the last call.
     std::vector<std::uint32_t> take_destroyed();
     // The actors that began to fall since the last call.
