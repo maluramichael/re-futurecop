@@ -745,10 +745,10 @@ RE_TEST(bouncing_mine_waits_jumps_and_hurts_everybody) {
     g.hold(fcop::kSpecial, 1);
     check(g.ammo(2) == 34, "the next one in the 39th");
 
-    Range near;
-    near.scene.actors.push_back(weapon(5, kMine));
-    near.turret(10, 2, 0, 5000);
-    Game n(near, kMine);
+    Range nearby;
+    nearby.scene.actors.push_back(weapon(5, kMine));
+    nearby.turret(10, 2, 0, 5000);
+    Game n(nearby, kMine);
     n.boost(fcop::kPowerSpecial);
     check(n.power(2) == 18, "18 boosted mines");
     n.hold(fcop::kSpecial, 1);
