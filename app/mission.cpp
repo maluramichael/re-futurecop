@@ -505,8 +505,8 @@ bool Mission::destroy(std::uint32_t actor) {
         const fcop::Vec3 at = body->centre();
         const int turn = fcop::turn_to(player_.heading, fcop::heading_to(player_, at.x, at.z));
         const bool locked = combat_->target() && combat_->target()->actor == chosen;
-        // The gun takes whatever is locked on, the mortar helps and the rockets take over when the gun is empty. The key
-        // that changes the target only goes between the two nearest, so what is in front has to go first.
+        // The gun takes whatever is locked on, the mortar helps and the rockets take over when the gun is empty. The
+        // key that changes the target only goes between the two nearest, so what is in front has to go first.
         unsigned buttons = combat_->target() ? fcop::kGun : 0;  // the gun hurts only what it is locked on
         if (locked && std::hypot(at.x - player_.x, at.z - player_.z) > kMortarFrom) buttons |= fcop::kSpecial;
         if (locked && combat_->weapon(0).ammo == 0) buttons |= fcop::kHeavy;
