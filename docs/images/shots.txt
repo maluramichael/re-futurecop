@@ -1,5 +1,8 @@
-# name | caption | frame of the autopilot run (tests/playthrough/01_griffith_park.route, one picture every 150 steps)
-start       | Griffith Park: the walker next to a turret            | 2
-generator   | The generator that keeps the way north closed         | 10
-combat      | Fire fight above the toxic basins                     | 32
-observatory | Arriving at the observatory, where the last boss waits | 70
+# name | caption | frame of the autopilot run (tests/playthrough/01_griffith_park.route, one picture every 75 steps)
+#                  or a scene: <switches> :: <script command>; <script command> (the picture is taken at the end)
+combat      | Fire fight at a supply station, with the radio calling for a reload | 24
+beam        | The Concussion Beam, one of the five heavy weapons    | -level M2C -play -weapons 1 1 0 :: place 76.6 -121; hold none 30; hold gun+target 8; hold gun+heavy 30; hold gun 4
+hover       | Transformed into the hover next to a toxic basin      | -level M2C -play :: place 99.8 -79.5; hold none 30; hold transform 1; hold none 40; hold forward 8
+observatory | At the observatory, where the last boss waits         | 149
+start       | Arrival in Griffith Park                              | 0
+menu        | Main screen: city map, difficulty and weapon choice                | -skipintro -res 1280x960 :: wait 1300
