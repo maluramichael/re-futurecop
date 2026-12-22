@@ -11,6 +11,7 @@
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
 | [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze mit Zielen und Fallen, Precinct Assault, Cheats, Fehler des Originals |
+| [precinct-assault.md](precinct-assault.md) | Precinct Assault rules from the data and the program: points, prices, timings, Sky Captain, what the engine lacks |
 | [quellen.md](quellen.md) | Quellen zum Spielablauf: Lösungen, Videos, Tipps, was sie abdecken |
 | [installer.md](installer.md) | Setup, Launcher, Spielstand, Release |
 | [progress.md](progress.md) | Fortschritt je Bereich, aus den Testfällen erzeugt |

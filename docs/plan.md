@@ -44,11 +44,11 @@ Die Einsatznamen stammen aus `spielablauf.md`, ihre Zuordnung zur Nummer also vo
 | `ConFt` | `po_jungle` | `LdConF` | Urban Jungle |
 | `HK` | `po_hk` | `LdHk` | Hollywood Keys |
 | `OVMP` | `po_ovmp` | `LdOVMP` | Venice Beach |
-| `JOKE` | `po_joke` | `LdJk` | Bug Hunt (vermutet) |
-| `Mp` | `po_mp` | `Load` | La Cantina (vermutet: nur diese Karte ohne eigenes Ladebild) |
-| `Slim` | `po_slim` | `LdSlim` | Proving Grounds (vermutet: die übrige Karte) |
+| `JOKE` | `po_joke` | `LdJk` | Bug Hunt (im Bild gesehen) |
+| `Mp` | `po_mp` | `Load` | La Cantina (vermutet: die einzige übrige Karte) |
+| `Slim` | `po_slim` | `LdSlim` | Proving Grounds (gleicht `JOKE` in Größe und Start) |
 
-`GlblData` ist die gemeinsame Datei.
+`GlblData` ist die gemeinsame Datei. Regeln, Preise und der Gegner dieses Modus: [precinct-assault.md](precinct-assault.md).
 
 ## Regeln für die Umsetzung
 

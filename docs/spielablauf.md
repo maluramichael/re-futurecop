@@ -423,6 +423,8 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 
 ## 3. Precinct Assault
 
+Hier steht, was Anleitungen und Videos sagen. Was die Spieldaten und das Programm festlegen: [precinct-assault.md](precinct-assault.md).
+
 ### 3.1 Ziel und Ablauf
 - Rot gegen Blau, jede Seite hat eine Basis. Solo spielt man Rot (Totenkopf-Flagge) gegen **Sky Captain** in Blau (Polizeiabzeichen).
 - **Sieg:** ein eigener Hover Tank oder Dreadnought erreicht den Zentralbereich der gegnerischen Basis.
