@@ -35,7 +35,8 @@ disc images. The screenshots are taken with this engine and show art of the orig
 - **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
   falling and water behave like the original.
 - **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original. Target lock, ammunition,
-  supply stations and power-ups.
+  supply stations and power-ups. With only one mission playable, the menu does not unlock most of them yet
+  (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
 - **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
 - **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window
   size, borderless full screen, a launcher and a per-user setup.
