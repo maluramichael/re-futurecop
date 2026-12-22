@@ -21,6 +21,14 @@ Lokales (Rechner, Pfade, Board) steht in `CLAUDE.local.md` und `.local/machine.j
 - `pwsh -File tools/build.ps1` (Build, XP-Prüfung, Tests), `pwsh -File tools/check.ps1 -Full` (Format, Lint, ASan, Lecks mit Spieldaten).
 - Aufbau und Schalter: `docs/architecture.md`. Spieldaten: `.local/game` im Hauptarbeitsbaum.
 
+## Original: the Ghidra repository
+
+The analysis of the original lives in its own private repository `re-futurecop-ghidra`, cloned next to the main tree of this one (clone address: local notes, never in this repository).
+
+- Before guessing how the original behaves, look it up there: `uv run tools/ghidra.py find <0xaddress|name>`.
+- Write what you find out back at once (`tools/ghidra.py name` / `comment`, structs in `types/`, mark guesses with `assumption:`), then add a summary to `docs/` here.
+- Never in this repository: Ghidra projects or archives (`*.gpr`, `*.rep`, `*.gar`), decompiled code, original game files.
+
 ## Doku
 
 `docs/README.md` ist der Index.
