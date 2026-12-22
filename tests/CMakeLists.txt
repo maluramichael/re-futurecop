@@ -17,4 +17,7 @@ if(WIN32)
   target_link_libraries(futurecop_test PRIVATE comctl32 shell32)
   add_dependencies(futurecop_test futurecop_launcher futurecop_setup)
   set_target_properties(futurecop_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
+else()
+  # As windows.h does: a variable called near or far then fails here too, not only in the CI.
+  target_compile_definitions(futurecop_test PRIVATE near= far=)
 endif()
