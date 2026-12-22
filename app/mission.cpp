@@ -472,12 +472,14 @@ bool Mission::walk_to(float x, float z) {
     const fcop::Stepper step = [this](unsigned buttons, int turn) {
         act(buttons | arms(), turn);
     };
-    for (int tries = 0, lost = 0; tries < 40 && lost < 2 && !there() && restarts == restarts_ && !won_; ++tries) {
+    for (int tries = 0, lost = 0; tries < 40 && lost < 5 && !there() && restarts == restarts_ && !won_; ++tries) {
         const std::vector<fcop::Move> way = fcop::find_way(*world_, player_, x, z, kArrived);
-        // Somebody may stand in the way for a moment.
+        // Somebody may stand in the way for a moment. And some jumps are only found from the right spot (the search
+        // goes in half cells from where it stands), so it takes a step to each side before it gives up.
         if (way.empty()) {
-            ++lost;
-            for (int i = 0; i < 80; ++i) step(0, 0);
+            constexpr unsigned kAside[] = {0, fcop::kJinkRight, fcop::kBack, fcop::kJinkLeft, fcop::kForward};
+            const unsigned aside = kAside[lost++];
+            for (int i = 0; i < (aside ? 6 : 80); ++i) step(aside, 0);
         }
         for (const fcop::Move& move : way) {
             fcop::perform(move, player_, step);

@@ -95,15 +95,19 @@ Vec3 turn_original(Vec3 v, int yaw, int tilt, int roll) {
 
 // The floor rule of the original: 0 takes the highest floor, 1 the lowest, 2 and more count from below, a
 // negative mode none.
-float floor_level(const Ground& ground, const Actor& a, int mode) {
-    const std::vector<float> floors = ground.heights(a.east, -a.south);
+float floor_level(const Ground& ground, float x, float z, int mode) {
+    const std::vector<float> floors = ground.heights(x, z);
     if (mode < 0 || floors.empty()) return 0;
     if (mode >= 2) return floors[std::min<std::size_t>(mode - 2, floors.size() - 1)];
     return mode == 1 ? floors.front() : floors.back();
 }
+float floor_level(const Ground& ground, const Actor& a, int mode) {
+    return floor_level(ground, a.east, -a.south, mode);
+}
 
-// A count, then per node three links of ten bits from bit 2, a fourth one, east, south and height in 32nds of a cell.
-std::vector<PathNode> path_nodes(const Resource& r) {
+// A count, then per node three links of ten bits from bit 2, a fourth one, east and south in 32nds of a cell and the
+// height: the low four bits choose the floor, with 5 there the whole value is the height in 512ths of a cell.
+std::vector<PathNode> path_nodes(const Resource& r, const Ground& ground) {
     std::vector<PathNode> out;
     const std::vector<Chunk> chunks = read_chunks(r.data);
     if (chunks.empty() || chunks.front().size < 8) return out;
@@ -117,7 +121,10 @@ std::vector<PathNode> path_nodes(const Resource& r) {
         const std::uint32_t link[4] = {(links >> 2) & 0x3FF, (links >> 12) & 0x3FF, links >> 22,
                                        static_cast<std::uint32_t>(le16(e + 4) >> 6)};
         PathNode n;
-        n.at = {cells(6), cells(10), -cells(8)};
+        n.at = {cells(6), 0, -cells(8)};
+        const auto height = static_cast<std::int16_t>(le16(e + 10));
+        const int mode = height & 0xF;
+        n.at.y = mode == 5 ? height / 512.0f : floor_level(ground, n.at.x, n.at.z, mode);
         n.blocked = (e[4] & 2) != 0;
         for (int k = 0; k < 4; ++k) n.link[k] = link[k] < count ? static_cast<int>(link[k]) : -1;
         out.push_back(n);
@@ -520,8 +527,9 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
 
 Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     Scene scene;
+    const Ground ground(terrain);
     for (const Resource& r : mission.resources) {
-        if (r.type == "Cnet") scene.paths.emplace(r.number, path_nodes(r));
+        if (r.type == "Cnet") scene.paths.emplace(r.number, path_nodes(r, ground));
         if (r.type != "Cobj") continue;
         Model model = parse_model(r.data);
         if (!model.error.empty()) {
@@ -536,7 +544,6 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
         return scene;
     }
     scene.actors = std::move(list.actors);
-    const Ground ground(terrain);
     Builder builder{scene, decal_textures(mission)};
     for (const Actor& a : scene.actors) {
         const std::size_t first = scene.instances.size();
