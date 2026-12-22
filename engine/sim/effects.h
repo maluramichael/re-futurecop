@@ -9,6 +9,9 @@
 // pictures. Which definition a weapon or an actor uses is from the data, how a particle moves is the engine's own.
 namespace fcop {
 
+// What an event names besides the four columns of a damage table.
+constexpr int kTorn = 4, kFalls = 5, kLies = 6, kShocked = 7;
+
 // Something that shows or sounds, as the combat reports it.
 struct EffectEvent {
     Vec3 at;

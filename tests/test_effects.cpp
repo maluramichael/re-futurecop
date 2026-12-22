@@ -135,6 +135,28 @@ RE_TEST(sound_table_picks_the_bank_and_clamps) {
     check(!fcop::read_sound_table(cut, sounds), "a cut table");
 }
 
+// Bytes 1, 26 and 4 of a soldier's damage table: torn apart, falling, lying there. Without an entry only the first
+// shows the plain blast (91). Bit 0 of byte 24 keeps the end from borrowing the effect of the fall.
+RE_TEST(soldiers_die_with_the_effects_of_their_table) {
+    fcop::EffectData data;
+    for (const int n : {40, 41, 42, 91}) {
+        data.defs[0][n] = def(93, {{0x16, n}, {0x49, 0x10}});
+        data.sounds.push_back({n, false, n, 1});
+    }
+    fcop::DamageTable full;
+    full.torn = 40, full.falls = 41, full.lies = 42;
+    data.damage[7] = full;
+    const auto shows = [&](int table, int column) {
+        fcop::EffectEvent e;
+        e.table = table, e.column = column;
+        return list(waves(data, e));
+    };
+    check(shows(7, fcop::kTorn) == "40 " && shows(7, fcop::kFalls) == "41 " && shows(7, fcop::kLies) == "42 ",
+          "from the table: " + shows(7, fcop::kTorn) + shows(7, fcop::kFalls) + shows(7, fcop::kLies));
+    check(shows(0, fcop::kTorn) == "91 ", "torn without a table: " + shows(0, fcop::kTorn));
+    check(shows(0, fcop::kFalls).empty() && shows(0, fcop::kLies).empty(), "falling without a table is quiet");
+}
+
 // Which sound each weapon and explosion of the first mission starts, without playing any.
 RE_TEST_DATA(effect_sounds_of_the_first_mission) {
     const Loaded m = load(game_dir);

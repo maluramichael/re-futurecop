@@ -36,6 +36,9 @@ goto 123.5 -108.7
 kill 110
 
 # The cannon cannot be locked on: rockets, fired at the top of a jump from the pit before it.
+# The only way into the pit the search knows is one running jump that works from a single spot, and where it looks from
+# decides whether it finds that spot: six steps back do.
+hold back 6
 goto 130 -108
 kill 358
 hold none 300

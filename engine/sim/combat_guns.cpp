@@ -53,7 +53,7 @@ void Combat::chain(const Vec3& at, int damage, World& world) {
         Body& b = bodies_[n];
         if (n == target_ || !foe(b) || (b.vitals.flags & kNoJump) || !within(b.centre() - at, kJumpReach)) continue;
         beams_.push_back({at, b.centre(), beams_.back().ticks});
-        hurt(b, damage, world);
+        hurt(b, damage, world, kShock);
         ++jumps;
     }
 }
@@ -90,7 +90,7 @@ bool Combat::fly(Flame& f, const Vec3& walker, World& world) {
     for (Body& b : bodies_) {
         if (!foe(b) || b.open || (b.vitals.flags & kNoDirectDamage)) continue;
         if (!within(b.centre() - walker, kFlameReach) || distance(f.at, b.box) >= f.radius) continue;
-        hurt(b, f.damage, world);
+        hurt(b, f.damage, world, kBurning);
         f.spent = kFlameFades;
     }
     return true;
@@ -164,7 +164,7 @@ void Combat::push_shield(const Player& player, World& world) {
         if (s.powered) beams_.push_back({s.at + unit(centre - s.at) * size, centre, kStrikeTicks});
         if (distance(s.at, b.box) >= size) continue;
         struck();
-        hurt(b, shield_stats_.damage, world);
+        hurt(b, shield_stats_.damage, world, kShock);
     }
     for (std::size_t i = 0; i < shots_.size();) {
         const Shot& shot = shots_[i];

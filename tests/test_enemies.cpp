@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -446,6 +447,172 @@ RE_TEST(touching_hurts_both) {
     g.player.place(50, -32, 0, g.world);
     g.run(10);
     check(g.combat.body(12)->alive, "flag 0x80 takes nothing");
+}
+
+// How foot soldiers die, read from the program and checked on the models of M2C. Class 26 draws one of ten tracks from
+// 58 on (68 for the empty 67), class 27 names its track in field 56. The last frame of each carries the signal 3. The
+// rest comes after 58 to 63 only.
+RE_TEST_DATA(ways_soldiers_fall) {
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 23);
+    check(cobj != nullptr, "Cobj23 is in M2C");
+    if (!cobj) return;
+    fcop::Scene scene;
+    scene.models.emplace(23, fcop::parse_model(cobj->data));
+    const auto text = [&](std::uint32_t number) {
+        std::string out;
+        const fcop::Actor* a = m2c.find(number);
+        if (!a) return out;
+        for (const fcop::Fall& f : fcop::falls(scene, *a))
+            out += std::to_string(f.track) + ":" + std::to_string(f.ticks) + (f.rest ? " " : "- ");
+        return out;
+    };
+    // 13 to 22 frames of 30 ticks, over when the last one begins.
+    check(text(182) == "58:600 59:570 60:570 61:540 62:570 63:570 64:540- 65:570- 66:630- 68:360- ", text(182));
+    check(text(193) == "60:570 ", "act193, class 27: " + text(193));
+    check(text(318).empty(), "act318 has none (255): " + text(318));
+}
+
+// Soldier act182 of M2C is shot down: it neither blocks, shoots, moves nor takes hits while the animation runs, and
+// is destroyed, for the script and for its rest, when that is over.
+RE_TEST_DATA(a_shot_soldier_falls_before_it_is_destroyed) {
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 23);
+    check(cobj != nullptr, "Cobj23 is in M2C");
+    if (!cobj) return;
+    Range r;
+    r.scene.models.emplace(23, fcop::parse_model(cobj->data));
+    r.scene.models.emplace(24, fcop::Model{});
+    check(m2c.range(182, r), "act182 is in M2C");
+    r.scene.instances.back().model = 23;
+    Game g(r, 5);
+    g.run(1);
+    g.combat.damage(182, 4, g.world);
+    const auto hits = g.combat.take_hits();
+    check(hits.size() == 1 && hits[0].destroyed, "the script hears of the hit at once");
+    const fcop::Body* body = g.combat.body(182);
+    check(!body->alive && body->falling && g.combat.take_destroyed().empty(), "falling, not destroyed");
+    g.run(1);
+    const fcop::Fall fall = g.enemies.find(182)->fall;
+    check(fall.track >= 58 && fall.track <= 68 && r.scene.instances.at(0).track == fall.track,
+          "shows track " + std::to_string(fall.track));
+    const fcop::Vec3 at = g.enemies.find(182)->at;
+    g.combat.take_fired();
+    g.player.place(at.x, at.z, 0, g.world);  // right through it
+    int steps = 1;
+    while (g.combat.body(182)->falling && steps < 200) {
+        g.combat.damage(182, 50, g.world);
+        g.step();
+        ++steps;
+    }
+    check(steps == fall.ticks / 8 + 1, "over after " + std::to_string(steps) + " steps");
+    check(g.combat.take_hits().empty() && g.combat.take_fired().empty(), "no hits, no shots");
+    check(g.enemies.find(182)->at.x == at.x && g.enemies.find(182)->at.z == at.z, "stays where it was hit");
+    const auto gone = g.combat.take_destroyed();
+    check(gone.size() == 1 && gone[0] == 182, "destroyed once");
+    fcop::leave_wreck(r.scene, 182);
+    check(fall.rest ? r.scene.instances.size() == 1 && r.scene.instances[0].model == 24 : r.scene.instances.empty(),
+          "the rest Cobj24 lies there, or nothing after the tracks that leave none");
+}
+
+// Forty copies of act182 shot at once: every way to fall is drawn, each is over in the first step after its last frame
+// has begun, and leaves its rest or nothing.
+RE_TEST_DATA(soldiers_draw_every_way_to_fall) {
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 23);
+    const fcop::Actor* soldier = m2c.find(182);
+    check(cobj && soldier, "Cobj23 and act182 are in M2C");
+    if (!cobj || !soldier) return;
+    constexpr int kSoldiers = 40, kFirst = 1000;
+    Range r;
+    r.scene.models.emplace(23, fcop::parse_model(cobj->data));
+    r.scene.models.emplace(24, fcop::Model{});
+    for (int i = 0; i < kSoldiers; ++i) {
+        fcop::Actor a = *soldier;
+        a.number = kFirst + i;
+        r.add(a, 4.0f + i, -10);
+        r.scene.instances.back().model = 23;
+    }
+    Game g(r, 30);
+    g.run(1);
+    for (int i = 0; i < kSoldiers; ++i) g.combat.damage(kFirst + i, 4, g.world);
+    std::set<int> drawn;
+    int over = 0;
+    for (int step = 1; step <= 100; ++step) {
+        g.step();
+        for (const std::uint32_t actor : g.combat.take_destroyed()) {
+            ++over;
+            const fcop::Fall fall = g.enemies.find(actor)->fall;
+            drawn.insert(fall.track);
+            const std::string who = "track " + std::to_string(fall.track);
+            check(step == fall.ticks / 8 + 1, who + " is over after " + std::to_string(step) + " steps");
+            fcop::leave_wreck(r.scene, actor);
+        }
+    }
+    int rests = 0, left = 0;
+    for (const fcop::Instance& i : r.scene.instances) (i.model == 24 ? rests : left) += 1;
+    int with_rest = 0;
+    for (int i = 0; i < kSoldiers; ++i) with_rest += g.enemies.find(kFirst + i)->fall.rest;
+    check(over == kSoldiers && left == 0, "all are gone: " + std::to_string(over) + ", " + std::to_string(left));
+    check(rests == with_rest, "rests: " + std::to_string(rests) + " of " + std::to_string(with_rest));
+    check(drawn == std::set<int>{58, 59, 60, 61, 62, 63, 64, 65, 66, 68}, "all ten tracks are drawn");
+}
+
+// Program: run over by the walker, or with four times its 3 hit points below zero, it is torn apart at once. Class 27
+// falls whatever hits it.
+RE_TEST_DATA(what_tears_a_soldier_apart) {
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 23);
+    check(cobj != nullptr, "Cobj23 is in M2C");
+    if (!cobj) return;
+    const auto dies = [&](std::uint32_t number, int damage) {
+        Range r;
+        r.scene.models.emplace(23, fcop::parse_model(cobj->data));
+        check(m2c.range(number, r), "the soldier is in M2C");
+        r.scene.instances.back().model = 23;
+        Game g(r, damage ? 5.0f : 0.0f);
+        if (damage)
+            g.combat.damage(number, damage, g.world);
+        else
+            g.run(4);
+        const fcop::Body* body = g.combat.body(number);
+        const auto events = g.combat.take_events();
+        int column = -1;
+        for (const fcop::EffectEvent& e : events) column = std::max(column, e.column);
+        return std::string(body->alive ? "alive" : body->falling ? "falls" : "torn") + " " + std::to_string(column);
+    };
+    const std::string falls = "falls " + std::to_string(fcop::kFalls), torn = "torn " + std::to_string(fcop::kTorn);
+    check(dies(182, 14) == falls, "11 below zero: " + dies(182, 14));
+    check(dies(182, 15) == torn, "12 below zero: " + dies(182, 15));
+    check(dies(182, 0) == torn, "run over: " + dies(182, 0));
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::EffectData effects = fcop::load_effects(fcop::load_mission(root + L"\\missions\\GlblData"), m2c.file);
+    // Shot from three cells with that gun of the player until it dies: how, and the track it shows.
+    const auto shot = [&](std::uint32_t number, int weapon) {
+        Range r;
+        r.scene.models.emplace(23, fcop::parse_model(cobj->data));
+        for (const fcop::Actor& a : m2c.all)
+            if (a.kind == 99) r.scene.actors.push_back(a);
+        check(m2c.range(number, r), "the soldier is in M2C");
+        r.scene.instances.back().model = 23;
+        Game g(r, 3);
+        fcop::Loadout guns = fcop::kStartLoadout;
+        guns[0] = weapon;
+        g.combat = fcop::Combat(r.scene, guns, &effects);
+        g.player.heading = 2048;
+        g.held = fcop::kGun;
+        for (int i = 0; i < 300 && g.combat.body(number)->alive; ++i) g.step();
+        g.held = 0;
+        g.run(1);
+        const fcop::Body* body = g.combat.body(number);
+        return std::string(body->alive ? "alive" : body->falling ? "falls" : "torn") + " " +
+               std::to_string(g.enemies.find(number)->fall.track);
+    };
+    const std::string electric = shot(182, 3), burnt = shot(182, 2), popup = shot(193, 3);
+    check(electric == "falls 42", "electric gun: " + electric);
+    check(burnt.rfind("falls ", 0) == 0 && burnt != "falls 42", "flamethrower: " + burnt);
+    check(popup == "falls 60", "class 27, electric gun: " + popup);
+    check(dies(193, 25) == falls && dies(193, 0) == falls, "class 27: " + dies(193, 25) + ", " + dies(193, 0));
 }
 
 RE_TEST(armour_at_zero_is_death) {

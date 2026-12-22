@@ -57,6 +57,8 @@ struct Enemy {
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
     PopUp popup;
+    Fall fall;       // once it is dying
+    int fallen = 0;  // ticks since then
     bool sees_player() const;
 };
 
@@ -101,6 +103,7 @@ private:
     void move(Enemy& enemy, const World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);
     void peek(Enemy& enemy, Scene& scene);
+    void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }
 
@@ -109,6 +112,7 @@ private:
     std::map<std::uint32_t, WeaponStats> weapons_;
     int team_ = 0;
     unsigned rng_ = 1;
+    unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     int ticks_ = 0;  // of the mission, for when an animation started
 };
 

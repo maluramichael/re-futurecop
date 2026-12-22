@@ -73,6 +73,14 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 
 - Ein Schuss zeigt das Mündungsfeuer und spielt den Ton seiner Waffe, ein Treffer zeigt den Treffereffekt. Welche Nummern das sind, steht im Waffenblock (`formate.md`).
 - Ein Aktor mit Schadenstabelle zeigt ihre Effekte, wenn er unter 3/4, unter 1/2 und auf ein Viertel seiner Trefferpunkte fällt, und beim Tod. Ohne Tabelle bleibt nur die Explosion beim Tod.
+- **Fußsoldaten fallen erst um** (Klassen 26 und 27). Solange die Todesanimation läuft, stehen sie still, halten niemanden auf, nehmen keine Treffer, sind kein Ziel und schießen nicht. Danach sind sie zerstört: jetzt erst kommen ihr Rest und das Skript für "zerstört und weg", das Skript für den Treffer läuft sofort. Am Programm abgelesen und an den Modellen von `M2C` geprüft (Tests `ways_soldiers_fall`, `a_shot_soldier_falls_before_it_is_destroyed`, `soldiers_draw_every_way_to_fall`, `what_tears_a_soldier_apart`):
+  - Klasse 26 würfelt eine der Spuren 58 bis 67. Die 67 ist in jedem Modell leer, dafür nimmt sie 68. Nach 58 bis 63 bleibt der Rest liegen, nach 64, 65, 66 und 68 nichts.
+  - Klasse 27 nennt ihre Spur in Feld 56, der Rest bleibt immer. Bei 255 (`act318`) gibt es keine Animation, sie wird sofort zu ihrem Rest.
+  - Vorbei ist es, wenn das Bild mit dem Signal 3 kommt, das ist immer das letzte. Das sind 1,2 bis 2,1 Sekunden.
+  - Klasse 26 wird ohne Animation **zerrissen**, wenn der Walker sie überfährt, wenn Flächenschaden des Spielers sie tötet (also durch jede Rakete und Granate) oder wenn sie auf minus das Vierfache ihrer Trefferpunkte fällt. Das Letzte gilt nur, wenn sie allein Schaden einer Art unter 2 genommen hat (Mini-Gun). Klasse 27 wird nie zerrissen.
+  - **Stromtod:** hat Klasse 26 nur Schaden der Art 8 genommen (Elektrowaffe, Schild), zeigt sie Spur 42 und den Effekt 210, der Rest bleibt. Die Spur 42 hat in jedem Modell der Läufer das Signal 3 (alle Missionen geprüft).
+  - Die Schadensart steht im Waffenblock (Byte 31). Die Flamme meldet fest 2, der Schild fest 8.
+  - Die Effekte dazu stehen an eigenen Stellen der Schadenstabelle (`formate.md`). Nur beim Zerreißen ohne Eintrag kommt die allgemeine Explosion 91.
 - Was von einem zerstörten Aktor bleibt, liegt an seiner Stelle und hält niemanden auf.
 - Höchstens 8 Töne laufen zugleich, je `Cwav` so viele, wie die Tontabelle erlaubt. Zu hören ist, was höchstens 24 Zellen entfernt ist (vermutet). Lautstärke und Richtung werden nicht nachgebildet.
 - Mit `-background` und `-script` wird kein Ton abgespielt. Jeder ausgelöste Ton steht als Zeile `sound <Code> wave <Nummer>` in der Ausgabe.
@@ -122,7 +130,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 ## Berührung und Tod
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.
-- **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und fallen nach wenigen Schritten.
+- **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und sind nach wenigen Schritten tot. Klasse 26 wird dabei zerrissen, Klasse 27 fällt um.
 - **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
 - **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).
 - Panzerung auf null: nach zwei Sekunden beginnt die Mission von vorn, mit allen Gegnern.
@@ -140,6 +148,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
 - Die Fußsoldaten der Klasse 27 schießen je Runde (beide Wartezeiten, Felder 46 und 48) eine Salve.
 - Ein Fahrer wartet vor dem Walker, statt in ihn hineinzufahren (0,3 Zellen vor dessen Mitte), und fährt weiter, sobald der Weg frei ist.
+- Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.
 - Wo die Daten keine Drehgeschwindigkeit nennen (20, 28), 80 Grad je Sekunde. Fahrzeuge und Läufer zielen sofort.
 - Geschosse der Gegner treffen nur den Spieler, Gelände und Wände, auch ihr Flächenschaden trifft nur den Spieler. So schießen sie sich nicht gegenseitig ab.
@@ -152,7 +161,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 - Keine Geschossmodelle (S7). Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Schritte, Motoren und Musik sind noch stumm. Sprache gibt es nur bei den Funksprüchen.
-- Die Todesanimationen der Fußsoldaten werden nicht gezeigt, sie werden sofort zu ihrem Rest.
+- Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
 - Heavy 18 bis 21 und Special 33 bis 36 haben noch nicht ihr eigenes Verhalten (S7).
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
 - Die Flammen der Gegner (Art 14) treffen noch sofort. Sofortschüsse der Gegner hält der Schild nicht auf.

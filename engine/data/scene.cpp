@@ -381,6 +381,35 @@ void leave_wreck(Scene& scene, std::uint32_t actor) {
                           scene.instances.end());
 }
 
+std::vector<Fall> falls(const Scene& scene, const Actor& a, bool shocked) {
+    // Program: class 26 draws one of the ten tracks from 58 on, takes 68 for 67, which is empty in every model, and
+    // leaves nothing after 64, 65, 66 and 68. Class 27 names its track in field 56, 255 none.
+    constexpr int kFirst = 58, kEmpty = 67, kSpare = 68, kNoRest = 64, kOver = 3, kShocked = 42;
+    std::vector<Fall> out;
+    if ((a.kind != 26 && a.kind != 27) || a.slots.empty() || a.slots[0].type != "Cobj") return out;
+    const auto model = scene.models.find(a.slots[0].number);
+    if (model == scene.models.end()) return out;
+    const auto add = [&](int track, bool rest) {
+        if (track >= static_cast<int>(model->second.tracks.size())) return;
+        const Track& t = model->second.tracks[track];
+        if (t.signal == kOver)
+            out.push_back({track, std::abs(t.signal_frame - t.from) * static_cast<int>(t.frame_time), rest});
+    };
+    if (a.kind == 27) {
+        add(a.u8(56), true);
+        return out;
+    }
+    if (shocked) {
+        add(kShocked, true);
+        return out;
+    }
+    for (int n = 0; n < 10; ++n) {
+        const int track = kFirst + n == kEmpty ? kSpare : kFirst + n;
+        add(track, track < kNoRest);
+    }
+    return out;
+}
+
 Vec3 top_of(const Model& parent, int mount_slot, int frame) {
     if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) return mount(parent, mount_slot, frame);
     Vec3 at;

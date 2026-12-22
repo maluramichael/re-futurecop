@@ -291,7 +291,9 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
     for (std::size_t at = 4; at + 16 <= tracks.size; at += 16) {
         const std::uint8_t* e = tracks.data + at;
         model.tracks.push_back({e[0], e[1], e[2], static_cast<std::uint16_t>(le16(e + 4)),
-                                static_cast<std::uint16_t>(le16(e + 6)), le32(e + 12), e[8]});
+                                static_cast<std::uint16_t>(le16(e + 6)), le32(e + 12), e[8],
+                                static_cast<std::uint16_t>(le16(e + 10) & 0x3FF),
+                                static_cast<std::uint8_t>((le16(e + 10) >> 10) & 0x3F)});
     }
     return nullptr;
 }

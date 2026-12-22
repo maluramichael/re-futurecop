@@ -46,6 +46,11 @@ struct Body {
     bool touching = false;  // the player, since the last step
     bool alive = true;
     bool open = false;  // an opened shell: shots pass through
+    // A foot soldier dies by an animation: no longer alive, but destroyed only when Enemies says so. One that tears is
+    // gone at once when it is run over, caught by a blast or hit far too hard.
+    bool falls = false, tears = false;
+    bool falling = false;
+    int kinds = 0;        // of the damage it took, collected; 8 alone is the electric death
     int full = 0;       // hit points at the start
     int column = 0;     // of its damage table, how badly it is hurt
     Vec3 centre() const;
@@ -116,7 +121,9 @@ public:
     // An enemy's shot from from at the player.
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world);
     // An actor that came into the world later, and one that moved.
-    void add(const Actor& actor, const Bounds& box);
+    void add(const Actor& actor, const Bounds& box, bool falls = false);
+    // The animation of a falling actor is over: now it is destroyed.
+    void lies(std::uint32_t actor);
     // A hidden actor takes no direct hit and is no target (flags 0x81), and loses both when it shows itself.
     void shield(std::uint32_t actor, bool on);
     // Takes a living actor out without wreck or effects. false when it has no living body.
@@ -139,6 +146,8 @@ public:
     std::vector<EffectEvent> take_events();
     // The actors destroyed since the last call.
     std::vector<std::uint32_t> take_destroyed();
+    // The actors that began to fall since the last call.
+    std::vector<std::uint32_t> take_falling();
     // Who got hurt and which enemies fired since the last call.
     std::vector<Hit> take_hits();
     std::vector<std::uint32_t> take_fired();
@@ -160,7 +169,8 @@ private:
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
     void wound(Player& player, int points) const;
-    void hurt(Body& body, int damage, World& world);
+    // crushed: by the walker's touch or by a blast, not by a shot.
+    void hurt(Body& body, int damage, World& world, int kind = 0);  // the damage's, or kCrushing
 
     std::array<Weapon, kWeapons> weapons_;
     std::vector<Body> bodies_;
@@ -175,7 +185,7 @@ private:
     WeaponStats shield_stats_;
     unsigned seed_ = 1;
     std::vector<EffectEvent> events_;
-    std::vector<std::uint32_t> destroyed_;
+    std::vector<std::uint32_t> destroyed_, falling_;
     std::vector<Hit> hits_;
     std::vector<std::uint32_t> fired_;
     int target_ = -1;

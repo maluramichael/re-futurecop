@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/combat_math.h"
+
 namespace fcop {
 namespace {
 
@@ -327,6 +329,22 @@ void Enemies::peek(Enemy& e, Scene& scene) {
     e.at = {p.hidden.x + p.offset.x * out, p.hidden.y + p.offset.y * out, p.hidden.z + p.offset.z * out};
 }
 
+// Dying starts where it stands, by one of the ways its data gives.
+void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
+    const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
+                                [&](const Actor& actor) { return actor.number == (e.actor & 0xFFFF); });
+    if (a == scene.actors.end()) return;
+    const std::vector<Fall> ways = falls(scene, *a, shocked);
+    if (ways.empty()) return;
+    falls_ = falls_ * 1103515245u + 12345u;
+    e.fall = ways[(falls_ >> 16) % ways.size()];
+    for (Instance& i : scene.instances) {
+        if (i.actor != e.actor) continue;
+        i.track = e.fall.track;
+        i.since = ticks_ / 300.0f;
+    }
+}
+
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world) {
     const Body* body = combat.body(e.actor);
     Vec3 muzzle = body->centre();
@@ -425,7 +443,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     }
     scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
-    combat.add(made, box);
+    combat.add(made, box, !falls(scene, made).empty());
     if (World::stands_in_the_way(made)) world.add_solid(made.number, box);
     enemies_.push_back(std::move(e));
     if (script.made) script.made(s.actor.number, made.number);
@@ -439,7 +457,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             if (s.made >= s.actor.spawn_total) return false;
             const auto alive = std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
                 const Body* b = combat.body(e.actor);
-                return e.spawner == static_cast<int>(n) && b && b->alive;
+                return e.spawner == static_cast<int>(n) && b && (b->alive || b->falling);
             });
             return alive < s.actor.spawn_alive;
         };
@@ -451,8 +469,21 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         s.wait += s.actor.spawn_every;
         spawn(n, scene, combat, world, script);
     }
+    for (const std::uint32_t actor : combat.take_falling())
+        for (Enemy& e : enemies_)
+            if (e.actor == actor) fall(e, combat.body(actor)->kinds == combat_math::kShock, scene);
     for (Enemy& e : enemies_) {
         const Body* body = combat.body(e.actor);
+        if (body && body->falling) {
+            e.fallen += kStepTicks;
+            if (e.fallen <= e.fall.ticks) continue;
+            // Without a rest its model goes here, before anybody could leave one.
+            auto& all = scene.instances;
+            if (!e.fall.rest)
+                all.erase(std::remove_if(all.begin(), all.end(), [&](const Instance& i) { return i.actor == e.actor; }),
+                          all.end());
+            combat.lies(e.actor);
+        }
         if (!body || !body->alive) continue;
         const Vec3 before = e.at;
         if (e.path) {

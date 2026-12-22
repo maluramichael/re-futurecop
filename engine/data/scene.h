@@ -94,6 +94,16 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain);
 // and belongs to no actor any more.
 void leave_wreck(Scene& scene, std::uint32_t actor);
 
+// A way a foot soldier dies: the animation, how long until it says that it is over, and whether a rest stays.
+struct Fall {
+    int track = 0;
+    int ticks = 0;  // of 1/300 s
+    bool rest = true;
+};
+// All ways of an actor of class 26 or 27, each as likely as the others; empty for one that is gone at once. Class 26
+// has one way of its own for the electric weapons.
+std::vector<Fall> falls(const Scene& scene, const Actor& actor, bool shocked = false);
+
 // Turned so that the model's front (z) points to heading (radians from north to east), moved to at.
 Transform stand(const Vec3& at, float heading);
 

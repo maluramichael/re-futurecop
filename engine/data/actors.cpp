@@ -91,6 +91,7 @@ WeaponStats weapon_stats(const Actor& a, std::size_t at) {
     w.hit = a.u8(at + 26);
     w.muzzle = a.u8(at + 27);
     w.sound = a.u8(at + 28);
+    w.kind = a.u8(at + 31);
     return w;
 }
 

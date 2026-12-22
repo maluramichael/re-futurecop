@@ -35,6 +35,10 @@ struct EffectDef {
 // Which effects an actor with this table shows: [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit points.
 struct DamageTable {
     int effect[4] = {};
+    // Of a foot soldier: torn apart at once, or as it starts to fall and once it lies there. With either, half of those
+    // that lie there show the effect of falling again.
+    int torn = 0, falls = 0, lies = 0;
+    bool either = false;
 };
 
 // One entry of the sound table: code plays Cwav number wave, at most `most` times at once.

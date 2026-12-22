@@ -295,26 +295,28 @@ RE_TEST_DATA(mission_death_restarts_and_enemies_fall) {
     }
 }
 
-// M2C by script, a picture after 1, 3 and 9 steps of the mini-gun: shot, hit and explosion of actor 193.
-RE_TEST_DATA(mission_shot_hit_and_explosion_show_and_sound) {
+// M2C by script, a picture after 1, 3 and 9 steps of the mini-gun: shot, hit and fall of actor 193, a foot soldier
+// without a damage table. It falls over without a blast and is destroyed when it lies there.
+RE_TEST_DATA(mission_shot_hit_and_fall_show_and_sound) {
     const std::wstring folder = fcop::test::exe_folder();
     const std::wstring file = folder + L"\\test-effects.txt";
-    const std::wstring shots[] = {folder + L"\\test-shot.bmp", folder + L"\\test-hit.bmp", folder + L"\\test-boom.bmp"};
+    const std::wstring shots[] = {folder + L"\\test-shot.bmp", folder + L"\\test-hit.bmp", folder + L"\\test-fall.bmp"};
     FILE* f = _wfopen(file.c_str(), L"wb");
     check(f != nullptr, "write the script");
     if (!f) return;
     const int steps[] = {1, 2, 6};
     std::fputs("goto 139.0 -137.9\nhold left 2\n", f);
     for (int i = 0; i < 3; ++i) std::fprintf(f, "hold gun %d\nshot %ls\n", steps[i], shots[i].c_str());
-    std::fputs("quit\n", f);
+    std::fputs("hold none 90\nquit\n", f);
     std::fclose(f);
     std::string text;
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
     const int code = run_app(L"-background -level M2C -play -data \"" + dir + L"\" -script \"" + file + L"\"", text);
     DeleteFileW(file.c_str());
     check(code == 0, "the run ends with 0: " + text);
+    check(text.find("sound 22 wave 128") == std::string::npos, "no blast: " + text);
     size_t at = 0;
-    for (const char* line : {"sound 26 wave 63", "sound 22 wave 128", "destroyed actor 193"}) {
+    for (const char* line : {"sound 26 wave 63", "destroyed actor 193"}) {
         at = text.find(line, at);
         check(at != std::string::npos, std::string("in this order: ") + line + "\n" + text);
         if (at == std::string::npos) break;

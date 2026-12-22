@@ -9,6 +9,8 @@
 namespace fcop::combat_math {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
+// Kinds of damage besides those the weapons name: run over or caught in a blast, flames, electric gun and shield.
+constexpr int kCrushing = -1, kBurning = 2, kShock = 8;
 
 inline Vec3 operator+(const Vec3& a, const Vec3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};

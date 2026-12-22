@@ -26,6 +26,10 @@ void take(const Actor& a, EffectData& out, int bank) {
         for (int column = 0; column < 4; ++column)
             for (const int group : {1, 2, 3, 4, 0})
                 if (!table.effect[column]) table.effect[column] = a.u8(4 + group * 4 + column);
+        table.torn = a.u8(1);
+        table.falls = a.u8(26);
+        table.lies = a.u8(4);
+        table.either = !(a.u8(24) & 1);
         out.damage[a.u8(0)] = table;
         return;
     }

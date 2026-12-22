@@ -12,7 +12,7 @@ constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr std::size_t kMostParticles = 600, kMostLater = 100;
 constexpr int kDeepest = 12;  // chains of the CD go nine deep
 // What the program shows for an actor whose table names no explosion.
-constexpr int kPlainBlast = 0x5b;
+constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
 constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
 
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t) {
@@ -41,8 +41,18 @@ void Effects::play(const EffectEvent& e) {
     int effect = e.effect;
     if (e.column >= 0) {
         const auto table = data_.damage.find(e.table);
-        effect = table == data_.damage.end() ? 0 : table->second.effect[e.column & 3];
-        if (!effect && !e.column) effect = kPlainBlast;
+        const DamageTable t = table == data_.damage.end() ? DamageTable{} : table->second;
+        if (e.column == kTorn)
+            effect = t.torn;
+        else if (e.column == kFalls)
+            effect = t.falls;
+        else if (e.column == kShocked)
+            effect = kElectricDeath;
+        else if (e.column == kLies)
+            effect = t.either && random() < 0.5f ? t.falls : t.lies;
+        else
+            effect = t.effect[e.column & 3];
+        if (!effect && (e.column == 0 || e.column == kTorn)) effect = kPlainBlast;
     }
     spawn(e.bank, effect, e.at, e.player, 0);
 }

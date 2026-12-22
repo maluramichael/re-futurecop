@@ -64,6 +64,7 @@ struct WeaponStats {
     float range = 0;   // cells; of a lobbed shot the gravity in cells per second squared
     // Effect definitions where the shot ends and where it leaves, and the sound code of firing.
     int hit = 0, muzzle = 0, sound = 0;
+    int kind = 0;  // of the damage, foot soldiers die by it: below 2 bullets, 8 electric
 };
 WeaponStats weapon_stats(const Actor& actor, std::size_t offset);
 
