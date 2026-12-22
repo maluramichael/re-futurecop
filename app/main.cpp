@@ -270,7 +270,9 @@ bool original_controls(const Options& o, const fcop::Settings& settings) {
 
 // The weapons of player 1: from the command line, else the choice of the menu.
 fcop::Loadout weapons(const Options& o, const fcop::Choice& choice) {
-    return fcop::loadout(o.has_weapons ? o.weapons : choice.weapon[0]);
+    // Not as one conditional expression: the compiler of the XP build turns the arrays into pointers there.
+    if (o.has_weapons) return fcop::loadout(o.weapons);
+    return fcop::loadout(choice.weapon[0]);
 }
 
 // -level -play: the mission itself, without the menu.
