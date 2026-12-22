@@ -22,7 +22,7 @@ The autopilot through the first mission:
 FUTURECOP_BACKGROUND=1 .local/bin-mac/futurecop -data ~/Games/futurecop -level M2C -play -script tests/playthrough/01_griffith_park.route
 ```
 
-`.githooks/pre-push` runs `tools/build-mac.sh -t` on a Mac in place of the steps that need PowerShell and Visual Studio. A tree that passed is not checked twice.
+`.githooks/pre-push` runs `tools/check.sh` on a Mac in place of `tools/check.ps1` (clang-format, clang-tidy over the changed `.cpp`, tests with AddressSanitizer without game data; `--fix` formats), then `tools/build-mac.sh -t`. clang-tidy is 19.1.0.1 here and 19.1.5 in the CI, and a few checks that misfire on macOS are off (`TIDY_OFF` in the script). A tree that passed is not checked twice.
 
 ## One implementation per system
 

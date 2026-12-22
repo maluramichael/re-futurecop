@@ -20,15 +20,19 @@
 #    RE_CHECK_SKIP=1 git push überspringt 5 und 6, nur wenn der Rechner gerade nicht bauen darf; die CI prüft 5
 #    trotzdem, 6 nicht (sauber.py läuft nur hier, Entscheidung vom 08.12.2026).
 #
-# macOS: steps 4 to 6 need pwsh and Visual Studio and are skipped, tools/build-mac.sh -t (native build and its tests)
-# runs instead (docs/macos.md). RE_CHECK_SKIP=1 skips it too. The strict check stays on Windows and in the CI.
+# macOS: steps 4 and 5 need pwsh and Visual Studio. tools/check.sh runs instead of check.ps1 (format, lint of the changed
+# files, tests with AddressSanitizer), then tools/build-mac.sh -t (native build and its tests with game data,
+# docs/macos.md). RE_CHECK_SKIP=1 skips both.
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
 if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt (aus re-playbook/templates/.githooks/ kopieren)" >&2; exit 1; fi
 refs=$(cat)
 printf '%s\n' "$refs" | sh "$rules" push "$1" || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# check.ps1 and shots.ps1 need pwsh and Visual Studio. Elsewhere (macOS, Linux) tools/check.sh takes the place of
+# check.ps1: format, clang-tidy over the changed .cpp, the native build and its tests with AddressSanitizer, then
+# sauber.py --gate in full. Without a native build (tools/build-mac.sh) only format and text rules (PLY-5823).
 case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
-[ $windows = 1 ] || echo "pre-push: not Windows, skipping the steps that need pwsh and Visual Studio (check.ps1, shots.ps1)" >&2
+[ $windows = 1 ] || echo "pre-push: not Windows, tools/check.sh instead of check.ps1, the CI checks the gallery" >&2
 # In a linked worktree git hands the hook GIT_DIR. Everything started below would inherit it, so a git call in
 # another folder (CMake FetchContent in tools/check.ps1) would check out its tag in this repo instead.
 unset $(git rev-parse --local-env-vars)
@@ -56,6 +60,9 @@ if { [ $windows = 0 ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0}" !=
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     if [ $windows = 0 ]; then
+      if [ -f tools/check.sh ]; then
+        sh tools/check.sh < /dev/null >&2 || { echo "pre-push: tools/check.sh failed" >&2; exit 1; }
+      fi
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate --only text < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate --only text: fix the findings above" >&2; exit 1; }
       fi
