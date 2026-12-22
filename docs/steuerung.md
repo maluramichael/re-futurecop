@@ -53,7 +53,10 @@ Belegt im Original-Programm und mit Aufzeichnungen in `M2C` (Walker und Hover ge
 - Jeder getroffene Kasten stößt entlang der Achsen des Aktors mit 0x24000 je Achse (Flag `0x400`: 0x40000) von seiner Mitte weg. Auf Höhe des Kastens nur seitlich: die Achse, auf der die Körpermitte außerhalb liegt, liegt sie innerhalb beider, beide zur Hälfte. Darüber oder darunter zählen beide voll. Nur die waagrechten Anteile wirken.
 - Solange ein Aktor berührt wird, stoßen Wände doppelt so stark. Die Summe aus Wand und Aktoren wird in der Luft halbiert und noch einmal für den Hover oder auf rutschigem Boden.
 - Ohne Wandberührung dreht sich der Körper im nächsten Schritt um bis zu 8 von 4096 Richtung 0 (Osten).
-- Die Prüfung nimmt die Kästen des ersten Animationsbildes (Vereinfachung der Engine). Von Türmen dreht sich der Kasten des Geschützes mit.
+- Vortest und Stoß rechnen von der Mitte des Beinkastens im aktuellen Bild (beim Hover tiefer und 0,33 Zellen nach hinten), und zwar von der Stelle vor der Bewegung des Schritts. Der Kastentest nimmt die neue Stelle.
+- Je Aktor zählt ein Körper, sein erstes Objekt: beim Turm 217 der Sockel, nicht das Geschütz.
+- Höhen gelten auf 1/512 Zellen: die Gegenstände 34 und 37 in `M2C` enden genau unter dem Hover und berühren ihn nicht.
+- Die Prüfung nimmt die Kästen des ersten Animationsbildes (Vereinfachung der Engine).
 
 ## Schritt zu Ende laufen
 
