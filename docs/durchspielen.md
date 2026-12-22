@@ -39,7 +39,7 @@ Alles **belegt** durch den Test (die Route läuft durch), die Bedeutung der Akto
 |---|---|
 | Start im Süden | Sperre 92 zerschießen |
 | Westen | Generator 166 zerstören, seine Kette aus Skripten räumt die Sperre nach Norden (14, 17) |
-| Unterwegs | Reparaturstationen 421, 721 und 104 |
+| Unterwegs | Reparaturstationen 421, 721 und 104; die erste vor dem Generator, sonst reicht die Panzerung nicht |
 | Vor der Sternwarte | dort zu stehen (Auslöser 634) nimmt den Türmen 345 und 110 den Schutz |
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
