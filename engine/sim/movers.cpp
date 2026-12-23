@@ -7,7 +7,7 @@ namespace fcop {
 namespace {
 
 constexpr int kLiftClass = 10, kSliderClass = 25;
-constexpr int kWaits = 0x05, kHalted = 0x02, kOnlyCalled = 0x04;         // lift flags
+constexpr int kWaits = 0x05, kHalted = 0x02, kOnlyCalled = 0x04;                          // lift flags
 constexpr int kStartsAtEnd = 0x01, kTurnsRound = 0x02, kIsFloor = 0x04, kSetsOff = 0x08;  // slider flags
 constexpr float kRiding = 0.6f;  // vermutet: that close above the floor the player stands on it, hovering too
 

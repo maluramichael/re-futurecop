@@ -282,9 +282,9 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         w.block = gun_block(a, offset);
         const auto found = weapons_.find(w.block.weapon);
         if (w.block.weapon < 0 || found == weapons_.end()) return;
-        // Without a kind of target it names the player, or an actor to burn towards. The post of an electric fence names
-        // the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's further
-        // guns are like that.
+        // Without a kind of target it names the player, or an actor to burn towards. The post of an electric fence
+        // names the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's
+        // further guns are like that.
         const bool fence = w.block.target_type == 2 && found->second.type == kBolt;
         if (fence || (w.block.target_type == 0 && w.block.target != player_)) {
             if (!fence && found->second.type != combat_math::kFlamethrower) return;

@@ -48,8 +48,7 @@ std::vector<std::uint32_t> Triggers::targets(const Message& m) const {
         if (m.op == kToTeam) {
             // Behind class 38 come effects, scenery and definitions, which have no team.
             if (a.kind > kLastActorClass || (!a.spawner && !in_team(a.number, a))) continue;
-        } else if (m.op == kToGroup ? static_cast<std::uint32_t>(a.u8(kGroupField)) != to
-                                    : a.number != (to & 0xFFFF)) {
+        } else if (m.op == kToGroup ? static_cast<std::uint32_t>(a.u8(kGroupField)) != to : a.number != (to & 0xFFFF)) {
             continue;
         }
         if (!a.spawner) {
@@ -58,8 +57,7 @@ std::vector<std::uint32_t> Triggers::targets(const Message& m) const {
         }
         for (const Enemy& e : enemies_->all()) {
             if ((e.actor & 0xFFFF) != a.number) continue;
-            if (m.op == kToTeam ? in_team(e.actor, a) : m.op == kToGroup || to <= 0xFFFF || e.actor == to)
-                add(e.actor);
+            if (m.op == kToTeam ? in_team(e.actor, a) : m.op == kToGroup || to <= 0xFFFF || e.actor == to) add(e.actor);
         }
     }
     return out;
@@ -274,8 +272,8 @@ bool Triggers::deliver(World& world) {
     for (const Message& m : now) {
         const std::vector<std::uint32_t> to = targets(m);
         if (to.empty()) {
-            report("message " + std::to_string(m.message) + " to " + receiver(m.op) +
-                   std::to_string(m.to) + ": nobody there");
+            report("message " + std::to_string(m.message) + " to " + receiver(m.op) + std::to_string(m.to) +
+                   ": nobody there");
             continue;
         }
         bool applied = false;

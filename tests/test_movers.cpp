@@ -590,9 +590,9 @@ int shown(const Sim& s, std::uint32_t actor) {
 
 RE_TEST_DATA(every_message_of_mission_4_has_an_effect) {
     const std::set<int> sent = messages_of(Mission1(game_dir, L"OV"));
-    const std::set<int> handled{7,  19, 22, 30, 31, 32, 33, 34, 35, 45, 46, 50,  51,  52,  56,  57,  58,  59, 60,
-                                61, 62, 63, 64, 65, 69, 70, 75, 80, 82, 83, 85, 97, 100, 101, 105, 110, 120, 121,
-                                122, 124, 126};
+    const std::set<int> handled{7,  19, 22, 30, 31,  32,  33,  34,  35,  45,  46,  50,  51, 52,
+                                56, 57, 58, 59, 60,  61,  62,  63,  64,  65,  69,  70,  75, 80,
+                                82, 83, 85, 97, 100, 101, 105, 110, 120, 121, 122, 124, 126};
     for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
     check(sent.count(57) && sent.count(64) && sent.count(82), "sounds, the dives and the lift are among them");
 }
