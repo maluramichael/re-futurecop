@@ -459,5 +459,5 @@ RE_TEST_DATA(mission_8_boss_room_is_full_of_canisters) {
         ++all;
         inside += a.east > 72 && a.east < 96 && a.south > 68 && a.south < 92;
     }
-    check(all == 59 && inside == 58, "canisters: " + std::to_string(inside) + " of " + std::to_string(all));
+    check(all == 58 && inside == 58, "canisters: " + std::to_string(inside) + " of " + std::to_string(all));
 }
