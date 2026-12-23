@@ -40,10 +40,11 @@ std::vector<std::string> route(const char* name) {
 constexpr const char* kRoute1 = "01_griffith_park.route";
 constexpr const char* kRoute2 = "02_zuma_beach.route";
 constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
+constexpr const char* kRoute4 = "04_venice_beach.route";
 
 // No route can cheat: only what a player can do, no place, die or radio.
 void only_a_players_commands(const char* name) {
-    const std::set<std::string> kVerbs = {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "won"};
+    const std::set<std::string> kVerbs = {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "won"};
     const std::vector<std::string> lines = route(name);
     check(!lines.empty() && lines.back() == "won",
           std::string("the route is there and ends with the victory: ") + name);
@@ -197,6 +198,7 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute1);
     only_a_players_commands(kRoute2);
     only_a_players_commands(kRoute3);
+    only_a_players_commands(kRoute4);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -213,6 +215,12 @@ RE_TEST_DATA(the_autopilot_wins_mission_2) {
 RE_TEST_DATA(the_autopilot_wins_mission_3) {
     const int picked[] = {0, 3, 0};
     plays_to_the_victory(game_dir, L"M3B", kRoute3, fcop::loadout(picked));
+    nothing_unknown();
+}
+// With the Hypervelocity Rockets and the Plasma Flare.
+RE_TEST_DATA(the_autopilot_wins_mission_4) {
+    const int picked[] = {0, 2, 2};
+    plays_to_the_victory(game_dir, L"OV", kRoute4, fcop::loadout(picked));
     nothing_unknown();
 }
 #endif

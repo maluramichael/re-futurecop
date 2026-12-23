@@ -279,7 +279,10 @@ struct Builder {
         }
         const float level = floor_level(ground, a, static_cast<std::int8_t>(a.u8(8)));
         place.t = {a.east, level + a.i16(6) / 512.0f, -a.south};
+        const std::size_t first = scene.instances.size();
         put(number, place);
+        // Flag 0x10: out of sight until a script shows it.
+        for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].hidden = a.u8(9) & 0x10;
     }
 
     // Turrets with flag 1 and path movers with the flags 0x100 or 0x200 lean with the floor under them.

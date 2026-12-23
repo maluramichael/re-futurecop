@@ -22,6 +22,9 @@ constexpr int kByRank = 0x40;             // the most important target first, th
 constexpr int kHitsAll = 0x200;           // its shots hit everybody on their way
 constexpr int kWeakens = 0x1000;          // the splash of its shots gets weaker with the way flown
 constexpr int kLooksAgain = 0x4000;       // before each shot, though it has a target
+constexpr int kInTurn = 0x20;             // the shots leave the two mounts of the model in turn
+constexpr int kBolt = 11;                 // weapon type of the electric fences
+constexpr float kFenceSeen = 24;          // cells from the player: the beams of fences farther away are left out
 constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
 
 // Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
@@ -279,10 +282,12 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         w.block = gun_block(a, offset);
         const auto found = weapons_.find(w.block.weapon);
         if (w.block.weapon < 0 || found == weapons_.end()) return;
-        // Without a kind of target it names the player, or an actor to burn towards. ponytail: in the program a gun
-        // without one shoots straight ahead, only the opponent's further guns are like that.
-        if (w.block.target_type == 0 && w.block.target != player_) {
-            if (found->second.type != combat_math::kFlamethrower) return;
+        // Without a kind of target it names the player, or an actor to burn towards. The post of an electric fence names
+        // the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's further
+        // guns are like that.
+        const bool fence = w.block.target_type == 2 && found->second.type == kBolt;
+        if (fence || (w.block.target_type == 0 && w.block.target != player_)) {
+            if (!fence && found->second.type != combat_math::kFlamethrower) return;
             w.at_actor = w.block.target;
         }
         w.off = (w.block.flags & kOff) != 0;
@@ -301,6 +306,12 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     } else {
         add(16);
     }
+
+    if (a.kind == 6)
+        for (int k = 0; k < 2; ++k) {
+            const Vec3 top = apply(place, top_of(scene.models.at(parts.back().model), k, 0));
+            e.mounts[k] = {top.x - e.at.x, top.y - e.at.y, top.z - e.at.z};
+        }
 
     if (a.kind == kNeutralClass) {
         // Fields: 52 and 53 the teams of its sides, 54 and 55 their radar bytes, 56 and 57 the step of the texture,
@@ -767,6 +778,8 @@ void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
 void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
     for (EnemyWeapon& w : e.weapons) {
         if (w.at_actor < 0) continue;
+        const bool fence = w.stats.type == kBolt;
+        if (fence && (w.off || flat(e.at, {player.x, 0, player.z}) > kFenceSeen)) continue;
         const Body* goal = combat.body(static_cast<std::uint32_t>(w.at_actor));
         Sight s;
         s.muzzle = combat.body(e.actor)->centre();
@@ -776,7 +789,20 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             continue;
         w.timer -= w.stats.delay;
         --w.burst;
-        const Vec3 at = goal->centre();
+        Vec3 at = goal->centre();
+        if (fence) {
+            s.muzzle = plus(e.at, e.mounts[w.other]);
+            if (w.block.flags & kInTurn) w.other = !w.other;
+            // Somewhere on a ball around its middle, half as wide as the post.
+            const auto turn = [this] {
+                sparks_ = sparks_ * 1103515245u + 12345u;
+                return (sparks_ >> 16 & 4095) * 2 * kPi / 4096;
+            };
+            const float half = std::max(goal->box.high.x - goal->box.low.x, goal->box.high.z - goal->box.low.z) / 4;
+            const float round = turn(), up = turn();
+            at = plus(at, {half * std::sin(round) * std::cos(up), half * std::cos(round) * std::cos(up),
+                           half * std::sin(up)});
+        }
         combat.shoot(e.actor, w.stats, s.muzzle, player, world, {0, false, &at});
     }
 }

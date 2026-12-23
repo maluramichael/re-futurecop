@@ -80,18 +80,21 @@ World::World(const Terrain& terrain, const Scene& scene)
         if (found == kinds.end() || found->first != i.actor) continue;
         const Model& model = scene.models.at(i.model);
         if (is_platform(found->second)) {
-            std::vector<Vec3> points = pose(model, 0);
-            for (Vec3& p : points) p = apply(i.place, p);
-            for (const ModelFace& face : model.faces)
-                for (int k = 1; k + 1 < face.corners; ++k) {
-                    const Vec3 &a = points[face.vertex[0]], &b = points[face.vertex[k]],
-                               &c = points[face.vertex[k + 1]];
-                    if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0, i.actor);
-                }
+            add_platform(i.actor, model, i.place);
         } else if (is_solid(found->second)) {
             add_solid(i.actor, model, i.place);
         }
     }
+}
+
+void World::add_platform(std::uint32_t actor, const Model& model, const Transform& place) {
+    std::vector<Vec3> points = pose(model, 0);
+    for (Vec3& p : points) p = apply(place, p);
+    for (const ModelFace& face : model.faces)
+        for (int k = 1; k + 1 < face.corners; ++k) {
+            const Vec3 &a = points[face.vertex[0]], &b = points[face.vertex[k]], &c = points[face.vertex[k + 1]];
+            if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0, actor);
+        }
 }
 
 std::vector<World::Box> World::boxes_of(std::uint32_t actor, const Model& model, const Transform& place) {

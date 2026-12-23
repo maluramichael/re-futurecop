@@ -27,14 +27,13 @@ int length(const Model& model, std::size_t track) {
 
 Supplies::Supplies(Scene& scene) {
     for (const Actor& a : scene.actors) {
-        if (a.disabled) continue;
         StationDef station;
         ItemDef item;
         const bool is_station = station_def(a, station);
-        if (!is_station && !item_def(a, item)) continue;
+        if (!is_station && (a.disabled || !item_def(a, item))) continue;
         // The body comes first, what a station shows inside after it.
         std::vector<Instance> parts;
-        for (const Instance& i : scene.instances)
+        for (const Instance& i : a.disabled ? scene.waiting : scene.instances)
             if (i.actor == a.number) parts.push_back(i);
         if (parts.empty()) continue;
         if (is_station) {
@@ -89,7 +88,9 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
         // A script shows a hidden one and lets it be touched.
         const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
                                     [&s](const Actor& actor) { return actor.number == s.actor; });
-        const std::uint32_t flags = a == scene.actors.end() ? 0 : vitals(*a).flags;
+        std::uint32_t flags = a == scene.actors.end() ? 0 : vitals(*a).flags;
+        // One of a spawner is not there until a script sets that off (Triggers::arrive).
+        if (a != scene.actors.end() && a->disabled) flags |= kUnseen | kUntouched;
         s.body.hidden = (flags & kUnseen) != 0;
         switch (s.state) {
             case S::Closed:

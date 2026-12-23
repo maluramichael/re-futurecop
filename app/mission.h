@@ -65,7 +65,7 @@ public:
     // Fights whoever is nearest, with all weapons, until nobody is in sight for so many steps.
     bool clear(int quiet);
     // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "drive <x> <z>", "kill <actor>", "blast <actor>"
-    // (kill with the heavy weapon too), "clear <quiet steps>", "thrift" or "won". Those are all a player can do; false
+    // (kill with the heavy weapon too), "clear <quiet steps>", "thrift", "save" or "won". Those are all a player can do; false
     // for anything else and when the command did not come to its end.
     bool command(const std::string& line);
     static bool is_command(const std::string& line);
@@ -148,6 +148,7 @@ private:
     bool destroyed_ = false;  // still_ has to be built again
     bool won_ = false;
     bool thrifty_ = false;  // the autopilot saves its rounds: it fires only with a clear line to what it is locked on
+    bool saving_ = false;   // and it keeps the heavy weapon for blast
     Say say_;
     // How radar and map show the actors of the file, by number.
     std::map<std::uint32_t, fcop::hud::Contact> shown_;

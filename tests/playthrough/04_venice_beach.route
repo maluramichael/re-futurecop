@@ -1,0 +1,273 @@
+# Mission 4 (OV), Venice Beach, from its start to the win, with the Hypervelocity Rockets and the Plasma Flare picked in
+# the menu (weapons 0 2 2). One command a line, played by the autopilot with a player's keys: goto walks, drive goes
+# straight on (the hover), kill and blast shoot at one actor (blast with the heavy weapon too), save keeps the heavy
+# weapon for blast. Read by tests/test_mission.cpp.
+
+# The three switches on the canal by the start, taken as a hover, then west.
+drive 217 -124
+drive 217 -130
+drive 218.5 -133
+drive 221.2 -133.6
+drive 221.4 -131.4
+hold none 20
+hold action 4
+hold none 40
+drive 220.4 -133.5
+drive 214 -132
+drive 207 -134
+drive 205.3 -133.9
+drive 205.3 -131.6
+hold none 20
+hold action 4
+hold none 40
+drive 204.6 -133.6
+drive 198 -132
+drive 191 -134
+drive 189.6 -133.9
+drive 189.6 -131.5
+hold none 20
+hold action 4
+hold none 60
+drive 188.8 -133.6
+drive 184 -131
+drive 180 -128
+drive 173 -128
+
+# Ashore and on foot to the first island.
+drive 172.5 -134
+drive 174.3 -139
+drive 174.3 -142
+hold transform 2
+hold gun 90
+goto 178 -145
+goto 185 -145.2
+goto 199.7 -145
+
+# The three switches of the island in their order open the gate behind it.
+goto 200.2 -151.4
+hold action 4
+goto 201.6 -155.8
+hold action 4
+hold none 5
+goto 198.3 -153.5
+hold action 4
+hold none 130
+
+# As a hover through the canal gate to the second island.
+goto 200.2 -151.5
+hold transform 2
+hold none 60
+drive 200.2 -156
+drive 200.2 -161
+drive 200.2 -166
+drive 200.2 -170
+drive 200.2 -173.5
+hold transform 2
+hold gun 60
+
+# The switch on the roof.
+goto 190.8 -170.6
+hold action 4
+hold none 20
+
+# Down again and west along the canal. From here on the rockets are kept for the boss.
+save
+goto 200.2 -178
+goto 194 -178
+hold transform 2
+hold none 60
+drive 193 -183
+drive 185 -183
+drive 178 -183
+drive 172 -183
+drive 165 -183
+
+# The switch at the first dead end.
+drive 160 -183
+drive 150 -184
+drive 138 -184
+drive 128 -184
+drive 121 -185
+drive 120.9 -191
+drive 120.9 -194.7
+hold none 20
+hold action 4
+hold none 20
+
+# The switch at the second one: both bridges lie down.
+drive 121 -188
+drive 123 -184
+drive 136 -184
+drive 141 -188
+drive 141 -194
+drive 141 -200
+drive 140 -204.8
+drive 134 -204.8
+drive 130 -204
+drive 130.1 -198
+drive 130.1 -190.6
+hold none 20
+hold action 4
+hold none 20
+
+# On foot over the bridges to the iron gate, which has to be shot.
+drive 130.1 -198
+drive 129.5 -204
+drive 134 -204.8
+hold transform 2
+hold gun 60
+goto 134 -200
+goto 134 -188
+goto 126.2 -187.5
+goto 126 -196
+goto 126 -201
+goto 118 -201
+goto 118 -195
+goto 118 -187.5
+kill 472
+
+# The beach, past the mines to the pier.
+goto 112 -187
+goto 109 -187
+hold transform 2
+hold none 60
+drive 109 -180
+drive 109 -165
+drive 109 -150
+drive 109 -140
+drive 108 -134
+drive 104 -131
+drive 98 -129
+kill 260
+
+# Over the pier.
+drive 97 -126
+drive 97 -123.5
+drive 97 -120.8
+hold transform 2
+hold none 60
+goto 107.3 -123.5
+
+# The canal behind it, back east.
+goto 125 -123.5
+goto 131 -118
+hold transform 2
+hold none 60
+drive 139 -117
+drive 148 -115.5
+drive 157 -115
+
+# The switch of the side gate.
+drive 158 -111.2
+drive 170 -110.8
+drive 177 -110.5
+drive 180 -110.2
+drive 186 -110.2
+drive 197 -110.8
+drive 199.6 -111.3
+drive 199.6 -108.9
+hold none 20
+hold action 4
+hold none 60
+
+# The switch that turns the first electric fence off.
+drive 200 -105
+drive 200 -102
+hold transform 2
+hold gun 60
+goto 201.5 -98.6
+hold action 4
+hold none 30
+
+# The switch of the drawbridge, then over it.
+goto 190 -101.6
+hold action 4
+hold none 60
+goto 200 -93
+goto 200 -85
+goto 190 -86
+goto 180 -85.5
+goto 172.6 -86.5
+
+# The lift goes up on the action key.
+hold action 4
+hold none 100
+goto 171 -87.4
+
+# Over the roofs and across the canal to the next switch.
+goto 168 -94
+goto 157.5 -95.8
+hold action 4
+hold none 60
+
+# The switch of the last fence.
+goto 148 -97
+goto 143.5 -92.6
+hold action 4
+hold none 30
+
+# Armour, then up the ramp.
+goto 144.5 -106
+goto 147 -111.2
+hold action 4
+hold none 60
+goto 143.5 -106
+goto 143.5 -92.2
+goto 145 -88.5
+goto 155 -84
+goto 155 -76
+
+# The guards of the corridor first, back for the armour at its other end.
+goto 146 -75
+goto 134 -75
+goto 122 -75
+goto 112 -75
+goto 102 -75
+goto 97 -75
+kill 66
+kill 432
+kill 310
+goto 112 -75
+goto 131.5 -74.5
+goto 130.4 -72.2
+hold action 4
+hold none 60
+goto 131.5 -74.5
+goto 112 -75
+goto 97 -75
+
+# The guards in front of the casino.
+goto 93.5 -80
+goto 93.5 -90
+goto 86.5 -91
+goto 86.5 -97.2
+kill 306
+kill 311
+
+# The switch that wakes the submarine, powered rockets and powered flares.
+goto 86.5 -97.9
+hold action 4
+hold none 60
+goto 86.5 -100
+goto 82.7 -101.5
+goto 82.5 -104.8
+hold action 4
+hold none 20
+goto 82.7 -107.3
+goto 86.5 -107.6
+hold action 4
+hold none 20
+
+# The first shots wake it, from then on it dives and rises on a lap around the open water, 58 seconds each. From the
+# middle of the lap it is in reach wherever it comes up.
+goto 82 -102
+hold gun+heavy 60
+goto 84 -108.8
+hold transform 2
+hold none 60
+drive 86 -113
+drive 88 -121
+drive 88 -133
+blast 455
+hold none 700
+won

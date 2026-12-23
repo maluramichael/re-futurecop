@@ -285,6 +285,8 @@ private:
     void fire(const Weapon& weapon, Player& player, World& world);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
     void trace(const Vec3& from, const Vec3& to, bool powered);
+    // The beam of an electric gun of others: the lines its effect asks for.
+    void strike(const WeaponStats& stats, const Vec3& from, const Vec3& to);
     void chain(const Vec3& at, int damage, World& world);
     bool fly(Flame& flame, Player& player, World& world);
     void burn(Player& player, World& world);
@@ -346,6 +348,7 @@ private:
     std::vector<std::pair<std::uint32_t, int>> lost_;
     const EffectData* effects_;
     int target_ = -1;
+    unsigned sparks_ = 1;  // chance of the beams of others, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;
     int player_contact_ = 0;

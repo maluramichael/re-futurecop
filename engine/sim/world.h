@@ -26,6 +26,8 @@ public:
     void add_solid(std::uint32_t actor, const Bounds& box);
     // The boxes of a model that stands there: its parts when it has some, so one can go inside, else the whole.
     void add_solid(std::uint32_t actor, const Model& model, const Transform& place);
+    // What one can stand on of a model that came into the world later.
+    void add_platform(std::uint32_t actor, const Model& model, const Transform& place);
     // They go along with a model that turns.
     void place(std::uint32_t actor, const Model& model, const Transform& at);
     // The highest floor at (x, z) that is not above top. false when there is none.

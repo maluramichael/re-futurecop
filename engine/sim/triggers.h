@@ -61,6 +61,8 @@ public:
               const std::vector<std::uint32_t>& served, bool action = false);
 
     Outcome outcome() const { return outcome_; }
+    // The loop sounds the scripts gave to actors since the last call, 0 for silence.
+    std::map<std::uint32_t, int> take_sounds() { return std::exchange(sounds_, {}); }
     // A camera box that is still there holds the player, switched on or not. Height does not count.
     bool camera_zone(const Player& player) const;
     // The camera view a script has asked for since the last call, -1 none.
@@ -83,6 +85,9 @@ private:
     int act(int op, int a, int b, int c);
     int radio(int op, std::size_t message);
     void message(int op, int to, int what, int value);
+    bool scenery(std::uint32_t number, int what, int value);
+    // A lift or a station that waits for its spawner: they are built with the mission and step in here.
+    bool arrive(std::uint32_t spawner, bool on);
     void run(std::uint32_t actor, Slot slot, int argument, int other);
     void report(const std::string& text);  // once
     int flags_of(std::uint32_t actor) const;
@@ -120,6 +125,8 @@ private:
     std::set<std::uint32_t> gone_;                        // taken out by a message
     std::map<std::uint32_t, std::pair<int, int>> about_;  // number to class and flags
     std::set<std::pair<std::uint32_t, int>> attached_;
+    std::map<std::uint32_t, int> sounds_;
+    bool changed_ = false;  // a script changed the scenery in this step
     Outcome outcome_ = Outcome::Running;
     std::set<std::tuple<int, int, int, int>> seen_;
     std::set<std::string> reported_;

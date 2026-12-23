@@ -23,6 +23,7 @@ struct Lift {
     float stop[3] = {};        // cells over that floor
     int wait[3] = {};          // ticks
     float rise = 0, fall = 0;  // cells per step
+    bool waits = false;        // its spawner has not set it down yet
 };
 
 struct Slider {
@@ -55,6 +56,7 @@ public:
 private:
     void move(Scene& scene, World& world, Combat& combat, std::uint32_t actor, const Vec3& by);
     void swing(Scene& scene, World& world, Combat& combat, const Slider& slider, float by);
+    void arrive(Scene& scene, World& world, Combat& combat, Lift& lift);
     void raise(Scene& scene, World& world, Combat& combat, Lift& lift, float height);
 
     std::vector<Lift> lifts_;

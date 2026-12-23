@@ -34,6 +34,7 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | `blast <Aktor>` | wie `kill`, aber immer auch mit der Heavy-Waffe |
 | `clear <Schritte>` | kämpft mit allen Waffen gegen den nächsten Gegner in Sicht und weicht dabei seitlich aus, bis so viele Schritte lang keiner mehr zu sehen ist |
 | `thrift` | ab hier schießt er nur noch, wenn die Schusslinie zum Ziel frei ist |
+| `save` | ab hier hebt er die Munition der Heavy-Waffe für `blast` auf |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 

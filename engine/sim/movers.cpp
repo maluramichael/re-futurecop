@@ -31,7 +31,7 @@ Transform lean(int kind, float angle) {
 
 Movers::Movers(Scene& scene, World& world, Combat& combat) {
     for (const Actor& a : scene.actors) {
-        if (a.disabled || (a.kind != kLiftClass && a.kind != kSliderClass)) continue;
+        if (a.kind != kLiftClass && (a.disabled || a.kind != kSliderClass)) continue;
         if (a.kind == kLiftClass) {
             // Fields: 16 stops, 17 the start stop plus one, 18 three heights, 24 three waits, 30 up and 32 down
             // speed, 36 flags.
@@ -53,7 +53,9 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
                 l.target = std::max(l.at - 1, 0);
             }
             l.timer = (l.flags & kWaits) ? 1 : l.wait[l.at];
+            l.waits = a.disabled;
             lifts_.push_back(l);
+            if (l.waits) continue;
             for (Instance& i : scene.instances)
                 if (i.actor == a.number) i.moves = 1;
             raise(scene, world, combat, lifts_.back(), l.stop[l.at]);
@@ -134,6 +136,20 @@ void Movers::swing(Scene& scene, World& world, Combat& combat, const Slider& s, 
     combat.reshape(s.actor, box);
 }
 
+// A script has set off the spawner of a lift: it stands there from now on.
+void Movers::arrive(Scene& scene, World& world, Combat& combat, Lift& l) {
+    for (const Actor& a : scene.actors)
+        if (a.number == l.actor && a.disabled) return;
+    l.waits = false;
+    for (Instance i : scene.waiting) {
+        if (i.actor != l.actor) continue;
+        i.moves = 1;
+        world.add_platform(l.actor, scene.models.at(i.model), i.place);
+        scene.instances.push_back(i);
+    }
+    raise(scene, world, combat, l, l.stop[l.at]);
+}
+
 void Movers::raise(Scene& scene, World& world, Combat& combat, Lift& l, float height) {
     const float by = height - l.height;
     l.height = height;
@@ -146,7 +162,8 @@ void Movers::step(Scene& scene, World& world, Combat& combat, const Player& play
     const bool standing = player.state != State::Dead && world.floor(player.x, player.z, player.y + 0.05f, under) &&
                           player.y - under.height < kRiding;
     for (Lift& l : lifts_) {
-        if (l.flags & kHalted) continue;
+        if (l.waits) arrive(scene, world, combat, l);
+        if (l.waits || (l.flags & kHalted)) continue;
         const bool waits = (l.flags & kWaits) != 0;
         if (l.timer >= 0) {
             // One that waits, or has no waiting time at this stop, starts when the player on it presses action.

@@ -272,14 +272,16 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
                    const Mark& mark) {
     fired_.push_back(owner);
     const int target = mark.actor ? first_of(mark.actor) : -1;
-    const Vec3 to = target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z} : bodies_[target].centre();
+    const Vec3 to = mark.at      ? *mark.at
+                    : target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z}
+                                 : bodies_[target].centre();
     if (stats.type == kFlamethrower) {
         events_.push_back({from, 0, 1, stats.sound});
         auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
         if (jet == jets_.end()) jet = jets_.insert(jets_.end(), Jet{});
         jet->owner = owner;
         jet->from = from;
-        jet->to = mark.at ? *mark.at : to;
+        jet->to = to;
         jet->stats = stats;
         jet->ticks = kBurnTicks;
         if (!effects_) return;
@@ -290,9 +292,12 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     Vec3 at;
     if (hits_at_once(stats.type)) {
         const bool stopped = world.blocked(from, to, at);
-        events_.push_back({from, stats.muzzle, 0, stats.sound});
+        if (stats.type == kElectric)
+            strike(stats, from, stopped ? at : to);
+        else
+            events_.push_back({from, stats.muzzle, 0, stats.sound});
         events_.push_back({stopped ? at : to, stats.hit});
-        if (stopped) return;
+        if (stopped || mark.at) return;  // a beam between two posts only shows
         if (target < 0)
             wound(player, stats.damage);
         else if (bodies_[target].alive)

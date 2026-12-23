@@ -23,7 +23,8 @@ constexpr float kEarshot = 24;          // vermutet: cells, farther sounds are n
 constexpr float kArrived = 0.75f;       // cells: goto is there
 constexpr float kPassed = 1.2f;         // and a hover past it
 constexpr float kDrive = 0x92147;       // the most a hover does, as Player::vx
-constexpr int kPatience = 3000;         // steps for one actor to fall
+constexpr int kPatience = 3000;         // steps for a drive or a fight
+constexpr int kSiege = 12000;           // steps for one actor to fall, a boss may dive out of reach for a while
 constexpr float kMortarFrom = 5;        // cells, nearer the own blast reaches
 constexpr float kRocketsFrom = 3;
 constexpr float kFarthest = 20;    // clear looks this far
@@ -293,7 +294,7 @@ void Mission::run_loops() {
         const float away = std::max(x, z) + std::min(x, z) / 2;  // as the original measures it
         if (away >= kActorEarshot) continue;
         const auto own = own_sounds_.find(b.actor);
-        if (own != own_sounds_.end()) around.push_back({away, b.actor, own->second});
+        if (own != own_sounds_.end() && own->second) around.push_back({away, b.actor, own->second});
     }
     std::sort(around.begin(), around.end(), [](const Loop& a, const Loop& b) { return a.away < b.away; });
 
@@ -406,6 +407,7 @@ void Mission::step(unsigned buttons, int turn) {
     say_script();
     camera_.in_zone = script_->camera_zone(player_);
     camera_.step(player_, *world_, buttons);
+    for (const auto& [actor, code] : script_->take_sounds()) own_sounds_[actor] = code;
     camera_.select(script_->take_view());  // a message arrives for the next step
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
@@ -582,7 +584,7 @@ void Mission::hold(unsigned buttons, int steps) {
 unsigned Mission::arms() const {
     const fcop::Body* t = combat_->target();
     if (!t || (thrifty_ && !combat_->clear_shot(player_, *world_))) return 0;
-    const bool rockets = t->vitals.hit_points >= kWorthRockets &&
+    const bool rockets = !saving_ && t->vitals.hit_points >= kWorthRockets &&
                          std::hypot(t->centre().x - player_.x, t->centre().z - player_.z) > kRocketsFrom;
     return rockets ? fcop::kGun | fcop::kHeavy : fcop::kGun;
 }
@@ -654,7 +656,7 @@ bool Mission::destroy(std::uint32_t actor, bool heavy) {
     if (!chosen) return fallen;  // shot down on the way already
     const int restarts = restarts_;
     bool gone = false;
-    for (int i = 0; i < kPatience && restarts == restarts_; ++i) {
+    for (int i = 0; i < kSiege && restarts == restarts_; ++i) {
         const fcop::Body* body = combat_->body(chosen);
         gone = !body || !body->alive;
         if (gone || won_) break;
@@ -732,7 +734,7 @@ bool Mission::clear(int quiet) {
 
 bool Mission::is_command(const std::string& line) {
     const std::string verb = line.substr(0, line.find(' '));
-    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "won"})
+    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "won"})
         if (verb == known) return true;
     return false;
 }
@@ -767,6 +769,7 @@ bool Mission::command(const std::string& line) {
     if (std::sscanf(line.c_str(), "clear %d", &number) == 1) return clear(number);
     if (line == "won") return won_;
     if (line == "thrift") return thrifty_ = true;
+    if (line == "save") return saving_ = true;
     if (std::sscanf(line.c_str(), "hold %63s %d", word, &number) != 2) return false;
     // "forward+jump" as buttons.
     const std::string names = word;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace fcop {
 namespace {
@@ -151,7 +152,8 @@ int Triggers::act(int op, int a, int b, int c) {
         if (!enemies_) return 0;
         const std::uint32_t who = static_cast<std::uint32_t>(a);
         const bool group = op == 0x3D;
-        const int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
+        int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
+        if (!heard && !group && b == kSpawnerSwitch) heard = arrive(who, c != 0);
         const std::string text = "spawner message " + std::to_string(b) + " value " + std::to_string(c) + " to " +
                                  (group ? "group " : "") + std::to_string(a);
         report(heard ? text : text + ": no such spawner");
@@ -177,8 +179,8 @@ int Triggers::act(int op, int a, int b, int c) {
             return 0;
         }
     }
-    // Messages to an actor or a group arrive with the end of the step, as the original's mailboxes do.
-    if (op == 0x38 || op == 0x39) {
+    // Messages to an actor, a group or a team arrive with the end of the step, as the original's mailboxes do.
+    if (op >= 0x38 && op <= 0x3A) {
         queue_.push_back({op, a, b, c});
         return 0;
     }
@@ -192,9 +194,36 @@ int Triggers::act(int op, int a, int b, int c) {
         report("unknown path node " + std::to_string(c) + " of net " + std::to_string(a));
         return 0;
     }
-    // Team messages and marks on the map: no mission looked at sends them so far.
+    if (op == 0x3E && scenery(static_cast<std::uint32_t>(a), b, c)) return 0;
     message(op, a, b, c);
     return 0;
+}
+
+// Scenery (class 96) is no actor in the original: it has messages of its own, which act at once. Only the first piece
+// of a number hears them.
+bool Triggers::scenery(std::uint32_t number, int what, int value) {
+    constexpr int kScenery = 96, kLifetime = 25, kVisible = 27;
+    if (!scene_) return false;
+    const auto a = std::find_if(scene_->actors.begin(), scene_->actors.end(),
+                                [number](const Actor& x) { return x.kind == kScenery && x.number == number; });
+    if (a == scene_->actors.end()) return true;  // the original finds nobody either
+    if (what != kVisible && !(what == kLifetime && value == 0)) return false;
+    for (Instance& i : scene_->instances)
+        if (i.actor == number) i.hidden = what == kLifetime || value == 0;
+    report("scenery " + std::to_string(number) + (what == kVisible && value ? " shown" : " hidden"));
+    changed_ = true;
+    return true;
+}
+
+bool Triggers::arrive(std::uint32_t spawner, bool on) {
+    constexpr int kLift = 10, kStation = 32;
+    for (Actor& a : scene_->actors) {
+        if (a.number != spawner || !a.spawner || (a.kind != kLift && a.kind != kStation)) continue;
+        // There is one of each, once it stands it stays.
+        if (on) a.disabled = false;
+        return true;
+    }
+    return false;
 }
 
 std::pair<int, int> Triggers::about(std::uint32_t actor) const {
@@ -420,7 +449,8 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
     const std::vector<Taken> turrets = enemies_->take_over(*scene_, *combat_, player, action);
     for (const Taken& t : turrets) taken(t);
     const bool gone = boxes(player, world, action);
-    return deliver(world) || gone || !turrets.empty();
+    const bool delivered = deliver(world);
+    return std::exchange(changed_, false) || delivered || gone || !turrets.empty();
 }
 
 }  // namespace fcop

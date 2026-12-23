@@ -7,8 +7,10 @@
 namespace fcop {
 namespace {
 
-constexpr int kMarkClass = 35, kStagedClass = 30;
-constexpr int kToGroup = 0x39;
+constexpr int kMarkClass = 35, kStagedClass = 30, kPropClass = 11, kFloorClass = 12, kBoxClass = 95;
+constexpr int kToGroup = 0x39, kToTeam = 0x3A;
+constexpr int kLastActorClass = 38;
+constexpr int kDeadly = 1 << 24;  // more hit points than anybody has
 constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20;
 // Flags of an actor's body.
 constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
@@ -19,14 +21,18 @@ constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, k
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
               kHundreds = 56, kField = 110, kSpeed = 22, kTargetFirst = 31, kTargetLast = 35, kWeapon = 38, kStill = 45,
               kRunFrom = 51, kStopAt = 52, kSound = 57, kContact = 58, kTouch = 59, kShow = 69, kHalt = 83,
-              kStamp = 103;
+              kStamp = 103, kSpawnerSwitch = 70;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
+
+const char* receiver(int op) {
+    return op == kToGroup ? "group " : op == kToTeam ? "team " : "";
+}
 
 }  // namespace
 
 // Everybody the message is for who is still there: the actor of the number, the copies of a spawner, or all of a
-// group.
+// group or a team, which the player belongs to as well.
 std::vector<std::uint32_t> Triggers::targets(const Message& m) const {
     const std::uint32_t to = static_cast<std::uint32_t>(m.to);
     std::vector<std::uint32_t> out;
@@ -34,15 +40,27 @@ std::vector<std::uint32_t> Triggers::targets(const Message& m) const {
         const Body* body = combat_->body(actor);
         if (!gone_.count(actor) && (!body || body->alive)) out.push_back(actor);
     };
+    const auto in_team = [&](std::uint32_t actor, const Actor& a) {
+        const Body* body = combat_->body(actor);
+        return (body ? body->vitals : vitals(a)).team == m.to;
+    };
     for (const Actor& a : scene_->actors) {
-        if (m.op == kToGroup ? static_cast<std::uint32_t>(a.u8(kGroupField)) != to : a.number != (to & 0xFFFF))
+        if (m.op == kToTeam) {
+            // Behind class 38 come effects, scenery and definitions, which have no team.
+            if (a.kind > kLastActorClass || (!a.spawner && !in_team(a.number, a))) continue;
+        } else if (m.op == kToGroup ? static_cast<std::uint32_t>(a.u8(kGroupField)) != to
+                                    : a.number != (to & 0xFFFF)) {
             continue;
+        }
         if (!a.spawner) {
             add(a.number);
             continue;
         }
-        for (const Enemy& e : enemies_->all())
-            if ((e.actor & 0xFFFF) == a.number && (m.op == kToGroup || to <= 0xFFFF || e.actor == to)) add(e.actor);
+        for (const Enemy& e : enemies_->all()) {
+            if ((e.actor & 0xFFFF) != a.number) continue;
+            if (m.op == kToTeam ? in_team(e.actor, a) : m.op == kToGroup || to <= 0xFFFF || e.actor == to)
+                add(e.actor);
+        }
     }
     return out;
 }
@@ -100,8 +118,11 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             if (static_cast<int>(target) != player_) return false;
             view_ = value;
             return true;
-        case kGoToNode:
         case kGoOrStop:
+            // Mission 4 sends it to a prop and a trigger box as well, which have nowhere to go in the original either.
+            if (actor->kind == kPropClass || actor->kind == kFloorClass || actor->kind == kBoxClass) return true;
+            return enemies_->order(target, message, value);
+        case kGoToNode:
         case kSwitchWeapons:
         case kPopUp:
         case kPopUpPace:
@@ -119,7 +140,9 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         case kHalt:
             return movers_->order(*scene_, world, *combat_, target, message, value);
         case kDamage:
-            if (body) {
+            if (static_cast<int>(target) == player_) {
+                combat_->hurt_player(value < 2 ? kDeadly : value);
+            } else if (body) {
                 // Shield and all: 0 and 1 destroy, more is damage.
                 body->vitals.flags &= ~kShielded;
                 combat_->damage(target, value < 2 ? body->vitals.hit_points + 1 : value, world);
@@ -180,9 +203,12 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             return found;
         }
         case kSound:
-            // ponytail: the original changes what the actor sounds like all the time, here it is heard once.
-            if (body) combat_->sound(body->centre(), value);
-            return body != nullptr;
+            sounds_[target] = value;
+            return true;
+        case kSpawnerSwitch:
+            // Sent to the number of a spawner as to an actor it reaches the copies only. The original's have no use
+            // for it, and the spawner does not hear it.
+            return actor->spawner;
         case kContact:
             if (body) body->contact = value;
             for (Box& box : boxes_)
@@ -203,7 +229,7 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         }
         case kStamp:
             // Sent to the stampers of mission 3 only. The original has no use for it there either.
-            return actor->kind == 11;
+            return actor->kind == kPropClass;
         case kAttach:
             attached_.insert({target, value});
             return true;
@@ -248,7 +274,7 @@ bool Triggers::deliver(World& world) {
     for (const Message& m : now) {
         const std::vector<std::uint32_t> to = targets(m);
         if (to.empty()) {
-            report("message " + std::to_string(m.message) + " to " + (m.op == kToGroup ? "group " : "") +
+            report("message " + std::to_string(m.message) + " to " + receiver(m.op) +
                    std::to_string(m.to) + ": nobody there");
             continue;
         }
@@ -256,7 +282,7 @@ bool Triggers::deliver(World& world) {
         for (const std::uint32_t target : to) applied = apply(target, m.message, m.value, world, changed) || applied;
         if (applied)
             report("message " + std::to_string(m.message) + " value " + std::to_string(m.value) + " to " +
-                   (m.op == kToGroup ? "group " : "") + std::to_string(m.to));
+                   receiver(m.op) + std::to_string(m.to));
         else
             this->message(m.op, m.to, m.message, m.value);
     }

@@ -212,6 +212,22 @@ void Combat::wander() {
     }
 }
 
+void Combat::strike(const WeaponStats& stats, const Vec3& from, const Vec3& to) {
+    int muzzle = stats.muzzle;
+    if (effects_) {
+        const auto look = effects_->defs[0].find(muzzle);
+        if (look != effects_->defs[0].end() && look->second.kind == 88) {
+            const auto chance = [this] {
+                sparks_ = sparks_ * 1103515245u + 12345u;
+                return (sparks_ >> 16 & 32767) / 32768.0f;
+            };
+            for (int n = 0; n < look->second.count; ++n) flashes_.push_back(flash(look->second, from, to, chance));
+            muzzle = look->second.chain;  // the beam is the effect, what it chains flashes at the muzzle
+        }
+    }
+    events_.push_back({from, muzzle, 0, stats.sound});
+}
+
 // The first charged spot strikes there, if it is on that side. false when none did.
 bool Combat::strike(const Vec3& at) {
     Shield& s = shield_;
