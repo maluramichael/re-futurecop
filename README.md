@@ -69,7 +69,6 @@ folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and late
 
 1. Download `re-futurecop-setup.exe` from the
    [latest release](https://github.com/maluramichael/re-futurecop/releases/latest), or build it yourself (below).
-   The release can be older than this page: build from source for everything listed above.
 2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
    changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
    start ("More info", "Run anyway").
