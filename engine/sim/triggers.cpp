@@ -7,6 +7,8 @@
 namespace fcop {
 namespace {
 
+constexpr int kScenery = 96;  // class
+
 constexpr int kPlayerClass = 1;
 // The pointed variable that ends the mission, and the variables that say how.
 constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17, kLostAnyway = 23;
@@ -202,7 +204,7 @@ int Triggers::act(int op, int a, int b, int c) {
 // Scenery (class 96) is no actor in the original: it has messages of its own, which act at once. Only the first piece
 // of a number hears them.
 bool Triggers::scenery(std::uint32_t number, int what, int value) {
-    constexpr int kScenery = 96, kLifetime = 25, kVisible = 27;
+    constexpr int kLifetime = 25, kVisible = 27;
     if (!scene_) return false;
     const auto a = std::find_if(scene_->actors.begin(), scene_->actors.end(),
                                 [number](const Actor& x) { return x.kind == kScenery && x.number == number; });
