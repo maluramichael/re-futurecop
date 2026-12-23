@@ -131,6 +131,7 @@ struct Script {
         int x = 0, y = 0;
         char word[64] = {};
         float east = 0, north = 0;
+        int heading = -1;
         if (line == "quit") return 1;
         // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
         // route asks for it.
@@ -145,8 +146,8 @@ struct Script {
                 say("failed: " + line + " " + mission->where());
                 return 2;
             }
-        } else if (mission && std::sscanf(line.c_str(), "place %f %f %d", &east, &north, &(y = -1)) >= 2) {
-            mission->place(east, north, y);
+        } else if (mission && std::sscanf(line.c_str(), "place %f %f %d", &east, &north, &heading) >= 2) {
+            mission->place(east, north, heading);
         } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
         } else if (mission && std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {
