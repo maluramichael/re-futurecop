@@ -915,7 +915,7 @@ RE_TEST(grenade_bounces_and_is_set_off_by_the_button) {
     check(5000 - d.points(10) > 480 && 5000 - d.points(10) <= 600, "nearly 600 at whom it hits when powered");
 }
 
-// An enemy's grenade (class 98, type 9) flies in an arc and hurts the player only.
+// An enemy's grenade (class 98, type 9) flies in an arc and hurts everybody around, not only the player.
 RE_TEST(enemy_grenade_is_lobbed) {
     fcop::WeaponStats grenade;
     grenade.type = 9;
@@ -934,7 +934,7 @@ RE_TEST(enemy_grenade_is_lobbed) {
         g.hold(0, 1);
     }
     check(highest > 1.5f && g.combat.shots().empty() && g.player.health < 1, "an arc onto the walker");
-    check(g.points(10) == 50, "nobody else");
+    check(g.points(10) < 50, "and whoever stands next to it");
 }
 
 // The order of the menu (program), and the numbers by name: flamethrower 2, gatling laser 1, electric gun 3, riot 5.

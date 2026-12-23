@@ -83,7 +83,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Pumpen und Stampfer | vorbei, solange sie zurückgezogen sind |
 | Südhalle | 293, 291 und 286 einzeln herauslocken |
 | Wasserrad | es trägt den Walker in den Südhof |
-| Tempel | vier Statuen (228, 248, die dritte ohne Schuss, 410) und ihre Schalter, dazwischen als Hover über die Rampen |
+| Tempel | vier Statuen (228, 248, 414, 410) und ihre Schalter, dazwischen als Hover über die Rampen |
 | Schrein | der Schalter gibt den Lift 250 frei, er fährt auf die Aktionstaste |
 | Laufsteg | als Hover mit Anlauf über das Ende |
 | Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |

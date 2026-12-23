@@ -33,6 +33,8 @@ goto 131.6 -94.8
 kill 345
 goto 123.5 -108.7
 kill 110
+# The jump into the pit is only found from about here.
+goto 124 -109.2
 
 # The cannon from the ledge north of the pit: the gun has a clear line from there.
 goto 130 -108

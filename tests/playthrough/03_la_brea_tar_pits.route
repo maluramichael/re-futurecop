@@ -21,6 +21,7 @@ goto 115.6 -136
 goto 101 -136.5
 kill 102
 goto 96 -136
+goto 100 -136.7
 kill 93
 kill 132
 goto 128 -138.6
@@ -80,7 +81,7 @@ goto 128 -110.7
 hold action 4
 hold none 120
 goto 122.6 -109.8
-hold none 18
+hold none 10
 goto 116.4 -110.2
 goto 107.4 -111.7
 goto 91.8 -110.4
@@ -174,6 +175,7 @@ goto 104 -73
 thrift
 goto 93.5 -73
 goto 90 -71.4
+blast 414
 goto 89.2 -73.6
 hold action 4
 hold none 30

@@ -58,7 +58,7 @@ void Triggers::gone(std::uint32_t actor, int argument, World& world) {
     drop(scene_->screens);
     for (Box& box : boxes_)
         if (box.at.actor == actor) box.used = true;
-    combat_->take_out(actor, world);
+    if (combat_->take_out(actor, world)) lost(actor);
     world.remove(actor);
     fields_->remove(actor);
     gone_.insert(actor);

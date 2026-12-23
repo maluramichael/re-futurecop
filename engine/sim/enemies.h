@@ -9,21 +9,22 @@
 #include "sim/player.h"
 #include "sim/world.h"
 
-// The other side: who shoots at the player, drives and walks on the paths and comes out of spawners. The rules are
-// read from the original program, docs/kampf.md says which parts are the engine's own. Only what runs without the
-// mission script.
+// The other actors that act: who shoots, drives and walks on the paths, comes out of spawners and changes hands. The
+// rules are read from the original program, docs/kampf.md says which parts are the engine's own. Only what runs without
+// the mission script.
 namespace fcop {
 
 struct EnemyWeapon {
     GunBlock block;
     WeaponStats stats;
-    int burst = 0;   // shots left until the reload
-    int timer = 0;   // ticks of 1/300 s towards the next shot
-    int search = 0;  // ticks until it looks for the player again
-    bool seen = false;
-    bool off = false;   // until a script turns it on
-    int part = -1;      // of a carrier: gone when that one is shot off
-    int at_actor = -1;  // another actor it shoots at instead of the player
+    int burst = 0;             // shots left until the reload
+    int timer = 0;             // ticks of 1/300 s towards the next shot
+    int search = 0;            // ticks until it looks for a target again
+    bool seen = false;         // it has one:
+    std::uint32_t target = 0;  // that actor, 0 the player
+    bool off = false;          // until a script turns it on
+    int part = -1;             // of a carrier: gone when that one is shot off
+    int at_actor = -1;         // a flamethrower that burns towards another actor, not at the player
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -52,6 +53,15 @@ struct PopUp {
     void enter(Hide next, int ticks);
 };
 
+// A turret of class 36 belongs to nobody until somebody takes it. Its sides are 0 and 1, -1 nobody.
+struct Neutral {
+    bool on = false;
+    int owner = -1;
+    int team[2] = {}, radar[2] = {};
+    int shift_u = 0, shift_v = 0;  // of its texture, once for side 0 and twice for side 1
+    float reach = 0;               // cells, besides the radius of who takes it
+};
+
 struct Enemy {
     std::uint32_t actor = 0;
     int kind = 0;
@@ -69,11 +79,19 @@ struct Enemy {
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
     PopUp popup;
+    Neutral neutral;
     Fall fall;            // once it is dying
     int fallen = 0;       // ticks since then
     bool spins = false;   // turns around all the time while its weapon is off: the water wheel
     bool halted = false;  // a script has stopped its turning
+    bool sees() const;    // anybody
     bool sees_player() const;
+};
+
+// A neutral turret that somebody took in this step.
+struct Taken {
+    std::uint32_t turret = 0, by = 0;  // by 0: the player
+    int side = 0;
 };
 
 // What the mission script has to say to a spawn: whether it happens, and what follows it.
@@ -97,6 +115,8 @@ public:
     // comes out, 86 the speed of its resting animations.
     // false when the message means nothing to it.
     bool order(std::uint32_t actor, int message, int value);
+    // Neutral turrets go to who is near: to the player on the action key, to a tank or an opponent at once.
+    std::vector<Taken> take_over(Scene& scene, Combat& combat, const Player& player, bool action);
     // Writes where the movers are into their instances.
     void pose(Scene& scene) const;
 
@@ -111,27 +131,38 @@ private:
         int wait = 0, made = 0;
         bool off = false;  // waits for a script
         int asked = 0;     // spawns a script asked for
+        int alive = 0;     // of its copies
     };
     template <class Fn>
     int each_spawner(std::uint32_t who, bool group, Fn fn);
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts) const;
     void move(Enemy& enemy, const World& world);
-    // Where a gun shoots from, the way to the player from there and whether nothing is between.
+    // How the parts of an actor move, as Instance::moves.
+    static int moves(const Enemy& enemy, const Actor& actor, const Instance& part);
+    // Where a gun shoots from, the way to its target from there and whether nothing is between.
     struct Sight {
         Vec3 muzzle;
         float away = 0, bearing = 0;
         bool clear = false;
     };
-    static Sight sight(const Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    // target 0: the player.
+    static Sight sight(const Enemy& enemy, std::uint32_t target, const Combat& combat, const Player& player,
+                       const World& world);
+    // Whether the gun block is meant for the player, or for somebody else.
+    bool wants_player(const Enemy& enemy, const GunBlock& block, const Combat& combat) const;
+    static bool wants(const GunBlock& block, const Body& body);
+    // Looks for the target of a gun. false when there is none.
+    bool look(const Enemy& enemy, EnemyWeapon& weapon, const Combat& combat, const Player& player,
+              const World& world) const;
     // Runs the reload of a gun by one step: true when a shot may go now.
     static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
-                     const World& world);
-    void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);
-    void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, const World& world);
-    // Its weapons that shoot at another actor.
-    static void flare(Enemy& enemy, Combat& combat, Player& player, const World& world);
+                     World& world);
+    void shoot(Enemy& enemy, Combat& combat, Player& player, World& world);
+    void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, World& world);
+    // Its flamethrowers that burn towards another actor.
+    static void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }
@@ -139,7 +170,8 @@ private:
     std::vector<Enemy> enemies_;
     std::vector<Spawner> spawners_;
     std::map<std::uint32_t, WeaponStats> weapons_;
-    int team_ = 0, player_ = -1;  // the player's team and actor number
+    int team_ = 0, player_ = -1;              // the player's team and actor number
+    int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11
     unsigned rng_ = 1;
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     int ticks_ = 0;       // of the mission, for when an animation started

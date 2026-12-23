@@ -1,6 +1,8 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include "data/scene.h"
@@ -39,6 +41,11 @@ struct Weapon {
 constexpr std::uint32_t kNoDirectDamage = 0x80;
 // Bits of an actor's flags that keep the player's lock off it.
 constexpr std::uint32_t kNoTarget = 0x20005;
+// Nobody looks for such an actor: a hidden one, a turret nobody owns.
+constexpr std::uint32_t kNotLookedFor = 1;
+// The program tests a shot of an actor only against those with this flag, or, when the gun block that fired it has the
+// same flag, against everybody.
+constexpr std::uint32_t kHitByActors = 0x200;
 
 struct Body {
     std::uint32_t actor = 0;
@@ -58,12 +65,18 @@ struct Body {
     int column = 0;  // of its damage table, how badly it is hurt
     int kind = 0;    // class
     int part = -1;   // a gun of a carrier (class 28) with hit points of its own; the carrier comes before its parts
+    int group = 0;   // field 9
+    int rank = 0;    // field 11, for guns that pick the most important target
+    int radar = -1;  // its radar byte once it is no longer that of its record
+    Vec3 way;        // cells per second, of the last step it was moved in
+    std::uint32_t struck_by = 0;  // who hurt it last, 0 the player or a script
     Vec3 centre() const;
 };
 
 struct Shot {
     WeaponStats stats;
-    std::uint32_t owner = 0;  // 0 the player, else the enemy that fired: it hits the player only
+    std::uint32_t owner = 0;  // 0 the player, else the actor that fired
+    bool all = false;         // of an actor: it hits everybody, not only those with kHitByActors
     Vec3 at;
     Vec3 way;  // unit direction of a straight shot, velocity of a lobbed one
     float speed = 0;
@@ -164,6 +177,14 @@ Vec3 gun_point(const Player& player);
 struct Hit {
     std::uint32_t actor = 0;
     bool destroyed = false;
+    std::uint32_t by = 0;  // the actor that did it, 0 the player or a script
+};
+
+// Whom an actor shoots at.
+struct Mark {
+    std::uint32_t actor = 0;   // 0 the player
+    bool all = false;          // the shot hits everybody on its way (flag 0x200 of the gun block)
+    const Vec3* at = nullptr;  // of a flamethrower: a place instead
 };
 
 class Combat {
@@ -175,9 +196,9 @@ public:
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
-    // An enemy's shot from from at the player, of a flamethrower also at another place.
-    void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world,
-               const Vec3* at = nullptr);
+    // An actor's shot from from.
+    void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, World& world,
+               const Mark& mark = {});
     // An actor that came into the world later, and one that moved.
     void add(const Actor& actor, const Bounds& box, bool falls = false);
     // The guns of a carrier that take their own damage, as targets of their own. After add() of the carrier.
@@ -206,6 +227,17 @@ public:
     const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }
     const Body* body(std::uint32_t actor) const;
     const std::vector<Body>& bodies() const { return bodies_; }
+    // Sorts the living bodies by where they are, for nearby(). Once a step is enough, nobody gets far in one.
+    void sort();
+    // Calls fn(body) for the living ones around a place, some of them twice and some that are farther away.
+    template <class Fn>
+    void nearby(const Vec3& at, float reach, Fn fn) const {
+        const Vec3 way{reach, 0, reach};
+        over({{at.x - way.x, 0, at.z - way.z}, {at.x + way.x, 0, at.z + way.z}}, [&](int tile) {
+            for (const int n : tiles_[tile])
+                if (bodies_[n].alive) fn(bodies_[n]);
+        });
+    }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Flame>& flames() const { return flames_; }
     const std::vector<Beam>& beams() const { return beams_; }
@@ -230,6 +262,25 @@ public:
     std::vector<std::pair<std::uint32_t, int>> take_lost();
 
 private:
+    // The place of an actor's first body in bodies_, its other ones follow. -1 when it has none.
+    int first_of(std::uint32_t actor) const {
+        const auto found = first_.find(actor);
+        return found == first_.end() ? -1 : found->second;
+    }
+    template <class Fn>
+    void each_of(std::uint32_t actor, Fn fn) {
+        const int first = first_of(actor);
+        for (std::size_t i = first < 0 ? bodies_.size() : first; i < bodies_.size() && bodies_[i].actor == actor; ++i)
+            fn(bodies_[i]);
+    }
+    template <class Fn>
+    static void over(const Bounds& box, Fn fn) {
+        const auto tile = [](float v) { return std::clamp(static_cast<int>(v / kTile), 0, kTiles - 1); };
+        for (int x = tile(box.low.x); x <= tile(box.high.x); ++x)
+            for (int z = tile(-box.high.z); z <= tile(-box.low.z); ++z) fn(z * kTiles + x);
+    }
+    // The first actor a shot meets on its way to to, null when there is none. first: how far along, 0 to 1.
+    Body* in_the_way(const Shot& shot, const Vec3& to, float& first);
     void aim(unsigned pressed, const Player& player);
     void fire(const Weapon& weapon, Player& player, World& world);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
@@ -260,11 +311,16 @@ private:
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
     void wound(Player& player, int points) const;
-    void hurt(Body& body, int damage, World& world, int kind = 0);  // the damage's, or kBlast and so on
+    // kind: the damage's, or kBlast and so on. by: the actor that did it.
+    void hurt(Body& body, int damage, World& world, int kind = 0, std::uint32_t by = 0);
     void report(const Body& body, int column);
 
     std::array<Weapon, kWeapons> weapons_;
     std::vector<Body> bodies_;
+    std::unordered_map<std::uint32_t, int> first_;
+    static constexpr int kTiles = 32;
+    static constexpr float kTile = 8;  // cells
+    std::vector<std::vector<int>> tiles_ = std::vector<std::vector<int>>(kTiles * kTiles);
     std::vector<Shot> shots_;
     std::vector<Flame> flames_;
     std::vector<Jet> jets_;

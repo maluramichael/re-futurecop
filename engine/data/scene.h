@@ -30,6 +30,12 @@ private:
     std::map<std::pair<int, int>, std::vector<Triangle>> cells_;
 };
 
+// Added to the texture coordinates of a whole model, in texels: the same actor in the colours of the other side
+// (fields 14 and 15 of what lives in the world).
+struct Shift {
+    int u = 0, v = 0;
+};
+
 // One model at its place in the world.
 struct Instance {
     std::uint32_t model = 0;   // Cobj number
@@ -43,6 +49,7 @@ struct Instance {
     float since = 0;
     int still = -1;       // the frame a script has stopped it at, -1 it runs
     bool hidden = false;  // there, but not drawn (actor flag 0x20)
+    Shift shift;
 };
 // The frame an instance shows at this second of the mission.
 int shown_frame(const Instance& instance, const Model& model, float time);
@@ -134,6 +141,7 @@ struct Part {
     std::uint32_t model = 0;
     Transform place;
     int frame = 0;
+    Shift shift;
 };
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
                                int legs_frame, int cockpit_frame);
@@ -157,7 +165,10 @@ std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal);
 // count as animated.
 bool is_animated(const Model& model);
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye);
-void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye);
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
+               const Shift& shift = {});
+// The shift of an actor's own record, none for the classes that keep something else there.
+Shift texture_shift(const Actor& actor);
 // The video screens, only for the time a radio picture is on show (TerrainView::set_video).
 void add_screens(SceneMesh& out, const Scene& scene);
 // The instances that move (animated) or the ones that stand still, as they look from eye after time seconds.
