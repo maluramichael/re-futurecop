@@ -21,9 +21,12 @@ constexpr float kActorEarshot = 17;     // cells: the original ends an actor's s
 constexpr std::size_t kActorLoops = 7;  // and the walker's
 constexpr float kEarshot = 24;          // vermutet: cells, farther sounds are not played
 constexpr float kArrived = 0.75f;       // cells: goto is there
+constexpr float kPassed = 1.2f;         // and a hover past it
+constexpr float kDrive = 0x92147;       // the most a hover does, as Player::vx
 constexpr int kPatience = 3000;         // steps for one actor to fall
 constexpr float kMortarFrom = 5;        // cells, nearer the own blast reaches
 constexpr float kRocketsFrom = 3;
+constexpr float kFarthest = 20;    // clear looks this far
 constexpr float kReach = 12;       // the lock goes no further
 constexpr int kWorthRockets = 40;  // hit points
 // ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
@@ -545,7 +548,7 @@ void Mission::hold(unsigned buttons, int steps) {
 
 unsigned Mission::arms() const {
     const fcop::Body* t = combat_->target();
-    if (!t) return 0;
+    if (!t || (thrifty_ && !combat_->clear_shot(player_, *world_))) return 0;
     const bool rockets = t->vitals.hit_points >= kWorthRockets &&
                          std::hypot(t->centre().x - player_.x, t->centre().z - player_.z) > kRocketsFrom;
     return rockets ? fcop::kGun | fcop::kHeavy : fcop::kGun;
@@ -575,18 +578,47 @@ bool Mission::walk_to(float x, float z) {
     return there() && restarts == restarts_;
 }
 
-bool Mission::destroy(std::uint32_t actor) {
+bool Mission::drive_to(float x, float z) {
+    const int restarts = restarts_;
+    const auto gap = [&] { return std::hypot(player_.x - x, player_.z - z); };
+    for (int i = 0; i < 200 && (player_.transforming || player_.form != fcop::Form::Hover); ++i)
+        act(player_.transforming ? 0 : fcop::kTransform, 0);
+    for (int i = 0; i < kPatience && gap() >= kPassed && restarts == restarts_ && !won_; ++i) {
+        // It wants to go straight there at full speed. What is missing to that is where it pushes, with whatever key
+        // comes closest, and where it turns.
+        const float left = std::max(gap(), 0.01f);
+        const float ax = (x - player_.x) / left * kDrive - player_.vx,
+                    az = (z - player_.z) / left * kDrive - player_.vz;
+        const int wanted = fcop::heading_to(player_, player_.x + ax, player_.z + az);
+        const int off =
+            ((wanted - player_.heading) % fcop::kTurn + fcop::kTurn * 3 / 2) % fcop::kTurn - fcop::kTurn / 2;
+        const int aside = std::abs(off);
+        unsigned buttons = arms();
+        if (aside < fcop::kTurn * 3 / 16) buttons |= fcop::kForward;
+        if (aside > fcop::kTurn * 5 / 16) buttons |= fcop::kBack;
+        if (aside > fcop::kTurn / 16 && aside < fcop::kTurn * 7 / 16)
+            buttons |= off > 0 ? fcop::kJinkRight : fcop::kJinkLeft;
+        act(buttons, std::clamp(off, -32, 32));
+    }
+    animate();
+    return gap() < kPassed && restarts == restarts_;
+}
+
+bool Mission::destroy(std::uint32_t actor, bool heavy) {
     // The nearest living one of that number: spawners add a multiple of 0x10000.
     std::uint32_t chosen = 0;
     float nearest = 1e9f;
+    bool fallen = false;
     for (const fcop::Body& b : combat_->bodies()) {
         const float away = std::hypot(b.centre().x - player_.x, b.centre().z - player_.z);
-        if ((b.actor & 0xFFFF) == actor && b.part < 0 && b.alive && away < nearest) {
+        if ((b.actor & 0xFFFF) != actor || b.part >= 0) continue;
+        if (!b.alive) fallen = true;
+        if (b.alive && away < nearest) {
             chosen = b.actor;
             nearest = away;
         }
     }
-    if (!chosen) return false;
+    if (!chosen) return fallen;  // shot down on the way already
     const int restarts = restarts_;
     bool gone = false;
     for (int i = 0; i < kPatience && restarts == restarts_; ++i) {
@@ -621,12 +653,48 @@ bool Mission::destroy(std::uint32_t actor) {
         if (locked && away > kMortarFrom) buttons |= fcop::kSpecial;
         // A force field draws it off, behind the next edge: it walks against that while it shoots.
         if (fields_->draws() && away > kMortarFrom && std::abs(turn) < 128) buttons |= fcop::kForward;
-        if (locked && combat_->weapon(0).ammo == 0) buttons |= fcop::kHeavy;
+        if (locked && (heavy || combat_->weapon(0).ammo == 0)) buttons |= fcop::kHeavy;
         if (!locked && std::abs(turn) < 32 && i % 16 == 0) buttons |= fcop::kTarget;
         act(buttons, turn);
     }
     animate();
     return gone && restarts == restarts_;
+}
+
+bool Mission::clear(int quiet) {
+    const int restarts = restarts_;
+    for (int i = 0, idle = 0; i < kPatience && idle < quiet && restarts == restarts_ && !won_; ++i) {
+        const fcop::Vec3 eye{player_.x, player_.y + 1, player_.z};
+        const fcop::Body* mark = nullptr;
+        float away = kFarthest;
+        for (const fcop::Enemy& e : enemies_->all()) {
+            const fcop::Body* b = combat_->body(e.actor);
+            if (!b || !b->alive || !combat_->foe(*b) || e.weapons.empty()) continue;
+            const fcop::Vec3 there = b->centre();
+            const float gap = std::hypot(there.x - player_.x, there.z - player_.z);
+            fcop::Vec3 hit;
+            if (gap >= away || world_->blocked(eye, there, hit)) continue;
+            away = gap;
+            mark = b;
+        }
+        if (!mark) {
+            ++idle;
+            act(arms(), 0);
+            continue;
+        }
+        idle = 0;
+        const int turn = fcop::turn_to(player_.heading, fcop::heading_to(player_, mark->centre().x, mark->centre().z));
+        const bool ahead = std::abs(turn) < 32;
+        const bool locked = combat_->target() && combat_->target()->actor == mark->actor;
+        unsigned buttons = arms();
+        if (locked && away > kMortarFrom) buttons |= fcop::kSpecial;
+        if (ahead && !locked && i % 16 == 0) buttons |= fcop::kTarget;
+        // It does not stand still under fire.
+        buttons |= i / 40 % 2 ? fcop::kJinkLeft : fcop::kJinkRight;
+        act(buttons, turn);
+    }
+    animate();
+    return restarts == restarts_;
 }
 
 bool Mission::command(const std::string& line) {
@@ -652,8 +720,13 @@ bool Mission::command(const std::string& line) {
     int number = 0;
     float east = 0, north = 0;
     if (std::sscanf(line.c_str(), "goto %f %f", &east, &north) == 2) return walk_to(east, north);
+    if (std::sscanf(line.c_str(), "drive %f %f", &east, &north) == 2) return drive_to(east, north);
     if (std::sscanf(line.c_str(), "kill %d", &number) == 1) return destroy(static_cast<std::uint32_t>(number));
+    // The same with the heavy weapon on top.
+    if (std::sscanf(line.c_str(), "blast %d", &number) == 1) return destroy(static_cast<std::uint32_t>(number), true);
+    if (std::sscanf(line.c_str(), "clear %d", &number) == 1) return clear(number);
     if (line == "won") return won_;
+    if (line == "thrift") return thrifty_ = true;
     if (std::sscanf(line.c_str(), "hold %63s %d", word, &number) != 2) return false;
     // "forward+jump" as buttons.
     const std::string names = word;

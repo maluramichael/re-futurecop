@@ -58,9 +58,14 @@ public:
     // not to be had or the mission began again.
     void hold(unsigned buttons, int steps);
     bool walk_to(float x, float z);
-    bool destroy(std::uint32_t actor);
-    // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "kill <actor>" or "won". Those are all a player
-    // can do; false for anything else and when the command did not come to its end.
+    // The same as a hover, straight ahead: it does not look for a way, the route names the bends.
+    bool drive_to(float x, float z);
+    bool destroy(std::uint32_t actor, bool heavy = false);
+    // Fights whoever is nearest, with all weapons, until nobody is in sight for so many steps.
+    bool clear(int quiet);
+    // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "drive <x> <z>", "kill <actor>", "blast <actor>"
+    // (kill with the heavy weapon too), "clear <quiet steps>", "thrift" or "won". Those are all a player can do; false
+    // for anything else and when the command did not come to its end.
     bool command(const std::string& line);
     // Calls picture after every so many steps of the commands above, with the frame ready to be captured.
     void film(std::function<void()> picture, int every) {
@@ -134,6 +139,7 @@ private:
     fcop::Loadout weapons_;
     bool destroyed_ = false;  // still_ has to be built again
     bool won_ = false;
+    bool thrifty_ = false;  // the autopilot saves its rounds: it fires only with a clear line to what it is locked on
     Say say_;
     // How radar and map show the actors of the file, by number.
     std::map<std::uint32_t, fcop::hud::Contact> shown_;

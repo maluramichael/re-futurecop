@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,20 +39,23 @@ std::vector<std::string> route(const char* name) {
 
 constexpr const char* kRoute1 = "01_griffith_park.route";
 constexpr const char* kRoute2 = "02_zuma_beach.route";
+constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
 
 // No route can cheat: only what a player can do, no place, die or radio.
 void only_a_players_commands(const char* name) {
+    const std::set<std::string> kVerbs = {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "won"};
     const std::vector<std::string> lines = route(name);
     check(!lines.empty() && lines.back() == "won",
           std::string("the route is there and ends with the victory: ") + name);
     for (const std::string& line : lines) {
         const std::string verb = line.substr(0, line.find(' '));
-        check(verb == "hold" || verb == "goto" || verb == "kill" || verb == "won", "a player's command: " + line);
+        check(kVerbs.count(verb) == 1, "a player's command: " + line);
     }
 }
 
 #ifndef _DEBUG
-void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const char* name) {
+void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const char* name,
+                          const fcop::Loadout& weapons = fcop::kStartLoadout) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;
     game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
@@ -60,13 +64,19 @@ void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     said.clear();
-    Mission mission(window, std::move(level), false, say);
+    Mission mission(window, std::move(level), false, say, weapons);
     for (const std::string& line : route(name))
         if (!mission.command(line)) {
             check(false, "failed: " + line + " " + mission.where());
             return;
         }
     check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
+}
+
+void nothing_unknown() {
+    for (const std::string& line : said)
+        check(line.find("unhandled") == std::string::npos && line.find("unknown") == std::string::npos,
+              "nothing the engine does not know: " + line);
 }
 #endif
 
@@ -155,6 +165,7 @@ RE_TEST_DATA(mission_2_begins_as_a_hover_with_the_picked_weapons) {
 RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute1);
     only_a_players_commands(kRoute2);
+    only_a_players_commands(kRoute3);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -165,8 +176,12 @@ RE_TEST_DATA(the_autopilot_wins_mission_1) {
 }
 RE_TEST_DATA(the_autopilot_wins_mission_2) {
     plays_to_the_victory(game_dir, L"M3A", kRoute2);
-    for (const std::string& line : said)
-        check(line.find("unhandled") == std::string::npos && line.find("unknown") == std::string::npos,
-              "nothing the engine does not know: " + line);
+    nothing_unknown();
+}
+// With the Fusion Torpedo as the heavy weapon, as picked in the menu.
+RE_TEST_DATA(the_autopilot_wins_mission_3) {
+    const int picked[] = {0, 3, 0};
+    plays_to_the_victory(game_dir, L"M3B", kRoute3, fcop::loadout(picked));
+    nothing_unknown();
 }
 #endif

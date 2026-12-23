@@ -1,0 +1,261 @@
+# Mission 3 (M3B), La Brea Tar Pits, from its start to the win, with the Fusion Torpedo picked in the menu (weapons
+# 0 3 0). One command a line, played by the autopilot with a player's keys: goto walks, drive goes straight on (the
+# hover), kill and blast shoot at one actor (blast with the heavy weapon too), clear at whatever is in sight until it is
+# quiet for so many steps, thrift saves rounds. Read by tests/test_mission.cpp.
+
+# The shore: the first gate, its guards and the tower behind them.
+goto 166 -134
+goto 156 -134.5
+goto 147 -134
+kill 325
+kill 13
+kill 14
+goto 134.3 -134.4
+hold action 4
+hold none 40
+
+# West along the beach to the armour, past what flies over it.
+goto 137.5 -139
+goto 130.5 -138.8
+goto 115.6 -136
+goto 101 -136.5
+kill 102
+goto 96 -136
+kill 93
+kill 132
+goto 128 -138.6
+goto 131.6 -137.7
+hold action 4
+hold none 120
+goto 128 -138.6
+
+# As a hover around the pits, back up to the first switch of the pumps.
+drive 122 -136.4
+drive 115.6 -136.4
+drive 104.9 -136.8
+drive 95.5 -136
+drive 90.6 -133.5
+drive 90.5 -129.5
+drive 91.4 -125
+drive 93.5 -121.7
+drive 99 -120.3
+drive 113.9 -120.1
+drive 131.4 -120.4
+drive 135.63 -116.2
+hold none 60
+hold transform 2
+hold none 60
+goto 137.28 -114.3
+hold none 40
+hold action 4
+hold none 200
+
+# Through the upper halls to the wide bridge. Mortar shells, and the tank down there from above.
+goto 139.5 -114.6
+goto 141.6 -114.6
+goto 140.3 -124.6
+goto 130.9 -126.7
+goto 108.7 -127.4
+goto 96.4 -127.4
+goto 84.3 -116.4
+goto 82.3 -103.8
+goto 91.8 -110.4
+goto 107.4 -111.7
+goto 125.6 -109.8
+goto 139.06 -110.5
+goto 139.02 -106.5
+hold action 4
+hold none 90
+goto 139 -110.5
+hold action 4
+hold none 100
+goto 139 -108.6
+blast 119
+
+# Torpedoes, then past the pump while it draws breath, and armour in the west.
+goto 133.9 -108.5
+goto 128.5 -108.6
+goto 126 -109.8
+goto 128 -110.7
+hold action 4
+hold none 120
+goto 122.6 -109.8
+hold none 18
+goto 116.4 -110.2
+goto 107.4 -111.7
+goto 91.8 -110.4
+goto 88 -108
+goto 83.2 -108.4
+goto 83.2 -104.5
+goto 81.9 -98.6
+hold action 4
+hold none 100
+
+# The hall in the south: its guards are lured out one after another.
+goto 83.5 -103.5
+goto 84.2 -108.6
+goto 88 -112.4
+goto 91.6 -112.6
+goto 93.4 -113.2
+goto 92.6 -117
+goto 94 -120.5
+goto 90 -121.5
+goto 88.5 -124.7
+hold none 10
+blast 293
+goto 90 -121.5
+goto 94 -120.5
+goto 106 -120
+goto 113.9 -120
+goto 126 -122
+blast 291
+blast 286
+clear 20
+
+# The water wheel carries the walker up into the south court.
+goto 133.5 -115.5
+goto 133.5 -112
+goto 133.5 -106.3
+hold none 100
+goto 130.6 -104.2
+goto 128.5 -103
+goto 121 -102
+clear 30
+goto 110 -100
+clear 30
+goto 100 -100
+clear 30
+
+# The first statue and its switch.
+goto 93 -103.6
+blast 228
+goto 90.2 -103.6
+hold action 4
+hold none 30
+
+# As a hover over the ramps into the north court, armour there.
+goto 98 -100
+hold transform 2
+hold none 40
+drive 98 -95
+drive 98 -90
+drive 98 -84
+drive 99 -80.5
+drive 101 -81.5
+drive 110 -81.8
+drive 118 -81.8
+drive 121 -80
+drive 121.7 -78.2
+hold transform 2
+hold none 40
+goto 121.5 -75
+goto 121.5 -71.5
+goto 121.5 -67
+
+# The second statue and its switch.
+goto 124 -67
+goto 124 -69.8
+hold action 4
+hold none 60
+goto 124 -67
+goto 121.5 -67
+goto 121.5 -74.5
+goto 112 -73.5
+clear 40
+goto 106.5 -70
+blast 248
+goto 104.3 -70
+hold action 4
+hold none 30
+goto 104 -73
+
+# From here on every round counts: the priestess takes 1500 of them.
+# The third statue and its switch.
+thrift
+goto 93.5 -73
+goto 90 -71.4
+goto 89.2 -73.6
+hold action 4
+hold none 30
+goto 90 -71.4
+goto 93.6 -71.3
+goto 97 -73
+goto 98.2 -78
+goto 98.2 -81
+goto 98 -85
+
+# A boost on the walkway, then the fourth statue and its switch at the pit. The idol can be hurt now.
+goto 99.5 -88
+goto 106.2 -88
+hold action 4
+hold none 30
+goto 121.7 -88
+goto 124.6 -86.5
+blast 410
+goto 125 -88
+hold action 4
+hold none 250
+goto 125.2 -87.2
+hold action 4
+hold none 250
+hold transform 2
+hold none 40
+drive 124.8 -86.6
+drive 118 -86.5
+drive 108 -86.5
+drive 101 -86.5
+drive 98.3 -85
+hold transform 2
+hold none 40
+
+# The switch in the shrine lets the lift go. It has to be stood on, then it takes the walker up.
+goto 96.4 -88
+goto 92.2 -88
+hold action 6
+hold none 100
+goto 95.7 -88
+hold none 4
+hold action 4
+hold none 150
+hold back 4
+hold none 3
+hold action 4
+hold none 150
+
+# As a hover over the end of the walkway, it is a ramp to the other side.
+goto 99 -88
+goto 111 -88
+hold transform 2
+hold none 40
+drive 131 -88
+hold none 20
+hold transform 2
+hold none 40
+goto 136 -88
+clear 20
+goto 142 -88
+clear 20
+goto 150 -88
+clear 20
+
+# Torpedoes and armour on the upper deck.
+goto 160 -88
+goto 162 -80
+goto 162 -72
+goto 160 -69.4
+hold action 4
+hold none 60
+goto 162 -72
+goto 170 -72
+goto 177.4 -69.4
+hold action 4
+hold none 60
+
+# The priestess: from the door her statues hardly reach the walker, the gun does reach her.
+goto 191.4 -72
+goto 193.5 -77
+goto 199 -80
+goto 199 -82.3
+kill 84
+hold none 700
+won
