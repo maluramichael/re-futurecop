@@ -15,7 +15,7 @@ constexpr int kPlayerClass = 1, kTankClass = 5, kAircraftClass = 9, kNeutralClas
 constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
 
 // Flags of a gun block.
-constexpr int kOnlyAhead = 0x807;         // fires only when it faces the target
+constexpr int kNarrowAhead = 0x800;       // fires only almost straight ahead, the flags 1 to 4 then count nothing
 constexpr int kSpinningShots = 0x2000;    // the shots turn around the way they fly
 constexpr int kOff = 0x100;               // until a script turns it on
 constexpr int kByRank = 0x40;             // the most important target first, then the nearest
@@ -25,7 +25,6 @@ constexpr int kLooksAgain = 0x4000;       // before each shot, though it has a t
 constexpr int kInTurn = 0x20;             // the shots leave the two mounts of the model in turn
 constexpr int kBolt = 11;                 // weapon type of the electric fences
 constexpr float kFenceSeen = 24;          // cells from the player: the beams of fences farther away are left out
-constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
 
 // Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
 // hidden, 4 turns to the player, 8 is placed where it comes out to, 0x10 turns around while out, 0x20 waits exactly
@@ -176,6 +175,17 @@ void show(const Scene& scene, Instance& i, const PopUp& p, int now) {
     if (static_cast<std::size_t>(p.playing) >= scene.models.at(i.model).tracks.size()) return;
     i.track = p.playing;
     i.since = (now - p.elapsed) / 300.0f;
+}
+
+// Whether a gun lets a shot go that far off its nose (program, FireEnemyWeapon 0x44d960). The flags 1, 2 and 4 of its
+// block hold it back ahead, behind and to the sides; ahead and behind end at the cosine 0xec83 / 65536, about 22.5
+// degrees. 0x800 asks for 62000 / 65536.
+// ponytail: flat angle. The program takes the height along, pitched by the gun of a turret that tilts.
+bool lets_go(int flags, float off) {
+    constexpr float kSector = 0xec83 / 65536.0f, kNarrow = 62000 / 65536.0f;
+    const float c = std::cos(off);
+    if (flags & kNarrowAhead) return c >= kNarrow;
+    return !(flags & (c >= kSector ? 1 : c <= -kSector ? 2 : 4));
 }
 
 }  // namespace
@@ -600,7 +610,7 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
     // A blocked or not yet aimed shot waits.
     if (w.timer < w.stats.delay || !s.clear) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
-    return !(w.block.flags & kOnlyAhead) || std::abs(wrap(s.bearing - e.aim)) <= kAhead;
+    return lets_go(w.block.flags, wrap(s.bearing - e.aim));
 }
 
 void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
@@ -866,7 +876,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
             const Sight s = see(w);
-            if ((w.block.flags & kOnlyAhead) && std::abs(wrap(s.bearing - e.aim)) > kAhead) continue;
+            if (!lets_go(w.block.flags, wrap(s.bearing - e.aim))) continue;
         }
         fire(e, w, see(w), combat, player, world);
     }

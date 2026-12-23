@@ -164,7 +164,7 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
 - **Sehen:** alle paar Takte (Block +14) sucht er in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält sein Ziel, solange es in Reichweite und im Haltekegel (+10) ist.
 - **Wen ein Schuss trifft:** den Spieler immer. Andere Aktoren nur, wenn der Block das Flag `0x200` hat oder der getroffene Aktor selbst dieses Flag trägt (Feld 0). Nie den Schützen und keine Kopie desselben Erzeugers. Das Team spielt keine Rolle.
 - **Flächenschaden** trifft alle im Umkreis, auch die eigene Seite und den Schützen, außer Aktoren mit einem der Flags `0x200080`. Er nimmt bis zum Radius gleichmäßig ab. In `M2C` schaden sich Gegner damit auch gegenseitig.
-- **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf sein Ziel zeigt.
+- **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Ob er beim Winkel zum Ziel schießen darf, sagen die Block-Flags (am Programm abgelesen, `0x44d960`): `1` sperrt das Ziel bis 22,5 Grad voraus (Kosinus `0xec83`/65536), `2` das bis 22,5 Grad genau hinten, `4` alles dazwischen. Die meisten Geschütze haben `6` (nur nach vorn) oder `2` (alles außer hinten). Mit `0x800` muss der Kosinus 62000/65536 erreichen (18,9 Grad). Die Engine vergleicht nur in der Waagerechten, das Original rechnet die Höhe mit (bei kippenden Türmen samt Neigung des Rohrs).
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
 - **Geschosse:** wie beim Spieler. Die Typen 3, 18, 19 und 21 folgen ihrem Ziel, Typ 2 nur dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers (Test `flames_of_an_enemy_fly_before_they_burn` mit Soldat 83 aus `M3A`), Flächenschaden fällt bis zum Radius ab.
 - **Feuerstöße der Kulisse:** nennt ein Block mit Typ 14 einen anderen Aktor als Ziel (Zielart 0), brennt er auf diesen zu, auch ohne den Spieler zu sehen. So arbeiten die Öfen von `M3A`. Der Spieler nimmt Schaden, wenn er im Strahl steht.
@@ -268,7 +268,6 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - Ein Treffereffekt, dessen Bild es in den Daten nicht gibt (Nummer 2), ist ein runder Lichtfleck.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
-- "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
 - Gebremst wird überall. Im Original zählt als Hindernis nur, was im Bild ist oder das Flag `0x100` trägt; in der Engine soll die Kamera nicht ändern, wo jemand fährt.
 - Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.

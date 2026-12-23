@@ -182,6 +182,36 @@ RE_TEST_DATA(enemy_turret) {
     behaves(Records(game_dir), {44, 6, 30, 12, 100, 94, 188});
 }
 
+// Which way a gun lets a shot go (program, FireEnemyWeapon 0x44d960): it takes the cosine of the angle off the nose
+// against 0xec83 / 65536, about 22.5 degrees. Flag 1 of the gun block holds the shot back when the target is within
+// that ahead, 2 when it is within that behind, 4 when it is in neither. With 0x800 the cosine has to reach
+// 62000 / 65536, about 18.9 degrees. act44 of M2C without its turn speed (field 40), so that it cannot aim.
+RE_TEST_DATA(enemy_fires_by_sector) {
+    const Records m2c(game_dir);
+    const auto fires = [&](int sector, float degrees) {
+        Range r;
+        check(m2c.range(44, r), "act44 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 40, 0);
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | sector);
+        const float off = degrees * 3.14159265f / 180;
+        Game g(r, 5 * std::cos(off), -32 + 5 * std::sin(off));
+        g.run(200);
+        return g.lost() > 0;
+    };
+    struct Case {
+        int sector;
+        float degrees;
+        bool fires;
+    };
+    for (const Case& c : {Case{6, 21, true}, Case{6, 24, false}, Case{6, -21, true}, Case{6, -24, false},
+                          Case{6, 180, false}, Case{2, 90, true}, Case{2, 155, true}, Case{2, 160, false},
+                          Case{4, 0, true}, Case{4, 90, false}, Case{4, 170, true}, Case{0x806, 17, true},
+                          Case{0x806, 21, false}, Case{0, 180, true}})
+        check(fires(c.sector, c.degrees) == c.fires, "sector flags " + std::to_string(c.sector) + " at " +
+                                                         std::to_string(static_cast<int>(c.degrees)) + " degrees");
+}
+
 // Class 8, gun turret with weapon 8: two shots 3 apart (56 ticks), then the reload of 32 (601) and 3 again.
 RE_TEST_DATA(enemy_gun_turret) {
     behaves(Records(game_dir), {38, 8, 50, 12, 100, 7, 89});

@@ -318,7 +318,7 @@ Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). W
 | Offset | Inhalt |
 |---|---|
 | 0 | Nummer der Waffe (Klasse 98), negativ keine |
-| 2 | Flags: `0x807` nur nach vorn, `0x40` Ziel nach Rang, `0x100` abgeschaltet bis zu einem Skriptbefehl, `0x200` Schüsse treffen jeden Aktor, `0x1000` Flächenschaden nimmt mit dem Weg ab, `0x2000` Drall, `0x4000` sucht vor jedem Schuss neu |
+| 2 | Flags: `1`/`2`/`4` kein Schuss nach vorn/hinten/zur Seite, `0x800` nur fast genau voraus (`kampf.md`), `0x40` Ziel nach Rang, `0x100` abgeschaltet bis zu einem Skriptbefehl, `0x200` Schüsse treffen jeden Aktor, `0x1000` Flächenschaden nimmt mit dem Weg ab, `0x2000` Drall, `0x4000` sucht vor jedem Schuss neu |
 | 4 | `u8` Suchart (3 mit freier Sicht), `u8` Zielart (0 keine, 1 Aktorklasse, 2 Aktornummer, 3 Gruppe, 4 Team, 5 Teams als Bitmaske, 7 Flag) |
 | 6 | Ziel dazu |
 | 8, 10 | Such- und Haltekegel, 4096 ist rundum |
