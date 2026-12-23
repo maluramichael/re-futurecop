@@ -1,6 +1,7 @@
 {
  "cases": [
   "a_box_that_asks_for_the_action_key_waits_for_it",
+  "a_broken_turret_burns_where_its_pieces_land",
   "a_contact_trigger_runs_its_script_or_goes",
   "a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down",
   "a_film_reports_its_end",
@@ -16,6 +17,7 @@
   "a_run_that_dies_begins_mission_1_again_as_it_was",
   "a_script_switches_a_box_on_and_loads_only_what_its_condition_allows",
   "a_shot_soldier_falls_before_it_is_destroyed",
+  "a_smoke_that_loops_ends_with_what_made_it",
   "a_station_of_mission_4_steps_in_when_its_wall_falls",
   "a_stopped_lift_holds_its_waiting_time",
   "a_switch_of_mission_4_silences_the_fences",
@@ -32,6 +34,7 @@
   "ammunition_refills_one_slot",
   "an_actor_pushes_along_its_own_axes",
   "an_actor_shoots_at_its_target_and_nobody_else",
+  "an_actor_that_asks_for_a_shadow_casts_an_octagon",
   "an_effect_that_hangs_on_an_actor_repeats_until_it_is_taken_down",
   "app_without_data_explains_itself",
   "arcs_run_over_the_riot_shield",
@@ -213,6 +216,7 @@
   "special_weapon_effects_and_models",
   "special_weapons_in_every_map",
   "speech_numbers_of_the_cd",
+  "sprite_and_glow_fields_move_a_flame",
   "start_to_mission_with_player_inputs",
   "start_weapons_in_every_map",
   "station_far_away_stays_closed",
