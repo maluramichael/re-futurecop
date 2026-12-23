@@ -77,7 +77,8 @@ struct Track {
 struct FrameBound {
     Vec3 centre;
     float radius = 0;
-    float half = 0;  // of its height
+    float half = 0;            // of its height
+    float wide = 0, deep = 0;  // half sizes along x and z
 };
 
 struct Model {
@@ -93,7 +94,8 @@ struct Model {
     std::array<int, 4> mounts = {-1, -1, -1, -1};   // vertex numbers where other models sit
     std::vector<std::array<Vec3, 4>> mount_tracks;  // 3DHS: the mounts per frame as the file has them
     std::vector<Track> tracks;
-    std::vector<FrameBound> bounds;  // 3DBB, per frame
+    std::vector<FrameBound> bounds;  // 3DBB, per frame: first the whole model, then its parts, if it has any
+    int boxes = 1;                   // how many a frame has
     std::vector<UvAnimation> uv_animations;
 };
 

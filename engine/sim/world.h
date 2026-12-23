@@ -24,6 +24,10 @@ public:
     static bool stands_in_the_way(const Actor& actor);
     // The box of an actor that came into the world later.
     void add_solid(std::uint32_t actor, const Bounds& box);
+    // The boxes of a model that stands there: its parts when it has some, so one can go inside, else the whole.
+    void add_solid(std::uint32_t actor, const Model& model, const Transform& place);
+    // They go along with a model that turns.
+    void place(std::uint32_t actor, const Model& model, const Transform& at);
     // The highest floor at (x, z) that is not above top. false when there is none.
     bool floor(float x, float z, float top, Floor& out) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
@@ -70,7 +74,10 @@ private:
     struct Box {
         float west, south, east, north, low, high;
         std::uint32_t actor;
+        std::array<std::array<float, 2>, 4> corner;  // its outline from above, it may be turned
     };
+    static Box upright(std::uint32_t actor, const Bounds& box);
+    static std::vector<Box> boxes_of(std::uint32_t actor, const Model& model, const Transform& place);
     struct Cell {
         std::vector<std::uint32_t> floors, walls, boxes;
     };
@@ -79,6 +86,7 @@ private:
     void add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor = 0);
     void add_wall(const GroundFace& face);
     void add_box(const Box& box);
+    void moved(std::size_t box);
     bool crosses_wall(const Cell& cell, const Vec3& last, const Vec3& at) const;
     // The plane of the first wall the way from a to b crosses, at is where; 0 none.
     int crossed(const Vec3& a, const Vec3& b, Vec3& at) const;

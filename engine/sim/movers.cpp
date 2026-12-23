@@ -17,6 +17,16 @@ float per_step(int positions_per_second_of_300) {
     return per_tick * kStepTicks / 8192.0f;
 }
 
+// A turn around one of a model's own axes, as the program builds it.
+Transform lean(int kind, float angle) {
+    const float s = std::sin(angle), c = std::cos(angle);
+    Transform t;
+    const float pitch[3][3] = {{1, 0, 0}, {0, c, -s}, {0, s, c}}, roll[3][3] = {{c, -s, 0}, {s, c, 0}, {0, 0, 1}};
+    const auto& m = kind == 4 ? pitch : roll;
+    std::copy(&m[0][0], &m[0][0] + 9, &t.m[0][0]);
+    return t;
+}
+
 }  // namespace
 
 Movers::Movers(Scene& scene, World& world, Combat& combat) {
@@ -49,22 +59,27 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
             raise(scene, world, combat, lifts_.back(), l.stop[l.at]);
             continue;
         }
-        // Fields: 16 how it moves (0 swings around its own place, 1 and 2 along its own axes, 3 up), 17 flags, 22 yaw,
-        // 24 how far (16.16, 8192 to a cell, of a swinging one 4096 to the full turn), 28 speed.
+        // Fields: 16 how it moves (0 swings around its own place, 1 and 2 along its own axes, 3 up, 4 and 5 tip over),
+        // 17 flags, 22 yaw, 24 how far (16.16, 8192 to a cell, of a turning one 4096 to the full turn), 28 speed.
         const int type = a.u8(16), flags = a.u8(17);
-        if (type < 0 || type > 3) continue;  // ponytail: those that tip over (4, 5) stand until a mission needs them
+        if (type < 0 || type > 5) continue;
+        const bool turns = type == 0 || type > 3;
         constexpr float kUnitTurn = 2 * 3.14159265f / 4096;
         const float yaw = a.i16(22) * kUnitTurn;
         float far = a.i32(24) / 8192.0f;
         Slider s;
         s.actor = a.number;
-        if (type == 0) {
+        if (turns) {
             // The shorter way round to the second heading. The program counts headings from east to south.
             const int turn = (((a.i32(24) >> 16) + 2048) & 4095) - 2048;
             far = turn * kUnitTurn;
             s.swings = turn < 0 ? -1 : 1;
             for (const Instance& i : scene.instances)
-                if (i.actor == a.number) s.hinge = i.place.t;
+                if (i.actor == a.number) {
+                    s.hinge = i.place.t;
+                    s.home = i.place;
+                }
+            if (type) s.leans = type;
         }
         s.way = type == 3   ? Vec3{0, 1, 0}
                 : type == 1 ? Vec3{-std::sin(yaw), 0, -std::cos(yaw)}
@@ -73,7 +88,7 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
         s.length = std::abs(far);
         const int turn = std::max(a.i32(28), 0) / 300;  // whole units per tick, as in the original
         s.speed =
-            type == 0 ? static_cast<float>(turn) * kStepTicks / 65536.0f * kUnitTurn : per_step(std::max(a.i32(28), 0));
+            turns ? static_cast<float>(turn) * kStepTicks / 65536.0f * kUnitTurn : per_step(std::max(a.i32(28), 0));
         s.flags = flags;
         s.forward = (flags & kStartsAtEnd) != 0;
         if (s.forward) s.gone = s.length;
@@ -100,9 +115,15 @@ void Movers::move(Scene& scene, World& world, Combat& combat, std::uint32_t acto
 void Movers::swing(Scene& scene, World& world, Combat& combat, const Slider& s, float by) {
     if (by == 0) return;
     Bounds box = kNothing;
+    const float angle = s.gone * static_cast<float>(s.swings);
     const Transform turn = stand({}, by * static_cast<float>(s.swings));
     for (Instance& i : scene.instances) {
         if (i.actor != s.actor) continue;
+        if (s.leans) {
+            i.place = combine(s.home, lean(s.leans, angle));
+            enclose(box, scene.models.at(i.model), i.place);
+            continue;
+        }
         const Vec3 arm = apply(turn, {i.place.t.x - s.hinge.x, i.place.t.y - s.hinge.y, i.place.t.z - s.hinge.z});
         i.place = combine(turn, i.place);
         i.place.t = {s.hinge.x + arm.x, s.hinge.y + arm.y, s.hinge.z + arm.z};
@@ -183,6 +204,10 @@ bool Movers::order(Scene& scene, World& world, Combat& combat, std::uint32_t act
         return false;
     }
     for (Lift& l : lifts_) {
+        if (l.actor == actor && message == 83) {
+            l.flags = value ? l.flags & ~kHalted : l.flags | kHalted;
+            return true;
+        }
         if (l.actor != actor || message != 82) continue;
         if (value == 0) {
             l.timer = -1;

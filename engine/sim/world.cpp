@@ -42,7 +42,14 @@ bool World::stands_in_the_way(const Actor& a) {
 }
 
 void World::add_solid(std::uint32_t actor, const Bounds& b) {
-    if (b.low.x <= b.high.x) add_box({b.low.x, b.low.z, b.high.x, b.high.z, b.low.y, b.high.y, actor});
+    if (b.low.x <= b.high.x) add_box(upright(actor, b));
+}
+
+World::Box World::upright(std::uint32_t actor, const Bounds& b) {
+    return {b.low.x,  b.low.z,
+            b.high.x, b.high.z,
+            b.low.y,  b.high.y,
+            actor,    {{{b.low.x, b.low.z}, {b.high.x, b.low.z}, {b.high.x, b.high.z}, {b.low.x, b.high.z}}}};
 }
 
 World::World(const Terrain& terrain, const Scene& scene)
@@ -82,10 +89,54 @@ World::World(const Terrain& terrain, const Scene& scene)
                     if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0, i.actor);
                 }
         } else if (is_solid(found->second)) {
-            Bounds b = kNothing;
-            enclose(b, model, i.place);
-            add_solid(i.actor, b);
+            add_solid(i.actor, model, i.place);
         }
+    }
+}
+
+std::vector<World::Box> World::boxes_of(std::uint32_t actor, const Model& model, const Transform& place) {
+    const std::size_t layer = model.bounds.size() / static_cast<std::size_t>(model.boxes);
+    if (model.boxes < 2 || layer == 0) {
+        Bounds whole = kNothing;
+        enclose(whole, model, place);
+        if (whole.low.x > whole.high.x) return {};
+        return {upright(actor, whole)};
+    }
+    // The first box is the whole model, the original goes on to the others and leaves it out.
+    std::vector<Box> out;
+    for (int n = 1; n < model.boxes; ++n) {
+        const FrameBound& b = model.bounds[n * layer];
+        Bounds around = kNothing;
+        Box box{};
+        for (int corner = 0; corner < 8; ++corner) {
+            // Around the box, so that its corners 0 to 3 are its outline from above.
+            const float x = corner % 4 == 1 || corner % 4 == 2 ? b.wide : -b.wide;
+            const float z = corner % 4 >= 2 ? b.deep : -b.deep;
+            const Vec3 at =
+                apply(place, {b.centre.x + x, b.centre.y + (corner < 4 ? -b.half : b.half), b.centre.z + z});
+            if (corner < 4) box.corner[corner] = {at.x, at.z};
+            around.low = {std::min(around.low.x, at.x), std::min(around.low.y, at.y), std::min(around.low.z, at.z)};
+            around.high = {std::max(around.high.x, at.x), std::max(around.high.y, at.y), std::max(around.high.z, at.z)};
+        }
+        const auto outline = box.corner;
+        box = upright(actor, around);
+        box.corner = outline;
+        out.push_back(box);
+    }
+    return out;
+}
+
+void World::add_solid(std::uint32_t actor, const Model& model, const Transform& place) {
+    for (const Box& box : boxes_of(actor, model, place)) add_box(box);
+}
+
+void World::place(std::uint32_t actor, const Model& model, const Transform& at) {
+    const std::vector<Box> fresh = boxes_of(actor, model, at);
+    std::size_t next = 0;
+    for (std::size_t n = 0; n < boxes_.size() && next < fresh.size(); ++n) {
+        if (boxes_[n].actor != actor) continue;
+        boxes_[n] = fresh[next++];
+        moved(n);
     }
 }
 
@@ -182,7 +233,16 @@ bool World::touches(float x, float z, float y, float radius, float step, float t
     for (const std::uint32_t i : c->boxes) {
         const Box& b = boxes_[i];
         if (b.high <= y + step || b.low >= y + tall) continue;
-        if (std::hypot(x - std::clamp(x, b.west, b.east), z - std::clamp(z, b.south, b.north)) < radius) return true;
+        // The nearest spot of the outline, along its two sides.
+        const auto &a = b.corner[0], &side = b.corner[1], &other = b.corner[3];
+        const auto along = [&](const std::array<float, 2>& to) {
+            const float dx = to[0] - a[0], dz = to[1] - a[1], long2 = dx * dx + dz * dz;
+            return long2 > 0 ? std::clamp(((x - a[0]) * dx + (z - a[1]) * dz) / long2, 0.0f, 1.0f) : 0.0f;
+        };
+        const float u = along(side), v = along(other);
+        const float at_x = a[0] + (side[0] - a[0]) * u + (other[0] - a[0]) * v;
+        const float at_z = a[1] + (side[1] - a[1]) * u + (other[1] - a[1]) * v;
+        if (std::hypot(x - at_x, z - at_z) < radius) return true;
     }
     return false;
 }
@@ -211,10 +271,14 @@ int World::crossed(const Vec3& a, const Vec3& b, Vec3& at) const {
             // vermutet: the original tests actors on its own path; here their boxes count as four walls.
             for (const std::uint32_t i : c->boxes) {
                 const Box& o = boxes_[i];
-                test({o.west, o.south, o.east, o.south, o.low, o.high, o.low, o.high, 1});
-                test({o.west, o.north, o.east, o.north, o.low, o.high, o.low, o.high, 1});
-                test({o.west, o.south, o.west, o.north, o.low, o.high, o.low, o.high, 2});
-                test({o.east, o.south, o.east, o.north, o.low, o.high, o.low, o.high, 2});
+                for (int k = 0; k < 4; ++k) {
+                    const auto &p = o.corner[k], &q = o.corner[(k + 1) % 4];
+                    // Which of the four kinds of wall comes closest to how this side lies.
+                    const float wide = std::abs(q[0] - p[0]), deep = std::abs(q[1] - p[1]);
+                    const bool rising = (q[0] - p[0]) * (q[1] - p[1]) > 0;
+                    const int lies = deep < wide * 0.4f ? 1 : wide < deep * 0.4f ? 2 : rising ? 3 : 4;
+                    test({p[0], p[1], q[0], q[1], o.low, o.high, o.low, o.high, lies});
+                }
             }
         }
     return plane;
@@ -330,22 +394,35 @@ bool World::runs_into(std::uint32_t actor, const Vec3& by, const Vec3& feet, flo
     return false;
 }
 
+// The cells a box touches after it has moved know it from then on.
+void World::moved(std::size_t n) {
+    const Box& b = boxes_[n];
+    const std::uint32_t index = static_cast<std::uint32_t>(n);
+    over(b.west - 1, b.south - 1, b.east + 1, b.north + 1, [index](Cell& cell) {
+        if (std::find(cell.boxes.begin(), cell.boxes.end(), index) == cell.boxes.end()) cell.boxes.push_back(index);
+    });
+}
+
 void World::shift(std::uint32_t actor, const Vec3& by) {
-    for (const Box& b : boxes_)
-        if (b.actor == actor)
-            return reshape(
-                actor, {{b.west + by.x, b.low + by.y, b.south + by.z}, {b.east + by.x, b.high + by.y, b.north + by.z}});
+    for (std::size_t n = 0; n < boxes_.size(); ++n) {
+        Box& b = boxes_[n];
+        if (b.actor != actor) continue;
+        b.west += by.x;
+        b.east += by.x;
+        b.south += by.z;
+        b.north += by.z;
+        b.low += by.y;
+        b.high += by.y;
+        for (auto& c : b.corner) c = {c[0] + by.x, c[1] + by.z};
+        moved(n);
+    }
 }
 
 void World::reshape(std::uint32_t actor, const Bounds& to) {
     for (std::size_t n = 0; n < boxes_.size(); ++n) {
-        Box& b = boxes_[n];
-        if (b.actor != actor) continue;
-        b = {to.low.x, to.low.z, to.high.x, to.high.z, to.low.y, to.high.y, actor};
-        const std::uint32_t index = static_cast<std::uint32_t>(n);
-        over(b.west - 1, b.south - 1, b.east + 1, b.north + 1, [index](Cell& cell) {
-            if (std::find(cell.boxes.begin(), cell.boxes.end(), index) == cell.boxes.end()) cell.boxes.push_back(index);
-        });
+        if (boxes_[n].actor != actor) continue;
+        boxes_[n] = upright(actor, to);
+        moved(n);
     }
 }
 

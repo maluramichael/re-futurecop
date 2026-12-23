@@ -17,7 +17,9 @@ constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, kPopUpPace = 86, kStage = 46,
               kAnimate = 50, kAttach = 100, kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
-              kHundreds = 56, kField = 110;
+              kHundreds = 56, kField = 110, kSpeed = 22, kTargetFirst = 31, kTargetLast = 35, kWeapon = 38, kStill = 45,
+              kRunFrom = 51, kStopAt = 52, kSound = 57, kContact = 58, kTouch = 59, kShow = 69, kHalt = 83,
+              kStamp = 103;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 
@@ -103,9 +105,18 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         case kSwitchWeapons:
         case kPopUp:
         case kPopUpPace:
+        case kSpeed:
+        case kWeapon:
+        case kStill:
+        case kTargetFirst:
+        case kTargetFirst + 1:
+        case kTargetFirst + 2:
+        case kTargetFirst + 3:
+        case kTargetLast:
             return enemies_->order(target, message, value);
         case kSlide:
         case kLift:
+        case kHalt:
             return movers_->order(*scene_, world, *combat_, target, message, value);
         case kDamage:
             if (body) {
@@ -145,6 +156,7 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
                 if (i.actor != target || value < 0) continue;
                 if (static_cast<std::size_t>(value) >= scene_->models.at(i.model).tracks.size()) continue;
                 i.track = value;
+                i.still = -1;
                 i.since = machine_.pointed(0) / 300.0f;
                 // vermutet: what takes no hit anyway and has opened, as the dome over the cannon, stops no shot.
                 if (body && (body->vitals.flags & kNoDirectDamage)) body->open = value > 0;
@@ -152,6 +164,46 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             }
             return found;
         }
+        case kRunFrom:
+        case kStopAt: {
+            bool found = false;
+            for (Instance& i : scene_->instances) {
+                if (i.actor != target) continue;
+                const Model& model = scene_->models.at(i.model);
+                if (static_cast<std::size_t>(i.track) >= model.tracks.size() || value >= model.frames) continue;
+                const Track& t = model.tracks[i.track];
+                i.still = message == kStopAt ? value : -1;
+                // It goes on as if it had reached this frame by itself.
+                i.since = machine_.pointed(0) / 300.0f - std::abs(value - t.from) * (t.frame_time / 300.0f);
+                found = true;
+            }
+            return found;
+        }
+        case kSound:
+            // ponytail: the original changes what the actor sounds like all the time, here it is heard once.
+            if (body) combat_->sound(body->centre(), value);
+            return body != nullptr;
+        case kContact:
+            if (body) body->contact = value;
+            for (Box& box : boxes_)
+                if (box.at.match && box.at.actor == target) box.at.hurts = value;
+            return true;
+        case kTouch:
+        case kShow: {
+            const std::uint32_t bit = message == kTouch ? kUntouched : kUnseen;
+            if (body) body->vitals.flags = value ? body->vitals.flags & ~bit : body->vitals.flags | bit;
+            // The stations look at the flags of their record.
+            if (!actor->fields.empty())
+                actor->fields[0] = static_cast<std::uint8_t>(value ? actor->fields[0] & ~bit : actor->fields[0] | bit);
+            if (message == kShow)
+                for (Instance& i : scene_->instances)
+                    if (i.actor == target) i.hidden = value == 0;
+            changed = true;
+            return true;
+        }
+        case kStamp:
+            // Sent to the stampers of mission 3 only. The original has no use for it there either.
+            return actor->kind == 11;
         case kAttach:
             attached_.insert({target, value});
             return true;

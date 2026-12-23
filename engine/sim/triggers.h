@@ -88,6 +88,8 @@ private:
     std::pair<int, int> about(std::uint32_t actor) const;
     void removed(std::uint32_t actor, int argument);
     bool boxes(const Player& player, World& world, bool action);
+    // Where the box of class 38 is now, with the actor it rides on. false when that one is gone.
+    bool ride(TriggerBox& box, Transform& place, World& world);
     void timers();
     void self_use(const Player& player);
     // sim/messages.cpp
@@ -108,6 +110,7 @@ private:
     std::vector<ScriptTimer> timers_;
     std::vector<int> countdown_;
     std::vector<Message> queue_, unhandled_;
+    std::map<std::uint32_t, int> ridden_;                 // the frame of the actors that carry a box
     std::set<std::uint32_t> gone_;                        // taken out by a message
     std::map<std::uint32_t, std::pair<int, int>> about_;  // number to class and flags
     std::set<std::pair<std::uint32_t, int>> attached_;

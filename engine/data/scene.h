@@ -41,7 +41,11 @@ struct Instance {
     Transform home;  // place as it started, for those
     int track = 0;   // the animation it plays, and the second of the mission it started
     float since = 0;
+    int still = -1;       // the frame a script has stopped it at, -1 it runs
+    bool hidden = false;  // there, but not drawn (actor flag 0x20)
 };
+// The frame an instance shows at this second of the mission.
+int shown_frame(const Instance& instance, const Model& model, float time);
 
 // A textured rectangle laid on the ground or a wall (class 97), its corners in the world.
 struct Decal {
@@ -74,6 +78,11 @@ struct TriggerBox {
     int flags = 0;      // of the actor's flag byte, sim/triggers.h
     int who = -1;       // of a box -1 the player, else the actors with this number; of a contact what match says
     int match = 0;      // of a contact trigger kByClass, kByActor or one the engine does not know, 0 a box
+    // A contact trigger that goes along with a part of another actor (class 38): that actor, 0 none, and the part,
+    // below 0 its origin. Its half sizes lie along the axes of that actor's model.
+    std::uint32_t rides = 0;
+    int part = -1;
+    int hurts = 0;  // hit points it takes from the player in every step of the touch
 };
 
 struct Scene {

@@ -40,6 +40,8 @@ ActorList load_actors(const MissionFile& mission);
 
 // What every actor that lives in the world has at the start of its class part. Definitions, effects, triggers and
 // decals keep other things there.
+// Flags of an actor: it cannot be touched, it is not drawn.
+constexpr std::uint32_t kUntouched = 0x4, kUnseen = 0x20;
 struct Vitals {
     std::uint32_t flags = 0;
     int hit_points = 0;

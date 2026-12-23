@@ -95,12 +95,15 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
                 Player p = places[at].player;
                 Move move{kind, direction < 8 ? direction * (kTurn / 8) : straight, {}};
                 int steps = 0;
+                bool burnt = false;
                 perform(move, p, [&](unsigned buttons, int turn) {
                     p.step(buttons, world, turn);
                     ++steps;
+                    burnt = burnt || p.scorched > 0;
                 });
-                // Falls that hurt, water and deadly ground are no way.
-                if (p.state != State::Ground || p.form != Form::Walker || p.transforming || p.health < from.health)
+                // Falls that hurt, water, deadly ground and ground that burns are no way, except out of the fire.
+                if (p.state != State::Ground || p.form != Form::Walker || p.transforming || p.health < from.health ||
+                    (burnt && !from.scorched))
                     continue;
                 if (kind == kWalk && std::hypot(p.x - places[at].player.x, p.z - places[at].player.z) > kLong - 0.1f)
                     clear[direction] = true;

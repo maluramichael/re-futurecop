@@ -250,14 +250,14 @@ void Combat::touch(Player& player, World& world) {
 void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world,
                    const Vec3* target) {
     fired_.push_back(owner);
-    const Vec3 to{player.x, player.y + kMuzzleUp, player.z};
+    const Vec3 to = target ? *target : Vec3{player.x, player.y + kMuzzleUp, player.z};
     if (stats.type == kFlamethrower) {
         events_.push_back({from, 0, 1, stats.sound});
         auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
         if (jet == jets_.end()) jet = jets_.insert(jets_.end(), Jet{});
         jet->owner = owner;
         jet->from = from;
-        jet->to = target ? *target : to;
+        jet->to = to;
         jet->stats = stats;
         jet->ticks = kBurnTicks;
         if (!effects_) return;
@@ -270,7 +270,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         const bool stopped = world.blocked(from, to, at);
         events_.push_back({from, stats.muzzle, 0, stats.sound});
         events_.push_back({stopped ? at : to, stats.hit});
-        if (!stopped) wound(player, stats.damage);
+        if (!stopped && !target) wound(player, stats.damage);
         return;
     }
     Shot shot;
@@ -285,7 +285,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     } else {
         shot.way = unit(to - from);
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
-        if (stats.type == 2) shot.target = kAtPlayer;  // homing
+        if (stats.type == 2 && !target) shot.target = kAtPlayer;  // homing
     }
     events_.push_back({from, stats.muzzle, 0, stats.sound});
     events_.back().shot = shot.id;
@@ -420,6 +420,8 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
         if (powered && w.power == 0) w.burst = w.stats.burst;
     }
     if (player.state != State::Dead) touch(player, world);
+    if (owed_ + player.scorched > 0) wound(player, owed_ + player.scorched);
+    owed_ = 0;
     for (std::size_t i = 0; i < shots_.size();) {
         if (fly(shots_[i], player, world))
             ++i;
@@ -438,6 +440,12 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
 
 Vec3 gun_point(const Player& player) {
     return Vec3{player.x, player.y + kMuzzleUp, player.z} + forward_of(player) * kMuzzleAhead;
+}
+
+bool Combat::clear_shot(const Player& player, const World& world) const {
+    const Body* locked = target();
+    Vec3 at;
+    return locked && !world.blocked(gun_point(player), locked->centre(), at);
 }
 
 void Combat::fire(const Weapon& weapon, Player& player, World& world) {

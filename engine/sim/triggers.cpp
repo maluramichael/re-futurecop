@@ -211,12 +211,50 @@ void Triggers::removed(std::uint32_t actor, int argument) {
     if (!(flags_of(actor) & kSilentEnd)) run(actor, kOnRemoved, argument, -1);
 }
 
+bool Triggers::ride(TriggerBox& box, Transform& place, World& world) {
+    for (const Instance& i : scene_->instances) {
+        if (i.actor != box.rides) continue;
+        const Model& model = scene_->models.at(i.model);
+        const int frame = shown_frame(i, model, machine_.pointed(0) / 300.0f);
+        place = i.place;
+        if (box.part >= 0) place.t = fcop::apply(i.place, top_of(model, box.part, frame));
+        box.centre = place.t;
+        // What moves with its animation stands in the way as it is now.
+        const auto [last, fresh] = ridden_.emplace(box.rides, -1);
+        if (last->second != frame) {
+            last->second = frame;
+            Bounds now = kNothing;
+            for (const Vec3& p : pose(model, frame)) {
+                const Vec3 at = fcop::apply(i.place, p);
+                now.low = {std::min(now.low.x, at.x), std::min(now.low.y, at.y), std::min(now.low.z, at.z)};
+                now.high = {std::max(now.high.x, at.x), std::max(now.high.y, at.y), std::max(now.high.z, at.z)};
+            }
+            world.reshape(box.rides, now);
+            combat_->reshape(box.rides, now);
+        }
+        return true;
+    }
+    return false;
+}
+
 bool Triggers::boxes(const Player& player, World& world, bool action) {
     bool taken = false;
     for (std::size_t n = 0; n < boxes_.size(); ++n) {
-        const TriggerBox box = boxes_[n].at;
-        if (!boxes_[n].on || boxes_[n].used) continue;
-        const auto in = [&box](const Vec3& at, float radius) {
+        TriggerBox& box = boxes_[n].at;
+        if (boxes_[n].used) continue;
+        Transform place;
+        if (box.rides && !ride(box, place, world)) continue;
+        if (!boxes_[n].on) continue;
+        const auto in = [&](const Vec3& at, float radius) {
+            if (box.rides) {
+                // Along the axes of what carries it.
+                const Vec3 d{at.x - place.t.x, at.y - place.t.y, at.z - place.t.z};
+                const auto along = [&](int k) {
+                    return std::abs(d.x * place.m[0][k] + d.y * place.m[1][k] + d.z * place.m[2][k]);
+                };
+                return along(0) < box.half.x + radius && along(1) < box.half.y + radius &&
+                       along(2) < box.half.z + radius;
+            }
             return std::abs(at.x - box.centre.x) < box.half.x + radius &&
                    std::abs(at.y - box.centre.y) < box.half.y + radius &&
                    std::abs(at.z - box.centre.z) < box.half.z + radius;
@@ -240,6 +278,7 @@ bool Triggers::boxes(const Player& player, World& world, bool action) {
         const bool entered = toucher >= 0 && !boxes_[n].inside;
         boxes_[n].inside = toucher >= 0;
         if (toucher < 0) continue;
+        if (toucher == player_ && box.hurts > 0) combat_->hurt_player(box.hurts);
         if (entered)
             log_.push_back((box.match ? "contact trigger " : "trigger box ") + std::to_string(box.actor) +
                            " entered by " + std::to_string(toucher));

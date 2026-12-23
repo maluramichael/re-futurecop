@@ -36,6 +36,8 @@ struct Slider {
     // A door that swings instead: length, gone and speed are radians, this is the way and around what.
     int swings = 0;  // 1 from north to east, -1 the other way
     Vec3 hinge;
+    int leans = 0;   // one that tips over instead: 4 around its own first axis, 5 around its third
+    Transform home;  // of those, upright
 };
 
 class Movers {
@@ -44,7 +46,7 @@ public:
     Movers(Scene& scene, World& world, Combat& combat);
     // One step, before the player's. action: the button went down in this step.
     void step(Scene& scene, World& world, Combat& combat, const Player& player, bool action);
-    // A script's message to one actor: 82 to a lift, 80 to a slider. false when it means nothing to it.
+    // A script's message to one actor: 82 and 83 to a lift, 80 to a slider. false when it means nothing to it.
     bool order(Scene& scene, World& world, Combat& combat, std::uint32_t actor, int message, int value);
 
     const std::vector<Lift>& lifts() const { return lifts_; }

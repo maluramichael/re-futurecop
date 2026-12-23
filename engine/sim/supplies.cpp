@@ -86,9 +86,14 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
         };
         s.ticks += kStepTicks;
         const float far = distance(s.body.place.t, player);
+        // A script shows a hidden one and lets it be touched.
+        const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
+                                    [&s](const Actor& actor) { return actor.number == s.actor; });
+        const std::uint32_t flags = a == scene.actors.end() ? 0 : vitals(*a).flags;
+        s.body.hidden = (flags & kUnseen) != 0;
         switch (s.state) {
             case S::Closed:
-                if (alive && far < s.def.opens_at + kWalkerRadius) enter(S::Opening);
+                if (alive && !(flags & kUntouched) && far < s.def.opens_at + kWalkerRadius) enter(S::Opening);
                 break;
             case S::Opening:
                 if (s.ticks >= length(model, kOpeningTrack)) enter(S::Open);
@@ -129,6 +134,7 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
 void Supplies::draw(SceneMesh& out, const Scene& scene, float time, const Camera& eye) const {
     constexpr float kBam = 2 * 3.14159265f / kTurn;
     for (const Station& s : stations_) {
+        if (s.body.hidden) continue;
         using S = Station::State;
         const Model& model = scene.models.at(s.body.model);
         const std::size_t track = s.state == S::Opening                         ? kOpeningTrack

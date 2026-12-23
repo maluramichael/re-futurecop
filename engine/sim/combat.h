@@ -191,9 +191,14 @@ public:
     void move(std::uint32_t actor, const Vec3& by);
     void reshape(std::uint32_t actor, const Bounds& box);
     bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
+    // Whether nothing of the map stands between the gun and what it is locked on: only then a gun that hits at once
+    // hurts.
+    bool clear_shot(const Player& player, const World& world) const;
     // For the mission script: the living body to change, and damage as a hit does it.
     Body* edit(std::uint32_t actor);
     void damage(std::uint32_t actor, int points, World& world);
+    // Something of the world hurts the player: taken off in the next step.
+    void hurt_player(int points) { owed_ += points; }
     // New hit points for an actor and its parts. false when it has no living body.
     bool set_hit_points(std::uint32_t actor, int points);
 
@@ -288,6 +293,7 @@ private:
     int team_ = 0;
     float player_points_ = 1;
     int player_contact_ = 0;
+    int owed_ = 0;  // hit points the player loses in the next step
     unsigned last_ = 0;
 };
 

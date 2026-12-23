@@ -23,7 +23,7 @@ struct EnemyWeapon {
     bool seen = false;
     bool off = false;   // until a script turns it on
     int part = -1;      // of a carrier: gone when that one is shot off
-    int at_actor = -1;  // a flamethrower that burns towards another actor, not at the player
+    int at_actor = -1;  // another actor it shoots at instead of the player
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -69,8 +69,10 @@ struct Enemy {
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
     PopUp popup;
-    Fall fall;       // once it is dying
-    int fallen = 0;  // ticks since then
+    Fall fall;            // once it is dying
+    int fallen = 0;       // ticks since then
+    bool spins = false;   // turns around all the time while its weapon is off: the water wheel
+    bool halted = false;  // a script has stopped its turning
     bool sees_player() const;
 };
 
@@ -90,8 +92,9 @@ public:
     // (field 9): switch it on or off, or have it make one now. Returns how many spawners heard it.
     int enable(std::uint32_t who, bool group, bool on);
     int spawn_now(std::uint32_t who, bool group);
-    // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 30 weapons off (0) or on, 85 a
-    // pop-up hides (0) or comes out, 86 the speed of its resting animations.
+    // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 22 its speed, 30 weapons off (0)
+    // or on, 31 to 35 whom they shoot at, 38 another weapon, 45 stop (0) turning or go on, 85 a pop-up hides (0) or
+    // comes out, 86 the speed of its resting animations.
     // false when the message means nothing to it.
     bool order(std::uint32_t actor, int message, int value);
     // Writes where the movers are into their instances.
@@ -127,7 +130,7 @@ private:
                      const World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, const World& world);
     void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, const World& world);
-    // Its flamethrowers that burn towards another actor.
+    // Its weapons that shoot at another actor.
     static void flare(Enemy& enemy, Combat& combat, Player& player, const World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);

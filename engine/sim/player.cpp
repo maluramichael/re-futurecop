@@ -46,6 +46,9 @@ constexpr int kLandingSteps = 17;
 constexpr int kBoostAfter = 9;  // steps into a jump
 
 constexpr std::uint8_t kWater = 1, kDeadly = 2;
+// Ground from here to 15 burns whoever stands on it: hit points a step for walker and hover, below 0 all of them.
+constexpr std::uint8_t kHot = 6;
+constexpr int kBurns[2][10] = {{16, 32, 16, 32, -1, -1, 8, 16, 1, 1}, {16, 32, 8, 16, 8, 16, 0, 0, 1, 1}};
 
 // Animation tracks of the legs (Cobj 18 of the first mission).
 enum Anim {
@@ -143,6 +146,7 @@ void Player::hear(const Track& track, int before, int now) {
 }
 
 void Player::step(unsigned buttons, const World& world, int turn) {
+    scorched = 0;
     if (state == State::Dead) return;
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
@@ -405,8 +409,14 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
 
     const float lift = transform * kHoverHeight;
     if (!world.floor(x, z, std::max(oy, y) - lift + kStepUp, f)) {
+        // Inside a hillside there is nothing to stand on. A jump that ends just below an edge can get there, its middle
+        // is past the wall before the wall counts: it falls down in front of it.
+        // vermutet: the original's way out of this is not known.
+        x = ox;
+        z = oz;
+        vx = vz = 0;
         state = State::Air;
-        return;
+        if (!world.floor(x, z, std::max(oy, y) - lift + kStepUp, f) || y > f.height + lift) return;
     }
     const float ground = f.height + lift;
     const float stick = walker ? kStick : kHoverStick;
@@ -427,7 +437,7 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
             }
         }
         y = ground;
-        surface_ = f.surface;
+        surface_ = f.surface & 0x3F;  // the two bits above say how it is built
         normal_ = f.normal;
         if (walker) {
             vy = 0;
@@ -452,6 +462,12 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
     }
 
     if (surface_ == kDeadly) health = 0;
+    if (surface_ >= kHot && surface_ < kHot + 10) {
+        // 14 hurts the first player only, 15 the second one.
+        const int points = kBurns[walker ? 0 : 1][surface_ - kHot];
+        if (points < 0) health = 0;
+        if (points > 0 && surface_ != 15) scorched = points;
+    }
     if (surface_ == kWater && walker && !transforming) transforming = true;
     if (health <= 0) state = State::Dead;
 }

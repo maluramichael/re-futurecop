@@ -26,8 +26,10 @@ constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to fac
 constexpr float kPopUpTurn = 8 * 300 * 2 * kPi / 4096;
 constexpr int kForScript = 1, kShielded = 2, kTurnsToPlayer = 4, kPlacedOut = 8, kSpins = 0x10, kExactWaits = 0x20,
               kSoundsMoving = 0x40, kAfterAnimation = 0x80;
-constexpr int kHideOrShow = 85, kPace = 86;  // the messages of a script to class 27
-constexpr int kMoving = 18000;               // at most this long on the way out or back (program)
+constexpr int kHideOrShow = 85, kPace = 86;            // the messages of a script to class 27
+constexpr int kSpeed = 22, kWeapon = 38, kStill = 45;  // and to the others
+constexpr int kNobody = 0x7FFFFFFF;                    // no actor has this number
+constexpr int kMoving = 18000;                         // at most this long on the way out or back (program)
 // What the animation reports: its end, and the markers of its frames.
 constexpr unsigned kEnded = 1, kMayShoot = 2, kShotNow = 4;
 
@@ -38,6 +40,8 @@ constexpr float kStopsShort = 0.3f;
 constexpr float kInstant = 1000;
 
 // The classes that are an enemy, a vehicle or a walker.
+constexpr int kProp = 11;
+
 bool acts(int kind) {
     for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30})
         if (k == kind) return true;
@@ -174,7 +178,8 @@ Enemies::Enemies(Scene& scene) {
         }
     }
     for (const Actor& a : scene.actors) {
-        if (!acts(a.kind)) continue;
+        // Spawners also put up props: the statues of the La Brea temple.
+        if (!acts(a.kind) && !(a.spawner && a.kind == kProp)) continue;
         std::vector<Instance> parts;
         for (const Instance& i : a.disabled ? scene.waiting : scene.instances)
             if (i.actor == a.number) parts.push_back(i);
@@ -203,7 +208,7 @@ Enemies::Enemies(Scene& scene) {
             const bool whole = a.kind == 6 || a.kind == 30 || a.kind == 27;
             const Enemy& e = enemies_.back();
             const bool turns = e.turn > 0 && !e.weapons.empty();
-            if (turns && (gun_on_top || mounted || whole))
+            if (e.spins || (turns && (gun_on_top || mounted || whole)))
                 i.moves = 2;
             else if (e.path || e.popup.travel > 0)
                 i.moves = 1;
@@ -224,6 +229,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         e.popup = pop_up(a, scene.models.at(parts.front().model), e.at);
         if (e.popup.on) e.at = e.start = e.popup.hidden;
     }
+
+    if (a.kind == kProp) return e;  // it has neither weapon nor path
 
     const auto add = [&](std::size_t offset, int part = -1) {
         EnemyWeapon w;
@@ -259,6 +266,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         // Field 40 is the turn speed (4096 the full turn, per tick after the program's two shifts), 0 cannot turn.
         e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
         e.limited = a.i16(44) & 0x20;
+        // It neither follows its weapon (1) nor looks for somebody to turn to (byte 33).
+        e.spins = a.kind != 8 && e.turn != 0 && (a.i16(44) & 5) == 4 && a.u8(33) == 0;
     } else if (a.kind == 27) {
         e.turn = (a.i16(32) & (kTurnsToPlayer | kSpins)) ? kPopUpTurn : 0;
     } else if (a.kind == 5 || a.kind == 26) {
@@ -528,7 +537,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world
     // as it was.
     float goal = e.sees_player() ? s.bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
     if (e.popup.on && !(up && e.sees_player() && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
-    const float step = e.turn * kSeconds;
+    const float step = e.halted ? 0 : e.turn * kSeconds;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
     if (e.popup.on && up && (e.popup.flags & kSpins)) e.aim = wrap(e.aim + step);
     if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
@@ -656,6 +665,13 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         combat.move(e.actor, by);
         if (e.path) world.shift(e.actor, by);
         if (e.popup.on && (e.popup.flags & kShielded)) combat.shield(e.actor, e.popup.state == Hide::Down);
+        if (e.spins && !e.halted &&
+            std::all_of(e.weapons.begin(), e.weapons.end(), [](const EnemyWeapon& w) { return w.off; })) {
+            e.aim = e.heading = wrap(e.aim + e.turn * kSeconds);
+            for (const Instance& i : scene.instances)
+                if (i.actor == e.actor) world.place(e.actor, scene.models.at(i.model), i.place);
+            continue;
+        }
         if (e.weapons.empty()) continue;
         flare(e, combat, player, world);
         shoot(e, combat, player, world);
@@ -667,6 +683,32 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
         if (e.actor != actor) continue;
         if (message == 30) {
             for (EnemyWeapon& w : e.weapons) w.off = value == 0;
+            return !e.weapons.empty();
+        }
+        if (message == kStill) {
+            if (e.kind != 6 && e.kind != 8 && e.kind != 30) return false;
+            e.halted = value == 0;
+            return true;
+        }
+        if (message > 30 && message <= 35) {
+            // By class, actor number, byte 11, team and mask of teams. Only the player and a number are looked for.
+            const int by = message - 30;
+            const bool player =
+                (by == 1 && value == kPlayerClass) || (by == 2 && value == player_) || (by == 4 && value == team_);
+            for (EnemyWeapon& w : e.weapons) {
+                w.at_actor = player ? -1 : by == 2 ? value : kNobody;
+                w.seen = false;
+            }
+            return !e.weapons.empty() && (player || by == 2);
+        }
+        if (message == kWeapon) {
+            const auto found = weapons_.find(value);
+            if (found == weapons_.end()) return false;
+            for (EnemyWeapon& w : e.weapons) {
+                w.block.weapon = value;
+                w.stats = found->second;
+                w.burst = std::min(w.burst, w.stats.burst);
+            }
             return !e.weapons.empty();
         }
         if (message == kPace || message == kHideOrShow) {
@@ -682,6 +724,10 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
         }
         if (!e.path) return false;
         const std::vector<PathNode>& net = *e.path;
+        if (message == kSpeed) {
+            e.speed = ((value * 0x2900 / 300) >> 4) * 300 / 8192.0f;
+            return true;
+        }
         if (message == 7) {
             if (value >= static_cast<int>(net.size())) return false;
             e.goal = value;

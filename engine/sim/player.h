@@ -62,6 +62,7 @@ struct Player {
     float health = 1;
     int anim = 0;        // animation track of the legs
     int anim_ticks = 0;  // within it
+    int scorched = 0;    // hit points the ground takes in this step
     WalkerSound sound;
 
     // Standing on the highest floor at (x, z).

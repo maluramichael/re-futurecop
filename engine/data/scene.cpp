@@ -246,6 +246,13 @@ struct Builder {
         if (a.u8(21) == 0) return;  // waits for nobody
         scene.triggers.push_back(
             {a.number, {a.east, level, -a.south}, {radius, radius, radius}, a.u8(20), a.i16(22), a.u8(21)});
+        TriggerBox& box = scene.triggers.back();
+        box.hurts = a.i16(6);
+        if (a.kind != 38) return;
+        // Class 38: the actor it rides on, the part plus one, and its whole sizes along x, y and z of that model.
+        box.rides = static_cast<std::uint32_t>(a.i16(24));
+        box.part = static_cast<std::int8_t>(a.u8(26)) - 1;
+        box.half = {a.i16(30) / 1024.0f, a.i16(32) / 1024.0f, a.i16(28) / 1024.0f};
     }
 
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
@@ -295,7 +302,7 @@ struct Builder {
 
     void stand_actor(const Actor& a, const Ground& ground) {
         if (a.kind == 95) return trigger(a, ground);
-        if (a.kind == 14) return contact(a, ground);
+        if (a.kind == 14 || a.kind == 38) return contact(a, ground);
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);
@@ -549,6 +556,9 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     for (const Actor& a : scene.actors) {
         const std::size_t first = scene.instances.size();
         builder.place(a, ground);
+        // Scenery and effects keep other things where an actor has its flags.
+        if (a.kind < 90 && a.fields.size() > 3 && (vitals(a).flags & kUnseen))
+            for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].hidden = true;
         if (!a.disabled) continue;
         scene.waiting.insert(scene.waiting.end(), scene.instances.begin() + first, scene.instances.end());
         scene.instances.erase(scene.instances.begin() + first, scene.instances.end());
@@ -749,9 +759,14 @@ void add_screens(SceneMesh& out, const Scene& scene) {
     for (const VideoScreen& s : scene.screens) add_screen(out, s);
 }
 
+int shown_frame(const Instance& i, const Model& model, float time) {
+    return i.still >= 0 ? std::min(i.still, model.frames - 1) : frame_at(model, i.track, time - i.since);
+}
+
 SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye) {
     SceneMesh out;
     for (const Instance& i : scene.instances) {
+        if (i.hidden) continue;
         const Model& model = scene.models.at(i.model);
         const Model* under = i.mount < 0 ? nullptr : &scene.models.at(i.parent);
         const bool rides = under && under->frames > 1;
@@ -763,7 +778,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
             const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
             place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
         }
-        add_frame(out, model, place, frame_at(model, i.track, time - i.since), time, eye);
+        add_frame(out, model, place, shown_frame(i, model, time), time, eye);
     }
     if (animated) return out;
     for (const Decal& d : scene.decals) {
