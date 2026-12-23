@@ -461,16 +461,14 @@ struct OpenMap {
     const wchar_t* map;
     float tank_x, tank_z, big_x, big_z;
     int batch = 1;  // the player goes shopping from this many points on
-    // Where the walker waits between two visits, so that its own tanks get past it.
-    float wait_x = 0, wait_z = 0;
     bool drives = false;  // the base stands on the water: the player keeps to the hover and goes straight
     // Where an opponent finds the walker when it offers itself, on a map where an idle player does not lose.
     float lure_x = 0, lure_z = 0;
 };
-constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
-                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 1, 0, 0, true},
+constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f, 20},
+                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 1, true},
                                 {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
-                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 8, 128.0f, -66.9f, false, 128.0f, -144.0f},
+                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 1, false, 128.0f, -144.0f},
                                 {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 20}};
 
 bool announced() {
@@ -508,7 +506,6 @@ void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
             buy_tanks();
         }
         if (value(kRedPoints) >= m.batch) buy_tanks();
-        if (m.wait_x != 0) go(m.wait_x, m.wait_z);
         mission->clear(100);
         mission->hold(0, 50);
     }

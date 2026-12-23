@@ -57,7 +57,7 @@ The load action of the opponent sets 40 to 43 to 1 to 4 in some order, which wou
 - An outpost starts with a neutral contact trigger. It hands the 30 points over to the tank generator of the side that used it. That one brings the chopper generator, swaps two neutral turrets for turrets of that side and colours the marks on map and radar.
 - **End:** a tank or dreadnought steps into the box in the middle of the other base. Then the countdown runs for 1750 ticks (5.8 s). The script of the red base sets 16 to 1. Variable 23 is 1 in this mode: the program then shows the result screen of the two sides, which reads 16 against 17 the other way round than the campaign. The load action of the opponent has set 17 to 1, so reaching the blue base (16 stays 0) wins and raises the level, reaching the red base loses. Read from the program.
 - A generator works while the walker is in its box and the action key goes down: one press, one unit.
-- Vehicles brake for the walker (`kampf.md`): tanks queue behind a walker that stays at its generator.
+- Vehicles do not wait for the walker, they drive into it and push it aside (`kampf.md`).
 - **Tested** on `ConFt` without an opponent: `precinct_bought_units_and_an_outpost_win_confluence` buys a chopper and tanks, claims an outpost, buys the dreadnought and the fortress and wins. The test hands over the points for outpost and big units, everything is bought with inputs. `precinct_blue_tanks_in_the_red_base_lose_confluence` orders blue tanks through flag 12 and loses.
 - The eight turrets before a base stop a lone line of tanks. Without an opponent it took the dreadnought to get through (assumed: the engine's numbers for tank and turret fire are not compared with the original).
 
@@ -169,14 +169,14 @@ The program counts for both sides while the scripts run, the engine does the sam
 
 ## Winning and losing on the open maps (engine, not measured in the original)
 
-The tests play level 1 with player inputs only: the walker buys at its base (a dreadnought once it has 50 points, tanks else) and shoots what comes. To lose it does nothing. Actors are solid, so tanks queue behind a walker that stays at its generator.
+The tests play level 1 with player inputs only: the walker buys at its base (a dreadnought once it has 50 points, tanks else) and shoots what comes. To lose it does nothing.
 
-| Map | What the winning player has to do | What the losing one does |
+| Map | What the winning player does | What the losing one does |
 |---|---|---|
-| `ConFt`, `Mp` | stay at the base and buy | nothing |
-| `HK` | stay at the base and buy, as a hover | nothing |
-| `OVMP` | walk back after buying, else the tanks queue behind it | walk up to Sky Captain again and again: an idle player does not lose here |
-| `Slim` | stay at the base, buy from 20 points on | nothing |
+| `ConFt`, `Slim` | buys at its base from 20 points on | nothing |
+| `Mp` | buys at its base | nothing |
+| `HK` | buys at its base, as a hover | nothing |
+| `OVMP` | buys at its base | walks up to Sky Captain again and again: an idle player does not lose here |
 
 ## Compared with recordings
 
