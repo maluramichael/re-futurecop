@@ -1,11 +1,11 @@
 # Future Cop: L.A.P.D. (1998), Spielablauf als Design-Dokument
 
-Stand 22.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen, Videos und Spielerbeobachtungen zusammengetragen. **Nichts davon ist hier am laufenden Original oder an der EXE nachgeprüft**, außer eine Stelle verweist auf eine andere Doku. Quellen mit Adresse: `quellen.md`.
+Stand 23.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen, Videos und Spielerbeobachtungen zusammengetragen. **Nichts davon ist hier am laufenden Original oder an der EXE nachgeprüft**, außer eine Stelle verweist auf eine andere Doku. Quellen mit Adresse: `quellen.md`.
 
 - **In Aufnahmen gesehen** heißt: in mindestens zwei voneinander unabhängigen Aufnahmen des Originals, meist an der Reihenfolge der Funkmeldungen.
 - **Unbestätigt** heißt: nur eine Quelle. Das gilt auch für jede Aussage mit genau einem Kürzel dahinter. **Widerspruch** heißt: die Quellen sagen Verschiedenes.
 - Aussagen ohne Kürzel und ohne Vermerk stammen aus der ersten Sammlung vom 18.12.2026. Wie viele Quellen dahinter stehen, wurde damals nicht notiert.
-- Kürzel: HB Handbuch, W1 bis W3 drei Komplettlösungen, PF Anleitung zu Precinct Assault, V1 und V2 zwei Longplays (PS1), V3 Lauf durch Einsatz 8, V4 schneller Lauf ohne Glitches, R1 Routen-Anleitung für schnelle Läufe (PS1, zwei Teile), R2 kommentierter schneller Lauf (PS1, leicht).
+- Kürzel: HB Handbuch, W1 bis W3 drei Komplettlösungen, PF Anleitung zu Precinct Assault, V1 und V2 zwei Longplays (PS1), V3 Lauf durch Einsatz 8, PC ein Longplay der PC-Fassung, V4 schneller Lauf ohne Glitches, R1 Routen-Anleitung für schnelle Läufe (PS1, zwei Teile), R2 kommentierter schneller Lauf (PS1, leicht).
 - Richtungen sind aus Spielersicht.
 
 ---
@@ -64,7 +64,7 @@ Stand 22.12.2026, in eigenen Worten aus Handbuch, Komplettlösungen, Videos und 
 - Karte auf Taste M (unbestätigt).
 - Bildratenlimit 37,5 fps (unbestätigt, PC-Wiki).
 - Netzwerkspiel zusätzlich zum Splitscreen, der offizielle Dienst ist abgeschaltet.
-- Die PC-Fassung hat laut einem Forenbeitrag mehr Hindernisse und Kisten in den Levels und eine zusätzliche Precinct-Assault-Karte.
+- Die PC-Fassung hat laut einem Forenbeitrag mehr Hindernisse und Kisten in den Levels und eine zusätzliche Precinct-Assault-Karte. Die Karte stimmt (La Cantina, 3.6). Mehr Hindernisse stimmt im Bildvergleich für den Bossraum von Einsatz 8 (M8), an Wegen und Bauwerken war sonst kein Unterschied zu sehen.
 
 ### 1.5 Kamera
 - Modi: Standard, nah, Seite, Seite nah, Himmel.
@@ -162,6 +162,8 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 
 **Ziele und Fallen:** Jeder Einsatz endet mit einem Abschnitt "Abgleich". Dort stehen die Pflichtziele in der Reihenfolge, in der das Spiel sie in V1 und V2 meldet, und die Fallen für den Autopiloten. Bekannte Fehler des Originals und Abkürzungen: Abschnitt 5.
 
+**PC gegen PS1:** Der Punkt "PC gegen PS1" in jedem Abgleich stammt aus einem Bildvergleich des PC-Longplays mit V1: Standbilder mit gleicher Kamerastellung, je Paar von Hand angesehen. Verglichen ist nur, was beide Läufe aus demselben Blickwinkel zeigen, nicht jede Ecke der Karte. Fehlt etwas Zerstörbares (Wracks, Türme, Bögen, Werbetafeln) erst im Lauf eines Einsatzes, kann es zerschossen sein und zählt nicht. Lose Gegenstände sind nicht systematisch verglichen, Gegner auch nicht. Der PC-Lauf ist offenbar auf NORMAL (Start in Einsatz 1 mit 7500/181/31 Schuss), ebenso V2; V1 ist auf der höchsten Stufe (6000/145/25).
+
 ### M1: Griffith Park
 - **Lage und Auftrag:** Die Bande der „Observers“ hält das Griffith-Observatorium, hat Plasmawaffen entwickelt und zur Demonstration ein Verkehrsflugzeug abgeschossen.
 - **Ausrüstung:** nur Mini-Gun, Hellfire, Mörser. Farbstimmung orange/grün.
@@ -192,6 +194,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Reihenfolge, in Aufnahmen gesehen:** Geschütz am Tor, erster Generator, zweiter Generator, dritter Generator (Zaun aus), Statue, Untertasse stürzt ab, rot, blau, grün, Boss. Die Generatoren sind drei, das Spiel zählt sie mit. Die Geiseln sind freiwillig.
 - **Boss:** Erst wenn die beiden kleinen Geschütze zerstört sind, wird die Kanone frei (R1, R2). Der Kampf beginnt, sobald man in die Senke hinunterfällt (R1, R2).
 - **Falle:** Kurz danach schließt sich der Schild um die Kanone. Wer sofort alles abfeuert, trifft sie noch ungeschützt, sonst müssen erst die Schildblätter weg (R1). Ihre Geschosse zünden eigene Mörsergranaten in der Luft: seitlich versetzt schießen (R1).
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Der Bogen am Anfang des Laufstegs ist nur im PC-Lauf zu sehen. In der PC-Karte ist er ein zerstörbares Objekt, der PS1-Spieler kann ihn zerschossen haben (Vermutung).
 
 ### M2: Zuma Beach
 - **Lage und Auftrag:** Ein Arzt und Designerdrogen-Boss hat sich mit der neuen Droge „Xtreme Z“ in einer automatisierten Pharmafabrik in der Zonenmitte verschanzt.
@@ -223,6 +226,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **An den Spieldaten belegt** (`durchspielen.md`): Start als Hover, Torgenerator, vier Anlagen der Magnetarena, vier Schalter gegen den Lockdown, drei Flieger, Schalter gegen das Feuer, Riesenpanzer, Turm mit fliegender Kanzel.
 - **Boss:** Der Turm ist teilweise abgeschirmt und muss stückweise zerlegt werden (Funkhinweis in V1 und V2). Sind die ersten beiden Teile weg, fliegt die Kanzel los, ein verstärkter Mörser zerstört sie schnell (R1).
 - **Falle:** Der Panzer mit dem Grenade Launcher gibt ihn nur her, wenn die Flamingos vorher zerstört sind (R1). Reihenfolge also: Flamingos, Tor, Panzer unter dem Loch.
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen.
 
 ### M3: La Brea Tar Pits
 - **Lage und Auftrag:** Eine Ex-Fußpflegerin ist jetzt Hohepriesterin eines Kults um einen mutierten Wurm, opfert Menschen und Tiere und hat die Tochter des Bürgermeisters entführt. Ziel: das Mädchen retten.
@@ -254,6 +258,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Tor-Prüfung:** Die weiß gestreiften Pfostenpaare im Kanal sind in V2 zu sehen. An den Spieldaten belegt: es sind sechs, jedes bleibt 15 s offen (`durchspielen.md`).
 - **Falle Tor-Prüfung:** Erst alle Gegner im Kanal beseitigen, dann zurück zum Anfang und in einem Zug fahren, ohne weite Bögen und ohne anzustoßen (Spielerbericht). Spieler bleiben hier besonders oft hängen.
 - **Falle Sprung:** Der Funk verlangt ausdrücklich genug Tempo, aus dem Stand reicht es nicht.
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen.
 
 ### M4: Venice Beach
 - **Lage und Auftrag:** Eine mafiaartige Familie (Glücksspiel, Erpressung, Kredithaie). Ihr Boss bittet die Polizei zur „Friedenskonferenz“, es ist eine Falle.
@@ -283,6 +288,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Boss:** Er erscheint, sobald der Strom am Gefangenen im Kasino abgeschaltet ist (V1, V2, R1).
 - **Falle:** Vorher die Verstärkungen für Heavy und Special am Kai holen oder freischießen (R1, R2). Taucht das Boot ab, ist es lange unverwundbar, eine verpasste Salve kostet viel Zeit (R1, R2).
 - **Widerspruch Special:** W1 nennt Special ohne Verstärkung wirkungslos. R1 und R2 siegen mit Springminen, haben die Verstärkung aber auch. Offen, an den Daten zu klären.
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Die Kartenbilder am Kasino sind auf dem PC animiert.
 
 ### M5: Hell's Gate Prison
 - **Lage und Auftrag:** Ein Profikiller sitzt im Hochsicherheitsgefängnis in der Wüste. Seine Terrorgruppe „Apocalypse“ hat das Gefängnis übernommen, um ihn zu befreien. Er darf nicht entkommen.
@@ -312,6 +318,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Die drei Schalter der Plattform haben keine feste Reihenfolge: V1 und V2 drücken sie verschieden.
 - **Boss, Zahl der Gunships:** Auf EASY sind es drei (R2). In V2 (Stufe nicht genannt) explodieren mindestens vier. Das passt zu W2 (3 bis 5 je nach Stufe) und widerlegt die Zahl zwei aus W1 und W3 für diese Läufe.
 - **Falle:** Die Maschinen kommen nacheinander angeflogen. Wer eine verfehlt, muss auf ihre nächste Runde warten (R2). Eigene Springminen verletzen mit, ein Schritt über die Kante ist tödlich (R2).
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Einzelne Türme an den Wänden fehlen im PC-Bild, sie stehen aber in den PC-Kartendaten (zerstörbar).
 
 ### M6: Studio City
 - **Lage und Auftrag:** Ein ehemaliger Rüstungsentwickler, durch Selbstversuche mutiert, lebt im Untergrund, baut mit Atommüll eine Mutantenarmee und will L.A. mit einem plutonioaktiven Gift auslöschen.
@@ -346,6 +353,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Boss:** Berührung richtet sehr hohen Schaden an (R1, R2). Er taucht an wechselnden Stellen auf: erst feuern, wenn er steht (R1).
 - **Falle Riot Shield:** Die Werbetafel zählt nur, wenn der Schalter hinter dem ersten Lasertor vorher gedrückt wurde (R1, W1).
 - **Falle Absturz:** Sehr tiefe Stürze töten, mittlere kosten Panzerung, die beim Boss fehlt (R1).
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Eine Werbetafel und eine Glaskuppel fehlen im PC-Bild, beide sind zerstörbar.
 
 ### M7: LAX Spaceport
 - **Lage und Auftrag:** Ein Professor und seine skrupellose Forschergruppe machen Menschen zu Monstern und haben mit Bandenresten den Weltraumhafen besetzt.
@@ -385,6 +393,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Reihenfolge Teil 2, in Aufnahmen gesehen:** Zivilschiff (freiwillig), Kreuzer, Schleuse, Förderbänder, Ofen, Lagerhalle, Boss.
 - **Boss:** Ein EMP friert den Walker ein, der Funk rät zum Abstand (V1, V2). In der Halle liegen Reloader in den vier Ecken: zweimal Panzerung in gegenüberliegenden Ecken, zweimal Munition (R1).
 - **Falle Katapult:** Der Start verlangt das richtige Timing nach dem Countdown (Spielerbericht).
+- **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Verglichen über beide Teile.
 
 ### M8: Long Beach
 - **Lage und Auftrag:** Die Firma MacroBus, ihr Inhaber mit Technik-Kumpanen und der Supercomputer MAL (Mentally Augmented Logic) greifen Bankdaten, Börsenhandel und Sicherheitsfunk an und übernehmen in wenigen Stunden die regionale Wirtschaft. Der Computer will Menschen zu Cyborgs machen.
@@ -419,6 +428,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Falle Munition:** V2 ging beim Boss die Munition aus, der Spieler musste zurück zu den Reloadern. Eine Special-Verstärkung vor dem Labor mitnehmen (V1, V3, R1). Am schnellsten geht es mit verstärktem Riot Shield (R1).
 - **Falle Straßen:** Die Kegel sind nicht zerstörbar. Wer eine gesperrte Straße überquert, verliert viel Panzerung oder stirbt (R1, R2).
 - **Lücke:** Welcher Schalter genau zu Zentrum 5 gehört, zeigt keine Quelle eindeutig.
+- **PC gegen PS1:** Ein Unterschied im Bossraum. Auf dem PC stehen beim Betreten Gruppen von Kanistern über die ganze Fläche (58 in der PC-Kartendatei, zerstörbar, `tests/test_model.cpp`). V1 und V2 zeigen dort beim Betreten nur einzelne Kanister am Mittelbau und an den Wänden, dazu Popcorn-Eimer. Unter den Modellen der PC-Karte ist kein solcher Eimer. Sonst an Wegen und Bauwerken kein Unterschied gesehen.
 
 ---
 
@@ -486,8 +496,18 @@ Heimatbasis, gegnerischer Walker, gegnerische Basis, orange bzw. hellblaue Punkt
 | Proving Grounds | Asymmetrisch: Schluchten, Brücken, Sprunglücken, Giftnebel, Laserbunker mit Bewegungsmelder-Wirkung. Rote Seite braun und industriell (Feuer, Windräder, Totenköpfe), blaue Seite grau und metallisch (drehende Antennen, Glasdächer), Graffiti für und gegen Sky Captain. Chopper starten nur hier aus einem Hangar, Wiedereinstieg per Lift. Special-Power-up von einer Brücke aus. Ein Posten erlaubt Tank und Chopper zugleich, wenn man zwischen beiden Knöpfen steht |
 | Hollywood Keys | Nacht, fast nur Wasser, praktisch nur als Hover. Basen auf dem Wasser, Tanks sind Boote, schwimmende Türme, U-Boote und gelbe Kugelblitze unter Wasser. Die Dreadnought hat kein Wassermodell. Inseln: Fabrik (Special), Stadt mit engen Gassen (Heavy), Asphaltschräge (Gun, günstig für Rot). Mitte asymmetrisch |
 | Venice Beach | Gelände und Texturen wie M4, symmetrisch. Wasser, schmale Brücken, sehr große Basen. Nahe den Basen kommt man nicht aus dem Wasser. Alle Power-ups auf Dächern, Fallschaden |
-| La Cantina | **Nur PC (und Mac)**. Lücke: keine Beschreibung des Aufbaus gefunden, nur Videos ohne Kommentar (`quellen.md`) |
+| La Cantina | **Nur PC (und Mac)**. Ummauerte, spiegelsymmetrische Arena, Rot im Süden, Blau im Norden, vier Außenposten an den Längsseiten, Items in der Mitte, kein Wasser. Aufbau unter der Tabelle |
 | Bug Hunt | Geheimkarte, siehe unten |
+
+**La Cantina** (Datei `Mp`). Zahlen an der Kartendatei belegt (`tests/test_precinct.cpp`), Form in der eigenen Engine angesehen, am laufenden Original nicht gespielt:
+- **Größe:** 64 x 96 Zellen innerhalb der Mauer, außen nur Kulisse.
+- **Basen:** mitten an den Schmalseiten, je 8 Türme. Von jeder Basis reicht ein erhöhter Steg zur Mitte hin.
+- **Außenposten:** vier, je zwei an der West- und der Ostseite, jeder mit zwei Turmplätzen.
+- **Wege:** an beiden Längsseiten ein erhöhter Gang mit einer Rampe auf halber Länge. In der Mitte zwei einander zugewandte C-förmige Bauten und ringsum acht Sockel.
+- **Neutrale Türme:** 32, davon 8 an den Außenposten, je 4 auf den C-Bauten, auf Sockeln und vor den Basen, 8 auf der Außenmauer, 4 in den Ecken.
+- **Items:** Panzerung und die drei Munitionsarten in und zwischen den C-Bauten, sie kommen nach 50 s wieder.
+- **Verstärkungen:** nach 100 s wieder, zwischen Mitte und Längsseiten: Nordwest Heavy, Südwest Gun, Nordost Special, Südost Tarnung.
+- **Wasser:** keins, auch keine tödlichen Flächen in den Bodendaten.
 
 ### 3.7 Geheimkarte Bug Hunt
 - **Freischalten:** Sky Captain auf allen vier Karten bis Stufe 10 besiegen (Karten werden grün), speichern, ins Hauptmenü, den Stand neu laden. Eine Cheat-Seite nennt nur „Stufen 1 bis 10 besiegen“.
@@ -640,11 +660,11 @@ Aus R1, R2 und Hilfeseiten für die PC-Fassung, hier nicht nachgestellt. Für de
 ## Offene Punkte (am Spiel oder an den Daten zu klären)
 1. Wasserverhalten auf NORMAL: der Programmcode spricht für W2, am laufenden Original nicht gesehen.
 2. Genaue Zahl der Gunships im Boss von M5 je Stufe.
-3. Aufbau von La Cantina.
+3. La Cantina am laufenden Original: Routen der Tanks, Wirkung der Stege und Gänge im Kampf.
 4. Regeln der KI, Respawn-Zeiten, Einheitenlimits, Tank-Routen.
 5. Schadenswerte, Munitionsmengen, Abklingzeiten: in keiner Quelle beziffert.
 6. M3: Zahl der Tore in der Tor-Prüfung.
 7. M4: wirkt Special gegen das U-Boot nur verstärkt?
 8. M7: genügt eine Stromquelle vor der letzten Barriere?
 9. M8: Lage von Kontrollzentrum 5, und ob die "Tanks" aus W1 die Dynamos sind.
-10. Unterschiede der PC-Level zur PS1 (mehr Hindernisse und Kisten): die Longplays V1 und V2 zeigen die PS1-Fassung.
+10. Unterschiede der PC-Level zur PS1 bei losen Gegenständen und abseits der in beiden Läufen gezeigten Stellen: dafür wären die PS1-Kartendaten nötig.

@@ -449,3 +449,15 @@ RE_TEST_DATA(screens_show_only_the_radio_picture) {
     check(mesh.pages[fcop::kVideoPage].solid.size() == (scene.screens.size() + two_sided) * 6,
           "two triangles a side: " + std::to_string(mesh.pages[fcop::kVideoPage].solid.size()));
 }
+
+// The one place seen where the PC levels differ from the PlayStation ones (docs/spielablauf.md, mission 8).
+RE_TEST_DATA(mission_8_boss_room_is_full_of_canisters) {
+    const fcop::MissionFile mission = fcop::load_mission(game_root(game_dir) + L"\\missions\\M4A1");
+    int inside = 0, all = 0;
+    for (const fcop::Actor& a : fcop::load_actors(mission).actors) {
+        if (a.kind != 11 || a.slots.empty() || a.slots[0].type != "Cobj" || a.slots[0].number != 96) continue;
+        ++all;
+        inside += a.east > 72 && a.east < 96 && a.south > 68 && a.south < 92;
+    }
+    check(all == 59 && inside == 58, "canisters: " + std::to_string(inside) + " of " + std::to_string(all));
+}
