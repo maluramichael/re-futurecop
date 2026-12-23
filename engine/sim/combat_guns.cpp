@@ -30,7 +30,31 @@ constexpr float kSpring = 2, kDamping = 8, kSpringTime = kStepTicks / 256.0f;
 constexpr int kShieldHold = 60, kShieldFlash = 4;
 constexpr std::uint32_t kNoShield = 0x1000084;  // flags of who does not feel it
 constexpr int kStoppedOneIn = 8;                // enemy shots, each step, without the power-up
-constexpr int kStrikeTicks = 8;
+// A spot of the shield moves on after 63 to 190 ticks, up to an eighth of a turn both ways. It stays within an eighth
+// of a turn from level, without the power-up also in the front half. One in eight is charged then.
+constexpr float kTurnAround = 2 * 3.14159265f, kSpotStep = kTurnAround / 8;
+constexpr float kFront = kTurnAround / 4, kLevel = kTurnAround / 8;
+constexpr int kSpotWait = 63, kSpotChance = 128, kChargedOneIn = 8;
+
+// The arcs along the shield and its strikes at others (program: 8 and 32 pieces, half as wide as 16 and 24 / 512).
+EffectDef flash_look(std::uint32_t color, int pieces, float half, float fade, float drift) {
+    EffectDef d;
+    d.kind = 88;
+    d.from = color;
+    d.size = 2 * half * kUnit;
+    d.fade = fade / 4800;
+    d.spread = pieces == 8 ? 0.1875f : 0.25f;
+    d.beam.pieces = pieces;
+    d.beam.drift = drift;
+    d.beam.waits = true;
+    return d;
+}
+const EffectDef kArcLook = flash_look(0x303040, 8, 16, 512, 0), kStrikeLook = flash_look(0x7F7FFF, 32, 24, 682, -3);
+
+// An angle beyond the limit is thrown back from it.
+float back_from(float angle, float limit) {
+    return angle > limit ? 2 * limit - angle : angle < -limit ? -2 * limit - angle : angle;
+}
 
 }  // namespace
 
@@ -63,6 +87,9 @@ void Combat::fade() {
     for (Beam& b : beams_) b.ticks -= kStepTicks;
     beams_.erase(std::remove_if(beams_.begin(), beams_.end(), [](const Beam& b) { return b.ticks <= 0; }),
                  beams_.end());
+    const auto chance = [this] { return random() / 32768.0f; };
+    flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
+                   flashes_.end());
     for (Tracer& t : tracers_) {
         t.at = t.at + t.way * kSeconds;
         t.left -= kSeconds;
@@ -161,6 +188,42 @@ void Combat::hold_shield(Weapon& weapon, bool held) {
     s.drain = shield_stats_.delay;
 }
 
+Vec3 Shield::place(const Spot& spot) const {
+    const Vec3 up{0, 1, 0};
+    return at + (ahead * spot.way.x + up * spot.way.y + cross(up, ahead) * spot.way.z) * radius;
+}
+
+// The spots move on when their time has come, each with an arc from the old place to the new one.
+void Combat::wander() {
+    Shield& s = shield_;
+    const auto chance = [this] { return random() / 32768.0f; };
+    for (Shield::Spot& spot : s.spots) {
+        spot.wait -= kStepTicks;
+        if (spot.wait >= 0) continue;
+        spot.wait = kSpotWait + random() % kSpotChance;
+        const Vec3 from = s.place(spot);
+        spot.yaw += (chance() * 2 - 1) * kSpotStep;
+        spot.pitch = back_from(spot.pitch + (chance() * 2 - 1) * kSpotStep, kLevel);
+        if (!s.powered) spot.yaw = back_from(spot.yaw, kFront);
+        spot.way = {std::cos(spot.pitch) * std::cos(spot.yaw), -std::sin(spot.pitch),
+                    std::cos(spot.pitch) * std::sin(spot.yaw)};
+        flashes_.push_back(flash(kArcLook, from, s.place(spot), chance));
+        if (random() % kChargedOneIn == 0) spot.charged = true;
+    }
+}
+
+// The first charged spot strikes there, if it is on that side. false when none did.
+bool Combat::strike(const Vec3& at) {
+    Shield& s = shield_;
+    const auto spot = std::find_if(s.spots.begin(), s.spots.end(), [](const Shield::Spot& p) { return p.charged; });
+    if (spot == s.spots.end()) return false;
+    const Vec3 from = s.place(*spot);
+    if (dot(from - s.at, at - s.at) < 0) return false;
+    spot->charged = false;
+    flashes_.push_back(flash(kStrikeLook, from, at, [this] { return random() / 32768.0f; }));
+    return true;
+}
+
 // The shield follows the walker, swings to its size and strikes everybody it touches, enemy shots too.
 void Combat::push_shield(const Player& player, World& world) {
     Shield& s = shield_;
@@ -176,6 +239,7 @@ void Combat::push_shield(const Player& player, World& world) {
     const float size = s.radius, full = shield_stats_.radius;
     s.growth += ((full - size) * kSpring - s.growth * kDamping) * kSpringTime;
     s.radius += s.growth;
+    wander();
     // The data of the plain one name no reach, then it goes by its size.
     const float reach = shield_stats_.reach < full ? full * 8 / 5 : shield_stats_.reach;
     const auto covered = [&](const Vec3& to) { return s.powered || dot(to - s.at, s.ahead) >= 0; };
@@ -183,14 +247,23 @@ void Combat::push_shield(const Player& player, World& world) {
         s.flash = kShieldFlash;
         s.growth = s.powered ? -kPoweredKnock : -kKnock;
     };
+    bool alone = true;
     for (Body& b : bodies_) {
         const Vec3 centre = b.centre();
         if (!foe(b) || (b.vitals.flags & kNoShield) || !within(centre - s.at, reach) || !covered(centre)) continue;
-        if (s.powered) beams_.push_back({s.at + unit(centre - s.at) * size, centre, kStrikeTicks});
-        if (distance(s.at, b.box) >= size) continue;
-        struck();
-        hurt(b, shield_stats_.damage, world, kShock);
+        if (distance(s.at, b.box) < size) {
+            struck();
+            hurt(b, shield_stats_.damage, world, kShock);
+        }
+        // Powered it also strikes the first one in reach from every charged spot, with the same damage.
+        while (s.powered && alone && b.alive && strike(centre)) {
+            struck();
+            hurt(b, shield_stats_.damage, world, kShock);
+        }
+        alone = false;
     }
+    if (alone)
+        for (Shield::Spot& spot : s.spots) spot.charged = false;
     for (std::size_t i = 0; i < shots_.size();) {
         const Shot& shot = shots_[i];
         if (!shot.owner || length(shot.at - s.at) >= size || !covered(shot.at)) {

@@ -49,6 +49,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 - **Flammenwerfer:** kein Sofortschuss. Er stößt Flammen aus, die mit 4 Zellen/s und dem Tempo des Walkers aufs Ziel zufliegen und dabei wachsen. Jede verbrennt einmal, was sie berührt, höchstens 8 Zellen um den Walker, und endet an Wänden. Tempo, Dauer, Abstand und Größe kommen aus den Effekten 40 und 45. Nach dem letzten Schuss brennt er 50 Takte nach.
 - **Elektrowaffe:** trifft das Ziel sofort. Verstärkt springt der Blitz auf bis zu zwei weitere Gegner, die höchstens 4 Zellen je Achse vom Ziel entfernt sind, mit demselben Schaden.
 - **Schild:** ein Druck schaltet ihn ein, der nächste aus, Halten ändert nichts. Losgelassen bleibt er an und verbraucht von selbst weiter, bis die Munition oder die Verstärkung leer ist. Dann geht er aus. Normal wirkt nur die vordere Hälfte, verstärkt die ganze Kugel. Eine Berührung stößt ihn kurz zurück. Gegnerische Geschosse hält er verstärkt alle auf, sonst in jedem Schritt eines von acht.
+- **Bögen des Schilds** (Programm): zwölf Punkte wandern über die Kugel. Jeder springt nach 63 bis 190 Takten bis zu 45 Grad weiter, höchstens 45 Grad aus der Waagerechten und ohne Verstärkung nur in der vorderen Hälfte. Vom alten zum neuen Ort läuft ein Strahl wie in Klasse 88: 8 Stücke, Farbe `0x303040`, nach 32 Takten schwarz. Jeder achte Sprung lädt den Punkt. Der verstärkte Schild schlägt aus geladenen Punkten auf den ersten Gegner in Reichweite (4 Zellen je Achse), mit dem Schaden einer Berührung: 32 Stücke, Farbe `0x7F7FFF`, 43 Takte. Ohne Gegner in Reichweite verfällt die Ladung. Belegt am Programmcode, nicht am laufenden Original verglichen (Tests `arcs_run_over_the_riot_shield`, `powered_riot_shield_strikes_from_its_arcs`).
 - **Flächenschaden der verstärkten Sofortwaffen** (Mini-Gun, Laser) wirkt am Ende des Schusses auch ohne Ziel. Ein Ziel mit Flag `0x200000` nimmt den direkten Schaden.
 - **Aussehen:** Farben aus Programm und Effektdaten, Formen und Helligkeit nach Aufnahmen des Originals nachgebaut.
 
@@ -150,7 +151,7 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er s
 - **Sehen:** alle paar Takte (Block +14) sucht er den Spieler in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält ihn, solange er in Reichweite und im Haltekegel (+10) ist.
 - **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf den Spieler zeigt.
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
-- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers, Flächenschaden fällt bis zum Radius ab.
+- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers (Test `flames_of_an_enemy_fly_before_they_burn` mit Soldat 83 aus `M3A`), Flächenschaden fällt bis zum Radius ab.
 - **Feuerstöße der Kulisse:** nennt ein Block mit Typ 14 einen anderen Aktor als Ziel (Zielart 0), brennt er auf diesen zu, auch ohne den Spieler zu sehen. So arbeiten die Öfen von `M3A`. Der Spieler nimmt Schaden, wenn er im Strahl steht.
 - **Mehrfachturm (28):** Türme mit eigenen Trefferpunkten sind eigene Ziele. Ist einer weg, fehlen sein Modell und seine Waffe, der Träger fährt weiter. Fällt der Träger, fallen alle.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
@@ -214,7 +215,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Flamme und Schild berühren einen Aktor, wenn sie seinen Quader erreichen. Das Original rechnet mit einem Radius je Aktor.
 - Die K-9 Drone bezahlt mit den Trefferpunkten vor dem Biss. Im Original hängt das an der Reihenfolge der Aktoren. Das nächste Ziel sucht sie nur vor dem Walker.
 - Der Strahl trifft, wer mit seinem Quader so nah an ihm steht, wie er am fernen Ende dick ist. Das Original rechnet mit einem Radius je Aktor. Seine Helligkeit ist an einer Aufnahme gemessen.
-- Ein Blitz ist 15 Takte zu sehen. Ein vom Schild gestopptes Geschoss zeigt seinen Treffereffekt.
+- Ein Blitz der Elektrowaffe ist 15 Takte zu sehen. Die Schläge des Schilds enden in der Mitte des Gegners, im Original an einem zufälligen Punkt seines Modells. Ein vom Schild gestopptes Geschoss zeigt seinen Treffereffekt.
 - Ein Treffereffekt, dessen Bild es in den Daten nicht gibt (Nummer 2), ist ein runder Lichtfleck.
 - Körper eines Aktors ist der Quader um sein Modell, der Flächenschaden misst zu dessen Mitte. Körper haben die Klassen 5, 6, 8, 9, 11, 20, 25 bis 28, 30 bis 33, 36 und 37.
 - Der Spieler ist für Treffer und Berührung ein Quader von 0,6 mal 1 Zelle.
@@ -240,7 +241,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
-- Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Bögen auf der Oberfläche des Schilds, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
+- Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
 - Feuer auf Wracks: im Original steigt sekundenlang eine große Flamme auf (Aufnahmen von `M3A`), in der Engine liegen die Partikel der Klasse 93 auf einem Punkt und sind ein kleiner heller Fleck.
 - Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.

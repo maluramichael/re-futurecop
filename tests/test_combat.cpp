@@ -484,6 +484,61 @@ RE_TEST(powered_riot_shield_covers_all_sides) {
     check(widest > 0.5f && widest <= 2.6f, "it swings around its size: " + std::to_string(widest));
 }
 
+// Twelve spots wander over the ball, each with an arc every 63 to 190 ticks, seen for 32 (program): 512 / 4800 s.
+RE_TEST(arcs_run_over_the_riot_shield) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kRiot));
+    for (const bool powered : {false, true}) {
+        Game g(r, kRiot);
+        if (powered) g.boost();
+        g.hold(fcop::kGun, 1);
+        check(g.combat.flashes().size() == 12, "all spots start at once");
+        g.hold(0, 90);
+        int seen = 0, behind = 0;
+        for (int i = 0; i < 200; ++i) {
+            g.hold(0, 1);
+            const fcop::Shield& s = g.combat.riot_shield();
+            for (const fcop::Arc& a : g.combat.flashes()) {
+                ++seen;
+                check(a.strips.size() == 1 && a.strips[0].at.size() == 9 && a.look->from == 0x303040, "eight pieces");
+                for (const fcop::Vec3& p : {a.strips[0].at.front(), a.strips[0].at.back()}) {
+                    const float x = p.x - s.at.x, y = p.y - s.at.y, z = p.z - s.at.z;
+                    check(std::abs(std::sqrt(x * x + y * y + z * z) - s.radius) < 0.02f, "it ends on the ball");
+                    behind += x < -0.01f;  // the walker looks along x
+                }
+            }
+        }
+        // 12 spots, 1600 ticks, one every 126.5, seen after 4 steps of the 32 ticks.
+        check(seen > 300 && seen < 900, "arcs: " + std::to_string(seen));
+        check(powered == (behind > 0), "without the power-up only in front: " + std::to_string(behind));
+        g.hold(fcop::kGun, 1);
+        g.hold(0, 5);
+        check(g.combat.flashes().empty(), "none once it is off");
+    }
+}
+
+// Powered, one arc in eight leaves a charge that strikes the first one in reach (4 cells) with the damage of a touch.
+RE_TEST(powered_riot_shield_strikes_from_its_arcs) {
+    const auto lost = [](bool powered, float ahead, bool& bolt) {
+        Range r;
+        r.scene.actors.push_back(weapon(5, kRiot));
+        r.turret(10, ahead, 0, 30000);
+        Game g(r, kRiot);
+        if (powered) g.boost();
+        g.hold(fcop::kGun, 1);
+        for (int i = 0; i < 700; ++i) {
+            g.hold(0, 1);
+            for (const fcop::Arc& a : g.combat.flashes()) bolt |= a.strips[0].at.size() == 33;
+        }
+        return 30000 - g.points(10);
+    };
+    bool plain = false, struck = false, away = false;
+    check(lost(false, 3.5f, plain) == 0 && !plain, "not without the power-up");
+    const int points = lost(true, 3.5f, struck);
+    check(struck && points > 0 && points % 40 == 0 && points <= 40 * 80, "from afar: " + std::to_string(points));
+    check(lost(true, 4.5f, away) == 0 && !away, "not out of reach");
+}
+
 // An enemy's rocket ends at the powered shield, which stops everything (program: damage 1000, a shot has 40 points).
 RE_TEST(riot_shield_stops_enemy_shots) {
     fcop::WeaponStats rocket;

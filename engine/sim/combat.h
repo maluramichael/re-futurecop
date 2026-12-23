@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "data/scene.h"
+#include "sim/arcs.h"
 #include "sim/effects.h"
 #include "sim/player.h"
 #include "sim/world.h"
@@ -102,7 +103,7 @@ struct Jet {
     int ticks = 0;
 };
 
-// The bolt of the electric gun, and what the powered riot shield strikes with.
+// The bolt of the electric gun.
 struct Beam {
     Vec3 from, to;
     int ticks = 0;  // it is still seen
@@ -144,6 +145,16 @@ struct Shield {
     int held = 0;                  // ticks without the button until the next press switches it
     int drain = 0;                 // ticks until it uses up ammunition by itself
     Vec3 at, ahead;
+    // Points that wander over the ball. Each leaves an arc of light where it went, the powered shield strikes from
+    // them.
+    struct Spot {
+        Vec3 way{1, 0, 0};         // ahead, up, aside
+        float yaw = 0, pitch = 0;  // of way
+        int wait = 0;              // ticks until it moves on
+        bool charged = false;      // the powered shield may strike from here
+    };
+    std::array<Spot, 12> spots;
+    Vec3 place(const Spot& spot) const;
 };
 
 // Where the player's shots start.
@@ -196,6 +207,8 @@ public:
     const std::vector<Tracer>& tracers() const { return tracers_; }
     const std::vector<Ray>& rays() const { return rays_; }
     const std::vector<Ring>& rings() const { return rings_; }
+    // The arcs on the riot shield and its strikes.
+    const std::vector<Arc>& flashes() const { return flashes_; }
     const Shield& riot_shield() const { return shield_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
@@ -221,6 +234,8 @@ private:
     void burn(Player& player, World& world);
     void hold_shield(Weapon& weapon, bool held);
     void push_shield(const Player& player, World& world);
+    void wander();
+    bool strike(const Vec3& at);
     void fade();
     int random();
     bool fly(Shot& shot, Player& player, World& world);
@@ -250,6 +265,7 @@ private:
     std::vector<Jet> jets_;
     std::vector<Beam> beams_;
     std::vector<Tracer> tracers_;
+    std::vector<Arc> flashes_;
     std::vector<Ray> rays_;
     std::vector<Ring> rings_;
     std::vector<Shot> pieces_;               // of a shell that split in this step

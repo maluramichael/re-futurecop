@@ -28,6 +28,8 @@ struct Arc {
 using Chance = std::function<float()>;  // 0 to 1
 
 Arc strike(const EffectDef& look, const Vec3& at, std::uint32_t with, const Chance& chance);
+// One line between two places, which fades once. look has to outlive it.
+Arc flash(const EffectDef& look, const Vec3& from, const Vec3& to, const Chance& chance);
 // One step. false when it has ended.
 bool step_arc(Arc& arc, const Chance& chance);
 // Into the untextured light.

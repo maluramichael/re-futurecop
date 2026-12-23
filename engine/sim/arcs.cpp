@@ -23,22 +23,18 @@ int pick(const Chance& chance, int n) {
     return std::min(static_cast<int>(chance() * n), n - 1);
 }
 
-// Lays a strip anew, in its full colour: two random walks across the line from the middle to a point around it, which
-// come back to the line towards the far end.
-void lay(Arc::Strip& s, const Arc& arc, const Chance& chance) {
-    const EffectDef& d = *arc.look;
-    const float up = chance() * kCircle, round = chance() * kCircle;
-    const Vec3 way{std::sin(round) * std::cos(up), -std::sin(up), std::cos(round) * std::cos(up)};
-    const Vec3 from = d.follows ? Vec3{} : arc.centre;
+// Lays a strip in its full colour: two random walks across the line that goes this far, which come back to it towards
+// the far end.
+void lay(Arc::Strip& s, const EffectDef& d, const Vec3& from, const Vec3& way, float far_end, const Chance& chance) {
     const Vec3 across =
         std::abs(way.x) < 0.8f ? Vec3{0, -way.z, way.y} : Vec3{way.z, 0, -way.x};  // as the program picks it
     const Vec3 other = cross(way, across);
     const int pieces = d.beam.pieces;
-    const Vec3 piece = way * (d.beam.range / pieces);
+    const Vec3 piece = way * (far_end / pieces);
     s.light = 1;
     s.at.assign(pieces + 1, from);
     s.way.assign(pieces + 1, {});
-    s.at[pieces] = from + way * d.beam.range;
+    s.at[pieces] = from + way * far_end;
     float a = 0, b = 0;
     for (int n = 1; n < pieces; ++n) {
         a += (pick(chance, 5) - 2) * 0.5f * d.spread;
@@ -47,6 +43,14 @@ void lay(Arc::Strip& s, const Arc& arc, const Chance& chance) {
         s.at[n] = from + piece * (n - 1 + (pick(chance, 3) + 1) * 0.5f) + off;
         s.way[n] = off * (d.beam.drift * kDriftStep);
     }
+}
+
+// Lays a strip anew, from the middle to a point around it.
+void lay(Arc::Strip& s, const Arc& arc, const Chance& chance) {
+    const EffectDef& d = *arc.look;
+    const float up = chance() * kCircle, round = chance() * kCircle;
+    const Vec3 way{std::sin(round) * std::cos(up), -std::sin(up), std::cos(round) * std::cos(up)};
+    lay(s, d, d.follows ? Vec3{} : arc.centre, way, d.beam.range, chance);
 }
 
 }  // namespace
@@ -61,6 +65,16 @@ Arc strike(const EffectDef& look, const Vec3& at, std::uint32_t with, const Chan
     arc.hold = look.beam.hold;
     arc.strips.resize(look.count);
     for (Arc::Strip& s : arc.strips) lay(s, arc, chance);
+    return arc;
+}
+
+Arc flash(const EffectDef& look, const Vec3& from, const Vec3& to, const Chance& chance) {
+    Arc arc;
+    arc.look = &look;
+    arc.centre = from;
+    arc.left = arc.hold = look.fade;
+    arc.strips.resize(1);
+    lay(arc.strips[0], look, from, unit(to - from), length(to - from), chance);
     return arc;
 }
 

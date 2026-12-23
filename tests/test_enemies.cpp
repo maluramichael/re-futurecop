@@ -735,6 +735,43 @@ RE_TEST_DATA(what_tears_a_soldier_apart) {
     check(dies(193, 25) == falls && dies(193, 0) == falls, "class 27: " + dies(193, 25) + ", " + dies(193, 0));
 }
 
+// Zuma Beach, soldier 83 (class 26) with weapon 7: type 14, 6 points a flame, with the flames of effect 52.
+RE_TEST_DATA(flames_of_an_enemy_fly_before_they_burn) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::MissionFile file = fcop::load_mission(root + L"M3A");
+    const fcop::EffectData effects = fcop::load_effects(fcop::load_mission(root + L"GlblData"), file);
+    const fcop::EffectDef& look = effects.defs[0].at(52);
+    check(look.kind == 87 && look.speed > 0 && look.life > 0, "effect 52 is a flame");
+    // The step of the first flame and of the first wound, and what that cost.
+    struct Burnt {
+        int flame = 0, wound = 0, lost = 0;
+    };
+    const auto burnt = [&](float away) {
+        Range r;
+        for (fcop::Actor a : fcop::load_actors(file).actors) {
+            if (a.kind == 98) r.scene.actors.push_back(a);
+            if (a.number == 83) r.add(a);
+        }
+        Game g(r, away);
+        g.combat = fcop::Combat(r.scene, fcop::kStartLoadout, &effects);
+        Burnt out;
+        for (int i = 0; i < 400 && !out.wound; ++i) {
+            g.step();
+            check(g.combat.shots().empty(), "no shot of another kind");
+            if (!out.flame && !g.combat.flames().empty()) out.flame = g.steps;
+            if (g.lost()) out.wound = g.steps, out.lost = g.lost();
+        }
+        return out;
+    };
+    const Burnt close = burnt(2.5f), away = burnt(4.5f);
+    check(close.flame && close.wound > close.flame && close.lost == 6, "it burns: " + std::to_string(close.lost));
+    check(away.flame && away.lost == 6, "from farther away too: " + std::to_string(away.lost));
+    // Two cells more take the flame so much longer, less what it has grown by then.
+    const float longer = (away.wound - away.flame - close.wound + close.flame) * fcop::kStepTicks / 300.0f;
+    const float want = 2 / (look.speed + look.grow);
+    check(std::abs(longer - want) < 0.06f, "two cells: " + std::to_string(longer) + " s, not " + std::to_string(want));
+}
+
 RE_TEST(armour_at_zero_is_death) {
     Range r;
     r.add(living(10, 11, 0x41, 100, 7000, 0), 25, -32);
