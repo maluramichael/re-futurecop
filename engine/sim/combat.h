@@ -225,6 +225,8 @@ public:
     void damage(std::uint32_t actor, int points, World& world);
     // Something of the world hurts the player: taken off in the next step.
     void hurt_player(int points) { owed_ += points; }
+    // The actor that hurt the walker last, 0 none yet.
+    std::uint32_t walker_hit_by() const { return walker_hit_by_; }
     // New hit points for an actor and its parts. false when it has no living body.
     bool set_hit_points(std::uint32_t actor, int points);
     // A destroyed actor is there again, whole and in this box.
@@ -319,7 +321,7 @@ private:
     void spread(const Player& player, World& world);
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
-    void wound(Player& player, int points) const;
+    void wound(Player& player, int points, std::uint32_t by = 0);
     // kind: the damage's, or kBlast and so on. by: the actor that did it.
     void hurt(Body& body, int damage, World& world, int kind = 0, std::uint32_t by = 0);
     void report(const Body& body, int column);
@@ -360,6 +362,7 @@ private:
     float player_points_ = 1;
     int player_contact_ = 0;
     int owed_ = 0;  // hit points the player loses in the next step
+    std::uint32_t walker_hit_by_ = 0;
     unsigned last_ = 0;
 };
 

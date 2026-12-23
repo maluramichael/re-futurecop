@@ -118,7 +118,7 @@ bool Combat::fly(Flame& f, Player& player, World& world) {
     const Vec3 walker{player.x, player.y, player.z};
     if (f.owner) {
         if (player.state == State::Dead || distance(f.at, player_box(player)) >= f.radius) return true;
-        wound(player, f.damage);
+        wound(player, f.damage, f.owner);
         f.spent = kFlameFades;
         return true;
     }

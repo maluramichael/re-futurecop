@@ -26,6 +26,11 @@ public:
     void film_finished();
     // The mission of the menu's choice is won: it counts as completed, its film runs and the menu follows.
     void mission_won();
+    // A match of Precinct Assault at this opponent level (0 to 9) is won. It counts when it was the level picked in
+    // the menu; true when the arena is beaten for good: then leave_mission() shows its film.
+    bool arena_won(int level);
+    // The player left the mission: the main screen follows, after a beaten arena its film first.
+    void leave_mission();
 
     // Mouse in the coordinates of the 640x480 screen.
     void move(int x, int y);
@@ -65,6 +70,7 @@ private:
     int sound_ = -1;
     std::wstring message_;
     bool preferences_ = false;
+    bool arena_film_ = false;
 };
 
 }  // namespace fcop

@@ -2,6 +2,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -85,8 +86,20 @@ public:
     void die() { player_.health = 0; }
     // The power-up of all three weapons, as if just picked up. For scripts and tests.
     void boost() { combat_->give(fcop::kPowerGun | fcop::kPowerHeavy | fcop::kPowerSpecial, -1, player_); }
-    // The scripts have ended the mission with success; it stands still from then on. A failed one begins again.
+    // The scripts have ended the mission with success; it stands still from then on. A failed one begins again, a
+    // match of Precinct Assault stops at its result screen either way.
     bool won() const { return won_; }
+    // The mission or the match is decided: the autopilot stops.
+    bool over() const { return won_ || result_.has_value(); }
+    bool precinct() const { return precinct_; }
+    // The result screen of a match, or nullptr. There the map key plays again, the next level after a win, and the
+    // camera key leaves.
+    const fcop::hud::Result* result() const { return result_ ? &*result_ : nullptr; }
+    bool leaving() const { return leaving_; }
+    // The level (0 to 9) of a match that has just been won, once; -1 else.
+    int take_win() { return std::exchange(win_, -1); }
+    // This was the last match here: both keys leave.
+    void last_match() { last_ = true; }
     // The state the scripts, the gates and the actors are in, as text: equal for equal states.
     std::string state() const;
     // Asks for a radio message by the name of its stream; false when the mission has none of that name.
@@ -95,6 +108,8 @@ public:
 
 private:
     void start();
+    // The match is decided: what its result screen says.
+    void finish();
     void place_walker();
     void step(unsigned buttons, int turn);
     // What a command fires at the locked target: the gun, and the heavy weapon at what is worth it.
@@ -164,11 +179,16 @@ private:
     float map_east_ = 0, map_south_ = 0;
     int scroll_east_ = 0, scroll_south_ = 0;
     int map_ticks_ = 0;  // the blinking goes on while the mission stands still
-    unsigned last_ = 0;
+    unsigned held_ = 0;  // the buttons of the step before
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
     int drag_from_ = 0, drag_ = 0;
     bool dragging_ = false;
     int restarts_ = 0;
+    bool precinct_ = false;
+    std::optional<fcop::hud::Result> result_;
+    bool leaving_ = false, last_ = false;
+    int win_ = -1;
+    int walking_ = 0, hovering_ = 0;  // ticks the walker was one or the other
     std::function<void()> picture_;
     int every_ = 1, filmed_ = 0;
 };

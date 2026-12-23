@@ -2,13 +2,13 @@
 
 What the guides say about this mode is in `spielablauf.md`, section 3. This page is what the engine is built on.
 
-- **Proven:** `tests/test_precinct.cpp` runs the scripts of all six maps and checks the result, `tests/test_mission.cpp` plays `ConFt` and the five open maps, `tests/test_opponent.cpp` checks the decisions of the opponent in scenes made for it.
+- **Proven:** `tests/test_precinct.cpp` runs the scripts of all six maps and checks the result, `tests/test_mission.cpp` wins and loses a match on each of the five open maps, `tests/test_menu.cpp` raises the beaten level, `tests/test_opponent.cpp` checks the decisions of the opponent in scenes made for it.
 - **Read from the program:** read in the original, not measured in the running game.
 - **Assumed:** marked as such.
 
-Both sides fight, bases and outposts make units, the walker comes back and a map can be won and lost. The opponent (Sky Captain) plays at its ten levels. The gaps are listed at the end.
+Both sides fight, bases and outposts make units, the walker comes back and a match can be won and lost, from the menu to the result screen. The opponent (Sky Captain) plays at its ten levels. The gaps are listed at the end.
 
-A developer starts a match with `futurecop.exe -level ConFt -play -opponent 0` (0 to 9, the game calls them levels 1 to 10).
+In the menu the button "map" switches to Precinct Assault, the arrows below Sky Captain pick a level up to the next one not beaten yet. A developer starts a match with `futurecop.exe -level ConFt -play -opponent 0` (0 to 9, the game calls them levels 1 to 10).
 
 ## Maps
 
@@ -142,6 +142,42 @@ It has no income of its own: points come from turrets it takes and from what it 
 
 **The messages on the screen** (variable 56): 1 the attack starts, 2 its guns take the player along, 3 it hunts the weak player, 4 repaired, 5 hit by the player, 6 to 8 about turrets, 9 back.
 
+## The match on screen (read from the program)
+
+- Top right: points and living units (tanks/choppers) of the player in red, of the opponent in blue. Points blink yellow from 30 on while an outpost is still free.
+- Bottom right: the level and, mirrored to the walker's, the armour and badge of Sky Captain. The bar is gone while it is away.
+- **Compared** with a PlayStation recording of level 1 on Proving Grounds: the same places, colours and the yellow points.
+
+## Result screen and progression (read from the program)
+
+The program counts for both sides while the scripts run, the engine does the same (`sim/triggers.cpp`):
+
+| Row | What is counted |
+|---|---|
+| Tanks, Jets, Dreadnoughts, Flying Fortresses | created: a spawner made one. Destroyed: that side's **own** losses |
+| Turrets | claimed, and destroyed for the side that got the point |
+| Walkers | deaths; the opponent's kills count only when Sky Captain fired last |
+| Outposts Claimed, Current Points, Points Scored | variables 33/34, 25/26, 31/32 |
+| First Death, First Outpost | time of the match, 0 if never |
+| Time as Walker, Time as Hovercraft | the player only, the computer stays at 00:00. Total Time is the sum, on both sides |
+
+- The words are those of the program, the engine reads them from `FCopLAPD.exe` while it runs (none are in this repository).
+- The winner stands above his column, the level blinks. **Compared** with the same recording: layout, rows, colours and the 00:00 of the computer agree. The PlayStation names two rows differently and shows its own buttons.
+- **Keys:** the map key plays again, after a win the next level. The camera key goes back to the menu.
+- A win counts when it was the level picked in the menu and no higher one is beaten. The tenth level plays the film of the arena. "Save game" keeps the beaten levels.
+- **Assumed:** after level 10 "play" repeats level 10, and the see-through of the coloured bars.
+
+## Winning and losing on the open maps (engine, not measured in the original)
+
+The tests play level 1 with player inputs only: the walker buys at its base (a dreadnought once it has 50 points, tanks else) and shoots what comes. To lose it does nothing. Actors are solid, so tanks queue behind a walker that stays at its generator.
+
+| Map | What the winning player has to do | What the losing one does |
+|---|---|---|
+| `ConFt`, `Mp` | stay at the base and buy | nothing |
+| `HK` | stay at the base and buy, as a hover | nothing |
+| `OVMP` | walk back after buying, else the tanks queue behind it | walk up to Sky Captain again and again: an idle player does not lose here |
+| `Slim` | stay at the base, buy from 20 points on | nothing |
+
 ## Compared with recordings
 
 Two recordings of the original: level 1 on Proving Grounds (PlayStation, result screen at the end) and level 10 on La Cantina (PC, the displays during the match). The engine was measured on La Cantina at level 10 with a player who does nothing.
@@ -159,8 +195,7 @@ The flight speed is that of the program (read from it). Why the original collect
 
 ## What the engine lacks
 
-- The level is not set from the menu, and a win does not raise the beaten level.
 - A destroyed Sky Captain disappears at once; the original lets it fall to the ground first.
 - Flames of an actor burn only the player.
-- No points on the screen and no result screen.
+- The secret map is not unlocked, two players and network games are missing.
 - No script message of this mode is left without an effect on any of the six maps (test `precinct_no_script_message_of_the_six_maps_stays_unknown`).

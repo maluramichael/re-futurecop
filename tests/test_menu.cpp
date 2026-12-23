@@ -7,6 +7,7 @@
 #include "core/settings.h"
 #include "data/menu_art.h"
 #include "flow/flow.h"
+#include "flow/save.h"
 #include "menu/menu.h"
 #include "platform/film.h"
 #include "platform/sound.h"
@@ -237,6 +238,36 @@ RE_TEST_DATA(menu_new_game_state_and_clicks) {
 }
 
 // Mission 2 won: its film, then the menu with zone 3 open. The weapons that came with zone 2 can be picked.
+// A match of Precinct Assault won raises the beaten level of its arena, the tenth plays the arena's film.
+RE_TEST_DATA(winning_precinct_assault_raises_the_beaten_level) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    click(flow.menu, fcop::kMap);
+    const int arena = flow.menu.choice.arena;
+    int &beaten = flow.menu.choice.beaten[arena], &chosen = flow.menu.choice.opponent[arena];
+    check(!flow.arena_won(0) && beaten == 1 && chosen == 1, "level 2 is open and picked");
+    check(!flow.arena_won(0) && beaten == 1, "an older level won again changes nothing");
+    click(flow.menu, fcop::kOpponentDown);
+    check(chosen == 0 && !flow.arena_won(0) && beaten == 1, "also when it is picked");
+    chosen = 1;
+    for (int level = 1; level < 9; ++level) check(!flow.arena_won(level), "no film yet");
+    check(beaten == 9 && chosen == 9, "the last level is left");
+    flow.press(440, 305);
+    flow.release(440, 305);
+    check(flow.screen() == fcop::Screen::Loading, "started from the menu");
+    flow.leave_mission();
+    check(flow.screen() == fcop::Screen::Menu, "leaving a match comes back to the menu and plays nothing");
+    check(flow.arena_won(9) && beaten == 10 && chosen == 9, "the arena is beaten");
+    flow.leave_mission();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == fcop::mission_files(flow.menu.choice).film, "its film");
+
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-arena.sav";
+    fcop::Choice loaded;
+    check(fcop::save_game(path, flow.menu.choice) && fcop::load_game(path, loaded), "saved and loaded");
+    check(loaded.beaten[arena] == 10 && loaded.opponent[arena] == 9, "the beaten level comes back");
+}
+
 RE_TEST_DATA(winning_mission_2_plays_its_film_and_opens_zone_3) {
     const fcop::MenuArt art = real_art(game_dir);
     if (art.size() < 177) return;

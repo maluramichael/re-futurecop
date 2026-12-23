@@ -260,8 +260,9 @@ void Combat::rearm(Player& player) {
     }
 }
 
-void Combat::wound(Player& player, int points) const {
+void Combat::wound(Player& player, int points, std::uint32_t by) {
     if (spares || player.shield > 0) return;
+    if (points > 0 && by) walker_hit_by_ = by;
     player.health = std::max(0.0f, player.health - points / player_points_);
 }
 
@@ -280,7 +281,7 @@ void Combat::touch(Player& player, World& world) {
                                      reach.low.y < b.box.high.y && reach.high.y > b.box.low.y &&
                                      reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
         if (now) {
-            if (b.contact > 0) wound(player, b.contact);
+            if (b.contact > 0) wound(player, b.contact, b.actor);
             if (player_contact_ > 0 && b.touches) hurt(b, player_contact_, world, kRunOver);
         }
     }
@@ -320,7 +321,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         events_.push_back({stopped ? at : to, stats.hit});
         if (stopped || mark.at) return;  // a beam between two posts only shows
         if (target < 0)
-            wound(player, stats.damage);
+            wound(player, stats.damage, owner);
         else if (bodies_[target].alive)
             hurt(bodies_[target], stats.damage, world, stats.kind, owner);
         return;
@@ -686,7 +687,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     else if (struck)
         hurt(*struck, stats.damage, world, kStruck, shot.owner);
     else if (on_player)
-        wound(player, stats.damage);
+        wound(player, stats.damage, shot.owner);
     return false;
 }
 
@@ -699,7 +700,7 @@ void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner
     for (Body& b : bodies_)
         if (b.alive && !(b.vitals.flags & kNoSplashDamage))
             if (const int damage = share(b.centre())) hurt(b, damage, world, owner ? 0 : kBlast, owner);
-    wound(player, share({player.x, player.y, player.z}));
+    wound(player, share({player.x, player.y, player.z}), owner);
 }
 
 // What happens to an actor, for its damage table.

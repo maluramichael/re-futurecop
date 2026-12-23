@@ -18,6 +18,8 @@ constexpr int kPoints = 25, kEarned = 31;  // of red, those of blue follow
 constexpr int kComment = 56;               // what the opponent has to say something about
 constexpr int kTookOne = 6, kBrokeOne = 7, kLostOne = 8;
 constexpr int kOpponentClass = 37;
+constexpr std::size_t kUnitKind = 9;  // field of a spawner: 1 tank, 2 chopper, 3 dreadnought, 4 fortress
+constexpr int kRedOutposts = 33;      // and 34 those of blue
 // Flags of an actor.
 constexpr int kUsesItself = 0x100000;  // runs its use script on its own, not when it fires or serves
 constexpr int kSilentEnd = 0x8000000;  // its removal runs nothing
@@ -91,6 +93,10 @@ void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& mov
     radio_ = &radio;
     for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
     for (const Actor& a : scene.actors) {
+        const int kind = a.u8(kUnitKind), team = vitals(a).team;
+        if (a.spawner && kind >= 1 && kind <= 4 && (team == 1 || team == 2) && machine_.variable(3) == 1 &&
+            precinct_assault(scene.actors))
+            units_[a.number] = {team - 1, kind - 1};
         if (a.kind == kPlayerClass && player_ < 0) player_ = static_cast<int>(a.number);
         about_.emplace(a.number, std::pair<int, int>{a.kind, static_cast<int>(vitals(a).flags)});
         const auto found = scripts_.actors.find(a.number);
@@ -108,6 +114,8 @@ SpawnScript Triggers::spawns() {
     };
     out.made = [this](std::uint32_t spawner, std::uint32_t made) {
         log_.push_back("spawned actor " + std::to_string(made) + " of spawner " + std::to_string(spawner));
+        const auto unit = units_.find(spawner);
+        if (unit != units_.end()) ++tally_[unit->second.first].counts[kMadeUnits + 2 * unit->second.second];
         const auto found = scripts_.actors.find(spawner);
         if (found != scripts_.actors.end() && !found->second.action.empty())
             machine_.run(found->second.action, 0, static_cast<int>(made));
@@ -247,7 +255,23 @@ void Triggers::run(std::uint32_t actor, Slot slot, int argument, int other) {
     machine_.run(scripts_.code, found->second.slot[slot], static_cast<int>(actor), argument, other);
 }
 
+void Triggers::walker_died(std::uint32_t by) {
+    ++tally_[0].counts[kWalkerDeaths];
+    if (!tally_[0].first_death) tally_[0].first_death = ticks_;
+    if (by && about(by).first == kOpponentClass) ++tally_[1].counts[kWalkerKills];
+}
+
 void Triggers::removed(std::uint32_t actor, int argument) {
+    const auto unit = units_.find(file_number(actor));
+    // A copy that goes: the spawner itself has no number above 16 bits.
+    if (unit != units_.end() && actor != file_number(actor))
+        ++tally_[unit->second.first].counts[kLostUnits + 2 * unit->second.second];
+    if (about(actor).first == kOpponentClass) {
+        ++tally_[1].counts[kWalkerDeaths];
+        if (!tally_[1].first_death) tally_[1].first_death = ticks_;
+        const Body* body = combat_->body(actor);
+        if (body && !body->struck_by) ++tally_[0].counts[kWalkerKills];
+    }
     if (!(flags_of(actor) & kSilentEnd)) run(actor, kOnRemoved, argument, -1);
 }
 
@@ -284,6 +308,7 @@ void Triggers::point(int side) {
 // The program does this, no script: whoever takes a neutral turret gets a point, and the turret runs its use script.
 void Triggers::taken(const Taken& t) {
     point(t.side);
+    ++tally_[t.side].counts[kTookTurrets];
     const int by = t.by ? static_cast<int>(file_number(t.by)) : player_;
     if (t.by && about(t.by).first == kOpponentClass) machine_.set_variable(kComment, kTookOne);
     log_.push_back("turret " + std::to_string(t.turret) + " taken by " + std::to_string(by));
@@ -296,6 +321,7 @@ void Triggers::lost(std::uint32_t turret) {
     if (!e || e->neutral.owner < 0) return;
     const int side = 1 - e->neutral.owner;
     point(side);
+    ++tally_[side].counts[kBrokeTurrets];
     if (side == 1) enemies_->replan();
     const Body* body = combat_->body(turret);
     const bool opponent = std::any_of(combat_->bodies().begin(), combat_->bodies().end(),
@@ -437,6 +463,9 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
                     const std::vector<std::uint32_t>& served, bool action) {
     const int countdown = machine_.pointed(kEndCountdown);
     machine_.tick(kStepTicks);
+    ticks_ += kStepTicks;
+    for (int side = 0; side < 2 && !units_.empty(); ++side)
+        if (!tally_[side].first_outpost && machine_.variable(kRedOutposts + side)) tally_[side].first_outpost = ticks_;
     if (countdown > 0 && machine_.pointed(kEndCountdown) == 0 && outcome_ == Outcome::Running)
         // In Precinct Assault the program's result screen reads the two the other way round (it raises the level when
         // they differ): the load script of the opponent sets the goal to 1, and reaching the red base sets 16 to 1.

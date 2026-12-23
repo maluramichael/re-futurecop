@@ -18,6 +18,7 @@ constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
 // Program: in Precinct Assault the walker comes back 1200 ticks after its death.
 constexpr int kWalkerBackSteps = 150;
+constexpr int kWalkerLost = 0x41;  // program: the sound of a walker lost in Precinct Assault
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kActorEarshot = 17;     // cells: the original ends an actor's sound beyond that
 constexpr std::size_t kActorLoops = 7;  // and the walker's
@@ -57,6 +58,8 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
     const fcop::MissionFile global = fcop::load_mission(global_path);
     if (!global.error.empty()) return L"Cannot read " + global_path;
     if (!fcop::hud::load_art(global, out.art)) return L"Cannot read the displays from " + global_path;
+    if (!fcop::load_result_texts(program, out.art.result) && fcop::precinct_assault(out.scene.actors))
+        return L"Cannot read the words of the result screen from " + program;
     out.name = name;
     out.speech = fcop::load_speech(mission);
     out.scripts = fcop::load_scripts(mission);
@@ -167,6 +170,11 @@ void Mission::start() {
     dead_ = 0;
     ticks_ = 0;
     won_ = false;
+    precinct_ = fcop::precinct_assault(fresh_.actors);
+    result_.reset();
+    leaving_ = false;
+    win_ = -1;
+    walking_ = hovering_ = 0;
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
@@ -348,9 +356,22 @@ void Mission::hush() {
 }
 
 void Mission::step(unsigned buttons, int turn) {
+    const unsigned pressed = buttons & ~held_;
+    held_ = buttons;
+    if (result_) {
+        // The match stands still behind its result screen.
+        map_ticks_ += fcop::kStepTicks;
+        if ((pressed & fcop::kView) || ((pressed & fcop::kMapKey) && last_)) {
+            leaving_ = true;
+        } else if (pressed & fcop::kMapKey) {
+            // assumption: after the last level it is played again.
+            if (won_) opponent_ = std::min(opponent_ + 1, 9);
+            start();
+            say_("match again at level " + std::to_string(opponent_ + 1));
+        }
+        return;
+    }
     if (won_) return;
-    const unsigned pressed = buttons & ~last_;
-    last_ = buttons;
     if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
         map_ = !map_;
         hush();
@@ -432,6 +453,9 @@ void Mission::step(unsigned buttons, int turn) {
     if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
     if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
     if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
+    if (precinct_ && player_.state != fcop::State::Dead)
+        (player_.form == fcop::Form::Hover ? hovering_ : walking_) += fcop::kStepTicks;
+    if (precinct_ && script_->outcome() != fcop::Outcome::Running) return finish();
     if (script_->outcome() == fcop::Outcome::Won) {
         won_ = true;
         hush();
@@ -440,9 +464,12 @@ void Mission::step(unsigned buttons, int turn) {
     }
     // Armour at zero or the scripts give up: the mission begins again, there are no checkpoints. In Precinct Assault
     // only the walker comes back.
-    const bool precinct = fcop::precinct_assault(level_.scene.actors);
-    if (precinct && player_.state == fcop::State::Dead && script_->outcome() != fcop::Outcome::Lost) {
-        if (!dead_) enemies_->replan();
+    if (precinct_ && player_.state == fcop::State::Dead) {
+        if (!dead_) {
+            enemies_->replan();
+            script_->walker_died(combat_->walker_hit_by());
+            player_.sound.once.push_back(kWalkerLost);
+        }
         if (++dead_ > kWalkerBackSteps) {
             place_walker();
             combat_->rearm(player_);
@@ -456,6 +483,30 @@ void Mission::step(unsigned buttons, int turn) {
         ++restarts_;
         say_("mission restarted");
     }
+}
+
+void Mission::finish() {
+    const fcop::ScriptMachine& m = script_->machine();
+    won_ = script_->outcome() == fcop::Outcome::Won;
+    win_ = won_ ? opponent_ : -1;
+    fcop::hud::Result r;
+    r.won = won_;
+    r.level = opponent_ + 1;
+    for (int side = 0; side < 2; ++side) {
+        const fcop::Tally& t = script_->tally(side);
+        int* v = r.values[side];
+        std::copy(std::begin(t.counts), std::end(t.counts), v);
+        // Variables: 33, 34 outposts, 25, 26 points, 31, 32 points scored.
+        const int rest[] = {m.variable(33 + side), m.variable(25 + side), m.variable(31 + side),
+                            t.first_death,         t.first_outpost,       side ? 0 : walking_,
+                            side ? 0 : hovering_,  walking_ + hovering_};  // the program shows the time of the match on
+                                                                           // both sides
+        std::copy(std::begin(rest), std::end(rest), v + std::size(t.counts));
+    }
+    result_ = r;
+    map_ = false;
+    hush();
+    say_(won_ ? "mission won" : "mission lost");
 }
 
 std::string Mission::state() const {
@@ -538,6 +589,21 @@ fcop::hud::State Mission::hud_state() const {
         if (station.state < fcop::Station::State::Serving) add(station.actor, station.body.place);
     for (const fcop::Item& item : supplies_->items())
         if (item.gone < 0) add(item.actor, item.body.place);
+    if (precinct_) {
+        const fcop::ScriptMachine& m = script_->machine();
+        fcop::hud::Score score;
+        for (int side = 0; side < 2; ++side) {
+            score.points[side] = m.variable(25 + side);
+            score.tanks[side] = m.variable(27 + 2 * side);
+            score.jets[side] = m.variable(28 + 2 * side);
+        }
+        score.level = opponent_ + 1;
+        score.outposts_free = m.variable(33) + m.variable(34) <= 3;
+        for (const fcop::Body& b : combat_->bodies())
+            if (b.kind == 37 && b.part < 0 && b.alive && b.full > 0)
+                score.opponent = static_cast<float>(b.vitals.hit_points) / b.full;
+        s.score = score;
+    }
     return s;
 }
 
@@ -561,7 +627,10 @@ bool Mission::render(int width, int height) {
         state.target = fcop::project(eye, at.x, at.y, at.z, width, height, state.target_x, state.target_y);
         state.line = fcop::project(eye, gun.x, gun.y, gun.z, width, height, state.gun_x, state.gun_y);
     }
-    fcop::hud::draw(overlay_, level_.art, state, width, height);
+    if (result_)
+        fcop::hud::draw_result(overlay_, level_.art, *result_, map_ticks_, width, height);
+    else
+        fcop::hud::draw(overlay_, level_.art, state, width, height);
     return view_->draw(width, height, eye, &still_, &moving_, &overlay_);
 }
 
@@ -626,7 +695,7 @@ bool Mission::walk_to(float x, float z) {
     const auto there = [&] { return std::hypot(player_.x - x, player_.z - z) < kArrived; };
     // It fires at whatever gets locked on along the way, as a player would.
     const fcop::Stepper step = [this](unsigned buttons, int turn) { act(buttons | arms(), turn); };
-    for (int tries = 0, lost = 0; tries < 40 && lost < 5 && !there() && restarts == restarts_ && !won_; ++tries) {
+    for (int tries = 0, lost = 0; tries < 40 && lost < 5 && !there() && restarts == restarts_ && !over(); ++tries) {
         const std::vector<fcop::Move> way = fcop::find_way(*world_, player_, x, z, kArrived);
         // Somebody may stand in the way for a moment. And some jumps are only found from the right spot (the search
         // goes in half cells from where it stands), so it takes a step to each side before it gives up.
@@ -650,7 +719,7 @@ bool Mission::drive_to(float x, float z) {
     const auto gap = [&] { return std::hypot(player_.x - x, player_.z - z); };
     for (int i = 0; i < 200 && (player_.transforming || player_.form != fcop::Form::Hover); ++i)
         act(player_.transforming ? 0 : fcop::kTransform, 0);
-    for (int i = 0; i < kPatience && gap() >= kPassed && restarts == restarts_ && !won_; ++i) {
+    for (int i = 0; i < kPatience && gap() >= kPassed && restarts == restarts_ && !over(); ++i) {
         // It wants to go straight there at full speed. What is missing to that is where it pushes, with whatever key
         // comes closest, and where it turns.
         const float left = std::max(gap(), 0.01f);
@@ -691,7 +760,7 @@ bool Mission::destroy(std::uint32_t actor, bool heavy) {
     for (int i = 0; i < kSiege && restarts == restarts_; ++i) {
         const fcop::Body* body = combat_->body(chosen);
         gone = !body || !body->alive;
-        if (gone || won_) break;
+        if (gone || over()) break;
         fcop::Vec3 at = body->centre();
         std::uint32_t mark = chosen;
         // While that one is out of reach it turns on the nearest armed one it sees; not in a force field, which it has
@@ -730,7 +799,7 @@ bool Mission::destroy(std::uint32_t actor, bool heavy) {
 
 bool Mission::clear(int quiet) {
     const int restarts = restarts_;
-    for (int i = 0, idle = 0; i < kPatience && idle < quiet && restarts == restarts_ && !won_; ++i) {
+    for (int i = 0, idle = 0; i < kPatience && idle < quiet && restarts == restarts_ && !over(); ++i) {
         const fcop::Vec3 eye{player_.x, player_.y + 1, player_.z};
         const fcop::Body* mark = nullptr;
         float away = kFarthest;

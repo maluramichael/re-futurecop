@@ -41,9 +41,28 @@ void Flow::film_finished() {
 
 void Flow::mission_won() {
     Choice& c = menu.choice;
-    // ponytail: kept until the player saves, as in the original; arena wins need their opponent levels first.
+    // Kept until the player saves, as in the original.
     if (c.crime_war) c.progress = std::max(c.progress, c.mission + 1);
     play({mission_files(c).film}, Screen::Menu);
+}
+
+bool Flow::arena_won(int level) {
+    Choice& c = menu.choice;
+    int &beaten = c.beaten[c.arena], &chosen = c.opponent[c.arena];
+    // Program: only a win at the picked level counts, and only when that is the highest one or all are beaten.
+    if (level != chosen || (beaten > chosen && beaten != 10)) return false;
+    if (beaten < 9) {
+        ++beaten;
+        ++chosen;
+        return false;
+    }
+    beaten = 10;
+    return arena_film_ = true;
+}
+
+void Flow::leave_mission() {
+    screen_ = Screen::Menu;
+    if (std::exchange(arena_film_, false)) play({mission_files(menu.choice).film}, Screen::Menu);
 }
 
 void Flow::quit() {

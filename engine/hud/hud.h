@@ -1,11 +1,13 @@
 #pragma once
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "data/actors.h"
 #include "data/font.h"
 #include "data/mission_file.h"
+#include "data/program_text.h"
 #include "data/speech.h"
 #include "data/terrain.h"
 #include "gfx/overlay.h"
@@ -21,7 +23,8 @@ constexpr int kReticlePage = 9, kBlipPage = 10, kSheet = kOverlayImages, kFontAt
 
 struct Art {
     Font font;
-    Image sheet;  // the one Cbmp of GlblData: badge, weapon icons, radar disc
+    Image sheet;         // the one Cbmp of GlblData: badge, weapon icons, radar disc
+    ResultTexts result;  // of the program, empty when it could not be read
     std::vector<Image> images() const { return {sheet, font.atlas}; }  // in the order of the ids
 };
 // false when the common file holds no sheet or no font.
@@ -40,6 +43,25 @@ struct Contact {
     bool on_map = false;                    // only what has hit points shows there
 };
 
+// The score of a match of Precinct Assault, red (the player) first.
+struct Score {
+    int points[2] = {}, tanks[2] = {}, jets[2] = {};
+    int level = 1;               // of the opponent, 1 to 10
+    bool outposts_free = false;  // then 30 points and more blink
+    float opponent = -1;         // its armour, negative while it is away
+};
+
+// The result screen of a match: what the program counts, in the order it numbers it. 0 to 7 tanks, jet choppers,
+// dreadnoughts and flying fortresses lost and made, 8 and 9 turrets broken and taken, 10 and 11 walkers killed and
+// lost, then outposts, points, points scored, and in ticks of 1/300 s first death, first outpost, time as walker and
+// as hover, and the two together.
+constexpr int kResultValues = 20;
+struct Result {
+    bool won = false;
+    int level = 1;  // as it was played
+    int values[2][kResultValues] = {};
+};
+
 struct State {
     int ticks = 0;  // of 1/300 s, everything blinks by it
     float armour = 1;
@@ -52,9 +74,11 @@ struct State {
     float target_x = 0, target_y = 0, gun_x = 0, gun_y = 0;
     // The picture of the radio message on show, kVideoWidth x kVideoHeight, or nullptr.
     const std::uint32_t* video = nullptr;
+    std::optional<Score> score;  // Precinct Assault only
 };
 
 void draw(Overlay& out, const Art& art, const State& state, int width, int height);
+void draw_result(Overlay& out, const Art& art, const Result& result, int ticks, int width, int height);
 
 // The map screen lies over a top-down view of the ground with kMapScale pixels a cell (at 640x480) around the
 // centre. low and high are the corners of the area that can be entered.
@@ -65,7 +89,8 @@ struct MapView {
 };
 void draw_map(Overlay& out, const State& state, const MapView& view, int width, int height);
 
-// A line of text from x of the 640x480 picture, its top at y pixels of the frame.
+// A line of text from x of the 640x480 picture, its top at y pixels of the frame. Bytes 10 to 31 switch to the
+// font colour that many above 10.
 void text(Overlay& out, const Art& art, const std::string& line, float x, float y, std::uint32_t color, float scale);
 
 }  // namespace hud

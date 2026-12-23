@@ -95,6 +95,7 @@ void nothing_unknown() {
 // ConFt, the first map of Precinct Assault. Without `opponent` Sky Captain is taken out of the map. Variables: 25 the
 // points of red, 27/28 its tanks and choppers, 33 its outposts. Flag 12: blue tanks that wait to come out.
 constexpr int kRedPoints = 25, kRedTanks = 27, kRedChoppers = 28, kRedOutposts = 33, kBlueTanksWaiting = 12;
+constexpr int kOpponentLevel = 19;
 
 std::unique_ptr<Mission> precinct(const std::string& game_dir, fcop::Window& window, const wchar_t* map,
                                   bool opponent = false, int level_of_opponent = 0) {
@@ -169,11 +170,11 @@ RE_TEST_DATA(precinct_blue_tanks_in_the_red_base_lose_confluence) {
     const auto mission = precinct(game_dir, window, L"ConFt");
     if (!mission) return check(false, "the map loads");
     mission->hold(0, 100);
-    for (int i = 0; i < 12000 && !heard("mission restarted"); i += 100) {
+    for (int i = 0; i < 12000 && !mission->result(); i += 100) {
         mission->memory().set_flag(kBlueTanksWaiting, 20);
         mission->hold(0, 100);
     }
-    check(heard("mission restarted") && !mission->won(), "the red base is reached: lost");
+    check(mission->result() && !mission->won(), "the red base is reached: lost");
     nothing_unknown();
 }
 
@@ -377,7 +378,8 @@ RE_TEST_DATA(the_autopilot_wins_mission_4) {
 namespace {
 
 constexpr int kBlueTanks = 29, kBlueChoppers = 30, kBluePoints = 26, kBlueOutposts = 34, kOwner = 40;
-const char* const kOpenMaps[] = {"ConFt", "HK", "JOKE", "OVMP", "Slim"};
+// The five of the menu; the sixth, JOKE, is the secret one.
+const char* const kOpenMaps[] = {"ConFt", "HK", "Mp", "OVMP", "Slim"};
 
 const fcop::Body* sky_captain(const Mission& mission) {
     for (const fcop::Body& b : mission.combat().bodies())
@@ -414,7 +416,7 @@ RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent_confluence) {
     if (!mission) return check(false, "the map loads");
     bool alive = true, died = false, came_back = false;
     int points = 0;
-    for (int i = 0; i < 40000 && !heard("mission restarted") && !mission->won(); i += 25) {
+    for (int i = 0; i < 40000 && !mission->result(); i += 25) {
         mission->hold(0, 25);
         const fcop::Body* lead = sky_captain(*mission);
         if (!lead) continue;
@@ -425,7 +427,7 @@ RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent_confluence) {
         points = now;
     }
     check(died && came_back, "it dies on the way and comes back");
-    check(heard("mission restarted") && !mission->won(), "lost: " + mission->where());
+    check(mission->result() && !mission->won(), "lost: " + mission->where());
     nothing_unknown();
 }
 
@@ -438,7 +440,7 @@ RE_TEST_DATA(precinct_the_opponent_takes_turrets_and_an_outpost_on_the_open_maps
         if (!mission) return check(false, "the map loads");
         const std::string at = std::string(map);
         bool turret = false;
-        for (int i = 0; i < 60000 && !mission->won() && !heard("mission restarted"); i += 100) {
+        for (int i = 0; i < 60000 && !mission->result(); i += 100) {
             mission->hold(0, 100);
             for (const fcop::Body& b : mission->combat().bodies()) turret |= b.kind == 36 && b.vitals.team == 2;
             if (mission->scripts().variable(kBlueOutposts)) break;
@@ -449,5 +451,115 @@ RE_TEST_DATA(precinct_the_opponent_takes_turrets_and_an_outpost_on_the_open_maps
         check(turret, "it takes a neutral turret, " + at);
         check(mission->scripts().variable(kBlueOutposts) == 1, "it claims an outpost, " + at);
     }
+}
+#endif
+#ifndef _DEBUG
+namespace {
+
+// One open map, with what a player needs to know of it: where the generators of tanks and of the dreadnought are.
+struct OpenMap {
+    const wchar_t* map;
+    float tank_x, tank_z, big_x, big_z;
+    int batch = 1;  // the player goes shopping from this many points on
+    // Where the walker waits between two visits, so that its own tanks get past it.
+    float wait_x = 0, wait_z = 0;
+    bool drives = false;  // the base stands on the water: the player keeps to the hover and goes straight
+    // Where an opponent finds the walker when it offers itself, on a map where an idle player does not lose.
+    float lure_x = 0, lure_z = 0;
+};
+constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
+                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 1, 0, 0, true},
+                                {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
+                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 8, 128.0f, -66.9f, false, 128.0f, -144.0f},
+                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 20}};
+
+bool announced() {
+    return std::any_of(said.begin(), said.end(), [](const std::string& line) { return line.rfind("radio ", 0) == 0; });
+}
+
+// The player buys at its base, a dreadnought when it can and tanks else, and shoots what comes: with inputs only,
+// against the opponent at level 1.
+void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
+    const auto mission = precinct(game_dir, window, m.map, true);
+    const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
+    if (!mission) return check(false, name + "the map loads");
+    const auto value = [&](int i) { return mission->scripts().variable(i); };
+    const auto go = [&](float x, float z) {
+        // The hover does not always stop within the autopilot's mark, the box of a generator is wider.
+        if (m.drives) return mission->drive_to(x, z), true;
+        return mission->walk_to(x, z);
+    };
+    const auto press = [&] {
+        mission->hold(fcop::kAction, 1);
+        mission->hold(0, 1);
+    };
+    const auto buy_tanks = [&] {
+        while (value(kRedPoints) > 0 && value(kRedTanks) < 20 && !mission->over()) {
+            const int before = value(kRedPoints);
+            if (!go(m.tank_x, m.tank_z)) break;
+            press();
+            if (value(kRedPoints) >= before) break;
+        }
+    };
+    for (int round = 0; round < 400 && !mission->over(); ++round) {
+        if (value(kRedPoints) >= 50) {
+            go(m.big_x, m.big_z);
+            press();
+            buy_tanks();
+        }
+        if (value(kRedPoints) >= m.batch) buy_tanks();
+        if (m.wait_x != 0) go(m.wait_x, m.wait_z);
+        mission->clear(100);
+        mission->hold(0, 50);
+    }
+    const fcop::hud::Result* result = mission->result();
+    if (!result) return check(false, name + "the match ends: " + mission->where());
+    check(mission->won() && result->won && result->level == 1, name + "won");
+    check(result->values[0][1] > 0 && result->values[0][14] > 0, name + "the result counts tanks and points");
+    check(announced(), name + "the announcer speaks");
+    check(mission->take_win() == 0 && mission->take_win() == -1, name + "the win is handed over once");
+    // The map key goes on to the next level, the camera key leaves.
+    mission->hold(fcop::kMapKey, 1);
+    check(!mission->result() && value(kOpponentLevel) == 1, name + "the next level begins");
+}
+
+// The player does nothing, or where that is not enough walks up to the opponent again and again.
+void lose(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
+    const auto mission = precinct(game_dir, window, m.map, true);
+    const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
+    if (!mission) return check(false, name + "the map loads");
+    for (int round = 0; round < 400 && !mission->over(); ++round) {
+        if (m.lure_x != 0) mission->walk_to(m.lure_x, m.lure_z);
+        mission->hold(0, 600);
+    }
+    const fcop::hud::Result* result = mission->result();
+    if (!result) return check(false, name + "the match ends: " + mission->where());
+    check(!mission->won() && !result->won && mission->take_win() == -1, name + "lost");
+    mission->hold(0, 1);
+    mission->hold(fcop::kMapKey, 1);
+    check(!mission->result() && mission->scripts().variable(kOpponentLevel) == 0, name + "the same level again");
+    for (int round = 0; round < 400 && !mission->over(); ++round) {
+        if (m.lure_x != 0) mission->walk_to(m.lure_x, m.lure_z);
+        mission->hold(0, 600);
+    }
+    mission->hold(0, 1);
+    mission->hold(fcop::kView, 1);
+    check(mission->leaving(), name + "the camera key leaves");
+}
+
+}  // namespace
+
+RE_TEST_DATA(precinct_the_player_wins_against_the_opponent_on_every_open_map) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    for (const OpenMap& m : kMatches) win(game_dir, window, m);
+}
+
+RE_TEST_DATA(precinct_the_player_loses_against_the_opponent_on_every_open_map) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    for (const OpenMap& m : kMatches) lose(game_dir, window, m);
 }
 #endif

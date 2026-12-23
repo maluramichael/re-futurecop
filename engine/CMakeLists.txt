@@ -12,6 +12,7 @@ add_library(fcop_engine STATIC
   data/menu_art.cpp data/menu_art.h
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
+  data/program_text.cpp data/program_text.h
   data/scene.cpp data/scene.h
   data/scripts.cpp data/scripts.h
   data/speech.cpp data/speech.h

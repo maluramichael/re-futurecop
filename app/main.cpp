@@ -312,7 +312,7 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
         last = now;
         window.present();
         // Without the menu there is nothing to go back to.
-        if (o.quit || mission.won()) break;
+        if (o.quit || (mission.precinct() ? mission.leaving() : mission.won())) break;
         if (!o.script.empty()) {
             const int result = script.step(window);
             if (result == 2) return fail(2, L"Script failed: " + o.script);
@@ -502,14 +502,25 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                     if (result == 1) break;
                 }
                 Sleep(10);
-                if (!mission->won()) continue;
-                flow.mission_won();
-                script.mission_won = true;
+                const int level = mission->take_win();
+                if (level >= 0) {
+                    script.mission_won = true;
+                    if (flow.arena_won(level)) mission->last_match();
+                }
+                // A match of Precinct Assault stays on its result screen until the player leaves it.
+                if (mission->precinct() ? !mission->leaving() : !mission->won()) continue;
                 last = GetTickCount();
             }
             // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.
+            if (!leave && !mission->precinct()) {
+                script.mission_won = true;
+                flow.mission_won();  // the film of the zone, then the menu
+            } else {
+                flow.leave_mission();
+            }
             script.mission = nullptr;
             mission.reset();
+            continue;  // the key that left is used up
         }
         for (const fcop::Input& in : inputs) {
             switch (in.type) {
@@ -613,7 +624,8 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             loading_since = std::max<DWORD>(GetTickCount(), 1);
         } else if (loaded && GetTickCount() - loading_since >= kLoadingMs) {
             mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say,
-                                                weapons(o, flow.menu.choice));
+                                                weapons(o, flow.menu.choice),
+                                                flow.menu.choice.opponent[flow.menu.choice.arena]);
             loaded.reset();
             script.mission = mission.get();
             say("mission " + mission->where());

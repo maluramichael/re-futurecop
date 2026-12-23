@@ -38,6 +38,15 @@ struct Message {
 // How the mission stands: the scripts end it with a countdown, won when variable 16 has reached variable 17.
 enum class Outcome { Running, Won, Lost };
 
+// What the result screen of Precinct Assault counts for one side, as the program does. counts, by twos: tanks, jet
+// choppers, dreadnoughts and flying fortresses lost and made (which is which is field 9 of the spawner), then
+// neutral turrets broken and taken, then walkers killed and lost. Times are ticks of 1/300 s, 0 never.
+struct Tally {
+    int counts[12] = {};
+    int first_death = 0, first_outpost = 0;
+};
+enum TallyCount { kLostUnits = 0, kMadeUnits = 1, kBrokeTurrets = 8, kTookTurrets, kWalkerKills, kWalkerDeaths };
+
 class Triggers {
 public:
     // seed for the random numbers of a new game.
@@ -65,6 +74,10 @@ public:
     void post(int op, int to, int what, int value) { act(op, to, what, value); }
     // The walker comes back in Precinct Assault: its removal script runs then, it moves ten points to the other side.
     void walker_back() { removed(static_cast<std::uint32_t>(player_), 0); }
+    // The walker has just died in Precinct Assault. by: who hurt it last, 0 nobody.
+    void walker_died(std::uint32_t by);
+    // 0 red, 1 blue.
+    const Tally& tally(int side) const { return tally_[side]; }
     // The loop sounds the scripts gave to actors since the last call, 0 for silence.
     std::map<std::uint32_t, int> take_sounds() { return std::exchange(sounds_, {}); }
     // A camera box that is still there holds the player, switched on or not. Height does not count.
@@ -128,6 +141,9 @@ private:
     std::vector<Message> queue_, unhandled_;
     std::map<std::uint32_t, int> ridden_;                 // the frame of the actors that carry a box
     std::set<std::uint32_t> gone_;                        // taken out by a message
+    std::map<std::uint32_t, std::pair<int, int>> units_;  // spawner to side and kind of unit, Precinct Assault only
+    Tally tally_[2];
+    int ticks_ = 0;
     std::map<std::uint32_t, std::pair<int, int>> about_;  // number to class and flags
     std::set<std::pair<std::uint32_t, int>> attached_;
     std::map<std::uint32_t, int> sounds_;

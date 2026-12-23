@@ -47,6 +47,8 @@ With your game folder the front of the box shows a picture from your own copy. T
   films and loading picture.
 - **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
   falling and water behave like the original.
+- **Precinct Assault** against Sky Captain on the five open maps, from the menu to the result screen, at ten levels
+  per map. Beaten levels are saved.
 - **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original. Target lock, ammunition,
   supply stations and power-ups. With only four missions playable, the menu does not unlock most of them yet
   (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
@@ -56,9 +58,8 @@ With your game folder the front of the box shows a picture from your own copy. T
 
 ## Not there yet
 
-The other six Crime War missions, Precinct Assault from the menu (a map with its opponent already runs with
-`futurecop.exe -level ConFt -play -opponent 0`), music, footstep and engine
-sounds, two players and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
+The other six Crime War missions, the secret map of Precinct Assault, music, footstep and engine sounds, two players
+and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
 looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
 [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
 
