@@ -15,16 +15,16 @@ constexpr int kPlayerClass = 1, kTankClass = 5, kAircraftClass = 9, kNeutralClas
 constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
 
 // Flags of a gun block.
-constexpr int kNarrowAhead = 0x800;       // fires only almost straight ahead, the flags 1 to 4 then count nothing
-constexpr int kSpinningShots = 0x2000;    // the shots turn around the way they fly
-constexpr int kOff = 0x100;               // until a script turns it on
-constexpr int kByRank = 0x40;             // the most important target first, then the nearest
-constexpr int kHitsAll = 0x200;           // its shots hit everybody on their way
-constexpr int kWeakens = 0x1000;          // the splash of its shots gets weaker with the way flown
-constexpr int kLooksAgain = 0x4000;       // before each shot, though it has a target
-constexpr int kInTurn = 0x20;             // the shots leave the two mounts of the model in turn
-constexpr int kBolt = 11;                 // weapon type of the electric fences
-constexpr float kFenceSeen = 24;          // cells from the player: the beams of fences farther away are left out
+constexpr int kNarrowAhead = 0x800;     // fires only almost straight ahead, the flags 1 to 4 then count nothing
+constexpr int kSpinningShots = 0x2000;  // the shots turn around the way they fly
+constexpr int kOff = 0x100;             // until a script turns it on
+constexpr int kByRank = 0x40;           // the most important target first, then the nearest
+constexpr int kHitsAll = 0x200;         // its shots hit everybody on their way
+constexpr int kWeakens = 0x1000;        // the splash of its shots gets weaker with the way flown
+constexpr int kLooksAgain = 0x4000;     // before each shot, though it has a target
+constexpr int kInTurn = 0x20;           // the shots leave the two mounts of the model in turn
+constexpr int kBolt = 11;               // weapon type of the electric fences
+constexpr float kFenceSeen = 24;        // cells from the player: the beams of fences farther away are left out
 
 // Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
 // hidden, 4 turns to the player, 8 is placed where it comes out to, 0x10 turns around while out, 0x20 waits exactly

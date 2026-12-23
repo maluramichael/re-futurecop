@@ -204,10 +204,10 @@ RE_TEST_DATA(enemy_fires_by_sector) {
         float degrees;
         bool fires;
     };
-    for (const Case& c : {Case{6, 21, true}, Case{6, 24, false}, Case{6, -21, true}, Case{6, -24, false},
-                          Case{6, 180, false}, Case{2, 90, true}, Case{2, 155, true}, Case{2, 160, false},
-                          Case{4, 0, true}, Case{4, 90, false}, Case{4, 170, true}, Case{0x806, 17, true},
-                          Case{0x806, 21, false}, Case{0, 180, true}})
+    for (const Case& c :
+         {Case{6, 21, true}, Case{6, 24, false}, Case{6, -21, true}, Case{6, -24, false}, Case{6, 180, false},
+          Case{2, 90, true}, Case{2, 155, true}, Case{2, 160, false}, Case{4, 0, true}, Case{4, 90, false},
+          Case{4, 170, true}, Case{0x806, 17, true}, Case{0x806, 21, false}, Case{0, 180, true}})
         check(fires(c.sector, c.degrees) == c.fires, "sector flags " + std::to_string(c.sector) + " at " +
                                                          std::to_string(static_cast<int>(c.degrees)) + " degrees");
 }
