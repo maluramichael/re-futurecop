@@ -167,6 +167,13 @@ void Launcher::declare() {
         .in_group(once)
         .as_flag({"-play"})
         .disabled_when([level](const Model& m) { return level(m) ? "Choose a mission first." : ""; });
+    model.add("workshop", Kind::Number, "-opponent", "Precinct Assault opponent")
+        .in_group(once)
+        .with_range(0, 9, 1)
+        .with_help("Its level on a Precinct Assault map played without the menu, 0 to 9.")
+        .as_switch("-opponent")
+        .disabled_when([](const Model& m) { return m.checked("-play") ? "" : "Play a mission without the menu."; });
+    model.find("-opponent")->whole = true;
     model.add("workshop", Kind::Text, "-weapons", "Weapons")
         .in_group(once)
         .with_help("Gun, heavy and special weapon as the menu counts them, 0 to 4: 0 3 0.")
