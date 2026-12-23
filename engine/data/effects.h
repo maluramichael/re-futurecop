@@ -14,15 +14,18 @@ namespace fcop {
 
 // One effect definition, as far as the engine reads it. Lengths in cells, times in seconds, colours 0xRRGGBB.
 struct EffectDef {
-    int kind = 0;      // class 87, 88, 89, 90, 92, 93 or 94
-    int chain = 0;     // the effect made after delay along with this one, 0 none
-    int sound = 0;     // sound code, 0 none
-    float delay = 0;   // of the chain
-    int sprite = -1;   // Cpyr sprite id (class 93), else flat points
-    int count = 1;     // particles, lines of a beam (class 88)
-    float every = 0;   // seconds between two repeats
-    float spread = 0;  // class 88: how far a line strays with every piece
-    float size = 0;    // across
+    int kind = 0;         // class 87, 88, 89, 90, 92, 93 or 94
+    int chain = 0;        // the effect made after delay along with this one, 0 none
+    int sound = 0;        // sound code, 0 none
+    float delay = 0;      // of the chain
+    int sprite = -1;      // Cpyr sprite id (class 93), else flat points
+    int count = 1;        // particles, lines of a beam (class 88)
+    float every = 0;      // seconds between two repeats
+    int again = 1;        // how often it shows in all while it hangs on an actor, 0 as long as that lives
+    float pause = 0;      // seconds in between
+    bool closes = false;  // its chain follows the last of them instead of the delay
+    float spread = 0;     // class 88: how far a line strays with every piece
+    float size = 0;       // across
     float life = 0;
     float speed = 0, rise = 0;  // cells per second
     // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
@@ -65,6 +68,7 @@ struct DamageTable {
     // Of a foot soldier: torn apart at once, or as it starts to fall. With either, half of those group 0 destroys show
     // the effect of falling instead.
     int torn = 0, falls = 0;
+    int first = 0;  // hangs on the actor from the start
     bool either = false;
 };
 

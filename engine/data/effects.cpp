@@ -25,6 +25,7 @@ void take(const Actor& a, EffectData& out, int bank) {
             for (int column = 0; column < 4; ++column) table.effect[group][column] = a.u8(8 + group * 4 + column);
         table.torn = a.u8(5);
         table.falls = a.u8(1);
+        table.first = a.u8(4);
         table.either = !(a.u8(2) & 1);
         out.damage[a.u8(0)] = table;
         return;
@@ -105,6 +106,10 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
     d.chain = a.u8(1);
     d.sound = a.u8(2);
     d.delay = a.i32(16) / 65536.0f;
+    d.again = (byte(0x28) ^ 0x80) - 0x80;
+    d.pause = seconds(word(0x2a));
+    if (d.again < 0 || d.pause <= 0) d.again = 1;
+    d.closes = (word(0x32) & 0x800) != 0;
     switch (a.kind) {
         case 87:  // a glow that changes colour in three steps
             d.size = cells(word(0x34)) * 4;
@@ -168,7 +173,7 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.swell = cells(word(0x34)) * 300 / 256;
             d.width = cells(word(0x3a));
             d.fade = seconds(word(0x48));
-            d.repeats = std::clamp(static_cast<int>(static_cast<std::int8_t>(byte(0x28))), 1, 8);
+            d.repeats = std::clamp(static_cast<int>(static_cast<std::int8_t>(byte(0x28))), 1, 16);
             d.every = seconds(word(0x2a));
             for (int i = 0; i < 2; ++i) {
                 d.angle[i] = word(0x3c + i * 2);

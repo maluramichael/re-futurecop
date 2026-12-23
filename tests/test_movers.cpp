@@ -1,6 +1,7 @@
-// The barriers of missions 1 and 2 against their real files: what the messages of their scripts do.
+// The barriers of missions 1 to 3 against their real files: what the messages of their scripts do.
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -401,4 +402,165 @@ RE_TEST_DATA(the_big_tank_of_mission_2_loses_its_guns_one_by_one) {
     live(s);
     check(!s.combat.body(tank) || !s.combat.body(tank)->alive, "the tank falls");
     check(parts() == 0, "and its guns with it");
+}
+
+// Mission 3, La Brea Tar Pits (M3B).
+
+RE_TEST_DATA(every_message_of_mission_3_has_an_effect) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"M3B"));
+    const std::set<int> handled{7,  19, 22, 30, 31, 32,  33,  34,  35,  38,  45,  46,  50, 51, 52,
+                                56, 57, 58, 59, 60, 61,  62,  63,  64,  65,  69,  75,  80, 82, 83,
+                                85, 86, 97, 98, 99, 100, 101, 103, 105, 110, 122, 124, 126};
+    for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
+    check(sent.count(83) && sent.count(45) && sent.count(38),
+          "the lift, the wheel and the boss's weapon are among them");
+}
+
+// Lift 250 behind the idol: it hangs still until message 83, then it goes up when the player asks for it.
+RE_TEST_DATA(the_lift_of_mission_3_waits_for_its_message) {
+    const Mission1 m(game_dir, L"M3B");
+    Sim s(m);
+    const fcop::Lift* lift = s.lift(250);
+    check(lift && lift->count > 1, "a lift with stops");
+    if (!lift) return;
+    const float before = lift->height;
+    const auto ride = [&] {
+        const fcop::Vec3 at = s.at(250);
+        s.player.place(at.x, at.z, 0, s.world);
+        for (int i = 0; i < 400; ++i) {
+            s.movers.step(s.scene, s.world, s.combat, s.player, i == 0);
+            s.player.step(0, s.world, 0);
+        }
+        return s.lift(250)->height;
+    };
+    check(ride() == before, "it stands without the message");
+    check(s.movers.order(s.scene, s.world, s.combat, 250, 83, 1), "it takes message 83");
+    const float after = ride();
+    check(std::abs(after - before) > 1,
+          "then it moves, from " + std::to_string(before) + " to " + std::to_string(after));
+    check(s.movers.order(s.scene, s.world, s.combat, 250, 83, 0) && ride() == after, "0 stops it again");
+}
+
+// Actor 26 is a wall that falls over: its box lies down.
+RE_TEST_DATA(a_wall_of_mission_3_tips_over) {
+    const Mission1 m(game_dir, L"M3B");
+    Sim s(m);
+    const fcop::Slider* wall = nullptr;
+    for (const fcop::Slider& one : s.movers.sliders())
+        if (one.actor == 26) wall = &one;
+    check(wall && (wall->leans == 4 || wall->leans == 5) && wall->length > 0, "it leans");
+    if (!wall) return;
+    const auto high = [&] { return s.combat.body(26)->box.high.y - s.combat.body(26)->box.low.y; };
+    const float before = high();
+    check(s.movers.order(s.scene, s.world, s.combat, 26, 80, 1), "it takes message 80");
+    for (int i = 0; i < 600; ++i) s.movers.step(s.scene, s.world, s.combat, s.player, false);
+    check(wall->gone == wall->length, "all the way");
+    check(std::abs(high() - before) > 0.2f, "from " + std::to_string(before) + " high to " + std::to_string(high()));
+}
+
+// The water wheel turns around all the time unless message 45 with 0 holds it.
+RE_TEST_DATA(the_water_wheel_of_mission_3_turns) {
+    const Mission1 m(game_dir, L"M3B");
+    Sim s(m);
+    const auto turned = [&](int steps) {
+        const float before = s.enemies.find(55)->heading;
+        for (int i = 0; i < steps; ++i) live(s);
+        return std::abs(s.enemies.find(55)->heading - before);
+    };
+    check(s.enemies.find(55) && s.enemies.find(55)->spins, "actor 55 is one that spins");
+    if (!s.enemies.find(55)) return;
+    turned(5);
+    check(turned(10) == 0, "the script of the start holds it");
+    s.enemies.order(55, 45, 1);
+    const float way = turned(10);
+    check(std::abs(way - 10 * 8 * 2 * 2 * 3.14159265f / 4096) < 0.01f, "2 of 4096 a tick, " + std::to_string(way));
+    s.enemies.order(55, 45, 0);
+    check(turned(10) == 0, "message 45 with 0 holds it");
+}
+
+// The hit boxes of class 38 go along with the part of another actor.
+RE_TEST_DATA(hit_boxes_of_mission_3_ride_on_actors) {
+    const Mission1 m(game_dir, L"M3B");
+    const std::map<std::uint32_t, std::uint32_t> rides{{453, 330}, {455, 331}, {456, 329}, {457, 39}, {458, 41},
+                                                       {459, 43},  {460, 42},  {461, 44},  {462, 45}};
+    std::size_t found = 0;
+    for (const fcop::TriggerBox& box : m.scene.triggers) {
+        if (!box.rides) continue;
+        const auto one = rides.find(box.actor);
+        check(one != rides.end() && one->second == box.rides,
+              "box " + std::to_string(box.actor) + " rides on " + std::to_string(box.rides));
+        ++found;
+    }
+    check(found == rides.size(), std::to_string(found) + " boxes ride");
+}
+
+// The statues of the temple come out of spawners of class 11.
+RE_TEST_DATA(spawners_of_mission_3_put_up_props) {
+    const Mission1 m(game_dir, L"M3B");
+    Sim s(m);
+    check(!s.combat.body(copy_of(229)), "not there at the start");
+    check(s.enemies.spawn_now(229, false) == 1, "the spawner hears it");
+    live(s);
+    const fcop::Body* b = s.combat.body(copy_of(229));
+    check(b && b->alive && b->kind == 11, "the prop stands");
+    check(model_of(s, copy_of(229)) == 85, "with the spawner's model");
+}
+
+// The hot ground (kinds 12 and 13) takes 8 and 16 hit points a step from the walker, the hover passes unharmed.
+RE_TEST_DATA(the_ground_of_mission_3_burns) {
+    const Mission1 m(game_dir, L"M3B");
+    const fcop::World world(m.terrain, m.scene);
+    std::map<int, int> walker, hover;
+    for (float x = 85; x < 205; x += 0.5f)
+        for (float z = -145; z < -65; z += 0.5f)
+            for (const bool flies : {false, true}) {
+                fcop::Player p;
+                p.place(x, z, 0, world);
+                if (flies) p.start_as_hover();
+                p.step(0, world, 0);
+                if (p.state == fcop::State::Ground || p.state == fcop::State::Dead)
+                    ++(flies ? hover : walker)[p.state == fcop::State::Dead ? -1 : p.scorched];
+            }
+    const auto show = [](const std::map<int, int>& all) {
+        std::string out;
+        for (const auto& [points, cells] : all) out += " " + std::to_string(points) + ":" + std::to_string(cells);
+        return out;
+    };
+    check(walker.count(8) && walker.count(16) && walker.size() == 3, "8 and 16 for the walker," + show(walker));
+    check(hover.size() == 1 && hover.count(0), "nothing for the hover," + show(hover));
+}
+
+// Once the script has turned them on they take hit points from whoever they touch, wherever the animation has taken
+// them.
+RE_TEST_DATA(the_riding_hit_boxes_of_mission_3_hurt) {
+    const Mission1 m(game_dir, L"M3B");
+    for (const fcop::TriggerBox& box : m.scene.triggers) {
+        if (!box.rides) continue;
+        const auto touch = [&](float above) {
+            Sim s(m);
+            // The way of the player: the switch at the sluice, then the one in front of the wheel turns them on.
+            for (const std::uint32_t gate : {172u, 193u})
+                for (const fcop::TriggerBox& one : m.scene.triggers) {
+                    if (one.actor != gate) continue;
+                    s.player.x = one.centre.x, s.player.y = one.centre.y, s.player.z = one.centre.z;
+                    for (int i = 0; i < 3; ++i) s.triggers.step(s.player, s.world, {}, {}, {}, {}, i == 0);
+                }
+            s.combat.step(0, s.player, s.world);
+            const float before = s.player.health;
+            for (const fcop::Instance& i : s.scene.instances) {
+                if (i.actor != box.rides) continue;
+                const fcop::Model& model = s.scene.models.at(i.model);
+                const int frame = fcop::shown_frame(i, model, s.triggers.machine().pointed(0) / 300.0f);
+                const fcop::Vec3 at = fcop::apply(i.place, fcop::top_of(model, box.part, frame));
+                s.player.x = at.x, s.player.y = at.y + above, s.player.z = at.z;
+            }
+            s.triggers.step(s.player, s.world, {}, {}, {}, {});
+            s.combat.step(0, s.player, s.world);
+            return before - s.player.health;
+        };
+        const std::string name = "box " + std::to_string(box.actor);
+        const float taken = touch(0);
+        check(box.hurts > 0 && taken > 0, name + " takes " + std::to_string(taken));
+        check(touch(5) == 0, name + " leaves alone who is five cells above");
+    }
 }

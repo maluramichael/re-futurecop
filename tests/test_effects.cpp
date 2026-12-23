@@ -55,10 +55,10 @@ struct Loaded {
     std::vector<fcop::Actor> actors;
 };
 
-Loaded load(const std::string& game_dir) {
+Loaded load(const std::string& game_dir, const wchar_t* map = L"M2C") {
     const std::wstring missions = fcop::test::wide(game_dir) + L"\\FCopLAPD\\missions\\";
     const fcop::MissionFile global = fcop::load_mission(missions + L"GlblData");
-    const fcop::MissionFile mission = fcop::load_mission(missions + L"M2C");
+    const fcop::MissionFile mission = fcop::load_mission(missions + map);
     Loaded out{fcop::load_effects(global, mission), fcop::load_actors(mission).actors};
     check(global.error.empty() && mission.error.empty() && out.data.error.empty(), "loaded: " + out.data.error);
     return out;
@@ -386,4 +386,56 @@ RE_TEST_DATA(effect_sounds_of_the_first_mission) {
                                                     {203, {50, 46, 54, 44}},
                                                     {204, {28, 54, 43}}},
           text);
+}
+
+// What hangs on an actor (message 100, byte 4 of its damage table) repeats as its definition says, goes along and ends
+// with the actor or when it is taken down.
+RE_TEST(an_effect_that_hangs_on_an_actor_repeats_until_it_is_taken_down) {
+    fcop::EffectData data;
+    // Class 92: a ring that stands still, three times, a quarter of a second apart; it starts at half the height.
+    const fcop::EffectDef ring = def(92, {{0x28, 3}, {0x2b, 4}, {0x4d, 0xF8}, {0x38, 0}, {0x39, 6}, {0x45, 0x60}});
+    check(ring.again == 3 && ring.pause == 0.25f && ring.start == -0.5f && ring.swell == 0, "the fields of the ring");
+    data.defs[0][9] = ring;
+    // Class 93: a picture that shows for ever, every half second.
+    data.defs[0][10] = def(93, {{0x28, 0}, {0x2b, 8}});
+    check(data.defs[0][10].again == 0 && data.defs[0][10].pause == 0.5f, "0 is without end");
+
+    fcop::Effects effects(data);
+    const auto run = [&](int steps, bool there) {
+        int most = 0;
+        for (int i = 0; i < steps; ++i) {
+            if (there) effects.follow(fcop::kCarried | 7, {2, 1, 0}, {});
+            effects.step();
+            most = std::max(most, static_cast<int>(effects.particles().size()));
+        }
+        return most;
+    };
+    effects.hang(7, 9, {1, 1, 0}, 2);
+    check(effects.halos().size() == 1 && effects.halos()[0].radius == 1, "one ring at once, half of half the height");
+    run(200, true);
+    check(effects.halos().size() == 3 && effects.halos()[2].centre.x == 2, "three rings that go along");
+    fcop::SceneMesh mesh;
+    fcop::add_particles(mesh, effects, {});
+    check(!mesh.add[fcop::kModelPages - 1].empty(), "they are drawn");
+    effects.take_down(7, 9);
+    check(effects.halos().empty(), "message 101 takes them all");
+    run(200, true);
+    check(effects.halos().empty(), "for good");
+
+    effects.hang(7, 10, {1, 1, 0}, 2);
+    run(400, true);
+    check(run(40, true) > 0, "the picture still comes after ten seconds");
+    run(60, false);
+    check(run(60, false) == 0, "and ends with its actor");
+}
+
+RE_TEST_DATA(the_idol_of_mission_3_stands_in_rings_of_light) {
+    const Loaded m = load(game_dir, L"M3B");
+    int table = 0;
+    for (const fcop::Actor& a : m.actors)
+        if (a.number == 346 && !a.spawner) table = a.u8(12);
+    check(m.data.damage.count(table) && m.data.damage.at(table).first == 232, "its table names effect 232");
+    const fcop::EffectDef& ring = m.data.defs[0].at(232);
+    check(ring.kind == 92 && ring.again == 10 && ring.pause == 0.25f && ring.swell == 0 && ring.turn[0] == 1300,
+          "ten rings that turn");
 }

@@ -10,8 +10,8 @@ namespace fcop {
 namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
-constexpr std::size_t kMostParticles = 600, kMostLater = 100;
-constexpr std::size_t kMostArcs = 64;
+constexpr std::size_t kMostParticles = 600, kMostLater = 200;
+constexpr std::size_t kMostArcs = 64, kMostHalos = 64;
 constexpr int kDeepest = 12;                               // chains of the CD go nine deep
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
@@ -44,7 +44,7 @@ void Effects::play(const EffectEvent& e) {
     if (e.column >= 0)
         show_table(e);
     else
-        spawn(e.bank, e.effect, e.at, e.player, 0, e.shot, e.alone);
+        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -53,7 +53,7 @@ void Effects::show_table(const EffectEvent& e) {
     const auto found = data_.damage.find(e.table);
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
-        spawn(e.bank, effect, e.at, e.player, 0, e.shot, e.alone);
+        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -77,7 +77,9 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     for (Arc& a : arcs_)
         if (a.with == shot) a.centre = at, a.fed = true;
     for (Later& l : later_)
-        if (l.shot == shot) l.at = at, l.fed = true;
+        if (l.from.shot == shot) l.at = at, l.fed = true;
+    for (Halo& h : halos_)
+        if (h.with == shot) h.centre = at, h.fed = true;
     for (Trail& t : trails_) {
         if (t.shot != shot) continue;
         t.fed = true;
@@ -97,7 +99,31 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     }
 }
 
-void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot, bool alone) {
+void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float half) {
+    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, half});
+}
+
+void Effects::take_down(std::uint32_t actor, int effect) {
+    const std::uint32_t with = kCarried | actor;
+    const auto found = data_.defs[0].find(effect);
+    const EffectDef* look = found == data_.defs[0].end() ? nullptr : &found->second;
+    later_.erase(std::remove_if(later_.begin(), later_.end(),
+                                [&](const Later& l) { return l.from.shot == with && l.from.hung == effect; }),
+                 later_.end());
+    halos_.erase(
+        std::remove_if(halos_.begin(), halos_.end(), [&](const Halo& h) { return h.with == with && h.look == look; }),
+        halos_.end());
+    arcs_.erase(
+        std::remove_if(arcs_.begin(), arcs_.end(), [&](const Arc& a) { return a.with == with && a.look == look; }),
+        arcs_.end());
+}
+
+void Effects::later(const Later& next) {
+    if (later_.size() < kMostLater) later_.push_back(next);
+}
+
+void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from) {
+    const auto [shot, alone, hung, half] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     // A number the bank does not have may be in the other one.
     auto found = data_.defs[bank].find(effect);
@@ -119,8 +145,11 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
         }
     } else if (d.kind == 88) {
         if (arcs_.size() < kMostArcs) arcs_.push_back(strike(d, at, shot, [this] { return random(); }));
-        if (!alone && d.repeats > 1 && d.every > 0 && later_.size() < kMostLater)
-            later_.push_back({at, effect, bank, d.repeats - 1, d.every, d.every, shot, true, d.beam.ends});
+        if (!alone && !hung && d.repeats > 1 && d.every > 0)
+            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0}, d.beam.ends});
+    } else if (d.kind == 92 && hung && d.swell == 0) {
+        if (halos_.size() < kMostHalos)
+            halos_.push_back({&d, shot, at, d.start < 0 ? -d.start * half : d.start, 0, true});
     } else {
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
@@ -138,13 +167,23 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             particles_.push_back(p);
         }
     }
-    if (!alone && d.chain && d.chain != effect) {
-        const float delay = d.beam.chains ? d.repeats * d.every : d.delay;
-        if (delay > 0 && later_.size() < kMostLater)
-            later_.push_back({at, d.chain, bank, 1, delay, 0, shot, false, d.beam.ends});
-        else
-            spawn(bank, d.chain, at, player, depth + 1, shot, false);
+    if (alone) return;
+    const bool chains = d.chain && d.chain != effect;
+    float delay = d.beam.chains ? d.repeats * d.every : d.delay;
+    if (hung) {
+        constexpr int kAlways = 1 << 30;
+        int times = d.again ? d.again : kAlways;
+        if (d.closes && d.again)
+            delay = times * d.pause;
+        else if (chains && delay > 0)  // the chain takes its place
+            times = std::min(times, static_cast<int>(std::ceil(delay / std::max(d.pause, kSeconds))));
+        if (times > 1) later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half}, true});
     }
+    if (!chains) return;
+    if (delay > 0)
+        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half}, hung || d.beam.ends});
+    else
+        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half});
 }
 
 void Effects::step() {
@@ -174,18 +213,20 @@ void Effects::step() {
     const Chance chance = [this] { return random(); };
     arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
                 arcs_.end());
+    halos_.erase(std::remove_if(halos_.begin(), halos_.end(), [](const Halo& h) { return !h.fed; }), halos_.end());
+    for (Halo& h : halos_) h.ticks += kStepTicks, h.fed = false;
     // spawn() may add to the list while it is walked.
     std::vector<Later> waiting;
     waiting.swap(later_);
     for (Later& l : waiting) {
-        if (l.shot && !l.fed && l.ends) continue;
+        if (l.from.shot && !l.fed && l.ends) continue;
         l.fed = false;
         l.wait -= kSeconds;
         if (l.wait > 0) {
             later_.push_back(l);
             continue;
         }
-        spawn(l.bank, l.effect, l.at, false, 1, l.shot, l.alone);
+        spawn(l.bank, l.effect, l.at, false, 1, l.from);
         if (--l.left > 0) {
             l.wait = l.every;
             later_.push_back(l);
@@ -239,6 +280,35 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
 
 }  // namespace
 
+void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float radius, float width, float turned,
+                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye) {
+    using namespace combat_math;
+    constexpr int kPieces = 32;
+    constexpr float kBam = kTurnAround / 4096;
+    constexpr float kNearer = 1;  // cells the ring is drawn towards the eye, vermutet
+    const float a = turned * kBam, b = (1024 - tipped) * kBam;
+    // One axis level and turned about the vertical, the other one tipped.
+    const Vec3 level{-std::sin(a), 0, -std::cos(a)},
+        other{std::cos(b) * std::cos(a), -std::sin(b), -std::cos(b) * std::sin(a)};
+    const auto point = [&](int n, float r) {
+        const float round = kTurnAround * n / kPieces;
+        const Vec3 at = centre + level * (std::cos(round) * r) + other * (std::sin(round) * r);
+        // Same place in the picture, but in front of the wall the walker stands at, as the original draws it.
+        return at + unit(eye - at) * kNearer;
+    };
+    const auto vertex = [](const Vec3& v, std::uint32_t c) { return TerrainVertex{v.x, v.y, v.z, c, 0, 0}; };
+    const float rim[3] = {radius, radius + width, radius + 2 * width};
+    for (int n = 0; n < kPieces; ++n)
+        for (int band = 0; band < 2; ++band) {
+            const std::uint32_t in = band ? color : edge, beyond = band ? edge : color;
+            const TerrainVertex p = vertex(point(n, rim[band]), in), q = vertex(point(n, rim[band + 1]), beyond),
+                                r = vertex(point(n + 1, rim[band + 1]), beyond),
+                                s = vertex(point(n + 1, rim[band]), in);
+            // Both ways round, so that either side of the ring shows.
+            for (const TerrainVertex& v : {p, q, r, p, r, s, p, r, q, p, s, r}) list.push_back(v);
+        }
+}
+
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up) {
     constexpr int kSides = 10;
@@ -262,6 +332,16 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp};
     for (const Trail& t : effects.trails()) add_trail(out.add[kModelPages - 1], t, {eye.x, eye.y, eye.z});
     for (const Arc& a : effects.arcs()) add_arc(out.add[kModelPages - 1], a, {eye.x, eye.y, eye.z});
+    const auto twice = [](std::uint32_t c) {  // the program shows a colour twice as bright
+        std::uint32_t out = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
+        return out;
+    };
+    for (const Halo& h : effects.halos())
+        add_flat_ring(out.add[kModelPages - 1], h.centre, h.radius, h.look->width,
+                      h.look->angle[0] + h.ticks * h.look->turn[0] / 256.0f,
+                      h.look->angle[1] + h.ticks * h.look->turn[1] / 256.0f, twice(h.look->from), twice(h.look->to),
+                      {eye.x, eye.y, eye.z});
     for (const Particle& p : effects.particles()) {
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();

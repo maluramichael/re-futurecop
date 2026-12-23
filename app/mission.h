@@ -2,6 +2,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -104,6 +105,7 @@ private:
     int legs_frame(const fcop::Model& legs) const;
     std::vector<fcop::Part> walker_parts() const;
     fcop::Vec3 cockpit_point() const;
+    void hang_effects();
     void scroll_map(unsigned buttons);
     // Lets the radio go on and starts the voice of a message that begins.
     void run_radio(int ticks);
@@ -127,6 +129,8 @@ private:
     std::unique_ptr<fcop::Movers> movers_;
     std::unique_ptr<fcop::ForceFields> fields_;
     std::unique_ptr<fcop::Effects> effects_;
+    std::set<std::uint32_t> met_;                   // actors that are there, their first effects hang
+    std::set<std::pair<std::uint32_t, int>> hung_;  // actor and effect
     fcop::Voices voices_;
     std::map<std::uint32_t, int> loops_;       // going on: the sound code by actor, 0 the walker
     std::map<std::uint32_t, int> own_sounds_;  // of the actors that make one as long as they are there

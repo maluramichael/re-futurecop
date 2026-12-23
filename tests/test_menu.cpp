@@ -257,6 +257,23 @@ RE_TEST_DATA(winning_mission_2_plays_its_film_and_opens_zone_3) {
     check(flow.menu.choice.mission == 2, "zone 3 is open");
 }
 
+RE_TEST_DATA(winning_mission_3_plays_its_film_and_opens_zone_4) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 2;
+    click(flow.menu, fcop::kZone + 2);
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"M3B") == 0, "zone 3 is M3B");
+    const auto film = fcop::mission_files(flow.menu.choice).film;
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == film, "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 3, "then the menu, three zones done");
+    click(flow.menu, fcop::kZone + 3);
+    check(flow.menu.choice.mission == 3, "zone 4 is open");
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"OV") == 0, "and it is OV");
+}
+
 RE_TEST_DATA(menu_buttons_fire_on_release_over_the_same_button) {
     const fcop::MenuArt art = real_art(game_dir);
     if (art.size() < 177) return;

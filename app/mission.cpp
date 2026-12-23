@@ -29,9 +29,6 @@ constexpr float kRocketsFrom = 3;
 constexpr float kFarthest = 20;    // clear looks this far
 constexpr float kReach = 12;       // the lock goes no further
 constexpr int kWorthRockets = 40;  // hit points
-// ponytail: an effect a script hangs on an actor is made again every so often; the original ties that to its
-// definition.
-constexpr int kAttachedTicks = 12 * fcop::kStepTicks;
 
 constexpr float kRadian = 2 * 3.14159265f / fcop::kTurn;
 // The map scrolls up to 512 of these a tick, four position units of 8192 a cell each.
@@ -145,6 +142,8 @@ void Mission::start() {
     for (const fcop::Actor& a : level_.scene.actors)
         if (a.u8(13) && !(a.kind == 27 && (a.u8(32) & 0x40))) own_sounds_[a.number] = a.u8(13);
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
+    met_.clear();
+    hung_.clear();
     player_ = fcop::Player{};
     // A negative heading starts it as hover.
     const int yaw = actor_.i16(kYaw);
@@ -241,6 +240,37 @@ std::vector<fcop::Part> Mission::walker_parts() const {
 }
 
 // The first mount of the cockpit, where the program hangs what it shows on the player.
+// What hangs on an actor from the start, by its damage table, or by a script, starts once and lasts until a script
+// takes it down or the actor goes.
+void Mission::hang_effects() {
+    constexpr std::uint32_t kOneEffect = 0x40000;  // the number is that of an effect, not of a table
+    for (const fcop::Body& body : combat_->bodies()) {
+        if (body.part >= 0) continue;
+        if (!body.alive) {
+            met_.erase(body.actor);
+        } else if (met_.insert(body.actor).second && !(body.vitals.flags & kOneEffect)) {
+            const auto table = level_.effects.damage.find(body.vitals.effects);
+            if (table != level_.effects.damage.end() && table->second.first)
+                script_->attach(body.actor, table->second.first);
+        }
+    }
+    const auto& wanted = script_->attached();
+    for (auto one = hung_.begin(); one != hung_.end();) {
+        const bool stays = met_.count(one->first) != 0;
+        if (stays && wanted.count(*one)) {
+            ++one;
+            continue;
+        }
+        effects_->take_down(one->first, one->second);
+        one = hung_.erase(one);
+    }
+    for (const auto& one : wanted) {
+        if (!met_.count(one.first) || !hung_.insert(one).second) continue;
+        const fcop::Body& body = *combat_->body(one.first);
+        effects_->hang(one.first, one.second, body.centre(), (body.box.high.y - body.box.low.y) / 2);
+    }
+}
+
 fcop::Vec3 Mission::cockpit_point() const {
     const std::vector<fcop::Part> parts = walker_parts();
     if (parts.size() < 2) return {player_.x, player_.y + camera_.centre_up, player_.z};
@@ -329,11 +359,7 @@ void Mission::step(unsigned buttons, int turn) {
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->step(held, player_, *world_);
-    if (ticks_ % kAttachedTicks == 0)
-        for (const auto& [actor, effect] : script_->attached()) {
-            const fcop::Body* body = combat_->body(actor);
-            if (body && body->alive) effects_->play({body->centre(), effect});
-        }
+    hang_effects();
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);

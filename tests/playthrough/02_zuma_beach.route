@@ -48,9 +48,6 @@ goto 120 -109.3
 hold none 10
 hold action 8
 hold none 60
-
-# From here on it saves its rounds for the tanks and the tower.
-thrift
 goto 124 -111
 goto 130 -111
 
@@ -87,6 +84,8 @@ kill 148
 hold none 60
 
 # Armour, the switch that turns the flames off, a boost for the gun and rockets.
+# From here on it saves its rounds for the tanks and the tower.
+thrift
 goto 140 -82
 goto 140 -76
 goto 149.6 -76.5

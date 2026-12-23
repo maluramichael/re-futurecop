@@ -51,6 +51,16 @@ struct Trail {
     std::vector<Point> points;  // oldest first
 };
 
+// A ring (class 92) that neither grows nor fades: it turns around the actor it hangs on.
+struct Halo {
+    const EffectDef* look = nullptr;
+    std::uint32_t with = 0;
+    Vec3 centre;
+    float radius = 0;
+    int ticks = 0;
+    bool fed = true;  // the actor was still there in this step
+};
+
 struct SoundStart {
     int code = 0, wave = 0, most = 1;
     Vec3 at;
@@ -64,29 +74,41 @@ public:
     // Where a shot is now and which way it flies (unit length), after the step and its events. A shot that is not
     // followed any more has ended, its trail fades out. The same for whatever else an effect goes with.
     void follow(std::uint32_t shot, const Vec3& at, const Vec3& way);
+    // Hangs an effect on an actor, half its height given: it goes along, repeats as its definition says and ends with
+    // the actor (not followed any more) or with take_down().
+    void hang(std::uint32_t actor, int effect, const Vec3& at, float half);
+    void take_down(std::uint32_t actor, int effect);
     // One step of 8 ticks of 1/300 s.
     void step();
 
     const std::vector<Particle>& particles() const { return particles_; }
     const std::vector<Trail>& trails() const { return trails_; }
     const std::vector<Arc>& arcs() const { return arcs_; }
+    const std::vector<Halo>& halos() const { return halos_; }
     const EffectData& data() const { return data_; }
     // The sounds started since the last call.
     std::vector<SoundStart> take_sounds();
 
 private:
-    // A chain that waits, or the repeats of a beam.
+    // What an effect goes with, handed on to its chain.
+    struct Source {
+        std::uint32_t shot = 0;
+        bool alone = false;
+        int hung = 0;  // the effect that hangs on the actor and led to this one, 0 none
+        float half = 0;
+    };
+    // A chain that waits, or the repeats of a beam or of an effect that hangs on an actor.
     struct Later {
         Vec3 at;
         int effect = 0, bank = 0, left = 1;
         float wait = 0, every = 0;
-        std::uint32_t shot = 0;
-        bool alone = false;
+        Source from;
         bool ends = false;  // with what it goes with
         bool fed = true;    // that was still there in this step
     };
     void show_table(const EffectEvent& event);
-    void spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot, bool alone);
+    void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
+    void later(const Later& next);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1
 
@@ -94,6 +116,7 @@ private:
     std::vector<Particle> particles_;
     std::vector<Trail> trails_;
     std::vector<Arc> arcs_;
+    std::vector<Halo> halos_;
     std::vector<Later> later_;
     std::vector<SoundStart> sounds_;
     std::uint32_t seed_ = 1;
@@ -101,6 +124,10 @@ private:
 
 // The colour t (0 to 1) of the way from one to the other, opaque.
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t);
+// A flat ring of light: as bright as color between two bands that end black, or one of them. Its plane is turned by two
+// angles (4096 a turn) about the vertical and the level axis.
+void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float radius, float width, float turned,
+                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye);
 // A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);

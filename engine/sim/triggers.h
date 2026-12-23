@@ -65,8 +65,10 @@ public:
     bool camera_zone(const Player& player) const;
     // The camera view a script has asked for since the last call, -1 none.
     int take_view() { return std::exchange(view_, -1); }
-    // The effects the scripts have hung on actors, as actor and effect.
+    // The effects that hang on actors, as actor and effect.
     const std::set<std::pair<std::uint32_t, int>>& attached() const { return attached_; }
+    // One an actor has from the start, message 101 takes it down as well.
+    void attach(std::uint32_t actor, int effect) { attached_.insert({actor, effect}); }
     const ScriptMachine& machine() const { return machine_; }
     // Every message without effect once, in the order of their first appearance.
     const std::vector<Message>& unhandled() const { return unhandled_; }
