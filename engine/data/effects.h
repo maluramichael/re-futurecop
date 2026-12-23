@@ -49,9 +49,9 @@ struct EffectDef {
     // Class 92, a ring or a ball. Flags: 0x10 a second band, 0x40 a ball, 0x80 its upper half only, 0x200 dashed.
     std::uint32_t rim_from = 0, rim_to = 0;
     int shape = 0, sides = 0, spike = 0;
-    int turned = 0;     // class 89: the first corner, 4096 a turn, below 0 any
-    float accel = 0;    // class 92: cells per second the growth loses each second
-    bool ends = false;  // classes 89 and 92: with what it was made at
+    int turned = 0;      // class 89: the first corner, 4096 a turn, below 0 any
+    float accel = 0;     // class 92: cells per second the growth loses each second
+    bool ends = false;   // classes 89 and 92: with what it was made at
     bool faces = false;  // class 92: the angles count from the direction of what it was made at
     // Class 88, a beam: jagged lines from a middle to points around it. life 0: as long as what it was made at. fade is
     // the time until a line is black.

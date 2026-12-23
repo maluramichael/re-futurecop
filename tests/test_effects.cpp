@@ -139,8 +139,8 @@ RE_TEST(effect_class_89_is_one_disc_of_light) {
 // angle 0x3e (1024 level) tips the ring.
 RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
     // One cell wide at the start, grows by 600/256 cells a second to four, one band of a quarter cell, 24 segments.
-    std::vector<std::pair<int, int>> bytes{{0x35, 4},    {0x39, 8},    {0x3a, 0x80}, {0x40, 24},
-                                           {0x42, 0x40}, {0x45, 0x20}, {0x4d, 2},    {0x49, 0x10}, {0x3f, 4}};
+    std::vector<std::pair<int, int>> bytes{{0x35, 4},    {0x39, 8}, {0x3a, 0x80}, {0x40, 24}, {0x42, 0x40},
+                                           {0x45, 0x20}, {0x4d, 2}, {0x49, 0x10}, {0x3f, 4}};
     const auto ring = shape(def(92, bytes));
     check(ring.size() == 24 * 12, "one band all around: " + std::to_string(ring.size()));
     check(std::abs(reach(ring) - 1.25f) < 0.03f, "radius and width: " + std::to_string(reach(ring)));
@@ -159,7 +159,7 @@ RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
     // Tipped 0 it stands upright, and with flag 4 across the way of what made it, as at the muzzle of a turret.
     bytes.back() = {0x52, 0};
     bytes.push_back({0x3f, 0});
-    const auto thin = [](const std::vector<fcop::TerrainVertex>& ring, float fcop::TerrainVertex::*axis) {
+    const auto thin = [](const std::vector<fcop::TerrainVertex>& ring, float fcop::TerrainVertex::* axis) {
         return std::all_of(ring.begin(), ring.end(),
                            [axis](const fcop::TerrainVertex& v) { return std::abs(v.*axis) < 0.02f; });
     };
