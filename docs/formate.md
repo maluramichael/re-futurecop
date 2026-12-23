@@ -198,7 +198,7 @@ Offsets im Klassenteil von `tACT` (ab Byte 20), Leser `engine/data/actors.cpp`, 
 
 Offsets wie oben ab Byte 20 von `tACT`. Winkel: 4096 je Umdrehung, erst um die Ostachse, dann um die Südachse, dann um die Senkrechte.
 
-- Bodenwahl (ein `i8`): 0 oberster Boden, 1 unterster, ab 2 der wievielte von unten, negativ keiner.
+- Bodenwahl (ein `i8`): 0 oberster Boden, 1 unterster, ab 2 der wievielte von unten, negativ keiner. Jede Bodenfläche der Kachel zählt, auch steiler als 45 Grad, nur die senkrechten Wandformen nicht (am Programm abgelesen). In M3B und OV stehen Säulen und Zugbrücken an solchen Böschungen.
 - Decal (97): `u8` Flags (`0x02` halbtransparent, `0x10` addiert Licht und nimmt die Farbe), `u8` Textur-Nummer, ab 2 `i16` Höhe in 1/512 Zelle, Breite, Höhe, drei Winkel, `u8` Bodenwahl, 3 Byte Farbe. `Cdcs`: `u32` Anzahl, je 8 Byte u, v, Breite, Höhe, Seite, 2 offene Byte, Nummer. Belegt im Bild: Lage pixelgenau, additiver Dunst samt Farbreihenfolge.
 - Szenerie (96): Gier, Rollen, Nicken, Höhe, `u8` Bodenwahl, `u8` Flags (`0x40` Rollen gehört der Animation), Tempo, ab 11 Größe je Achse in 1/64. Belegt im Bild an den Bäumen beim Start.
 - Videobildschirm (34): ab 16 Breite und Höhe in 1/512 Zelle, drei Winkel, Höhe der Mitte, ab 28 Flags (1 beidseitig). Er zeigt das Bild des laufenden Funkspruchs, dasselbe wie das Funkfenster. Ohne laufendes Video ist er nicht zu sehen. Belegt an `M4A1` (`tests/test_model.cpp`): acht Bildschirme, mit Funkbild lesbar und richtig herum (im Bild geprüft). Am Programm abgelesen, nicht am Original gesehen (Mission 1 hat keinen): das Original zeigt ihn nur während eines Videos, mit demselben Einzelbild wie das Fenster. Die Engine hebt ihn um 1/256 Zelle von der Wand ab, sonst flimmern beide ineinander.
@@ -566,7 +566,7 @@ Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am P
 | 10 | 18, 24 | drei `i16` Höhen über Grund (1/512 Zelle), drei `i16` Wartezeiten (Takte = Wert × 256 / 218) |
 | 10 | 30, 32 | `i16` Tempo auf und ab (Positionen je Takt = Wert × 16 / 300) |
 | 10 | 36 | `u8` Flags: 1 wartet auf die Aktionstaste des Spielers darauf, 4 fährt nur auf Nachricht 82, 2 steht still |
-| 25 | 16, 17 | `u8` Art (0 schwenkt um die Senkrechte, 1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht, 4 und 5 kippen), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 8 fährt gleich los |
+| 25 | 16, 17 | `u8` Art (0 schwenkt um die Senkrechte, 1, 2 schiebt entlang der eigenen Achsen, 3 senkrecht, 4 und 5 kippen), Flags: 1 beginnt in der zweiten Lage, 2 kehrt an den Enden um, 4 ist ein Boden, 8 fährt gleich los |
 | 25 | 18, 20, 22 | Boden, `i16` Höhe darüber, `i16` Drehung |
 | 25 | 24, 28 | `i32` Weg (8192 je Zelle), `i32` Tempo (Positionen je Takt = Wert / 300). Bei Art 0, 4 und 5 ein Winkel: Weg / 65536 von 4096 je Umdrehung, Tempo ebenso |
 | 31 | 36, 38 | `i16` Radius (1/512 Zelle), `i16` Stärke (Positionen je Takt = Wert × 256 / 300 / 16), positiv zieht zur Mitte, negativ schiebt weg |
@@ -577,6 +577,8 @@ Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am P
 Die Arten 4 und 5 kippen um die erste und die dritte eigene Achse des Modells, ihr Quader legt sich mit. **Belegt** an der Wand 26 von `M3B` (`a_wall_of_mission_3_tips_over`).
 
 **Wasserrad** (`M3B`, Aktor 55): ein Turm der Klasse 30 ohne eingeschaltete Waffen, der sich stetig dreht, 2 von 4096 je Takt. Das Skript zum Start hält ihn an, Nachricht 45 lässt ihn laufen (`the_water_wheel_of_mission_3_turns`). Damit man zwischen seinen Schaufeln stehen kann, zählen die Quader der einzelnen Teile: `3DBB` hat je Bild erst den des ganzen Modells, dann die der Teile, wenn es welche hat.
+
+Mit Flag 4 (am Programm abgelesen, die Zugbrücken von OV) trägt ein Gegenstand der Klasse 25 den Spieler, sein Boden geht mit jeder Bewegung mit. Vermutet: Flächen steiler als etwa 45 Grad tragen dabei nicht.
 
 Ein Gegenstand der Klasse 25 mit Aktorflag `0x40` steht dem Spieler im Weg und nimmt seinen Quader mit.
 

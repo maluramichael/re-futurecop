@@ -15,6 +15,6 @@ temple      | One of the temple switches of La Brea                 | M3B 300
 idol        | The idol of La Brea in its rings of light             | -level M3B -play :: place 127.69 -102.94; hold none 20; place 100.5 -88; hold none 60
 kettle      | The boss of La Brea: a pool of blood full of tentacles | M3B 446
 canal       | Venice Beach, the fourth mission: the canal gate is open | OV 28
-fence       | Electric fences around the casino of Venice Beach     | OV 140
-casino      | The dice tunnel to the casino                         | OV 196
+fence       | Electric fences around the casino of Venice Beach     | OV 157
+casino      | The dice tunnel to the casino                         | OV 226
 submarine   | The boss of Venice Beach is a submarine that dives    | OV 280

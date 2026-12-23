@@ -86,11 +86,11 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Südhalle | 293, 291 und 286 einzeln herauslocken |
 | Wasserrad | es trägt den Walker in den Südhof |
 | Tempel | vier Statuen (228, 248, 414, 410) und ihre Schalter, dazwischen als Hover über die Rampen |
-| Schrein | der Schalter gibt den Lift 250 frei, er fährt auf die Aktionstaste |
+| Schrein | vorab die Wächterstatue 322 von der Seite; die Statue 346 davor muss gefallen sein, dann ist der Weg zum Lift frei. Der Schalter gibt den Lift 250 frei, er fährt auf die Aktionstaste |
 | Laufsteg | als Hover mit Anlauf über das Ende |
 | Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |
 
-Am Ende bleiben etwa 40 Prozent Panzerung und kaum Munition.
+Am Ende bleiben etwa 45 Prozent Panzerung und kaum Munition.
 
 ## Weg durch Venice Beach
 
@@ -104,12 +104,12 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Kanal im Westen | Schalter 239 und 244 legen die Brücken um, das Eisentor 472 wird zerschossen |
 | Strand | als Hover an den Minen vorbei zum Steg, zu Fuß über die Trennmauer |
 | Seitentor | Schalter 608, dann 437: der erste Elektrozaun ist aus |
-| Zugbrücke | Schalter 359, dahinter der Lift 354, er fährt auf die Aktionstaste |
+| Zugbrücke | Schalter 359 senkt sie, der Walker geht darüber, dahinter der Lift 354, er fährt auf die Aktionstaste |
 | Dächer | mit einem Sprung über den Kanal zum Schalter 361, dann 448: der letzte Zaun ist aus |
 | Kasino | Wächter 66, 432, 310, 306 und 311, Panzerung an beiden Enden des Gangs |
 | Boss | Schalter 116 weckt ihn; vorher die Verstärkungen am Kai (504 und 299). Er zieht Runden um das offene Wasser, der Autopilot steht als Hover in deren Mitte bei (88, -137) |
 
-Am Ende bleiben etwa 18 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
+Am Ende bleiben etwa 25 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
 
 ## Was die Route durch Griffith Park auslässt
 

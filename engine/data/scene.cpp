@@ -468,7 +468,8 @@ Ground::Ground(const Terrain& terrain) {
             const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
             const float vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
             const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-            if (std::abs(ny) <= std::sqrt(nx * nx + nz * nz)) continue;  // a wall
+            // Walls stand upright. A floor may be steeper than half a right angle: the banks of the canals of mission 4.
+            if (std::abs(ny) <= 0.001f * std::sqrt(nx * nx + nz * nz)) continue;
             const int x = static_cast<int>(std::floor(std::min({a.x, b.x, c.x})));
             const int z = static_cast<int>(std::floor(std::min({a.z, b.z, c.z})));
             cells_[{x, z}].push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, {c.x, c.y, c.z}});

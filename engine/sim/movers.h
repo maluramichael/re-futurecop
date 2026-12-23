@@ -33,7 +33,7 @@ struct Slider {
     float gone = 0;        // cells from the first place
     float speed = 0;       // cells per step
     bool forward = false;  // on the way to, or at, the second place
-    int flags = 0;         // 2: turns round at either end
+    int flags = 0;         // 2: turns round at either end, 4: one can stand on it
     // A door that swings instead: length, gone and speed are radians, this is the way and around what.
     int swings = 0;  // 1 from north to east, -1 the other way
     Vec3 hinge;
@@ -56,6 +56,7 @@ public:
 private:
     void move(Scene& scene, World& world, Combat& combat, std::uint32_t actor, const Vec3& by);
     void swing(Scene& scene, World& world, Combat& combat, const Slider& slider, float by);
+    void lay(const Scene& scene, World& world, const Combat& combat, const Slider& slider);
     void arrive(Scene& scene, World& world, Combat& combat, Lift& lift);
     void raise(Scene& scene, World& world, Combat& combat, Lift& lift, float height);
 

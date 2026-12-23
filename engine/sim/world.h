@@ -28,6 +28,8 @@ public:
     void add_solid(std::uint32_t actor, const Model& model, const Transform& place);
     // What one can stand on of a model that came into the world later.
     void add_platform(std::uint32_t actor, const Model& model, const Transform& place);
+    // The same for one that has moved or turned: its floors lie where the model is now.
+    void lay(std::uint32_t actor, const Model& model, const Transform& place);
     // They go along with a model that turns.
     void place(std::uint32_t actor, const Model& model, const Transform& at);
     // The highest floor at (x, z) that is not above top. false when there is none.
@@ -69,6 +71,7 @@ private:
         std::uint8_t surface;
         std::uint32_t actor;
     };
+    static std::vector<Triangle> floors_of(std::uint32_t actor, const Model& model, const Transform& place);
     struct Wall {
         float ax, az, bx, bz, a_low, a_high, b_low, b_high;
         int plane;

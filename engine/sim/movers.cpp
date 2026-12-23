@@ -8,7 +8,7 @@ namespace {
 
 constexpr int kLiftClass = 10, kSliderClass = 25;
 constexpr int kWaits = 0x05, kHalted = 0x02, kOnlyCalled = 0x04;         // lift flags
-constexpr int kStartsAtEnd = 0x01, kTurnsRound = 0x02, kSetsOff = 0x08;  // slider flags
+constexpr int kStartsAtEnd = 0x01, kTurnsRound = 0x02, kIsFloor = 0x04, kSetsOff = 0x08;  // slider flags
 constexpr float kRiding = 0.6f;  // vermutet: that close above the floor the player stands on it, hovering too
 
 // Speeds are per second of 300 ticks, in positions per tick and whole, as the program rounds them.
@@ -102,6 +102,7 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
             swing(scene, world, combat, s, s.gone);
         else
             move(scene, world, combat, a.number, {s.way.x * s.gone, s.way.y * s.gone, s.way.z * s.gone});
+        lay(scene, world, combat, s);
         if (flags & kSetsOff) sliders_.back().forward = !s.forward;
     }
 }
@@ -112,6 +113,14 @@ void Movers::move(Scene& scene, World& world, Combat& combat, std::uint32_t acto
         if (i.actor == actor) i.place.t = {i.place.t.x + by.x, i.place.t.y + by.y, i.place.t.z + by.z};
     world.shift(actor, by);
     combat.move(actor, by);
+}
+
+// The drawbridges: their floor goes along with them.
+void Movers::lay(const Scene& scene, World& world, const Combat& combat, const Slider& s) {
+    const Body* body = combat.body(s.actor);
+    if (!(s.flags & kIsFloor) || (body && !body->alive)) return;
+    for (const Instance& i : scene.instances)
+        if (i.actor == s.actor) return world.lay(s.actor, scene.models.at(i.model), i.place);
 }
 
 void Movers::swing(Scene& scene, World& world, Combat& combat, const Slider& s, float by) {
@@ -208,6 +217,7 @@ void Movers::step(Scene& scene, World& world, Combat& combat, const Player& play
             swing(scene, world, combat, s, by);
         else
             move(scene, world, combat, s.actor, {s.way.x * by, s.way.y * by, s.way.z * by});
+        lay(scene, world, combat, s);
     }
 }
 

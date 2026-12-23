@@ -701,3 +701,18 @@ RE_TEST_DATA(the_boss_of_mission_4_dives_out_of_reach) {
           "in reach for " + std::to_string(up) + " steps, out of it for " + std::to_string(down));
     check(high - low > 1, "it dives, from " + std::to_string(high) + " to " + std::to_string(low));
 }
+
+// Both halves of a drawbridge stand up over the canal. Lowered they are the floor the walker crosses it on.
+RE_TEST_DATA(a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    const auto height = [&](float x) {
+        fcop::World::Floor under;
+        return s.world.floor(x, -86, 9, under) ? under.height : -9.0f;
+    };
+    check(height(184.6f) < -2 && height(185.4f) < -2, "water under the raised bridge");
+    press(s, 359);
+    for (int i = 0; i < 200; ++i) s.movers.step(s.scene, s.world, s.combat, s.player, false);
+    for (const float x : {184.6f, 185.4f})
+        check(std::abs(height(x) + 1) < 0.3f, "a floor between the banks, at " + std::to_string(height(x)));
+}

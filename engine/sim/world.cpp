@@ -16,6 +16,8 @@ bool is_solid(int kind) {
     return false;
 }
 
+constexpr float kNowhere = -1e9f;  // the height of a floor that is gone
+
 bool is_platform(int kind) {
     return kind == 10 || kind == 12;
 }
@@ -87,14 +89,41 @@ World::World(const Terrain& terrain, const Scene& scene)
     }
 }
 
-void World::add_platform(std::uint32_t actor, const Model& model, const Transform& place) {
+std::vector<World::Triangle> World::floors_of(std::uint32_t actor, const Model& model, const Transform& place) {
+    std::vector<Triangle> out;
     std::vector<Vec3> points = pose(model, 0);
     for (Vec3& p : points) p = apply(place, p);
     for (const ModelFace& face : model.faces)
         for (int k = 1; k + 1 < face.corners; ++k) {
             const Vec3 &a = points[face.vertex[0]], &b = points[face.vertex[k]], &c = points[face.vertex[k + 1]];
-            if (normal_of(a, b, c).y > 0.7f) add_floor(a, b, c, 0, actor);
+            if (normal_of(a, b, c).y > 0.7f) out.push_back({a, b, c, 0, actor});
         }
+    return out;
+}
+
+void World::add_platform(std::uint32_t actor, const Model& model, const Transform& place) {
+    for (const Triangle& t : floors_of(actor, model, place)) add_floor(t.a, t.b, t.c, t.surface, actor);
+}
+
+void World::lay(std::uint32_t actor, const Model& model, const Transform& place) {
+    const std::vector<Triangle> fresh = floors_of(actor, model, place);
+    std::size_t next = 0;
+    for (std::size_t n = 0; n < floors_.size(); ++n) {
+        Triangle& t = floors_[n];
+        if (t.actor != actor) continue;
+        if (next == fresh.size()) {
+            t.a.y = t.b.y = t.c.y = kNowhere;  // too steep to stand on by now
+            continue;
+        }
+        t = fresh[next++];
+        const std::uint32_t index = static_cast<std::uint32_t>(n);
+        over(std::min({t.a.x, t.b.x, t.c.x}), std::min({t.a.z, t.b.z, t.c.z}), std::max({t.a.x, t.b.x, t.c.x}),
+             std::max({t.a.z, t.b.z, t.c.z}), [index](Cell& cell) {
+                 if (std::find(cell.floors.begin(), cell.floors.end(), index) == cell.floors.end())
+                     cell.floors.push_back(index);
+             });
+    }
+    for (; next < fresh.size(); ++next) add_floor(fresh[next].a, fresh[next].b, fresh[next].c, 0, actor);
 }
 
 std::vector<World::Box> World::boxes_of(std::uint32_t actor, const Model& model, const Transform& place) {
@@ -372,7 +401,7 @@ void World::remove(std::uint32_t actor) {
     for (Box& b : boxes_)
         if (b.actor == actor) b.high = -1e9f;
     for (Triangle& t : floors_)
-        if (t.actor == actor) t.a.y = t.b.y = t.c.y = -1e9f;
+        if (t.actor == actor) t.a.y = t.b.y = t.c.y = kNowhere;
 }
 
 // ponytail: a walk over all floors, for the handful of lifts of a mission.
