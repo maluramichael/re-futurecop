@@ -654,9 +654,9 @@ RE_TEST(a_rough_test_and_then_the_boxes_of_the_parts) {
     const fcop::World w(t, parked(10, -10, 0x40, {kCube}));
     check(pushed(w, 10.6f, 1.2f, -10).n == 0, "over it");
     // The whole, then one part to the west of the middle.
-    const fcop::World parts(t, parked(10, -10, 0x40,
-                                      {{{0, 0.5f, 0}, 2, {1.5f, 0.5f, 0.5f}, 1.6f},
-                                       {{-1, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.7f}}));
+    const fcop::World parts(
+        t, parked(10, -10, 0x40,
+                  {{{0, 0.5f, 0}, 2, {1.5f, 0.5f, 0.5f}, 1.6f}, {{-1, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.7f}}));
     check(pushed(parts, 11, 0, -10).n == 0, "the whole alone is not touched");
     const Push p = pushed(parts, 8.4f, 0, -10);
     check(is(p, -kOne, 0), "a part is, from its own middle: " + at(p));

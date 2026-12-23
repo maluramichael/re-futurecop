@@ -58,8 +58,8 @@ struct Player {
     int heading = 0;  // 0 east, a quarter turn further south
     Form form = Form::Walker;
     State state = State::Ground;
-    float transform = 0;           // 0 walker, 1 hover
-    float radius = kWalkerRadius;  // of the model in this frame, what the trigger boxes are touched with
+    float transform = 0;                        // 0 walker, 1 hover
+    float radius = kWalkerRadius;               // of the model in this frame, what the trigger boxes are touched with
     Vec3 middle{0, 189 / 512.0f, 16 / 512.0f};  // of the legs' box in this frame, model space
     bool transforming = false;
     float health = 1;

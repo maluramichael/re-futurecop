@@ -1,8 +1,8 @@
 #include "sim/world.h"
 
 #include <algorithm>
-#include <utility>
 #include <cmath>
+#include <utility>
 
 namespace fcop {
 namespace {
@@ -128,8 +128,8 @@ World::World(const Terrain& terrain, const Scene& scene)
     }
     std::uint32_t solid = 0;  // the actor whose body was added last
     for (const Instance& i : scene.instances) {
-        const auto found = std::lower_bound(actors.begin(), actors.end(),
-                                            std::make_pair(i.actor, static_cast<const Actor*>(nullptr)));
+        const auto found =
+            std::lower_bound(actors.begin(), actors.end(), std::make_pair(i.actor, static_cast<const Actor*>(nullptr)));
         if (found == actors.end() || found->first != i.actor) continue;
         const Actor& owner = *found->second;
         const Model& model = scene.models.at(i.model);

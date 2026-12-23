@@ -44,9 +44,9 @@ public:
     };
     // The player as actors see it, in cells.
     struct Body {
-        Transform place;    // the feet, turned as the model is
-        Vec3 middle;        // of the legs' box, cells, as it was before this step's move
-        Vec3 centre, half;  // the box it collides with, model space
+        Transform place;             // the feet, turned as the model is
+        Vec3 middle;                 // of the legs' box, cells, as it was before this step's move
+        Vec3 centre, half;           // the box it collides with, model space
         float ground = 0, tall = 0;  // radius and half height of the rough test before the boxes
     };
     // Adds the actors the body is in to out, and their push.
@@ -89,7 +89,7 @@ private:
     struct Solid {
         std::uint32_t actor, model;
         Transform place, home;
-        float push;                    // per axis, in the units of a speed
+        float push;                     // per axis, in the units of a speed
         std::vector<FrameBound> boxes;  // of the frame it shows: the whole, then its parts
     };
     static void stand_at(Solid& solid, const Model& model, const Transform& place, int frame);
