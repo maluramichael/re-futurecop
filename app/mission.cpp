@@ -542,6 +542,7 @@ void Mission::step(unsigned buttons, int turn) {
     }
     say_script();
     camera_.in_zone = script_->camera_zone(player_);
+    camera_.recharging = supplies_->serving();
     camera_.step(player_, *world_, buttons);
     for (const auto& [actor, code] : script_->take_sounds()) own_sounds_[actor] = code;
     camera_.select(script_->take_view());  // a message arrives for the next step

@@ -24,14 +24,15 @@ constexpr Preset kSky[] = {{430, 2.5f, 0}, {930, 2, 1}, {930, 2, 1}};
 constexpr Preset kZone = {255, 2.75f, 0};
 constexpr float kZoneZoom = 300, kNearZoom = 256;
 
-// The places of the transform camera: yaw from the heading, pitch down, height.
+// The places the camera cuts to: yaw from the heading, pitch down, height. Eight of the transform, then the one
+// of a supply station.
 struct Shot {
     int yaw;
     float pitch, height;
 };
-constexpr int kFirstShot = 9;
-constexpr Shot kShots[] = {{1536, 512, 5.5f}, {2560, 512, 5.5f}, {3584, 512, 5.5f}, {512, 512, 5.5f},
-                           {512, 768, 4.5f},  {1536, 768, 4.5f}, {2560, 768, 4.5f}, {-512, 768, 4.5f}};
+constexpr int kFirstShot = 9, kStationShot = 17;
+constexpr Shot kShots[] = {{1536, 512, 5.5f}, {2560, 512, 5.5f}, {3584, 512, 5.5f}, {512, 512, 5.5f}, {512, 768, 4.5f},
+                           {1536, 768, 4.5f}, {2560, 768, 4.5f}, {-512, 768, 4.5f}, {0, 512, 5.5f}};
 
 // Height of the camera for a pitch, in cells.
 float rise(float pitch) {
@@ -137,7 +138,9 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
     if (zone() && !in_zone) view = View::Standard;
     follow_height(player.y);
 
-    if (!player.transforming || player.transform <= 0 || player.transform >= 1) {
+    if (recharging) {
+        shot = kStationShot;
+    } else if (!player.transforming || player.transform <= 0 || player.transform >= 1) {
         shot = 0;
     } else if (shot == 0) {
         // The first from a random one on that sees the player.

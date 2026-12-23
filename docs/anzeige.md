@@ -64,10 +64,10 @@ Gleich:
 - Radar: Scheibe, Nordstrich, rote Punkte, gelbes Stationsdreieck, das nach der Benutzung verschwindet.
 - Karte: Ausschnitt, Gelände, Dreiecke, Übersicht.
 - Station: öffnet, gibt 750 verstärkte Schüsse, nach 8 Schritten Feuern 742, die Munition bleibt 7500.
+- Nachladen: Kamera (`steuerung.md`), gelbe Blitze, die zwei blauen Ringe und der Ton (`kampf.md`), Bilder 6, 15 und 30 Schritte nach Beginn nebeneinander.
 
 Unterschiede:
 
-- An der Station rückt die Kamera beim Nachladen nicht heran. Die gelben Blitze, die zwei blauen Ringe und der Ton sind da (`kampf.md`).
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
 - Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.
 - Das "P" auf dem Dreieck des Spielers fehlt, im Original ist es schwarz und kaum zu sehen.

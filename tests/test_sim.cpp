@@ -516,6 +516,28 @@ RE_TEST(camera_cuts_to_a_place_around_the_transform) {
     check(camera.shot == taken, "and held");
 }
 
+RE_TEST(camera_comes_close_while_a_station_serves) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(16, -16, 3072, w);  // north
+    fcop::ChaseCamera camera;
+    camera.reset(p, w);
+
+    camera.recharging = true;
+    camera.step(p, w, 0);
+    const fcop::Camera c = camera.camera();
+    // Preset 17 of the program: behind the player, 45 degrees down, 5.5 cells and half the middle's height up.
+    const float up = 5.5f + camera.centre_up / 2;
+    check(near_to(c.pitch, -45, 0.01f) && near_to(c.y, up, 0.005f) && near_to(c.x, 16, 0.01f), "behind and above");
+    check(near_to(camera.centre_ahead - 16 - c.z, up - camera.centre_up, 0.01f),
+          "as far south of the middle of the model as above it");
+
+    camera.recharging = false;
+    camera.step(p, w, 0);
+    check(camera.shot == 0 && camera.camera().pitch < -35, "it eases back from there");
+}
+
 RE_TEST(keys_of_both_layouts) {
     const auto pressed = [](std::initializer_list<int> keys, bool original) {
         const std::set<int> down(keys);

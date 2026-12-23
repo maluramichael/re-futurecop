@@ -88,6 +88,10 @@ Die Kameratasten gehen der Reihe nach durch die Ansichten. Die beiden Zonenkamer
 
 Verdeckt das Gelände den Walker, steigt die Kamera nach einer halben Sekunde auf 47 oder 82 Grad und kommt zurück, sobald die Sicht frei ist. Die Sicht wird von der Mitte des Modells (0,37 Zellen über den Füßen) zum Auge geprüft, gegen Bodenflächen und gegen Wände (Höhe zwischen Unter- und Oberkante). Nach einem Wechsel der Ansicht zählt der Schritt mit der Taste nicht mit: der Anstieg beginnt im 16. Schritt danach. Belegt in `M2C` (Ansicht north near, Walker am Südrand des Parkplatzes, Wand dahinter): 480 Schritte gegen eine Aufzeichnung des Originals, höchstens 0,02 Zellen Abweichung, Test `camera_climbs_over_a_wall_of_the_first_mission`. Vermutet, nicht geprüft: Das Original kürzt den Strahl bei hohem Auge und lässt Treffer auf manchen Oberflächen durch. Beides ist nicht umgesetzt und in dieser Aufzeichnung ohne Wirkung.
 
+### Versorgungsstation
+
+Solange eine Station bedient, schneidet die Kamera in jeder Ansicht auf eine feste Lage: hinter dem Walker, 45 Grad nach unten, 5,5 Zellen und die halbe Höhe der Modellmitte hoch. Danach fährt sie von dort in die gewählte Ansicht zurück. Am Programm abgelesen (Kameralage 17 in `UpdateWalkerCamera`) und an Station 478 in `M2C` mit dem laufenden Original verglichen: Auge auf 1/1000 Zelle und Blickwinkel gleich, Test `camera_comes_close_while_a_station_serves`.
+
 ### Seitenansichten
 
 Die Tasten führen zu keiner Ansicht von der Seite. Fest ausgerichtet sind nur north und north near (die dritte und vierte der fünf). Die Kameratabelle des Programms enthält je Ansicht zusätzlich eine um eine Vierteldrehung versetzte Lage. Im Programmcode wählt die Kamera sie nie an, und in den Aufzeichnungen kam sie nicht vor. Vermutet: Wer von Seitenansichten spricht, meint die Nordansichten, die beim Lauf nach Osten oder Westen von der Seite zeigen.
