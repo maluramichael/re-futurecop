@@ -26,7 +26,7 @@ bool load_result_texts(const std::wstring& exe, ResultTexts& out) {
 
     const auto word = [&](std::size_t at) { return at + 4 <= file.size() ? le32(file.data() + at) : 0u; };
     const std::size_t pe = word(0x3C);
-    if (pe + 24 > file.size() || std::memcmp(file.data() + pe, "PE\0\0", 4)) return false;
+    if (pe + 24 > file.size() || std::memcmp(file.data() + pe, "PE\0\0", 4) != 0) return false;
     const std::uint32_t sections = le16(file.data() + pe + 6), optional = le16(file.data() + pe + 20);
     const std::uint32_t base = word(pe + 24 + 28);
     // Where an address of the running program lies in the file, past its end for one that is not in it.
