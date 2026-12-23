@@ -11,7 +11,7 @@ first four Crime War missions from start to finish. The repository contains no o
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
-**Features: 38 of 54 (70 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 5/10, Precinct Assault 3/4, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-23 19:02, details in [docs/progress.md](docs/progress.md).
+**Features: 40 of 54 (74 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 5/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-24 00:40, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
