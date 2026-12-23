@@ -63,6 +63,8 @@ struct Player {
     int anim = 0;        // animation track of the legs
     int anim_ticks = 0;  // within it
     int scorched = 0;    // hit points the ground takes in this step
+    int stealth = 0;     // ticks of 1/300 s it stays hidden from homing shots
+    int shield = 0;      // ticks nothing hurts it
     WalkerSound sound;
 
     // Standing on the highest floor at (x, z).

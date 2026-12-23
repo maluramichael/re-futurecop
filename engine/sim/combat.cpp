@@ -32,6 +32,8 @@ int normal_difficulty(int value) {
     return value + value / 4;
 }
 
+constexpr float kLosesHidden = 4;  // cells
+
 constexpr int kShotTicks = 1500;  // ponytail: the original slows a shot down after this, here it ends
 
 // vermutet: where the shots leave the walker, and where the mortar aims without a target.
@@ -233,6 +235,8 @@ void Combat::shield(std::uint32_t actor, bool on) {
 
 // The boost counts shots and picking it up again fills it, it does not add up.
 void Combat::give(unsigned effects, int amount, Player& player) {
+    if (effects & kCloak) player.stealth = 13500;
+    if (effects & kBarrier) player.shield = 6000;
     if (effects & kArmour) player.health = amount < 0 ? 1.0f : std::min(1.0f, player.health + amount / player_points_);
     for (int slot = 0; slot < kWeapons; ++slot) {
         Weapon& w = weapons_[slot];
@@ -246,7 +250,18 @@ void Combat::give(unsigned effects, int amount, Player& player) {
     }
 }
 
+void Combat::rearm(Player& player) {
+    player.health = 1;
+    for (Weapon& w : weapons_) {
+        w.ammo = normal_difficulty(w.stats.max_ammo);
+        w.power = 0;
+        w.wait = 0;
+        w.burst = w.stats.burst;
+    }
+}
+
 void Combat::wound(Player& player, int points) const {
+    if (player.shield > 0) return;
     player.health = std::max(0.0f, player.health - points / player_points_);
 }
 
@@ -597,6 +612,10 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     } else {
         shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
         float travel = shot.speed * kSeconds;
+        // Program: a shot that homes on a hidden walker loses it for good once it is this near.
+        if (shot.target == kAtPlayer && player.stealth > 0 &&
+            length(Vec3{player.x, player.y + kMuzzleUp, player.z} - shot.at) < kLosesHidden)
+            shot.target = -1;
         const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
         if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
             // Follows its target: a quarter of the way towards it each step, straight once it is that close.

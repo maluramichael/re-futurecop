@@ -11,7 +11,7 @@ constexpr int kScenery = 96;  // class
 
 constexpr int kPlayerClass = 1;
 // The pointed variable that ends the mission, and the variables that say how.
-constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17, kLostAnyway = 23;
+constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17;
 // Variables of Precinct Assault (docs/precinct-assault.md).
 constexpr int kPoints = 25, kEarned = 31;  // of red, those of blue follow
 constexpr int kComment = 56;               // what the opponent has to say something about
@@ -433,9 +433,7 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
     const int countdown = machine_.pointed(kEndCountdown);
     machine_.tick(kStepTicks);
     if (countdown > 0 && machine_.pointed(kEndCountdown) == 0 && outcome_ == Outcome::Running)
-        outcome_ = machine_.variable(kLostAnyway) != 1 && machine_.variable(kDone) == machine_.variable(kNeeded)
-                       ? Outcome::Won
-                       : Outcome::Lost;
+        outcome_ = machine_.variable(kDone) == machine_.variable(kNeeded) ? Outcome::Won : Outcome::Lost;
     timers();
     self_use(player);
     for (const Hit& hit : hits)

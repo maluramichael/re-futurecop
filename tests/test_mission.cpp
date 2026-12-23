@@ -4,6 +4,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "mission.h"
@@ -76,12 +77,142 @@ void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const
 
 void nothing_unknown() {
     for (const std::string& line : said)
-        check(line.find("unhandled") == std::string::npos && line.find("unknown") == std::string::npos,
-              "nothing the engine does not know: " + line);
+        if (line.find("unhandled") != std::string::npos || line.find("unknown") != std::string::npos)
+            check(false, "nothing the engine does not know: " + line);
+}
+#endif
+
+#ifndef _DEBUG
+// ConFt, the first map of Precinct Assault, without an opponent. Variables: 25 the points of red, 27/28 its tanks and
+// choppers, 33 its outposts. Flag 12: blue tanks that wait to come out.
+constexpr int kRedPoints = 25, kRedTanks = 27, kRedChoppers = 28, kRedOutposts = 33, kBlueTanksWaiting = 12;
+
+std::unique_ptr<Mission> precinct(const std::string& game_dir, fcop::Window& window, const wchar_t* map) {
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, map, level).empty()) return nullptr;
+    said.clear();
+    return std::make_unique<Mission>(window, std::move(level), false, say);
 }
 #endif
 
 }  // namespace
+
+#ifndef _DEBUG
+RE_TEST_DATA(precinct_bought_units_and_an_outpost_win_confluence) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    const auto mission = precinct(game_dir, window, L"ConFt");
+    if (!mission) return check(false, "the map loads");
+    const auto value = [&](int i) { return mission->memory().variable(i); };
+    const auto press = [&] {
+        mission->hold(fcop::kAction, 1);
+        mission->hold(0, 1);
+    };
+    const auto at = [&](float x, float z) {
+        check(mission->walk_to(x, z), "at " + std::to_string(x) + " " + std::to_string(z) + ": " + mission->where());
+    };
+    mission->hold(0, 100);
+    check(value(kRedPoints) == 10, "ten points at the start");
+    // The generators of the base: in and the action key.
+    at(106.4f, -68.7f);
+    press();
+    check(value(kRedChoppers) == 1 && value(kRedPoints) == 9, "a chopper for one point");
+    at(109.5f, -69.6f);
+    for (int i = 0; i < 8; ++i) press();
+    check(value(kRedTanks) == 8 && value(kRedPoints) == 1, "tanks for one point each");
+    // The outpost costs 30, more than an opponent who does nothing lets one earn quickly: the test hands them over.
+    mission->memory().set_variable(kRedPoints, 30);
+    at(75, -75);
+    at(70.25f, -85.06f);
+    press();
+    mission->hold(0, 30);
+    check(value(kRedOutposts) == 1 && value(kRedPoints) < 30, "the outpost is claimed");
+    // The turrets before the blue base take the big ones: a dreadnought and a fortress for 50 points each, switched on
+    // by a timer once that much is there, and tanks behind them.
+    for (int wave = 0; wave < 4 && !mission->won(); ++wave) {
+        mission->memory().set_variable(kRedPoints, 130);
+        mission->hold(0, 200);
+        mission->walk_to(109.5f, -72.6f);
+        press();
+        mission->walk_to(104.6f, -68.8f);
+        press();
+        mission->walk_to(109.5f, -69.6f);
+        for (int i = 0; i < 20 && value(kRedPoints) > 0; ++i) press();
+        mission->walk_to(90, -71);  // vehicles wait while the walker stands in their way
+        for (int i = 0; i < 2500 && !mission->won(); i += 100) mission->hold(0, 100);
+    }
+    check(mission->won() && !heard("mission restarted"), "the blue base is reached");
+    nothing_unknown();
+}
+
+RE_TEST_DATA(precinct_blue_tanks_in_the_red_base_lose_confluence) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    const auto mission = precinct(game_dir, window, L"ConFt");
+    if (!mission) return check(false, "the map loads");
+    mission->hold(0, 100);
+    for (int i = 0; i < 12000 && !heard("mission restarted"); i += 100) {
+        mission->memory().set_flag(kBlueTanksWaiting, 20);
+        mission->hold(0, 100);
+    }
+    check(heard("mission restarted") && !mission->won(), "the red base is reached: lost");
+    nothing_unknown();
+}
+
+// Every message the scripts of the six maps can send: each script is run with everything empty and with everything
+// full, and what it asks of the world goes to the mission. What may stay without effect is what
+// docs/precinct-assault.md names as open.
+RE_TEST_DATA(precinct_no_script_message_of_the_six_maps_stays_unknown) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    for (const wchar_t* map : {L"ConFt", L"HK", L"JOKE", L"Mp", L"OVMP", L"Slim"}) {
+        fcop::GameData game;
+        game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+        Level level;
+        if (!load_level(game, map, level).empty()) return check(false, "the map loads");
+        const fcop::MissionScripts scripts = level.scripts;
+        std::set<std::tuple<int, int, int, int>> sent;
+        for (const int fill : {0, 100}) {
+            fcop::ScriptMachine vm(
+                [&](int op, int to, int what, int value) {
+                    if (op >= 0x38 && op <= 0x3E) sent.insert({op, to, what, value});
+                    return 1;
+                },
+                1);
+            const auto full = [&] {
+                for (int i = 0; i < fcop::ScriptMachine::kVariables; ++i) vm.set_variable(i, fill);
+                for (int i = 0; i < fcop::ScriptMachine::kFlags; ++i) vm.set_flag(i, fill ? 1 : 0);
+            };
+            for (const auto& [actor, of] : scripts.actors) {
+                for (const std::size_t at : of.slot) {
+                    full();
+                    vm.run(scripts.code, at, static_cast<int>(actor), 0, 12);
+                }
+                for (const fcop::Code* code : {&of.condition, &of.action}) {
+                    full();
+                    if (!code->empty()) vm.run(*code, 0, static_cast<int>(actor), 0, 12);
+                }
+            }
+            for (const fcop::ScriptTimer& t : scripts.timers) {
+                full();
+                vm.run(scripts.timer_code, t.action);
+            }
+        }
+        said.clear();
+        Mission mission(window, std::move(level), false, say);
+        mission.hold(0, 1);
+        for (const auto& [op, to, what, value] : sent) mission.post(op, to, what, value);
+        mission.hold(0, 1);
+        check(sent.size() > 100, "the scripts send messages");
+        nothing_unknown();
+    }
+}
+#endif
 
 RE_TEST_DATA(a_run_that_dies_begins_mission_1_again_as_it_was) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");

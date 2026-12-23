@@ -16,6 +16,8 @@ constexpr int kPlayerClass = 1;
 constexpr std::size_t kYaw = 16;   // field of the player actor
 constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
+// Program: in Precinct Assault the walker comes back 1200 ticks after its death.
+constexpr int kWalkerBackSteps = 150;
 constexpr std::size_t kLegsTransform = 12;
 constexpr float kActorEarshot = 17;     // cells: the original ends an actor's sound beyond that
 constexpr std::size_t kActorLoops = 7;  // and the walker's
@@ -124,6 +126,17 @@ Mission::~Mission() {
     window_.set_scene({});
 }
 
+// Where the mission file puts it.
+void Mission::place_walker() {
+    player_ = fcop::Player{};
+    // A negative heading starts it as hover.
+    const int yaw = actor_.i16(kYaw);
+    player_.place(actor_.east, -actor_.south, std::abs(yaw), *world_);
+    if (yaw < 0) player_.start_as_hover();
+    camera_.reset(player_, *world_);
+    dead_ = 0;
+}
+
 // Everything as the mission begins: at first and after a death.
 void Mission::start() {
     level_.scene = fresh_;
@@ -146,12 +159,7 @@ void Mission::start() {
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
     met_.clear();
     hung_.clear();
-    player_ = fcop::Player{};
-    // A negative heading starts it as hover.
-    const int yaw = actor_.i16(kYaw);
-    player_.place(actor_.east, -actor_.south, std::abs(yaw), *world_);
-    if (yaw < 0) player_.start_as_hover();
-    camera_.reset(player_, *world_);
+    place_walker();
     destroyed_ = true;
     dead_ = 0;
     ticks_ = 0;
@@ -239,7 +247,12 @@ std::vector<fcop::Part> Mission::walker_parts() const {
     const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
-    return fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame(*legs), cockpit_frame);
+    std::vector<fcop::Part> parts =
+        fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame(*legs), cockpit_frame);
+    // Program: a hidden walker shimmers, its texture runs down.
+    if (player_.stealth > 0)
+        for (fcop::Part& part : parts) part.shift.v = (ticks_ >> 2) & 63;
+    return parts;
 }
 
 // The first mount of the cockpit, where the program hangs what it shows on the player.
@@ -418,7 +431,18 @@ void Mission::step(unsigned buttons, int turn) {
         say_("mission won");
         return;
     }
-    // Armour at zero or the scripts give up: the mission begins again, there are no checkpoints.
+    // Armour at zero or the scripts give up: the mission begins again, there are no checkpoints. In Precinct Assault
+    // only the walker comes back.
+    const bool precinct = fcop::precinct_assault(level_.scene.actors);
+    if (precinct && player_.state == fcop::State::Dead && script_->outcome() != fcop::Outcome::Lost) {
+        if (++dead_ > kWalkerBackSteps) {
+            place_walker();
+            combat_->rearm(player_);
+            script_->walker_back();
+            say_("walker back");
+        }
+        return;
+    }
     if ((player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) || script_->outcome() == fcop::Outcome::Lost) {
         start();
         ++restarts_;

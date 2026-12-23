@@ -63,6 +63,22 @@ struct Neutral {
     float reach = 0;               // cells, besides the radius of who takes it
 };
 
+// Class 9 in Precinct Assault: it flies around where it came from and goes for what it sees. The fields are those of
+// its record, the rules the program's, simplified.
+struct Flight {
+    bool on = false;
+    int state = 1;     // 0 after its target, 1 to a point, 4 taking off
+    int timer = 0;     // ticks left in that state
+    int flags = 0;     // field 37: 1 starts somewhere around, 2 comes down from above, 4 takes off from the ground
+    EnemyWeapon eyes;  // whom it goes for: fields 32 to 34 as the kind of target of a gun, field 38 the range
+    float speed = 0, turn = 0, keep = 0;  // cells per second, radians per second, cells
+    float low = 0, height = 0, high = 0;  // cells over the ground, where it wants to be
+    float roam_east = 0, roam_south = 0;  // cells, how far from home its points lie
+    int chase = 0, away = 0;              // ticks it goes for a target and flies elsewhere
+    float climb = 0;                      // part of its speed, upwards
+    Vec3 point;
+};
+
 // Middle, radius and half height of a model as its first frame has them (3DBB). The middle counts from its origin.
 struct Extent {
     Vec3 centre;
@@ -93,6 +109,7 @@ struct Enemy {
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
     PopUp popup;
+    Flight flight;
     Neutral neutral;
     Fall fall;            // once it is dying
     int fallen = 0;       // ticks since then
@@ -151,7 +168,7 @@ private:
     template <class Fn>
     int each_spawner(std::uint32_t who, bool group, Fn fn);
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
-    Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts) const;
+    Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);
     void move(Enemy& enemy, const World& world);
     // Whoever could be in the way of a vehicle, and the braking of all that drive.
     struct Obstacle;
@@ -185,6 +202,10 @@ private:
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
+    // What an aircraft starts with, and its step (sim/aircraft.cpp).
+    void take_off(Enemy& enemy, const Actor& actor);
+    void roam(Enemy& enemy);
+    void fly(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }
 
     std::vector<Enemy> enemies_;
@@ -193,6 +214,7 @@ private:
     int team_ = 0, player_ = -1;              // the player's team and actor number
     int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11
     bool player_blocks_ = false;              // vehicles brake for the player
+    bool precinct_ = false;                   // only there do aircraft fly
     Extent player_extent_;
     std::map<std::uint32_t, Extent> others_;  // of the actors that are an obstacle and do not act
     unsigned rng_ = 1;

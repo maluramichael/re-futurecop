@@ -61,6 +61,10 @@ public:
               const std::vector<std::uint32_t>& served, bool action = false);
 
     Outcome outcome() const { return outcome_; }
+    // As a script would send it; arrives with the next step. For tests.
+    void post(int op, int to, int what, int value) { act(op, to, what, value); }
+    // The walker comes back in Precinct Assault: its removal script runs then, it moves ten points to the other side.
+    void walker_back() { removed(static_cast<std::uint32_t>(player_), 0); }
     // The loop sounds the scripts gave to actors since the last call, 0 for silence.
     std::map<std::uint32_t, int> take_sounds() { return std::exchange(sounds_, {}); }
     // A camera box that is still there holds the player, switched on or not. Height does not count.
@@ -72,6 +76,7 @@ public:
     // One an actor has from the start, message 101 takes it down as well.
     void attach(std::uint32_t actor, int effect) { attached_.insert({actor, effect}); }
     const ScriptMachine& machine() const { return machine_; }
+    ScriptMachine& machine() { return machine_; }
     // Every message without effect once, in the order of their first appearance.
     const std::vector<Message>& unhandled() const { return unhandled_; }
     // What happened since the last call, for the developer log.

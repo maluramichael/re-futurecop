@@ -33,6 +33,9 @@ public:
     void set_variable(int i, int value) {
         if (i >= 0 && i < kVariables) variables_[i] = value;
     }
+    void set_flag(int i, int value) {
+        if (i >= 0 && i < kFlags) flags_[i] = value;
+    }
     int variable(int i) const { return i >= 0 && i < kVariables ? variables_[i] : 0; }
     int pointed(int i) const { return i >= 0 && i < kPointed ? pointed_[i] : 0; }
     int flag(int i) const { return i >= 0 && i < kFlags ? flags_[i] : 0; }

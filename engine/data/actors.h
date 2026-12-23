@@ -106,6 +106,8 @@ enum Effect : unsigned {
     kPowerHeavy = 0x20,
     kPowerSpecial = 0x40,
     kArmour = 0x20000,
+    kCloak = 0x40000,    // enemies lose track of the walker for a while
+    kBarrier = 0x80000,  // and nothing hurts it
 };
 
 // A supply station: it opens when the player is near and serves on the action key. In the campaign the power-ups
@@ -139,6 +141,9 @@ struct Marker {
 };
 // Of the first player; empty for every other actor.
 std::vector<Marker> markers(const Actor& actor);
+
+// Only the maps of Precinct Assault have neutral turrets (class 36).
+bool precinct_assault(const std::vector<Actor>& actors);
 
 // What a class is, in a few words; nullptr for a class the engine does not know.
 const char* class_name(int kind);

@@ -201,6 +201,24 @@ RE_TEST_DATA(precinct_ends_when_a_base_is_reached) {
     }
 }
 
+// The ground of a base hurts whoever plays the other side: surface 14 around the blue base, 15 around the red one.
+RE_TEST_DATA(precinct_the_floor_of_a_base_hurts_the_other_side) {
+    const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD";
+    fcop::TileShapes shapes;
+    if (!fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes)) return check(false, "face shapes");
+    for (const char* name : kMaps) {
+        const fcop::Terrain ground =
+            fcop::build_terrain(fcop::load_mission(root + L"\\missions\\" + fcop::test::wide(name)), shapes);
+        int blue = 0, red = 0;
+        for (const fcop::GroundFace& f : ground.ground) {
+            blue += (f.surface & 63) == 14;
+            red += (f.surface & 63) == 15;
+        }
+        const bool none = std::string(name) == "HK";
+        check(none ? !blue && !red : blue > 50 && red > 50, std::string(name) + ": the floor of both bases hurts");
+    }
+}
+
 // La Cantina is the map only the PC and the Mac have: what docs/spielablauf.md says about its layout.
 RE_TEST_DATA(precinct_la_cantina_layout) {
     const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD";

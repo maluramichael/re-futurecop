@@ -78,6 +78,8 @@ public:
     // For tests.
     const fcop::Combat& combat() const { return *combat_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }
+    fcop::ScriptMachine& memory() { return script_->machine(); }  // to order what a test has not earned
+    void post(int op, int to, int what, int value) { script_->post(op, to, what, value); }
     // The armour is gone: the next steps end in the restart. For scripts and tests.
     void die() { player_.health = 0; }
     // The power-up of all three weapons, as if just picked up. For scripts and tests.
@@ -92,6 +94,7 @@ public:
 
 private:
     void start();
+    void place_walker();
     void step(unsigned buttons, int turn);
     // What a command fires at the locked target: the gun, and the heavy weapon at what is worth it.
     unsigned arms() const;

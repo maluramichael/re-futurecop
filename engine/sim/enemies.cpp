@@ -11,7 +11,7 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr float kSeconds = kStepTicks / 300.0f;
-constexpr int kPlayerClass = 1, kTankClass = 5, kNeutralClass = 36, kOpponentClass = 37;
+constexpr int kPlayerClass = 1, kTankClass = 5, kAircraftClass = 9, kNeutralClass = 36, kOpponentClass = 37;
 constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
 
 // Flags of a gun block.
@@ -200,6 +200,7 @@ bool Enemy::sees_player() const {
 }
 
 Enemies::Enemies(Scene& scene) {
+    precinct_ = precinct_assault(scene.actors);
     for (const Actor& a : scene.actors) {
         int id = 0;
         WeaponStats stats;
@@ -256,10 +257,10 @@ int Enemies::moves(const Enemy& e, const Actor& a, const Instance& i) {
     const bool mounted = (a.kind == 20 || a.kind == 28) && i.mount >= 0;
     const bool whole = a.kind == 6 || a.kind == 30 || a.kind == 27;
     if (e.spins || (e.turn > 0 && !e.weapons.empty() && (gun_on_top || mounted || whole))) return 2;
-    return e.path || e.popup.travel > 0 ? 1 : 0;
+    return e.path || e.flight.on || e.popup.travel > 0 ? 1 : 0;
 }
 
-Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) const {
+Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) {
     Enemy e;
     e.actor = a.number;
     e.kind = a.kind;
@@ -340,6 +341,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     } else {
         e.turn = kUnknownTurn;
     }
+    // ponytail: the aircraft of the campaign still stand, turned on with a follow-up card.
+    if (a.kind == kAircraftClass && precinct_) take_off(e, a);
 
     if (!follows_path(a.kind)) return e;
     for (const ActorSlot& slot : a.slots) {
@@ -1023,9 +1026,10 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             move(e, world);
         }
         if (e.popup.on) peek(e, scene, combat, player, world);
+        if (e.flight.on) fly(e, combat, player, world);
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
-        if (e.path) world.shift(e.actor, by);
+        if (e.path || e.flight.on) world.shift(e.actor, by);
         if (e.popup.on && (e.popup.flags & kShielded)) combat.shield(e.actor, e.popup.state == Hide::Down);
         if (e.spins && !e.halted &&
             std::all_of(e.weapons.begin(), e.weapons.end(), [](const EnemyWeapon& w) { return w.off; })) {
@@ -1034,7 +1038,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
                 if (i.actor == e.actor) world.place(e.actor, scene.models.at(i.model), i.place);
             continue;
         }
-        if (e.weapons.empty()) continue;
+        // An aircraft shoots only while it is after its target.
+        if (e.weapons.empty() || (e.flight.on && e.flight.state != 0)) continue;
         flare(e, combat, player, world);
         shoot(e, combat, player, world);
     }

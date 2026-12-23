@@ -196,6 +196,8 @@ public:
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
+    // As the walker comes back in Precinct Assault: full armour and ammunition, the power-ups gone.
+    void rearm(Player& player);
     // An actor's shot from from.
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, World& world,
                const Mark& mark = {});

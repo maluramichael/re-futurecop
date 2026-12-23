@@ -285,6 +285,22 @@ Steckplatz 0 nennt das Modell der Station (Animationen 0 Ruhe, 1 öffnet, 2 offe
 | 32 | `u32` | was es gibt | Werte belegt, Wirkung Programm |
 | 38 | `i16` | Drehtempo | Programm |
 
+Von "was es gibt" sind `0x40000` die Tarnung (13500 Takte) und `0x80000` der Schild (6000 Takte), am Programm abgelesen.
+
+| Klasse 9, Offset | Typ | Inhalt (Flugzeug, am Programm abgelesen) |
+|---|---|---|
+| 16 | Waffenblock | die Waffe, schießt nur im Verfolgen |
+| 32, 33, 34 | `u8`, `u8`, `i16` | Suchmodus, Zielart und Wert wie im Waffenblock: wen es verfolgt |
+| 36 | `u8` | Anfangszustand: 0 verfolgen, sonst umherfliegen |
+| 37 | `u8` | 1 beginnt an einem Zufallspunkt, 2 beginnt 16 Zellen höher, 4 startet vom Boden, 8 Lage aus 60 und 62 (nicht gebaut) |
+| 38 | `i16` | Suchweite, × 16 / 8192 Zellen |
+| 40 | `i16` | näher als v / 512 Zellen weicht es aus |
+| 42, 44, 46 | `i16` | Höhe über Grund: mindestens, gewünscht, höchstens (v / 512 Zellen) |
+| 48 | `i16` | Drehtempo, v × 300 / (8 × 131072) rad/s |
+| 50 | `i16` | Tempo, v / 512 Zellen/s |
+| 52, 54 | `i16` | Umherfliegen: Punkte bis v / 2048 Zellen südlich und östlich der Heimat |
+| 56, 58 | `i16` | Dauer Verfolgen und Umherfliegen, v × 300 / 256 Takte |
+
 ### Radar und Kartenmarken
 
 - Offset 10 (`u8`) jedes lebenden Aktors: Farbe und Form auf Radar und Karte (`anzeige.md`). Programm, in Mission 1 im Bild verglichen.
@@ -515,9 +531,11 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 62 | alle | Radarbyte v |
 | 63, 64 | alle mit Körper | 0 löscht, sonst setzt die Flags für unverwundbar (`0x1000080`) und kein Ziel (`0x20000`) |
 | 65 | alle mit Körper | Trefferpunkte v |
+| 68 | alle mit Modell | verschiebt die Textur des Modells um v nach unten (V). Precinct Assault: die Lampen der Außenposten in der Farbe ihrer Seite |
 | 69 | alle | 0 unsichtbar (Aktorflag `0x20`), sonst wieder zu sehen |
 | 70 | Ableger eines Spawners | keine. An den Spawner selbst geht sie mit 0x3C und 0x3D |
 | 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
+| 76 | Kartenmarken (35) | Marke v / 32 bekommt die Farbe v % 32 (die oberen 3 Bits des Farbbytes bleiben) |
 | 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
 | 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
 | 83 | Aufzug (10) | 0 hält ihn an, sonst fährt er wieder (Flag 2). `M3B`: der Lift 250 |
@@ -556,7 +574,7 @@ Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der 
 
 ### Ende des Einsatzes
 
-Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist und `var 23` nicht 1. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Nach dem Sieg spielt die Engine den Abschlussfilm der Karte und geht ins Menü, verloren beginnt der Einsatz von vorn.
+Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist. `var 23` = 1 heißt Precinct Assault: dort geht das Programm in einen anderen Zustand (den Endbildschirm der zwei Seiten), am Vergleich ändert das nichts. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Nach dem Sieg spielt die Engine den Abschlussfilm der Karte und geht ins Menü, verloren beginnt der Einsatz von vorn.
 
 ### Aufzüge und bewegte Gegenstände
 

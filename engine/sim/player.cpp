@@ -147,6 +147,8 @@ void Player::hear(const Track& track, int before, int now) {
 
 void Player::step(unsigned buttons, const World& world, int turn) {
     scorched = 0;
+    stealth = std::max(0, stealth - kStepTicks);
+    shield = std::max(0, shield - kStepTicks);
     if (state == State::Dead) return;
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
@@ -431,7 +433,7 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
             vy = std::max(vy, 0.0f);
             state = State::Ground;
             if (impact >= kLandingSpeed) {
-                health = std::max(0.0f, health - fall_damage(impact));
+                if (!shield) health = std::max(0.0f, health - fall_damage(impact));
                 state = State::Landing;
                 timer_ = kLandingSteps;
             }

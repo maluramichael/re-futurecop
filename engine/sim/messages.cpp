@@ -11,7 +11,7 @@ constexpr int kMarkClass = 35, kStagedClass = 30, kPropClass = 11, kFloorClass =
 constexpr int kToGroup = 0x39, kToTeam = 0x3A;
 constexpr int kLastActorClass = 38;
 constexpr int kDeadly = 1 << 24;  // more hit points than anybody has
-constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20;
+constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20, kMarkColours = 24;
 // Flags of an actor's body.
 constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 
@@ -21,7 +21,7 @@ constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, k
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
               kHundreds = 56, kField = 110, kSpeed = 22, kTargetFirst = 31, kTargetLast = 35, kWeapon = 38, kStill = 45,
               kRunFrom = 51, kStopAt = 52, kSound = 57, kContact = 58, kTouch = 59, kShow = 69, kHalt = 83,
-              kStamp = 103, kSpawnerSwitch = 70;
+              kStamp = 103, kSpawnerSwitch = 70, kShiftTexture = 68, kMarkColour = 76;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 
@@ -259,6 +259,25 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             for (int i = 0; i < 4; ++i) actor->fields[kMarkFlags + i] = static_cast<std::uint8_t>(bits >> (8 * i));
             changed = true;
             return true;
+        }
+        case kMarkColour: {
+            // The mark is value / 32, its new colour the rest.
+            const std::size_t at = kMarkColours + (value >> 5);
+            if (actor->kind != kMarkClass || (value >> 5) > 7 || actor->fields.size() <= at) return false;
+            actor->fields[at] = static_cast<std::uint8_t>((actor->fields[at] & 0xE0) | (value & 0x1F));
+            changed = true;
+            return true;
+        }
+        case kShiftTexture: {
+            // Program: the model is drawn with its texture moved down by value: the lamps of an outpost in the colour
+            // of its side.
+            bool found = false;
+            for (Instance& i : scene_->instances)
+                if (i.actor == target) {
+                    i.shift = {0, value};
+                    found = changed = true;
+                }
+            return found;
         }
         default:
             return false;

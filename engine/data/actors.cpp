@@ -188,6 +188,12 @@ std::vector<Marker> markers(const Actor& a) {
     return out;
 }
 
+bool precinct_assault(const std::vector<Actor>& actors) {
+    for (const Actor& a : actors)
+        if (a.kind == 36) return true;
+    return false;
+}
+
 const char* class_name(int kind) {
     switch (kind) {
         case 1:

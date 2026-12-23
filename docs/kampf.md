@@ -174,6 +174,8 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
   - **Der Walker** ist nur dort ein Hindernis, wo sein Aktor das Flag trägt: in `M1A1`, `M3A`, `M4A1` und den Precinct-Assault-Karten `ConFt`, `HK`, `JOKE`, `Mp`, `Slim`, nicht in `M2C`, `M3B`, `LAX1`, `LAX2`, `OV` und `Un` (in den Dateien nachgesehen, Test `which_walkers_vehicles_brake_for` an sieben Karten).
 - **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
 
+- **Flugzeuge (9):** in Precinct Assault fliegen sie (`sim/aircraft.cpp`, `precinct-assault.md`), in der Kampagne stehen sie noch.
+
 ### Die Gegnerklassen von `M2C`
 
 "Ohne Skript" sind die Aktoren, die beim Start da sind oder aus einem Erzeuger kommen, der auf kein Skript wartet. Die wartenden schalten die Auslöser der Mission ein.
@@ -239,7 +241,7 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und sind nach wenigen Schritten tot. Klasse 26 wird dabei zerrissen, Klasse 27 fällt um.
 - **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
 - **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).
-- Panzerung auf null: nach zwei Sekunden beginnt die Mission von vorn, mit allen Gegnern.
+- Panzerung auf null: nach zwei Sekunden beginnt die Mission von vorn, mit allen Gegnern. In Precinct Assault kommt nach vier Sekunden nur der Walker zurück (`precinct-assault.md`).
 
 ## Vermutet
 
