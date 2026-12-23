@@ -479,7 +479,7 @@ bool announced() {
 // end within the autopilot's mark, the box of a generator is wider.
 void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     const auto mission = precinct(game_dir, window, m.map, true);
-    const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
+    const std::string name = fcop::utf8(m.map) + ": ";
     if (!mission) return check(false, name + "the map loads");
     const auto value = [&](int i) { return mission->scripts().variable(i); };
     const auto press = [&] {
@@ -525,7 +525,7 @@ void offer(Mission& mission, const OpenMap& m) {
 
 void lose(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     const auto mission = precinct(game_dir, window, m.map, true);
-    const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
+    const std::string name = fcop::utf8(m.map) + ": ";
     if (!mission) return check(false, name + "the map loads");
     for (int round = 0; round < 400 && !mission->over(); ++round) {
         offer(*mission, m);
