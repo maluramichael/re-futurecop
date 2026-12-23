@@ -138,6 +138,8 @@ void Mission::place_walker() {
     const int yaw = actor_.i16(kYaw);
     player_.place(actor_.east, -actor_.south, std::abs(yaw), *world_);
     if (yaw < 0) player_.start_as_hover();
+    player_.unhurt = unhurt_;
+    player_.super_jump = super_jump_;
     camera_.reset(player_, *world_);
     dead_ = 0;
 }
@@ -145,9 +147,14 @@ void Mission::place_walker() {
 // Everything as the mission begins: at first and after a death.
 void Mission::start() {
     level_.scene = fresh_;
+    // What has been found stays found when the mission begins again.
+    bool kept[3] = {};
+    for (int i = 0; i < 3; ++i) kept[i] = script_ && found(i);
+    unhurt_ = super_jump_ = black_ = false;
     // The script goes first: it decides which actors the mission has at all.
     script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
     script_->machine().set_variable(19, opponent_);
+    secrets(kept);
     script_->load(level_.scene, weapons_);
     // The spawners leave the scene first: their copies bring their own boxes into the world.
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
@@ -183,6 +190,57 @@ void Mission::start() {
     read_radar();
     say_script();
     run_radio(0);
+}
+
+void Mission::secrets(const bool (&found)[3]) {
+    for (int i = 0; i < 3; ++i) script_->machine().set_variable(kSecretVariable + i, found[i] ? 1 : 0);
+}
+
+bool Mission::cheat_keys(unsigned keys, bool f10) {
+    const fcop::Cheat which = cheat_keys_.step(keys, f10);
+    if (which != fcop::Cheat::None) cheat(which);
+    return which != fcop::Cheat::None;
+}
+
+void Mission::cheat(fcop::Cheat which) {
+    const auto give = [&](unsigned what) { combat_->give(what, -1, player_); };
+    const int slot = static_cast<int>(which);
+    switch (which) {
+        case fcop::Cheat::Armour:
+            give(fcop::kArmour);
+            break;
+        case fcop::Cheat::MaxArmour:
+            combat_->max_armour(player_);
+            break;
+        case fcop::Cheat::Gun:
+        case fcop::Cheat::Heavy:
+        case fcop::Cheat::Special:
+            give(fcop::kRefillGun << (slot - static_cast<int>(fcop::Cheat::Gun)));
+            break;
+        case fcop::Cheat::BoostGun:
+        case fcop::Cheat::BoostHeavy:
+        case fcop::Cheat::BoostSpecial:
+            give(fcop::kPowerGun << (slot - static_cast<int>(fcop::Cheat::BoostGun)));
+            break;
+        case fcop::Cheat::Points:
+            script_->machine().set_variable(25, script_->machine().variable(25) + 200);
+            break;
+        case fcop::Cheat::Win:
+            script_->win();
+            break;
+        case fcop::Cheat::Invulnerable:
+            player_.unhurt = unhurt_ = true;
+            break;
+        case fcop::Cheat::SuperJump:
+            player_.super_jump = super_jump_ = true;
+            break;
+        case fcop::Cheat::Black:
+            black_ = !black_;
+            break;
+        case fcop::Cheat::None:
+            break;
+    }
+    say_("cheat " + std::to_string(slot));
 }
 
 void Mission::read_radar() {
@@ -282,6 +340,9 @@ std::vector<fcop::Part> Mission::walker_parts() const {
     // Program: a hidden walker shimmers, its texture runs down.
     if (player_.stealth > 0)
         for (fcop::Part& part : parts) part.shift.v = (ticks_ >> 2) & 63;
+    // Cheat: the texture shift across of the player's actor, the other colour.
+    if (black_)
+        for (fcop::Part& part : parts) part.shift.u = 0x80 - part.shift.u;
     return parts;
 }
 
@@ -672,6 +733,11 @@ void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool device
         const fcop::Pad pad = fcop::read_pad(original_);
         buttons |= pad.buttons;
         stick = pad.turn;
+        // The cheat keys of the PC version, only with F10.
+        constexpr int kF1 = 0x70, kF10 = 0x79;
+        unsigned keys = 0;
+        for (int i = 0; i < 6; ++i) keys |= window_.held(kF1 + i) ? 1u << i : 0u;
+        cheat_keys(keys, window_.held(kF10));
     }
     // Fixed steps; after a stall the game slows down instead of jumping.
     ms_left_ = std::min(ms_left_ + ms * 3, 5 * kStepMs);
@@ -853,7 +919,8 @@ bool Mission::clear(int quiet) {
 
 bool Mission::is_command(const std::string& line) {
     const std::string verb = line.substr(0, line.find(' '));
-    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "tough", "won"})
+    for (const char* known :
+         {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "tough", "cheat", "won"})
         if (verb == known) return true;
     return false;
 }
@@ -890,6 +957,20 @@ bool Mission::command(const std::string& line) {
     if (line == "thrift") return thrifty_ = true;
     if (line == "save") return saving_ = true;
     if (line == "tough") return world_->ghost = combat_->spares = true;
+    if (std::sscanf(line.c_str(), "cheat %63s", word) == 1) {
+        // F6 first: the program keeps a known code, further digits would be appended to it.
+        cheat_keys(1u << 5, true);
+        cheat_keys(0, true);
+        for (const char* c = word; *c; ++c) {
+            if (*c < '1' || *c > '4') return false;
+            cheat_keys(1u << (*c - '1'), true);
+            cheat_keys(0, true);
+        }
+        const bool applied = cheat_keys(1u << 4, true);
+        cheat_keys(0, false);
+        hold(0, 1);
+        return applied;
+    }
     if (std::sscanf(line.c_str(), "hold %63s %d", word, &number) != 2) return false;
     // "forward+jump" as buttons.
     const std::string names = word;

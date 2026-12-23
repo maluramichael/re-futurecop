@@ -37,6 +37,7 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | `thrift` | ab hier schießt er nur noch, wenn die Schusslinie zum Ziel frei ist |
 | `save` | ab hier hebt er die Munition der Heavy-Waffe für `blast` auf |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
+| `cheat <1 bis 4 ...>` | tippt den PC-Cheat mit F10 und diesen F-Tasten (erst F6, am Ende F5); scheitert bei unbekanntem Code |
 | `tough` | ab hier nimmt der Walker keinen Kampfschaden mehr und kein Aktor hält ihn auf |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 

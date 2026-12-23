@@ -167,7 +167,7 @@ int Triggers::act(int op, int a, int b, int c) {
         const std::uint32_t who = static_cast<std::uint32_t>(a);
         const bool group = op == 0x3D;
         int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
-        if (!heard && !group && b == kSpawnerSwitch) heard = arrive(who, c != 0);
+        if (!heard && !group) heard = arrive(who, c != 0);
         const std::string text = "spawner message " + std::to_string(b) + " value " + std::to_string(c) + " to " +
                                  (group ? "group " : "") + std::to_string(a);
         report(heard ? text : text + ": no such spawner");
@@ -456,6 +456,12 @@ void Triggers::timers() {
         machine_.run(scripts_.timer_code, timers_[n].action);
         if (timers_[n].repeat > 0) --timers_[n].repeat;
     }
+}
+
+void Triggers::win() {
+    const bool match = machine_.variable(kTwoSides) == 1;
+    machine_.set_variable(kDone, machine_.variable(kNeeded) + (match ? 1 : 0));
+    machine_.set_pointed(kEndCountdown, match ? 0x78 : 1);
 }
 
 bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& hits,

@@ -36,6 +36,8 @@ constexpr float kGrip = 0x6000 / 65536.0f, kAirGrip = 0x666 / 65536.0f;
 constexpr float kStopped = 0x8000;
 constexpr float kJumpUp = 0x78000, kRunJumpUp = 0x64000, kLeapUp = 0x58000;
 constexpr float kLeap = 0x40000, kBoost = 0x1CCCC;
+// What the super jump cheat adds to the three jumps (program MoveWalker 0x444100).
+constexpr float kSuperJumpUp = 0x28000, kSuperRunJumpUp = 0x21555, kSuperLeapUp = 0x1d555;
 constexpr float kLandingSpeed = 0x50000;  // faster than this and the walker has to catch itself
 constexpr float kHoverAccel = 0x6666, kHoverSlowAccel = 0x3333, kHoverJink = 0x2000, kHoverSlowJink = 0x1000;
 constexpr float kHoverGrip = 0xCCC / 65536.0f, kHoverBrake = 0x2666 / 65536.0f;
@@ -317,13 +319,14 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
     float forward = 0, right = 0;
     if (run_jump) {
         forward = kRun;
-        vy = kRunJumpUp;
+        vy = kRunJumpUp + (super_jump ? kSuperRunJumpUp : 0);
         state = State::Air;
         boost_ = false;
         timer_ = 0;
     } else if (state == State::Windup && --timer_ <= 0) {
         if (leap_) forward = kLeap;
         vy = leap_ ? kLeapUp + kGravity : kJumpUp;  // a leap loses nothing to gravity in its first step
+        if (super_jump) vy += leap_ ? kSuperLeapUp : kSuperJumpUp;
         state = State::Air;
         timer_ = 0;
     } else if (state == State::Air) {
@@ -463,7 +466,7 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
             vy = std::max(vy, 0.0f);
             state = State::Ground;
             if (impact >= kLandingSpeed) {
-                if (!shield) health = std::max(0.0f, health - fall_damage(impact));
+                if (!shield && !unhurt) health = std::max(0.0f, health - fall_damage(impact));
                 // Only the walker gathers itself: the original writes the hover's state anew every step (0x442644).
                 if (walker) {
                     state = State::Landing;

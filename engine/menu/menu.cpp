@@ -53,8 +53,8 @@ constexpr int kLevel[10] = {103, 105, 106, 107, 108, 109, 110, 111, 112, 104};
 constexpr int kOpponentPicture[10] = {113, 115, 116, 117, 118, 119, 120, 121, 122, 114};
 constexpr int kFrameMs = 66;
 
-// Weapons available after each completed Crime War mission, one bit per weapon. Bit 4 is the secret weapon of each
-// slot, which stays locked: nothing can unlock it yet.
+// Weapons open after each completed Crime War mission, one bit per weapon. The fifth of a slot is the secret one, open
+// once a mission has set its script variable (Choice::secret), in both modes (program 0x40a260).
 constexpr unsigned kCrimeWeapons[9][3] = {{1, 1, 1},  {3, 3, 1},   {3, 3, 3},    {3, 7, 7},   {7, 7, 7},
                                           {7, 7, 15}, {7, 15, 15}, {15, 15, 15}, {15, 15, 15}};
 constexpr unsigned kArenaWeapons[3] = {15, 7, 11};
@@ -162,6 +162,7 @@ MenuResult Menu::release(int x, int y) {
 }
 
 bool Menu::locked_weapon(int slot, int index) const {
+    if (index == 4) return !choice.secret[slot];
     const unsigned open = choice.crime_war ? kCrimeWeapons[choice.progress][slot] : kArenaWeapons[slot];
     return !(open & (1u << index));
 }

@@ -38,6 +38,16 @@ int virtual_key(const SDL_KeyboardEvent& e) {
             return VK_NUMPAD9;
         case SDLK_KP_ENTER:
             return VK_RETURN;
+        // The cheat keys of the PC version.
+        case SDLK_F1:
+        case SDLK_F2:
+        case SDLK_F3:
+        case SDLK_F4:
+        case SDLK_F5:
+        case SDLK_F6:
+            return 0x70 + static_cast<int>(e.keysym.sym - SDLK_F1);
+        case SDLK_F10:
+            return 0x79;
         default:
             return re::sdl::vk_from_key(e.keysym.sym);
     }

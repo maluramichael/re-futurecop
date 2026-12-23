@@ -140,6 +140,8 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 
 It has no income of its own: points come from turrets it takes and from what it destroys. Against a player who does nothing it wins on `ConFt` at level 0 (tested) and on `HK`; on `JOKE`, `OVMP` and `Slim` it can run out of points after taking every neutral turret and then waits half way. Whether the original does the same is not compared (assumed).
 
+Bug Hunt (`JOKE`) opens in the menu once all five other maps are beaten at level 10 (program 0x409630, FUT-5542); the save keeps it.
+
 **The messages on the screen** (variable 56): 1 the attack starts, 2 its guns take the player along, 3 it hunts the weak player, 4 repaired, 5 hit by the player, 6 to 8 about turrets, 9 back.
 
 ## The match on screen (read from the program)
@@ -195,5 +197,5 @@ The flight speed is that of the program (read from it). Why the original collect
 
 - A destroyed Sky Captain disappears at once; the original lets it fall to the ground first.
 - Flames of an actor burn only the player.
-- The secret map is not unlocked, two players and network games are missing.
+- Two players and network games are missing.
 - No script message of this mode is left without an effect on any of the six maps (test `precinct_no_script_message_of_the_six_maps_stays_unknown`).

@@ -266,13 +266,14 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 self->key(static_cast<int>(wparam), true, (lparam & (1 << 30)) != 0);
                 return 0;
             // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.
+            // F10 is a system key as well: the cheats hold it, it must not reach the menu of the window.
             case WM_SYSKEYUP:
                 self->held_[wparam & 0xFF] = false;
-                if (wparam == VK_MENU) return 0;
+                if (wparam == VK_MENU || wparam == VK_F10) return 0;
                 break;
             case WM_SYSKEYDOWN:
                 self->held_[wparam & 0xFF] = true;
-                if (wparam == VK_MENU) return 0;
+                if (wparam == VK_MENU || wparam == VK_F10) return 0;
                 if (wparam != VK_RETURN) break;
                 if (!(lparam & (1 << 30))) self->set_fullscreen(!self->fullscreen_);
                 return 0;

@@ -151,6 +151,8 @@ Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 | Ziel wechseln | R | Ziffernblock 0 |
 | Karte | M | M |
 
+Die Cheats der PC-Fassung: F10 halten, die Folge auf F1 bis F4 tippen, mit F5 anwenden, F6 verwirft (`spielablauf.md`, 4.3 und 4.5). Am Mac liegen die Tasten je nach Einstellung hinter fn.
+
 Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
 
 ## Boden, der schadet

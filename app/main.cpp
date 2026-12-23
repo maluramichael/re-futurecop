@@ -512,6 +512,8 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 if (mission->precinct() ? !mission->leaving() : !mission->won()) continue;
                 last = GetTickCount();
             }
+            // As the program on its way back to the menu: what has been found is kept, won or not.
+            for (int i = 0; i < 3; ++i) flow.menu.choice.secret[i] = mission->found(i);
             // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.
             if (!leave && !mission->precinct()) {
                 script.mission_won = true;
@@ -627,6 +629,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say,
                                                 weapons(o, flow.menu.choice),
                                                 flow.menu.choice.opponent[flow.menu.choice.arena]);
+            mission->secrets(flow.menu.choice.secret);
             loaded.reset();
             script.mission = mission.get();
             say("mission " + mission->where());

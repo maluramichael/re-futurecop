@@ -199,6 +199,8 @@ public:
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
+    // Cheat: the armour holds 0x7FFF points and is full.
+    void max_armour(Player& player);
     // As the walker comes back in Precinct Assault: full armour and ammunition, the power-ups gone.
     void rearm(Player& player);
     // An actor's shot from from.

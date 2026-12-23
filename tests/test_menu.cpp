@@ -237,6 +237,53 @@ RE_TEST_DATA(menu_new_game_state_and_clicks) {
     check(plays(click(menu, fcop::kHelp), "cwrules"), "help film of Crime War");
 }
 
+// The secret map (program 0x409630): every one of the five arenas beaten up to Sky Captain at level 10 opens the sixth
+// zone. The secret weapons the missions have set can be picked, in both modes.
+RE_TEST_DATA(the_secret_map_and_weapons_open_in_the_menu_and_stay_in_the_save) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    click(flow.menu, fcop::kMap);
+    for (int arena = 0; arena < 5; ++arena) {
+        check(!has(flow.menu, fcop::kZone + 5), "hidden until the fifth arena is beaten");
+        flow.menu.choice.arena = arena;
+        for (int level = 0; level < 10; ++level) flow.arena_won(level);
+        flow.leave_mission();  // the arena's film
+        if (flow.screen() == fcop::Screen::Film) flow.film_finished();
+    }
+    check(has(flow.menu, fcop::kZone + 5), "the sixth zone is there");
+
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-secret-map.sav";
+    fcop::Choice loaded;
+    check(fcop::save_game(path, flow.menu.choice) && fcop::load_game(path, loaded), "saved and loaded");
+    flow.menu.reset();
+    check(flow.menu.choice.beaten[0] == 0, "a new game has not beaten anything");
+    flow.menu.choice = loaded;
+    flow.menu.choice.crime_war = false;
+    click(flow.menu, fcop::kZone + 5);
+    check(flow.menu.choice.arena == 5 && std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"JOKE") == 0,
+          "and after loading it can be picked");
+    flow.press(440, 305);
+    flow.release(440, 305);
+    check(flow.screen() == fcop::Screen::Loading, "and started");
+
+    for (const bool crime_war : {true, false}) {
+        fcop::Menu menu(art);
+        if (!crime_war) click(menu, fcop::kMap);
+        menu.choice.progress = 8;
+        for (const int slot : {0, 1, 2}) {
+            menu.choice.secret[slot] = true;
+            int seen = 0;
+            for (int i = 0; i < 5; ++i) {
+                click(menu, fcop::kWeaponNext + slot);
+                seen |= 1 << menu.choice.weapon[0][slot];
+            }
+            check(seen & 16, "the secret weapon of slot " + std::to_string(slot) + " is in the circle");
+            check(!crime_war || seen == 31, "all five of Crime War");
+        }
+    }
+}
+
 // Mission 2 won: its film, then the menu with zone 3 open. The weapons that came with zone 2 can be picked.
 // A match of Precinct Assault won raises the beaten level of its arena, the tenth plays the arena's film.
 RE_TEST_DATA(winning_precinct_assault_raises_the_beaten_level) {

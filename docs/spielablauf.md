@@ -227,6 +227,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Boss:** Der Turm ist teilweise abgeschirmt und muss stückweise zerlegt werden (Funkhinweis in V1 und V2). Sind die ersten beiden Teile weg, fliegt die Kanzel los, ein verstärkter Mörser zerstört sie schnell (R1).
 - **Falle:** Der Panzer mit dem Grenade Launcher gibt ihn nur her, wenn die Flamingos vorher zerstört sind (R1). Reihenfolge also: Flamingos, Tor, Panzer unter dem Loch.
 - **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen.
+- **Grenade Launcher an den Daten belegt:** kein Panzer, sondern einer der Türme unter dem Gitterboden (siehe 4.5).
 
 ### M3: La Brea Tar Pits
 - **Lage und Auftrag:** Eine Ex-Fußpflegerin ist jetzt Hohepriesterin eines Kults um einen mutierten Wurm, opfert Menschen und Tiere und hat die Tochter des Bürgermeisters entführt. Ziel: das Mädchen retten.
@@ -518,6 +519,7 @@ Heimatbasis, gegnerischer Walker, gegnerische Basis, orange bzw. hellblaue Punkt
 - **Wasser:** keins, auch keine tödlichen Flächen in den Bodendaten.
 
 ### 3.7 Geheimkarte Bug Hunt
+- **Am Programm belegt:** fünf Karten, nicht vier (siehe 4.5).
 - **Freischalten:** Sky Captain auf allen vier Karten bis Stufe 10 besiegen (Karten werden grün), speichern, ins Hauptmenü, den Stand neu laden. Eine Cheat-Seite nennt nur „Stufen 1 bis 10 besiegen“.
 - Umgestaltete Proving Grounds, kleine Abweichungen bei Wegen, Rampen, Items und Türmen. Andere Symbole.
 - Türme sind Blumen (zwei Arten), Tanks Raupen, Chopper Schmetterlinge, Fortress eine Fledermaus, Dreadnought eine große gehörnte Raupe, Sky Captain eine Libelle (Stufe 10: grüne Puppe).
@@ -570,7 +572,7 @@ Legende: Q Quadrat, O Kreis, X Kreuz, S Select.
 Ein weiterer Trick für 2 Spieler (viele Türme: O O O O O X bzw. O X X O O X, Q halten, zur Basis, drei Chopper kaufen, Leben verlieren) ist verstümmelt überliefert und unbestätigt.
 
 ### 4.3 Cheats PC
-F10 halten, Folge eingeben, dann (F10 weiter halten) F5 zum Aktivieren, F6 zum Abschalten. Nur zwei Codes sind doppelt belegt (Panzerung, Special nachladen).
+F10 halten, Folge eingeben, dann (F10 weiter halten) F5 zum Aktivieren. F6 verwirft nur das Getippte, abschalten lässt sich damit nichts (am Programm belegt, siehe 4.5). Alle dreizehn Folgen unten stimmen mit den Konstanten des Programms überein.
 
 | Effekt | F-Tasten |
 |---|---|
@@ -629,6 +631,23 @@ Eine Cheat-Seite benennt SYMRGOBRRL, DYSIFASRHY und DYPYFASRHR anders (Widerspru
 | Proving Grounds | SICRRYBLLI | TIFRNYBLSR |
 | Hollywood Keys | SICRGYDLLI | TIFRGYPLSR |
 | Venice Beach | SICRGLBLLI | MIFRGIBLSR |
+
+### 4.5 Am Programm und an den Daten belegt (FUT-5542)
+Steht über den Angaben oben, wo sie sich widersprechen. In der Engine nachgebaut und getestet.
+
+**Geheimwaffen.** Eine Station (Klasse 32) setzt beim Benutzen eine Skriptvariable: 35 Riot Shield, 36 K-9 Drone, 37 Grenade Launcher. Das Programm trägt sie nach jedem Einsatz in den Spielstand ein, ob gewonnen oder verloren, und das Menü führt die fünfte Waffe eines Platzes nur mit gesetzter Variable, in Crime War und in Precinct Assault.
+
+| Waffe | Einsatz | Weg nach den Skripten |
+|---|---|---|
+| Grenade Launcher | M2 | beide Flamingos zerstören (kein Zielerfassen, der Mörser trifft), dann den hintersten der sechs Türme unter dem Gitterboden (Osten 127, Süden 69, Aktor 171). An seiner Stelle erscheint die Station unter dem Gitter, erreichbar, sobald das Gitter spät im Einsatz nachgibt |
+| K-9 Drone | M4 | die Station steht von Anfang an im Kanal hinter dem Nebel am Kartenrand, als Hover hinfahren |
+| Riot Shield | M6 | den Schalter (Auslöserbox 286) mit der Aktionstaste drücken, dann eine der beiden Tafeln (Aktoren 137, 173) zerstören. Die Station erscheint |
+
+Der Test `the_secret_weapons_are_found_and_the_saved_game_keeps_them` findet alle drei mit Spielereingaben. In M6 wird die Figur vor jede der drei Stellen gesetzt, weil es für diesen Einsatz noch keine Route gibt.
+
+**Bug Hunt.** Freigeschaltet, wenn Sky Captain auf **fünf** Karten (auch La Cantina) bis Stufe 10 besiegt ist, nicht auf vier. Der Spielstand hält das fest.
+
+**Cheats PC.** Die Tasten F1 bis F4 werden als Ziffern einer Zahl gelesen, F5 wendet sie an. Ein bekannter Code bleibt stehen (F5 wirkt noch einmal), vor dem nächsten braucht es F6. Ein unbekannter Code wird verworfen. Wirkung: Panzerung, Munition und Verstärkungen wie beschrieben, "Unverwundbar" heißt auch, dass keine Munition verbraucht wird, "Nächste Mission" gewinnt den Einsatz bzw. das Match, der Supersprung hebt alle Sprünge um ein Drittel, "schwarz" verschiebt die Textur des Walkers. Alle Wirkungen enden mit dem Einsatz. Nur ein Spieler, nicht im Netzspiel.
 
 ---
 

@@ -70,6 +70,8 @@ public:
               const std::vector<std::uint32_t>& served, bool action = false);
 
     Outcome outcome() const { return outcome_; }
+    // The cheat of the PC version: the mission ends as won, a match of Precinct Assault for the player.
+    void win();
     // As a script would send it; arrives with the next step. For tests.
     void post(int op, int to, int what, int value) { act(op, to, what, value); }
     // The walker comes back in Precinct Assault: its removal script runs then, it moves ten points to the other side.

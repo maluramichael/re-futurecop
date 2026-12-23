@@ -49,16 +49,18 @@ With your game folder the front of the box shows a picture from your own copy. T
   falling and water behave like the original.
 - **Precinct Assault** against Sky Captain on the five open maps, from the menu to the result screen, at ten levels
   per map. Beaten levels are saved.
-- **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original. Target lock, ammunition,
-  supply stations and power-ups. With only four missions playable, the menu does not unlock most of them yet
+- **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original, the three secret ones
+  included. Target lock, ammunition, supply stations and power-ups. With only four missions playable, the menu does not unlock most of them yet
   (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
+- **Secrets:** the hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version
+  (F10 with F1 to F5).
 - **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
 - **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window
   size, borderless full screen, a launcher and a per-user setup.
 
 ## Not there yet
 
-The other six Crime War missions, the secret map of Precinct Assault, music, footstep and engine sounds, two players
+The other six Crime War missions, music, footstep and engine sounds, two players
 and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
 looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
 [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

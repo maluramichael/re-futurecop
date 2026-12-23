@@ -19,6 +19,7 @@ struct Choice {
     int progress = 0;                           // Crime War missions completed, 0..8
     int beaten[6] = {};                         // Precinct Assault: highest opponent level beaten per arena
     int opponent[6] = {};                       // Precinct Assault: opponent level picked per arena, 0..9
+    bool secret[3] = {};                        // the fifth weapon of gun, heavy and special has been found
 };
 
 // The mission container and loading picture of a choice (names in FCopLAPD/missions), and the film after its end.

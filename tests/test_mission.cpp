@@ -1,13 +1,16 @@
 // The mission as the program runs it (app/mission.h): what a death takes back. In an invisible window.
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
+#include "flow/save.h"
 #include "mission.h"
 #include "re/test.h"
 #include "support.h"
@@ -64,7 +67,26 @@ void only_a_players_commands(const char* name) {
     }
 }
 
+// A route with a detour: `more` comes after the line `after`, the first of that text.
+std::vector<std::string> detour(std::vector<std::string> lines, const char* after,
+                                const std::vector<std::string>& more) {
+    const auto at = std::find(lines.begin(), lines.end(), after);
+    check(at != lines.end(), std::string("the route still has the line ") + after);
+    if (at != lines.end()) lines.insert(at + 1, more.begin(), more.end());
+    return lines;
+}
+
 #ifndef _DEBUG
+// The commands one after the other, false and a message at the first that does not come to its end.
+bool follows(Mission& mission, const std::vector<std::string>& lines) {
+    for (const std::string& line : lines)
+        if (!mission.command(line)) {
+            check(false, "failed: " + line + " " + mission.where());
+            return false;
+        }
+    return true;
+}
+
 void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const char* name,
                           const fcop::Loadout& weapons = fcop::kStartLoadout) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
@@ -76,11 +98,7 @@ void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const
     fcop::Window window(L"test", 640, 480, black);
     said.clear();
     Mission mission(window, std::move(level), false, say, weapons);
-    for (const std::string& line : route(name))
-        if (!mission.command(line)) {
-            check(false, "failed: " + line + " " + mission.where());
-            return;
-        }
+    if (!follows(mission, route(name))) return;
     check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
 }
 
@@ -435,7 +453,7 @@ RE_TEST_DATA(precinct_the_opponent_takes_turrets_and_an_outpost_on_the_open_maps
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
-    for (const char* map : kOpenMaps) {
+    for (const char* map : {"ConFt", "HK", "Mp", "OVMP", "Slim", "JOKE"}) {  // JOKE: the secret one
         const auto mission = precinct(game_dir, window, fcop::test::wide(map).c_str(), true);
         if (!mission) return check(false, "the map loads");
         const std::string at = std::string(map);
@@ -560,5 +578,164 @@ RE_TEST_DATA(precinct_the_player_loses_against_the_opponent_on_every_open_map) {
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     for (const OpenMap& m : kMatches) lose(game_dir, window, m);
+}
+#endif
+
+// The cheats of the PC version: F10 held, the code on F1 to F4, F5.
+RE_TEST(cheat_codes_are_typed_with_f10_held) {
+    const auto type = [](fcop::CheatKeys& keys, std::string_view code, bool f10) {
+        for (const char c : code) {
+            keys.step(1u << (c - '1'), f10);
+            keys.step(0, f10);
+        }
+        const fcop::Cheat applied = keys.step(1u << 4, f10);
+        keys.step(0, f10);
+        return applied;
+    };
+    fcop::CheatKeys keys;
+    for (const fcop::CheatCode& c : fcop::kCheats) {
+        keys.step(1u << 5, true);  // F6 forgets what was typed before
+        keys.step(0, true);
+        check(type(keys, c.keys, true) == c.cheat, "code " + std::string(c.keys));
+    }
+    check(type(keys, "", true) == fcop::Cheat::Black, "F5 applies the last code again");
+    check(type(keys, "1234", true) == fcop::Cheat::None, "a wrong code");
+    check(type(keys, "2143", false) == fcop::Cheat::None, "nothing without F10");
+    check(type(keys, "2143", true) == fcop::Cheat::Armour, "and then it works");
+}
+
+#ifndef _DEBUG
+RE_TEST_DATA(cheats_of_the_pc_version_work_in_a_mission) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    const auto slot = [&](int i) { return mission.combat().weapon(i); };
+    const int full = slot(0).ammo;
+    check(mission.command("hold gun 20") && slot(0).ammo < full, "the gun uses its rounds");
+    check(mission.command("cheat 24131342") && slot(0).ammo == full, "refilled");
+    check(mission.command("cheat 44433341") && slot(0).power > 0, "the gun is powered up");
+    check(mission.command("cheat 2224343") && slot(1).power > 0, "the heavy weapon too");
+    check(mission.command("cheat 2421324") && slot(2).power > 0, "and the special one");
+    const int points = mission.scripts().variable(25);
+    check(mission.command("cheat 4243123") && mission.scripts().variable(25) == points + 200, "200 points");
+
+    const auto height = [&] {
+        mission.hold(fcop::kJump, 2);
+        float top = -1e9f, start = 1e9f;
+        for (int i = 0; i < 80; ++i) {
+            mission.hold(0, 1);
+            float x, y, z;
+            std::sscanf(mission.where().c_str(), "at %f %f %f", &x, &y, &z);
+            top = std::max(top, y);
+            start = std::min(start, y);
+        }
+        return top - start;
+    };
+    const float jump = height();
+    check(mission.command("cheat 44442312314"), "super jump");
+    const float higher = height();
+    check(higher > jump * 1.3f, "it jumps higher: " + std::to_string(jump) + " then " + std::to_string(higher));
+
+    check(mission.command("cheat 44114132"), "invulnerable");
+    const int ammo = slot(0).ammo, powered = slot(0).power;
+    check(mission.command("hold gun 20") && slot(0).ammo == ammo && slot(0).power == powered, "no round used up");
+    mission.hold(0, 1);
+    check(mission.command("cheat 24243131") && (mission.hold(0, 5), mission.won()), "the mission is won");
+}
+
+// The three secret weapons, each by a player's way; what was found goes to the menu and into the saved game, and there
+// the fifth weapon of every slot can be picked.
+RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    fcop::Choice choice;
+    const auto run = [&](const wchar_t* map, const fcop::Loadout& weapons, const auto& play) {
+        Level level;
+        if (!load_level(game, map, level).empty()) return check(false, "the mission loads");
+        said.clear();
+        Mission mission(window, std::move(level), false, say, weapons);
+        mission.secrets(choice.secret);
+        play(mission);
+        for (int i = 0; i < 3; ++i) choice.secret[i] = mission.found(i);  // as app/main.cpp on leaving
+    };
+
+    // Zuma Beach: the two flamingos with the mortar, then the far one of the six turrets under the grating; a supply
+    // station takes its place, down there, reached once the grating has given way late in the mission.
+    run(L"M3A", fcop::kStartLoadout, [&](Mission& mission) {
+        auto lines = detour(route(kRoute2), "goto 88 -117",
+                            {"goto 87.5 -117", "goto 87.5 -120.5", "hold left 37", "hold special 30", "hold none 60",
+                             "goto 87.5 -117", "goto 117 -117", "goto 117.5 -120.5", "goto 115.56 -120.5",
+                             "hold special 30", "hold none 60", "goto 117 -117", "goto 88 -117"});
+        lines = detour(lines, "goto 124.1 -81.8",
+                       {"goto 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "goto 124.1 -81.8"});
+        lines = detour(lines, "kill 65",
+                       {"hold none 60", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
+        if (follows(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());
+    });
+    check(!choice.secret[0] && !choice.secret[1] && choice.secret[2], "the Grenade Launcher");
+
+    // Venice Beach: a supply station out in the canal behind the fog, reached as a hover.
+    const int rockets[] = {0, 2, 2};
+    run(L"OV", fcop::loadout(rockets), [&](Mission& mission) {
+        auto lines = route(kRoute4);
+        const auto at = std::find(lines.begin(), lines.end(), "drive 200.2 -156");
+        check(at != lines.end(), "the route still passes the canal");
+        lines.erase(at, lines.end());
+        for (const char* line : {"drive 200.2 -156", "drive 200.2 -158", "drive 223 -158", "drive 223 -207",
+                                 "hold none 90", "hold action 8", "hold none 60"})
+            lines.push_back(line);
+        follows(mission, lines);
+    });
+    check(!choice.secret[0] && choice.secret[1] && choice.secret[2], "the K-9 Drone");
+
+    // La Brea's sewers have no route yet (mission 6): the walker is set down in front of each of the three spots, the
+    // rest is the player's: the switch with the action key, one of the two tanks shot, the station that appears.
+    run(L"Un", fcop::kStartLoadout, [&](Mission& mission) {
+        if (!follows(mission, {"tough", "goto 152.6 -67.8", "hold action 8", "hold none 60"})) return;
+        mission.place(80, -133);
+        if (!follows(mission, {"hold none 30", "kill 173"})) return;
+        mission.place(136, -150);
+        follows(mission, {"hold none 30", "goto 136 -156", "hold none 60", "hold action 8", "hold none 60"});
+    });
+    check(choice.secret[0] && choice.secret[1] && choice.secret[2], "the Riot Shield");
+
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-secret.sav";
+    fcop::Choice loaded;
+    check(fcop::save_game(path, choice) && fcop::load_game(path, loaded), "saved and loaded");
+    check(loaded.secret[0] && loaded.secret[1] && loaded.secret[2], "found stays found");
+}
+
+// All fifteen weapons of the walker, five of each slot, in a mission.
+RE_TEST_DATA(every_weapon_of_the_walker_fires) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    for (int index = 0; index < 5; ++index) {
+        Level level;
+        if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
+        const int picked[] = {index, index, index};
+        said.clear();
+        Mission mission(window, std::move(level), false, say, fcop::loadout(picked));
+        const char* const keys[] = {"hold gun 30", "hold heavy 30", "hold special 30"};
+        for (int slot = 0; slot < 3; ++slot) {
+            const int before = mission.combat().weapon(slot).ammo;
+            mission.command(keys[slot]);
+            mission.command("hold none 30");
+            // The Riot Shield uses no round at once, it is switched on.
+            check(mission.combat().weapon(slot).ammo < before || (slot == 0 && mission.combat().riot_shield().on),
+                  "slot " + std::to_string(slot) + " weapon " + std::to_string(index) + " " + mission.where());
+        }
+    }
 }
 #endif

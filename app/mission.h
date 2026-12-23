@@ -19,6 +19,7 @@
 #include "platform/window.h"
 #include "sim/autopilot.h"
 #include "sim/chase_camera.h"
+#include "sim/cheats.h"
 #include "sim/combat.h"
 #include "sim/enemies.h"
 #include "sim/force_field.h"
@@ -66,9 +67,9 @@ public:
     // Fights whoever is nearest, with all weapons, until nobody is in sight for so many steps.
     bool clear(int quiet);
     // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "drive <x> <z>", "kill <actor>", "blast <actor>"
-    // (kill with the heavy weapon too), "clear <quiet steps>", "thrift", "save" or "won", all a player can do, and
-    // "tough": from there on no combat damage and no actor in the way. false for anything else and when a command did
-    // not come to its end.
+    // (kill with the heavy weapon too), "clear <quiet steps>", "thrift", "save", "cheat <1 to 4 ...>" (the PC cheat
+    // with those F keys) or "won", all a player can do, and "tough": from there on no combat damage and no actor in the
+    // way. false for anything else and when a command did not come to its end.
     bool command(const std::string& line);
     static bool is_command(const std::string& line);
     // Calls picture after every so many steps of the commands above, with the frame ready to be captured.
@@ -77,6 +78,13 @@ public:
         every_ = every;
     }
     void place(float x, float z, int heading = -1);
+    // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
+    // won or not (script variables 35 to 37: gun, heavy, special).
+    void secrets(const bool (&found)[3]);
+    bool found(int slot) const { return script_->machine().variable(kSecretVariable + slot) != 0; }
+    // One step of the cheat keys: F1 to F6 as bits 0 to 5, and F10. update() reads them from the keyboard.
+    // true when this step applied a cheat.
+    bool cheat_keys(unsigned keys, bool f10);
     // For tests.
     const fcop::Combat& combat() const { return *combat_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }
@@ -107,7 +115,10 @@ public:
     std::string where() const;
 
 private:
+    static constexpr int kSecretVariable = 35;
+
     void start();
+    void cheat(fcop::Cheat which);
     // The match is decided: what its result screen says.
     void finish();
     void place_walker();
@@ -170,6 +181,8 @@ private:
     bool won_ = false;
     bool thrifty_ = false;  // the autopilot saves its rounds: it fires only with a clear line to what it is locked on
     bool saving_ = false;   // and it keeps the heavy weapon for blast
+    fcop::CheatKeys cheat_keys_;
+    bool unhurt_ = false, super_jump_ = false, black_ = false;  // cheats, until the mission begins again
     Say say_;
     // How radar and map show the actors of the file, by number.
     std::map<std::uint32_t, fcop::hud::Contact> shown_;
