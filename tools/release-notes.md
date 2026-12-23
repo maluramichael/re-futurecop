@@ -5,7 +5,7 @@ A new launcher, and the first four missions.
   `futurecop.ini` keeps working.
 - Playable: Griffith Park, Zuma Beach, La Brea Tar Pits and Venice Beach can be won, with all weapons, enemies, bosses,
   radio messages, briefing films, saving and loading.
-- Not there yet: the other six missions, Precinct Assault, music, sounds of steps and engines, multiplayer.
+- Not there yet: the other six missions, a finished Precinct Assault, music, sounds of steps and engines, multiplayer.
 - `re-futurecop-setup.exe` installs for your user, without admin rights. It asks for your own CD or installation of
   Future Cop: L.A.P.D. and changes nothing there. No game files are included.
 - Needs Windows XP SP3 or later with Direct3D 9.
