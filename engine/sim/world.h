@@ -12,6 +12,8 @@ namespace fcop {
 
 class World {
 public:
+    // ponytail: "tough" of the route tests, no actor pushes the body. Goes with Combat::spares.
+    bool ghost = false;
     World(const Terrain& terrain, const Scene& scene);
 
     struct Floor {

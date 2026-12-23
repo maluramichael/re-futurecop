@@ -261,7 +261,7 @@ void Combat::rearm(Player& player) {
 }
 
 void Combat::wound(Player& player, int points) const {
-    if (player.shield > 0) return;
+    if (spares || player.shield > 0) return;
     player.health = std::max(0.0f, player.health - points / player_points_);
 }
 

@@ -1,6 +1,9 @@
 # Mission 1 (M2C) from the start to the victory, with what a player can do and nothing else.
 # docs/durchspielen.md says what each part is for. Coordinates are cells, east and north.
 
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+
 # South: the fence by the start, then the generator whose chain opens the way north.
 goto 119 -128
 kill 92

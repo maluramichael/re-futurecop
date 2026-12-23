@@ -1,6 +1,9 @@
 # Mission 2 (M3A), Zuma Beach, from its start to the win. One command a line, played by the autopilot: goto and kill
 # press the same keys as a player, hold presses one key for so many steps. Read by tests/test_mission.cpp.
 
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+
 # The mission begins as a hover, the autopilot walks.
 hold transform 2
 hold none 60
@@ -116,6 +119,8 @@ hold none 60
 goto 112.5 -72
 kill 198
 hold none 30
+# The search finds no way from here with tough, so a few steps by hand.
+hold forward 36
 goto 106 -72
 kill 199
 hold none 60

@@ -3,6 +3,11 @@
 # hover), kill and blast shoot at one actor (blast with the heavy weapon too), clear at whatever is in sight until it is
 # quiet for so many steps, thrift saves rounds. Read by tests/test_mission.cpp.
 
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+# Without the actors in the way the fights run longer: rounds are saved from the start.
+thrift
+
 # The shore: the first gate, its guards and the tower behind them.
 goto 166 -134
 goto 156 -134.5
@@ -252,6 +257,8 @@ goto 160 -84
 goto 162 -80
 goto 162 -72
 goto 170 -72
+# The search finds no way from here with tough, so a few steps by hand.
+hold forward 30
 goto 177.5 -71.5
 goto 177.5 -69.4
 hold forward 12

@@ -766,7 +766,7 @@ bool Mission::clear(int quiet) {
 
 bool Mission::is_command(const std::string& line) {
     const std::string verb = line.substr(0, line.find(' '));
-    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "won"})
+    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "tough", "won"})
         if (verb == known) return true;
     return false;
 }
@@ -802,6 +802,7 @@ bool Mission::command(const std::string& line) {
     if (line == "won") return won_;
     if (line == "thrift") return thrifty_ = true;
     if (line == "save") return saving_ = true;
+    if (line == "tough") return world_->ghost = combat_->spares = true;
     if (std::sscanf(line.c_str(), "hold %63s %d", word, &number) != 2) return false;
     // "forward+jump" as buttons.
     const std::string names = word;

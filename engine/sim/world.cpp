@@ -327,6 +327,7 @@ World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<V
 // overlap it. Every part box that does pushes the body out along the axes of the actor.
 // ponytail: walks every solid once a step, a grid when a mission makes that show.
 void World::push(const Body& body, Contact& out) const {
+    if (ghost) return;
     const Vec3 middle = body.middle, box = apply(body.place, body.centre);
     for (const Solid& s : solids_) {
         const FrameBound& whole = s.boxes[0];

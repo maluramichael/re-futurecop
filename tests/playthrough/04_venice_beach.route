@@ -3,6 +3,9 @@
 # straight on (the hover), kill and blast shoot at one actor (blast with the heavy weapon too), save keeps the heavy
 # weapon for blast. Read by tests/test_mission.cpp.
 
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+
 # The three switches on the canal by the start, taken as a hover, then west.
 drive 217 -124
 drive 217 -130

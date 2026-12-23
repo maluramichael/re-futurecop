@@ -320,6 +320,21 @@ RE_TEST(hover_transforms_glides_and_crosses_water) {
 }
 
 // A ramp of 5 in 16 from x 10 to 14, flat before it and a drop behind it.
+RE_TEST(a_hover_that_lands_hard_can_still_transform) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(4, -16, 0, w);
+    p.start_as_hover();
+    p.y = 8;
+    p.state = fcop::State::Air;
+    hold(p, w, 0, 90);
+    check(p.health < 1 && p.state == fcop::State::Ground, "it hurts, but the hover does not stay in the landing");
+    hold(p, w, fcop::kTransform, 1);
+    hold(p, w, 0, 60);
+    check(p.form == fcop::Form::Walker, "and turns back into the walker");
+}
+
 RE_TEST(hover_follows_a_slope_and_flies_off_the_crest) {
     fcop::Terrain t;
     t.width = t.depth = 32;

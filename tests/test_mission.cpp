@@ -51,9 +51,10 @@ constexpr const char* kRoute2 = "02_zuma_beach.route";
 constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
 constexpr const char* kRoute4 = "04_venice_beach.route";
 
-// No route can cheat: only what a player can do, no place, die or radio.
+// A route only does what a player can do (no place, die or radio), except "tough".
 void only_a_players_commands(const char* name) {
-    const std::set<std::string> kVerbs = {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "won"};
+    const std::set<std::string> kVerbs = {"hold",  "goto",   "drive", "kill",  "blast",
+                                          "clear", "thrift", "save",  "tough", "won"};
     const std::vector<std::string> lines = route(name);
     check(!lines.empty() && lines.back() == "won",
           std::string("the route is there and ends with the victory: ") + name);

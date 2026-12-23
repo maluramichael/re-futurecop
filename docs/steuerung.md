@@ -23,7 +23,7 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 | Langsam gehen an der Kante | fällt nicht hinunter |
 
 - In der Luft gibt es kein Lenken.
-- Harte Landung ab etwa 0,7 Zellen Fallhöhe: kurzer Stillstand. Ab etwa 2,2 Zellen kostet sie Gesundheit, beim größten Falltempo 80 Prozent (Schwierigkeit "normal").
+- Harte Landung ab etwa 0,7 Zellen Fallhöhe: kurzer Stillstand (nur der Walker; im Hover schreibt das Original den Zustand in `MoveHover`, 0x442644, jeden Schritt neu, er kann also gleich wieder umbauen; Test `a_hover_that_lands_hard_can_still_transform`). Ab etwa 2,2 Zellen kostet sie Gesundheit, beim größten Falltempo 80 Prozent (Schwierigkeit "normal").
 
 ## Hover und Umbau
 

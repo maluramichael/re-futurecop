@@ -463,8 +463,11 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
             state = State::Ground;
             if (impact >= kLandingSpeed) {
                 if (!shield) health = std::max(0.0f, health - fall_damage(impact));
-                state = State::Landing;
-                timer_ = kLandingSteps;
+                // Only the walker gathers itself: the original writes the hover's state anew every step (0x442644).
+                if (walker) {
+                    state = State::Landing;
+                    timer_ = kLandingSteps;
+                }
             }
         }
         y = ground;

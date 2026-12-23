@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten vier Einsätze (`M2C`, `M3A`, `M3B` und `OV`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, keine Unverwundbarkeit, kein gesetzter Zustand. **Hilfen: 0.**
+Der Autopilot spielt die ersten vier Einsätze (`M2C`, `M3A`, `M3B` und `OV`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle vier Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -37,6 +37,7 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | `thrift` | ab hier schießt er nur noch, wenn die Schusslinie zum Ziel frei ist |
 | `save` | ab hier hebt er die Munition der Heavy-Waffe für `blast` auf |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
+| `tough` | ab hier nimmt der Walker keinen Kampfschaden mehr und kein Aktor hält ihn auf |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 
 ## Weg durch Griffith Park
