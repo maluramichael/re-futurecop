@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 #include "sim/combat_math.h"
 
@@ -10,13 +11,17 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 constexpr float kSeconds = kStepTicks / 300.0f;
-constexpr int kPlayerClass = 1;
+constexpr int kPlayerClass = 1, kTankClass = 5, kNeutralClass = 36, kOpponentClass = 37;
 constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
 
 // Flags of a gun block.
 constexpr int kOnlyAhead = 0x807;         // fires only when it faces the target
 constexpr int kSpinningShots = 0x2000;    // the shots turn around the way they fly
 constexpr int kOff = 0x100;               // until a script turns it on
+constexpr int kByRank = 0x40;             // the most important target first, then the nearest
+constexpr int kHitsAll = 0x200;           // its shots hit everybody on their way
+constexpr int kWeakens = 0x1000;          // the splash of its shots gets weaker with the way flown
+constexpr int kLooksAgain = 0x4000;       // before each shot, though it has a target
 constexpr float kAhead = 10 * kPi / 180;  // vermutet: how exactly it has to face
 
 // Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
@@ -28,7 +33,6 @@ constexpr int kForScript = 1, kShielded = 2, kTurnsToPlayer = 4, kPlacedOut = 8,
               kSoundsMoving = 0x40, kAfterAnimation = 0x80;
 constexpr int kHideOrShow = 85, kPace = 86;            // the messages of a script to class 27
 constexpr int kSpeed = 22, kWeapon = 38, kStill = 45;  // and to the others
-constexpr int kNobody = 0x7FFFFFFF;                    // no actor has this number
 constexpr int kMoving = 18000;                         // at most this long on the way out or back (program)
 // What the animation reports: its end, and the markers of its frames.
 constexpr unsigned kEnded = 1, kMayShoot = 2, kShotNow = 4;
@@ -43,7 +47,7 @@ constexpr float kInstant = 1000;
 constexpr int kProp = 11;
 
 bool acts(int kind) {
-    for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30})
+    for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30, kNeutralClass})
         if (k == kind) return true;
     return false;
 }
@@ -161,10 +165,12 @@ void PopUp::enter(Hide next, int ticks) {
     sounds = (flags & kSoundsMoving) && (next == Hide::Rising || next == Hide::Ducking);
 }
 
+bool Enemy::sees() const {
+    return std::any_of(weapons.begin(), weapons.end(), [](const EnemyWeapon& w) { return w.seen; });
+}
+
 bool Enemy::sees_player() const {
-    for (const EnemyWeapon& w : weapons)
-        if (w.seen) return true;
-    return false;
+    return std::any_of(weapons.begin(), weapons.end(), [](const EnemyWeapon& w) { return w.seen && !w.target; });
 }
 
 Enemies::Enemies(Scene& scene) {
@@ -175,6 +181,8 @@ Enemies::Enemies(Scene& scene) {
         if (a.kind == kPlayerClass && player_ < 0) {
             team_ = vitals(a).team;
             player_ = static_cast<int>(a.number);
+            player_group_ = a.u8(9);
+            player_rank_ = a.u8(11) & 15;
         }
     }
     for (const Actor& a : scene.actors) {
@@ -202,18 +210,19 @@ Enemies::Enemies(Scene& scene) {
             i.place.t = plus(i.place.t, p.lift);
             if (p.on) show(scene, i, p, 0);
             i.home = i.place;
-            // Of a turret with a base and of a carrier with mounted guns only the gun turns with the aim.
-            const bool gun_on_top = a.kind == 8 && !a.slots.empty() && i.model == a.slots[0].number;
-            const bool mounted = (a.kind == 20 || a.kind == 28) && i.mount >= 0;
-            const bool whole = a.kind == 6 || a.kind == 30 || a.kind == 27;
-            const Enemy& e = enemies_.back();
-            const bool turns = e.turn > 0 && !e.weapons.empty();
-            if (e.spins || (turns && (gun_on_top || mounted || whole)))
-                i.moves = 2;
-            else if (e.path || e.popup.travel > 0)
-                i.moves = 1;
+            i.moves = moves(enemies_.back(), a, i);
         }
     }
+}
+
+int Enemies::moves(const Enemy& e, const Actor& a, const Instance& i) {
+    // Of a turret with a base and of a carrier with mounted guns only the gun turns with the aim.
+    const bool gun_on_top =
+        (a.kind == 8 || a.kind == kNeutralClass) && !a.slots.empty() && i.model == a.slots[0].number;
+    const bool mounted = (a.kind == 20 || a.kind == 28) && i.mount >= 0;
+    const bool whole = a.kind == 6 || a.kind == 30 || a.kind == 27;
+    if (e.spins || (e.turn > 0 && !e.weapons.empty() && (gun_on_top || mounted || whole))) return 2;
+    return e.path || e.popup.travel > 0 ? 1 : 0;
 }
 
 Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) const {
@@ -238,17 +247,16 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         w.block = gun_block(a, offset);
         const auto found = weapons_.find(w.block.weapon);
         if (w.block.weapon < 0 || found == weapons_.end()) return;
-        // Only those that shoot at the player: at its class or its team, and never its own side.
-        const bool at_player = (w.block.target_type == 0 && w.block.target == player_) ||
-                               (w.block.target_type == 1 && w.block.target == kPlayerClass) ||
-                               (w.block.target_type == 4 && w.block.target == team_);
-        if (w.block.target_type == 0 && !at_player && found->second.type == combat_math::kFlamethrower)
+        // Without a kind of target it names the player, or an actor to burn towards. ponytail: in the program a gun
+        // without one shoots straight ahead, only the opponent's further guns are like that.
+        if (w.block.target_type == 0 && w.block.target != player_) {
+            if (found->second.type != combat_math::kFlamethrower) return;
             w.at_actor = w.block.target;
-        else if (!at_player || vitals(a).team == team_)
-            return;
+        }
         w.off = (w.block.flags & kOff) != 0;
         w.stats = found->second;
         if (w.block.flags & kSpinningShots) w.stats.flags |= combat_math::kSpins;
+        if (w.block.flags & kWeakens) w.stats.flags |= combat_math::kWearsOff;
         w.burst = w.stats.burst;
         w.timer = w.stats.delay;
         e.weapons.push_back(w);
@@ -262,12 +270,26 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         add(16);
     }
 
-    if (a.kind == 6 || a.kind == 8 || a.kind == 30) {
+    if (a.kind == kNeutralClass) {
+        // Fields: 52 and 53 the teams of its sides, 54 and 55 their radar bytes, 56 and 57 the step of the texture,
+        // 58 how near one has to come, to which the program adds two cells.
+        Neutral& n = e.neutral;
+        n.on = true;
+        for (std::size_t side = 0; side < 2; ++side) {
+            n.team[side] = a.u8(52 + side);
+            n.radar[side] = a.u8(54 + side);
+        }
+        n.shift_u = a.u8(56);
+        n.shift_v = a.u8(57);
+        n.reach = (a.i16(58) + 1024) / 512.0f;
+    }
+
+    if (a.kind == 6 || a.kind == 8 || a.kind == 30 || a.kind == kNeutralClass) {
         // Field 40 is the turn speed (4096 the full turn, per tick after the program's two shifts), 0 cannot turn.
         e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
         e.limited = a.i16(44) & 0x20;
         // It neither follows its weapon (1) nor looks for somebody to turn to (byte 33).
-        e.spins = a.kind != 8 && e.turn != 0 && (a.i16(44) & 5) == 4 && a.u8(33) == 0;
+        e.spins = a.kind != 8 && a.kind != kNeutralClass && e.turn != 0 && (a.i16(44) & 5) == 4 && a.u8(33) == 0;
     } else if (a.kind == 27) {
         e.turn = (a.i16(32) & (kTurnsToPlayer | kSpins)) ? kPopUpTurn : 0;
     } else if (a.kind == 5 || a.kind == 26) {
@@ -333,7 +355,7 @@ int Enemies::next_node(const Enemy& e) {
 
 void Enemies::move(Enemy& e, const World& world) {
     // Walkers stand still to shoot.
-    if (!e.path || e.stopped || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees_player())) return;
+    if (!e.path || e.stopped || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees())) return;
     const std::vector<PathNode>& net = *e.path;
     e.along += e.speed * kSeconds;
     float length = flat(net[e.from].at, net[e.to].at);
@@ -363,12 +385,14 @@ void Enemies::move(Enemy& e, const World& world) {
     if (length > 1e-3f) e.heading = towards(a, b);
 }
 
-Enemies::Sight Enemies::sight(const Enemy& e, const Combat& combat, const Player& player, const World& world) {
+Enemies::Sight Enemies::sight(const Enemy& e, std::uint32_t target, const Combat& combat, const Player& player,
+                              const World& world) {
     Sight s;
     s.muzzle = combat.body(e.actor)->centre();
     // Hidden, it looks from where it would come out to.
     if (e.popup.on && e.popup.state == Hide::Down) s.muzzle = plus(s.muzzle, e.popup.offset);
-    const Vec3 mark{player.x, player.y + kEye, player.z};
+    const Body* body = target ? combat.body(target) : nullptr;
+    const Vec3 mark = body ? body->centre() : Vec3{player.x, player.y + kEye, player.z};
     s.away = flat(s.muzzle, mark);
     s.bearing = towards(s.muzzle, mark);
     Vec3 wall;
@@ -390,15 +414,88 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
     return !(w.block.flags & kOnlyAhead) || std::abs(wrap(s.bearing - e.aim)) <= kAhead;
 }
 
-void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, const World& world) {
+void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
     w.timer -= w.stats.delay;
     --w.burst;
-    combat.shoot(e.actor, w.stats, s.muzzle, player, world);
+    combat.shoot(e.actor, w.stats, s.muzzle, player, world, {w.target, (w.block.flags & kHitsAll) != 0});
+}
+
+bool Enemies::wants_player(const Enemy& e, const GunBlock& b, const Combat& combat) const {
+    if (combat.body(e.actor)->vitals.team == team_) return false;  // never its own side
+    switch (b.target_type) {
+        case 0:
+        case 2:
+            return b.target == player_;
+        case 1:
+            return b.target == kPlayerClass;
+        case 3:
+            return b.target == player_group_;
+        case 4:
+            return b.target == team_;
+        case 5:
+            return b.target >> (team_ & 31) & 1;
+        default:
+            return false;
+    }
+}
+
+bool Enemies::wants(const GunBlock& b, const Body& body) {
+    switch (b.target_type) {
+        case 1:
+            return b.target == body.kind;
+        case 2:
+            return b.target == static_cast<int>(body.actor & 0xFFFF);
+        case 3:
+            return b.target == body.group;
+        case 4:
+            return b.target == body.vitals.team;
+        case 5:
+            return b.target >> (body.vitals.team & 31) & 1;
+        default:
+            return false;
+    }
+}
+
+// The nearest one in range and in the cone, in mode 3 with a clear line. By rank the more important one is nearer.
+// ponytail: mode 0 takes the first and mode 2 any one in the program, no gun of the maps looked at has them.
+bool Enemies::look(const Enemy& e, EnemyWeapon& w, const Combat& combat, const Player& player,
+                   const World& world) const {
+    struct Choice {
+        int rank;
+        float away;
+        std::uint32_t actor;
+        bool operator<(const Choice& o) const {
+            return std::tie(o.rank, away, actor) < std::tie(rank, o.away, o.actor);
+        }
+    };
+    std::vector<Choice> found;
+    Vec3 muzzle = combat.body(e.actor)->centre();
+    if (e.popup.on && e.popup.state == Hide::Down) muzzle = plus(muzzle, e.popup.offset);
+    const bool by_rank = (w.block.flags & kByRank) != 0;
+    const auto consider = [&](std::uint32_t actor, const Vec3& at, int rank) {
+        const float away = flat(muzzle, at);
+        if (away < w.block.range && std::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.cone - 1e-4f)
+            found.push_back({by_rank ? rank : 0, away, actor});
+    };
+    if (player.state != State::Dead && wants_player(e, w.block, combat))
+        consider(0, {player.x, player.y + kEye, player.z}, player_rank_);
+    if (w.block.target_type != 0)
+        combat.nearby(muzzle, w.block.range, [&](const Body& b) {
+            if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(w.block, b))
+                consider(b.actor, b.centre(), b.rank);
+        });
+    std::sort(found.begin(), found.end());
+    for (const Choice& c : found) {
+        if (w.block.mode == 3 && !sight(e, c.actor, combat, player, world).clear) continue;
+        w.target = c.actor;
+        return true;
+    }
+    return false;
 }
 
 // The states of class 27 as the program runs them. A gun reloads only while it is asked: hidden once the wait is over,
 // out at the frames of the animation that carry marker 1. Marker 2 of the firing animation lets the shot go.
-void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, const World& world) {
+void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World& world) {
     PopUp& p = e.popup;
     // A wait of up to half as long again, unless the flag asks for the exact one.
     const auto wait = [&](int ticks) {
@@ -408,9 +505,8 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, const
     // Every gun is asked, so that each one reloads.
     const auto asked = [&] {
         bool any = false;
-        const Sight s = sight(e, combat, player, world);
         for (EnemyWeapon& w : e.weapons)
-            if (w.seen && ready(e, w, s)) any = true;
+            if (w.seen && ready(e, w, sight(e, w.target, combat, player, world))) any = true;
         return any;
     };
     const bool animated = p.tracks && !p.tracks->empty();
@@ -467,10 +563,11 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, const
                 p.fresh = true;
             }
             if (events & kShotNow) {
-                const Sight s = sight(e, combat, player, world);
-                for (EnemyWeapon& w : e.weapons)
-                    if (w.seen && w.burst > 0 && w.timer >= w.stats.delay && s.clear)
-                        fire(e, w, s, combat, player, world);
+                for (EnemyWeapon& w : e.weapons) {
+                    if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
+                    const Sight s = sight(e, w.target, combat, player, world);
+                    if (s.clear) fire(e, w, s, combat, player, world);
+                }
             }
             break;
         }
@@ -499,7 +596,7 @@ void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
     }
 }
 
-void Enemies::flare(Enemy& e, Combat& combat, Player& player, const World& world) {
+void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
     for (EnemyWeapon& w : e.weapons) {
         if (w.at_actor < 0) continue;
         const Body* goal = combat.body(static_cast<std::uint32_t>(w.at_actor));
@@ -512,42 +609,113 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, const World& world
         w.timer -= w.stats.delay;
         --w.burst;
         const Vec3 at = goal->centre();
-        combat.shoot(e.actor, w.stats, s.muzzle, player, world, &at);
+        combat.shoot(e.actor, w.stats, s.muzzle, player, world, {0, false, &at});
     }
 }
 
-void Enemies::shoot(Enemy& e, Combat& combat, Player& player, const World& world) {
-    const Sight s = sight(e, combat, player, world);
+void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
-    const auto facing = [&](float cone) { return std::cos(wrap(s.bearing - e.aim)) >= cone - 1e-4f; };
+    const auto see = [&](const EnemyWeapon& w) { return sight(e, w.target, combat, player, world); };
+    const Vec3 muzzle = combat.body(e.actor)->centre();
+    const auto place_of = [&](const EnemyWeapon& w) {
+        return w.target ? combat.body(w.target)->centre() : Vec3{player.x, player.y, player.z};
+    };
+    // What it turns to: the target of its first gun that has one.
+    float bearing = 0;
+    bool looks = false;
 
     for (EnemyWeapon& w : e.weapons) {
-        const float range = w.block.range;
-        if (w.off || player.state == State::Dead || s.away >= range) w.seen = false;
-        if (w.seen && !facing(w.block.keep)) w.seen = false;
         if (w.at_actor >= 0) continue;
+        if (w.seen) {
+            const Body* body = combat.body(w.target);
+            const bool there = w.target ? body->alive && wants(w.block, *body) : player.state != State::Dead;
+            const Vec3 at = place_of(w);
+            w.seen = !w.off && there && flat(muzzle, at) < w.block.range &&
+                     std::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.keep - 1e-4f;
+        }
         w.search -= kStepTicks;
-        if (w.off || w.search > 0 || w.seen) continue;
-        w.search = w.block.interval;
-        w.seen =
-            player.state != State::Dead && s.away < range && facing(w.block.cone) && (w.block.mode != 3 || s.clear);
+        if (!w.off && w.search <= 0 && !w.seen) {
+            w.search = w.block.interval;
+            w.seen = look(e, w, combat, player, world);
+        }
+        if (w.seen && !looks) {
+            bearing = towards(muzzle, place_of(w));
+            looks = true;
+        }
     }
 
     // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays
     // as it was.
-    float goal = e.sees_player() ? s.bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
-    if (e.popup.on && !(up && e.sees_player() && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
+    float goal = looks ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
+    if (e.popup.on && !(up && looks && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
     const float step = e.halted ? 0 : e.turn * kSeconds;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
     if (e.popup.on && up && (e.popup.flags & kSpins)) e.aim = wrap(e.aim + step);
     if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
     if (e.kind == 6 || e.kind == 30 || e.kind == 27) e.heading = e.aim;
-    if (e.kind == 26 && e.sees_player()) e.heading = e.aim;
+    if (e.kind == 26 && looks) e.heading = e.aim;
     // A pop-up with an animation shoots with it, in peek().
     if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
 
-    for (EnemyWeapon& w : e.weapons)
-        if (w.seen && ready(e, w, s)) fire(e, w, s, combat, player, world);
+    for (EnemyWeapon& w : e.weapons) {
+        if (!w.seen || !ready(e, w, see(w))) continue;
+        // Another one may have come nearer. The shot goes there once the gun has turned.
+        if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
+            const Sight s = see(w);
+            if ((w.block.flags & kOnlyAhead) && std::abs(wrap(s.bearing - e.aim)) > kAhead) continue;
+        }
+        fire(e, w, see(w), combat, player, world);
+    }
+}
+
+std::vector<Taken> Enemies::take_over(Scene& scene, Combat& combat, const Player& player, bool action) {
+    std::vector<Taken> out;
+    for (Enemy& e : enemies_) {
+        Neutral& n = e.neutral;
+        Body* body = n.on && n.owner < 0 ? combat.edit(e.actor) : nullptr;
+        if (!body) continue;
+        const Vec3 here = e.at;
+        const auto side_of = [&n](int team) { return team == n.team[0] ? 0 : team == n.team[1] ? 1 : -1; };
+        // The program's distance: the longer way and half the shorter one, again with the height for all but the
+        // opponent.
+        const auto within = [&](const Vec3& at, float radius, bool level) {
+            float far_off = combat_math::around(at, here);
+            const float up = std::abs(at.y - here.y);
+            if (!level) far_off = std::max(far_off, up) + std::min(far_off, up) / 2;
+            return far_off < radius + n.reach;
+        };
+        Taken taken{e.actor, 0, side_of(team_)};
+        bool found = action && player.state != State::Dead && taken.side >= 0 &&
+                     within({player.x, player.y, player.z}, player.radius, false);
+        if (!found)
+            combat.nearby(here, n.reach, [&](const Body& b) {
+                if (found || b.part >= 0 || (b.kind != kTankClass && b.kind != kOpponentClass)) return;
+                const int side = side_of(b.vitals.team);
+                const Vec3 c = b.centre();
+                const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+                if (side < 0 || !within({c.x, b.box.low.y, c.z}, radius, b.kind == kOpponentClass)) return;
+                found = true;
+                taken.by = b.actor;
+                taken.side = side;
+            });
+        if (!found) continue;
+        n.owner = taken.side;
+        body->vitals.team = n.team[n.owner];
+        body->vitals.flags &= ~kNotLookedFor;
+        body->radar = n.radar[n.owner];
+        for (EnemyWeapon& w : e.weapons) {
+            if (w.block.target_type == 4) w.block.target = n.team[1 - n.owner];
+            w.seen = false;
+            w.search = 0;
+        }
+        for (Instance& i : scene.instances)
+            if (i.actor == e.actor) {
+                i.shift.u += n.shift_u * (n.owner + 1);
+                i.shift.v += n.shift_v * (n.owner + 1);
+            }
+        out.push_back(taken);
+    }
+    return out;
 }
 
 template <class Fn>
@@ -587,7 +755,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     e.spawner = static_cast<int>(n);
     const Vec3 lift = e.popup.lift;
     for (Instance& i : parts) {
-        i.moves = 1;
+        i.moves = std::max(1, moves(e, made, i));
         i.place.t = plus(i.place.t, lift);
         i.home = i.place;
         if (e.popup.on) show(scene, i, e.popup, ticks_);
@@ -598,21 +766,20 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     combat.add_parts(scene, made, parts);
     if (World::stands_in_the_way(made)) world.add_solid(made.number, box);
     enemies_.push_back(std::move(e));
+    ++s.alive;
     if (script.made) script.made(s.actor.number, made.number);
 }
 
 void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
     ticks_ += kStepTicks;
+    for (Spawner& s : spawners_) s.alive = 0;
+    for (const Enemy& e : enemies_) {
+        const Body* b = e.spawner < 0 ? nullptr : combat.body(e.actor);
+        if (b && (b->alive || b->falling)) ++spawners_[e.spawner].alive;
+    }
     for (std::size_t n = 0; n < spawners_.size(); ++n) {
         Spawner& s = spawners_[n];
-        const auto room = [&] {
-            if (s.made >= s.actor.spawn_total) return false;
-            const auto alive = std::count_if(enemies_.begin(), enemies_.end(), [&](const Enemy& e) {
-                const Body* b = combat.body(e.actor);
-                return e.spawner == static_cast<int>(n) && b && (b->alive || b->falling);
-            });
-            return alive < s.actor.spawn_alive;
-        };
+        const auto room = [&] { return s.made < s.actor.spawn_total && s.alive < s.actor.spawn_alive; };
         for (; s.asked > 0; --s.asked)
             if (room()) spawn(n, scene, combat, world, script);
         if (s.off || !room()) continue;
@@ -621,6 +788,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         s.wait += s.actor.spawn_every;
         spawn(n, scene, combat, world, script);
     }
+    combat.sort();
     for (const auto& [owner, mount] : combat.take_lost()) {
         const auto lost = [actor = owner, part = mount](const Instance& i) {
             return i.actor == actor && i.mount == part;
@@ -691,15 +859,14 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
             return true;
         }
         if (message > 30 && message <= 35) {
-            // By class, actor number, byte 11, team and mask of teams. Only the player and a number are looked for.
-            const int by = message - 30;
-            const bool player =
-                (by == 1 && value == kPlayerClass) || (by == 2 && value == player_) || (by == 4 && value == team_);
+            // By class, actor number, group, team and mask of teams, numbered like the kinds of target of a gun block.
             for (EnemyWeapon& w : e.weapons) {
-                w.at_actor = player ? -1 : by == 2 ? value : kNobody;
+                w.block.target_type = message - 30;
+                w.block.target = value;
+                w.at_actor = -1;
                 w.seen = false;
             }
-            return !e.weapons.empty() && (player || by == 2);
+            return !e.weapons.empty();
         }
         if (message == kWeapon) {
             const auto found = weapons_.find(value);

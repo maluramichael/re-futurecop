@@ -155,6 +155,7 @@ struct Builder {
     Scene& scene;
     std::map<int, std::array<std::uint8_t, 5>> textures = {};  // of the decals
     std::uint32_t actor = 0;
+    Shift shift = {};
 
     // Fields: flags, texture id, height over the floor, width, height, three angles, floor, colour.
     void decal(const Actor& a, const Ground& ground) {
@@ -198,7 +199,10 @@ struct Builder {
         return found == scene.models.end() ? nullptr : &found->second;
     }
 
-    void put(std::uint32_t number, const Transform& place) { scene.instances.push_back({number, actor, place}); }
+    void put(std::uint32_t number, const Transform& place) {
+        scene.instances.push_back({number, actor, place});
+        scene.instances.back().shift = shift;
+    }
 
     // Puts the model of a slot on a mount of its parent, or on the top of the parent when it has none.
     const Model* stack(const Actor& a, std::size_t slot, const Model& parent, int mount_slot, const Transform& base,
@@ -282,6 +286,7 @@ struct Builder {
     // ponytail: 0x100 follows the slope of the path in the original, which is the floor's at its start.
     void place(const Actor& a, const Ground& ground) {
         const std::size_t first = scene.instances.size();
+        shift = texture_shift(a);
         stand_actor(a, ground);
         const bool turret = a.kind == 8 || a.kind == 33 || a.kind == 36;
         const bool mover = a.kind == 5 || a.kind == 6 || a.kind == 9;
@@ -318,7 +323,10 @@ struct Builder {
 
         if (a.kind == 98 || a.kind == 99) return;  // their model is the projectile
         if (a.kind == 1) {
-            for (const Part& part : walker_parts(scene, a, here, heading, 0, 0)) put(part.model, part.place);
+            for (const Part& part : walker_parts(scene, a, here, heading, 0, 0)) {
+                put(part.model, part.place);
+                scene.instances.back().shift = part.shift;
+            }
             return;
         }
 
@@ -529,6 +537,10 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
     const Transform on_top = stand(apply(on_legs, top_of(*cockpit, 2, cockpit_frame)), heading);
     for (const std::size_t slot : {4u, 5u})
         if (find(slot, number)) out.push_back({number, on_top, 0});
+    // Program: all in the colours of the side but the light bar.
+    const bool bar = find(4, number) != nullptr;
+    for (Part& part : out)
+        if (!bar || part.model != number) part.shift = texture_shift(player);
     return out;
 }
 
@@ -606,6 +618,22 @@ TerrainVertex vertex(const Vec3& p, std::uint32_t color, const std::uint8_t* uv)
     return {p.x, p.y, p.z, color, uv[0] / static_cast<float>(kTextureSize), uv[1] / static_cast<float>(kTextureSize)};
 }
 
+// A face that leaves the page as a whole comes in again on the other side.
+void shift_texture(TerrainVertex* v, int corners, const Shift& shift) {
+    if (!shift.u && !shift.v) return;
+    float least_u = 1, least_v = 1;
+    for (int i = 0; i < corners; ++i) {
+        v[i].u += shift.u / static_cast<float>(kTextureSize);
+        v[i].v += shift.v / static_cast<float>(kTextureSize);
+        least_u = std::min(least_u, v[i].u);
+        least_v = std::min(least_v, v[i].v);
+    }
+    for (int i = 0; i < corners; ++i) {
+        if (least_u >= 1) v[i].u -= 1;
+        if (least_v >= 1) v[i].v -= 1;
+    }
+}
+
 Vec3 along(const Vec3& p, const Vec3& a, float s, const Vec3& b = {}, float t = 0) {
     return {p.x + a.x * s + b.x * t, p.y + a.y * s + b.y * t, p.z + a.z * s + b.z * t};
 }
@@ -632,7 +660,7 @@ std::uint32_t swung(std::uint32_t from, std::uint32_t to, int speed, float time)
 
 // ponytail: one size per effect and frame, no perspective thinning of small glows as the original does.
 void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, const std::vector<Vec3>& points,
-                const std::vector<float>& radii, float time, const Camera& eye) {
+                const std::vector<float>& radii, float time, const Camera& eye, const Shift& shift) {
     const ModelFace& face = effect.face;
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
     const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
@@ -690,6 +718,7 @@ void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, c
     const std::uint8_t* uv = uv_of(model, face, time);
     TerrainVertex v[4];
     for (int i = 0; i < 4; ++i) v[i] = vertex(corner[i], vertex_color(face, face.color), uv + i * 2);
+    shift_texture(v, 4, shift);
     list.insert(list.end(), {v[0], v[1], v[3], v[1], v[2], v[3]});
 }
 
@@ -706,7 +735,14 @@ std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal) {
     return out;
 }
 
-void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye) {
+Shift texture_shift(const Actor& a) {
+    constexpr int kLastLiving = 38;  // definitions, effects, scenery and decals follow
+    if (a.kind > kLastLiving || a.kind == 14 || a.kind == 34 || a.kind == 35 || a.fields.size() < 16) return {};
+    return {a.u8(14), a.u8(15)};
+}
+
+void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
+               const Shift& shift) {
     std::vector<Vec3> points = pose(model, frame), normals = pose_normals(model, frame);
     for (Vec3& p : points) p = apply(place, p);
     Transform turn = place;
@@ -726,12 +762,13 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
             if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
             v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
         }
+        shift_texture(v, face.corners, shift);
         add_face(out, face, v);
     }
     if (model.effects.empty()) return;
     const std::vector<float>& radii = model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
     for (const ModelEffect& effect : model.effects)
-        if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye);
+        if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye, shift);
 }
 
 namespace {
@@ -778,7 +815,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
             const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
             place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
         }
-        add_frame(out, model, place, shown_frame(i, model, time), time, eye);
+        add_frame(out, model, place, shown_frame(i, model, time), time, eye, i.shift);
     }
     if (animated) return out;
     for (const Decal& d : scene.decals) {

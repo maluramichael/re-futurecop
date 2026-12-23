@@ -102,12 +102,9 @@ bool Combat::roll(Shot& shot, Player& player, World& world) {
         over = world.blocked(shot.at, next, wall);
         if (over) next = wall;
         float first = 2;
-        if (shot.owner) {
-            if (player.state != State::Dead) first = enters(shot.at, next, player_box(player));
-        } else {
-            for (const Body& b : bodies_)
-                if (b.alive && !b.open) first = std::min(first, enters(shot.at, next, b.box));
-        }
+        in_the_way(shot, next, first);
+        if (shot.owner && player.state != State::Dead)
+            first = std::min(first, enters(shot.at, next, player_box(player)));
         if (first <= 1) {
             over = true;
             next = shot.at + (next - shot.at) * first;

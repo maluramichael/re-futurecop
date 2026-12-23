@@ -11,13 +11,13 @@ using namespace combat_math;
 
 namespace {
 
-constexpr int kPlayerClass = 1, kWeaponClass = 99;
+constexpr int kPlayerClass = 1, kNeutralClass = 36, kWeaponClass = 99;
 // Read from the program, where it turns the choice of the menu into a weapon.
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBoltTicks = 15, kBurnTicks = 50;
 constexpr int kHoming = 3;                   // the type of a homing shot
-constexpr int kWearsOff = 2, kOnce = 4;      // flags of a weapon: once per press, and the next press sets the shot off
+constexpr int kOnce = 4;                     // flag of a weapon: once per press, and the next press sets the shot off
 constexpr float kWalkerHalf = 189 / 512.0f;  // half its height, of a scene without its model
 constexpr float kClimb = 0xa000 / 65536.0f;  // how much steeper the K-9 drone aims while it rises
 
@@ -39,6 +39,7 @@ constexpr float kMuzzleUp = 0.6f, kMuzzleAhead = 0.3f, kLobAhead = 6;
 
 // vermutet: the player's box, and how close counts as touching (the world keeps solid ones just apart).
 constexpr float kPlayerRadius = 0.3f, kPlayerTall = 1, kTouch = 0.05f;
+constexpr float kStray = 1;                   // cells: more than anybody moves in the step since sort()
 constexpr std::uint32_t kStopsPlayer = 0x40;  // flag: the player runs into it instead of through it
 
 // The classes that have a body. Effects, triggers, decals and definitions do not stop shots, lifts and walkable
@@ -54,6 +55,12 @@ bool can_touch(int kind) {
     for (const int k : {5, 6, 8, 9, 11, 20, 26, 27, 28, 30, 33, 36})
         if (k == kind) return true;
     return false;
+}
+
+// Types of an actor's shot that follow another actor. ponytail: type 2 flies straight ahead of its target in the
+// program, at the player the engine lets it follow.
+bool follows(int type) {
+    return type == kHoming || type == 18 || type == 19 || type == kDroneType;
 }
 
 bool hits_at_once(int type) {
@@ -174,6 +181,7 @@ void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Ins
         part.vitals.flags &= ~0x20001u;  // it can be locked on, whatever the carrier says
         part.vitals.effects = a.u8(kPartEffects + i.mount);
         part.full = part.vitals.hit_points;
+        first_.emplace(part.actor, static_cast<int>(bodies_.size()));
         bodies_.push_back(part);
     }
 }
@@ -188,17 +196,30 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls) {
     // The original gives a path turret (class 20) its gun as an actor of its own. With bit 0 or 6 of byte 56 that one
     // can be locked on, whatever the record says (the cannon of M2C).
     if (a.kind == 20 && (a.u8(56) & 0x41)) body.vitals.flags &= ~0x20001u;
+    // Program: nobody locks on to a neutral turret until somebody has taken it.
+    if (a.kind == kNeutralClass) body.vitals.flags |= kNotLookedFor;
     body.full = body.vitals.hit_points;
     body.contact = a.i16(6);
     body.touches = can_touch(a.kind);
     body.falls = falls;
     body.tears = falls && a.kind == 26;
+    body.group = a.u8(9);
+    body.rank = a.u8(11) & 15;
+    first_.emplace(body.actor, static_cast<int>(bodies_.size()));
     bodies_.push_back(body);
 }
 
+void Combat::sort() {
+    for (std::vector<int>& tile : tiles_) tile.clear();
+    for (int i = 0; i < static_cast<int>(bodies_.size()); ++i)
+        if (bodies_[i].alive) over(bodies_[i].box, [&](int tile) { tiles_[tile].push_back(i); });
+}
+
 void Combat::move(std::uint32_t actor, const Vec3& by) {
-    for (Body& b : bodies_)
-        if (b.actor == actor) b.box = {b.box.low + by, b.box.high + by};
+    each_of(actor, [&](Body& b) {
+        b.box = {b.box.low + by, b.box.high + by};
+        b.way = by * (1 / kSeconds);
+    });
 }
 
 void Combat::reshape(std::uint32_t actor, const Bounds& box) {
@@ -247,17 +268,18 @@ void Combat::touch(Player& player, World& world) {
     }
 }
 
-void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, const World& world,
-                   const Vec3* target) {
+void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, World& world,
+                   const Mark& mark) {
     fired_.push_back(owner);
-    const Vec3 to = target ? *target : Vec3{player.x, player.y + kMuzzleUp, player.z};
+    const int target = mark.actor ? first_of(mark.actor) : -1;
+    const Vec3 to = target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z} : bodies_[target].centre();
     if (stats.type == kFlamethrower) {
         events_.push_back({from, 0, 1, stats.sound});
         auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
         if (jet == jets_.end()) jet = jets_.insert(jets_.end(), Jet{});
         jet->owner = owner;
         jet->from = from;
-        jet->to = to;
+        jet->to = mark.at ? *mark.at : to;
         jet->stats = stats;
         jet->ticks = kBurnTicks;
         if (!effects_) return;
@@ -270,22 +292,32 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         const bool stopped = world.blocked(from, to, at);
         events_.push_back({from, stats.muzzle, 0, stats.sound});
         events_.push_back({stopped ? at : to, stats.hit});
-        if (!stopped && !target) wound(player, stats.damage);
+        if (stopped) return;
+        if (target < 0)
+            wound(player, stats.damage);
+        else if (bodies_[target].alive)
+            hurt(bodies_[target], stats.damage, world, stats.kind, owner);
         return;
     }
     Shot shot;
     shot.stats = stats;
     shot.id = ++shots_fired_;
     shot.owner = owner;
+    shot.all = mark.all;
     shot.at = shot.start = from;
     if (lobbed(stats.type) || stats.type == kGrenadeType) {
         shot.way = lob(from, to, stats.speed, stats.range);
         shot.gravity = stats.range;
         shot.fuse = stats.fuse;
     } else {
-        shot.way = unit(to - from);
+        // vermutet: aimed at where the target will be when the shot gets there.
+        Vec3 ahead = to;
+        if (target >= 0 && !follows(stats.type) && stats.speed > 0)
+            for (int i = 0; i < 2; ++i) ahead = to + bodies_[target].way * (length(ahead - from) / stats.speed);
+        shot.way = unit(ahead - from);
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
-        if (stats.type == 2 && !target) shot.target = kAtPlayer;  // homing
+        if (target < 0 && stats.type == 2) shot.target = kAtPlayer;
+        if (follows(stats.type)) shot.target = target < 0 ? kAtPlayer : target;
     }
     events_.push_back({from, stats.muzzle, 0, stats.sound});
     events_.back().shot = shot.id;
@@ -293,9 +325,8 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
 }
 
 const Body* Combat::body(std::uint32_t actor) const {
-    for (const Body& b : bodies_)
-        if (b.actor == actor) return &b;
-    return nullptr;
+    const int first = first_of(actor);
+    return first < 0 ? nullptr : &bodies_[first];
 }
 
 std::vector<std::uint32_t> Combat::take_destroyed() {
@@ -323,30 +354,28 @@ std::vector<std::uint32_t> Combat::take_fired() {
 }
 
 bool Combat::take_out(std::uint32_t actor, World& world) {
-    for (Body& b : bodies_)
-        if (b.actor == actor && b.alive) {
-            for (Body& part : bodies_)
-                if (part.actor == actor) part.alive = false;
-            world.remove(actor);
-            return true;
-        }
-    return false;
+    if (!edit(actor)) return false;
+    each_of(actor, [](Body& part) { part.alive = false; });
+    world.remove(actor);
+    return true;
 }
 
 bool Combat::set_hit_points(std::uint32_t actor, int points) {
     bool found = false;
-    for (Body& b : bodies_) {
-        if (b.actor != actor || !b.alive) continue;
+    each_of(actor, [&](Body& b) {
+        if (!b.alive) return;
         b.vitals.hit_points = b.full = points;
         found = true;
-    }
+    });
     return found;
 }
 
 Body* Combat::edit(std::uint32_t actor) {
-    for (Body& b : bodies_)
-        if (b.actor == actor && b.alive) return &b;
-    return nullptr;
+    Body* out = nullptr;
+    each_of(actor, [&](Body& b) {
+        if (!out && b.alive) out = &b;
+    });
+    return out;
 }
 
 void Combat::damage(std::uint32_t actor, int points, World& world) {
@@ -422,6 +451,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     if (player.state != State::Dead) touch(player, world);
     if (owed_ + player.scorched > 0) wound(player, owed_ + player.scorched);
     owed_ = 0;
+    sort();
     for (std::size_t i = 0; i < shots_.size();) {
         if (fly(shots_[i], player, world))
             ++i;
@@ -521,6 +551,29 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     shots_.push_back(shot);
 }
 
+Body* Combat::in_the_way(const Shot& shot, const Vec3& to, float& first) {
+    Body* struck = nullptr;
+    first = 2;
+    const auto test = [&](Body& b) {
+        const float t = b.alive && !b.open ? enters(shot.at, to, b.box) : 2;
+        if (t < first) {
+            first = t;
+            struck = &b;
+        }
+    };
+    if (!shot.owner) {
+        for (Body& b : bodies_) test(b);
+        return struck;
+    }
+    // Never its owner, nor a copy of the same spawner. The team does not matter (program).
+    const Vec3 middle = (shot.at + to) * 0.5f;
+    nearby(middle, length(to - shot.at) / 2 + kStray, [&](const Body& b) {
+        if ((shot.all || (b.vitals.flags & kHitByActors)) && (b.actor & 0xFFFF) != (shot.owner & 0xFFFF))
+            test(bodies_[&b - bodies_.data()]);
+    });
+    return struck;
+}
+
 // false when the shot has ended.
 bool Combat::fly(Shot& shot, Player& player, World& world) {
     const WeaponStats& stats = shot.stats;
@@ -559,20 +612,15 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     Vec3 wall;
     const bool stopped = world.blocked(shot.at, next, wall);
     const Vec3 end = stopped ? wall : next;
-    Body* struck = nullptr;
-    bool on_player = false;
     float first = 2;
-    if (shot.owner) {
-        // ponytail: an enemy's shot passes the other actors, so that they do not shoot each other down.
-        first = player.state == State::Dead ? 2 : enters(shot.at, end, player_box(player));
-        on_player = first <= 1;
-    } else {
-        for (Body& b : bodies_) {
-            const float t = b.alive && !b.open ? enters(shot.at, end, b.box) : 2;
-            if (t < first) {
-                first = t;
-                struck = &b;
-            }
+    Body* struck = in_the_way(shot, end, first);
+    bool on_player = false;
+    if (shot.owner && player.state != State::Dead) {
+        const float at_player = enters(shot.at, end, player_box(player));
+        on_player = at_player <= 1 && at_player <= first;
+        if (on_player) {
+            first = at_player;
+            struck = nullptr;
         }
     }
     shot.at = struck || on_player ? shot.at + (end - shot.at) * first : end;
@@ -584,34 +632,32 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         return false;
     }
     events_.push_back({shot.at, stats.hit});
-    if (!shot.owner && stats.type == kHoming && stats.radius > 0) {
+    if ((shot.owner ? struck != nullptr : stats.type == kHoming) && stats.radius > 0) {
         // Whom it strikes takes the whole damage and then its share of the splash, which wears off along the way.
         WeaponStats splash = stats;
         if (stats.flags & kWearsOff)
             splash.damage -=
                 static_cast<int>(stats.damage * std::min(length(shot.at - shot.start) / stats.range, 1.0f));
-        if (struck) hurt(*struck, stats.damage, world, kStruck);
+        if (struck) hurt(*struck, stats.damage, world, kStruck, shot.owner);
         burst(shot.at, splash, shot.owner, player, world);
     } else if (stats.radius > 0)
         burst(shot.at, stats, shot.owner, player, world);
     else if (struck)
-        hurt(*struck, stats.damage, world, kStruck);
+        hurt(*struck, stats.damage, world, kStruck, shot.owner);
     else if (on_player)
         wound(player, stats.damage);
     return false;
 }
 
-// Damage that falls off to nothing at the radius: of the player's shots for everybody, of an enemy's for the
-// player only.
+// Damage that falls off to nothing at the radius, for everybody whoever shot. Only the player's tears foot soldiers.
 void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world) {
     const auto share = [&](const Vec3& to) {
         const float far = around(to, at);
         return far < stats.radius ? static_cast<int>(stats.damage * (stats.radius - far) / stats.radius) : 0;
     };
-    if (!owner)
-        for (Body& b : bodies_)
-            if (b.alive && !(b.vitals.flags & kNoSplashDamage))
-                if (const int damage = share(b.centre())) hurt(b, damage, world, kBlast);
+    for (Body& b : bodies_)
+        if (b.alive && !(b.vitals.flags & kNoSplashDamage))
+            if (const int damage = share(b.centre())) hurt(b, damage, world, owner ? 0 : kBlast, owner);
     wound(player, share({player.x, player.y, player.z}));
 }
 
@@ -624,15 +670,16 @@ void Combat::report(const Body& body, int column) {
     events_.back().kinds = body.kinds;
 }
 
-void Combat::hurt(Body& body, int damage, World& world, int kind) {
+void Combat::hurt(Body& body, int damage, World& world, int kind, std::uint32_t by) {
     if (body.vitals.flags & kNoDirectDamage) return;
+    body.struck_by = by;
     body.vitals.hit_points -= damage;
     constexpr int kKept = 0x1e;  // of the kind, a bit for each group of the damage table but the first
     if (kind == kRunOver || kind == kStruck)
         body.kinds = 0;
     else if (kind != kBlast)
         body.kinds |= kind & kKept;
-    hits_.push_back({body.actor, body.vitals.hit_points < 0 && body.part < 0});
+    hits_.push_back({body.actor, body.vitals.hit_points < 0 && body.part < 0, by});
     if (body.vitals.hit_points >= 0) {  // destroyed below zero, not at it
         // Smoke and fire once each, as the hit points fall below 3/4, 1/2 and 1/4.
         const int points = body.vitals.hit_points;
@@ -654,8 +701,7 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
         lost_.push_back({body.actor, body.part});
         return;
     }
-    for (Body& part : bodies_)
-        if (part.actor == body.actor) part.alive = false;
+    each_of(body.actor, [](Body& part) { part.alive = false; });
     world.remove(body.actor);
     // Program: four times its hit points below zero is too much to fall over, if only bullets did it.
     const bool torn =
@@ -667,12 +713,12 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
 }
 
 void Combat::lies(std::uint32_t actor) {
-    for (Body& b : bodies_) {
-        if (b.actor != actor || !b.falling) continue;
+    each_of(actor, [&](Body& b) {
+        if (!b.falling) return;
         b.falling = false;
         report(b, 0);
         destroyed_.push_back(actor);
-    }
+    });
 }
 
 }  // namespace fcop

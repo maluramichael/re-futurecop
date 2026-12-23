@@ -162,6 +162,37 @@ RE_TEST_DATA(mission_2_begins_as_a_hover_with_the_picked_weapons) {
     check(mission.command("hold transform 2") && mission.command("hold none 60") && shows(" walker "), "then it walks");
 }
 
+// Urban Jungle with inputs only: across the map to the neutral turret 46, which stands within reach of the turrets of
+// the blue base.
+RE_TEST_DATA(the_player_takes_a_neutral_turret_that_shoots_at_blue) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"ConFt", level).empty()) return check(false, "Urban Jungle loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    // Variables 25 and 26 hold the points of red and blue, 31 what red has earned. The scripts give red ten to begin.
+    const auto score = [&](int red, int blue, int earned) {
+        const fcop::ScriptMachine& s = mission.scripts();
+        return s.variable(25) == red && s.variable(26) == blue && s.variable(31) == earned;
+    };
+    check(mission.command("goto 116.8 -153.6") && !heard("turret 65582 taken by 12"), "there, and nothing taken yet");
+    check(score(10, 0, 0), "the points of the start");
+    check(mission.command("hold action 1") && heard("turret 65582 taken by 12"), "the key takes it");
+    check(score(11, 0, 1), "a point for red");
+    mission.hold(0, 60);
+    bool hurt = false;
+    for (int i = 0; i < 40 && !hurt; ++i) {
+        mission.hold(0, 10);
+        const fcop::Body* blue = mission.combat().body(65572);  // turret 36 of the blue base
+        hurt = blue && blue->struck_by == 65582 && blue->vitals.hit_points < blue->full;
+    }
+    check(hurt, "it hurts a turret of the blue base");
+}
+
 RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute1);
     only_a_players_commands(kRoute2);

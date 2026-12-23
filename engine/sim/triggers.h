@@ -89,6 +89,10 @@ private:
     // Class and flags as the file has them; 0 and 0 for a number without an actor.
     std::pair<int, int> about(std::uint32_t actor) const;
     void removed(std::uint32_t actor, int argument);
+    // Precinct Assault: a point for a side, 0 red and 1 blue; a neutral turret taken, and a taken one gone.
+    void point(int side);
+    void taken(const Taken& turret);
+    void lost(std::uint32_t turret);
     bool boxes(const Player& player, World& world, bool action);
     // Where the box of class 38 is now, with the actor it rides on. false when that one is gone.
     bool ride(TriggerBox& box, Transform& place, World& world);

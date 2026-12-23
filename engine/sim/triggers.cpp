@@ -9,6 +9,11 @@ namespace {
 constexpr int kPlayerClass = 1;
 // The pointed variable that ends the mission, and the variables that say how.
 constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17, kLostAnyway = 23;
+// Variables of Precinct Assault (docs/precinct-assault.md).
+constexpr int kPoints = 25, kEarned = 31;  // of red, those of blue follow
+constexpr int kComment = 56;               // what the opponent has to say something about
+constexpr int kTookOne = 6, kBrokeOne = 7, kLostOne = 8;
+constexpr int kOpponentClass = 37;
 // Flags of an actor.
 constexpr int kUsesItself = 0x100000;  // runs its use script on its own, not when it fires or serves
 constexpr int kSilentEnd = 0x8000000;  // its removal runs nothing
@@ -237,6 +242,34 @@ bool Triggers::ride(TriggerBox& box, Transform& place, World& world) {
     return false;
 }
 
+void Triggers::point(int side) {
+    for (const int first : {kPoints, kEarned}) machine_.set_variable(first + side, machine_.variable(first + side) + 1);
+}
+
+// The program does this, no script: whoever takes a neutral turret gets a point, and the turret runs its use script.
+void Triggers::taken(const Taken& t) {
+    point(t.side);
+    const int by = t.by ? static_cast<int>(file_number(t.by)) : player_;
+    if (t.by && about(t.by).first == kOpponentClass) machine_.set_variable(kComment, kTookOne);
+    log_.push_back("turret " + std::to_string(t.turret) + " taken by " + std::to_string(by));
+    if (flags_of(t.turret) & kUsesItself) run(t.turret, kOnUse, 0, by);
+}
+
+// The other side gets a point for a taken turret that goes. It grows back belonging to nobody.
+void Triggers::lost(std::uint32_t turret) {
+    const Enemy* e = about(turret).first == kTurretClass ? enemies_->find(turret) : nullptr;
+    if (!e || e->neutral.owner < 0) return;
+    const int side = 1 - e->neutral.owner;
+    point(side);
+    const Body* body = combat_->body(turret);
+    const bool opponent = std::any_of(combat_->bodies().begin(), combat_->bodies().end(),
+                                      [](const Body& b) { return b.alive && b.kind == kOpponentClass; });
+    if (side == 1 && body && about(body->struck_by).first == kOpponentClass)
+        machine_.set_variable(kComment, kBrokeOne);
+    else if (side == 0 && opponent)
+        machine_.set_variable(kComment, kLostOne);
+}
+
 bool Triggers::boxes(const Player& player, World& world, bool action) {
     bool taken = false;
     for (std::size_t n = 0; n < boxes_.size(); ++n) {
@@ -374,14 +407,20 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
                        : Outcome::Lost;
     timers();
     self_use(player);
-    for (const Hit& hit : hits) run(hit.actor, kOnHit, hit.destroyed, player_);
+    for (const Hit& hit : hits)
+        run(hit.actor, kOnHit, hit.destroyed, hit.by ? static_cast<int>(file_number(hit.by)) : player_);
     for (const std::uint32_t actor : fired)
         if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
     for (const std::uint32_t actor : served)
         if (!(flags_of(actor) & kUsesItself)) run(actor, kOnUse, 0, player_);
-    for (const std::uint32_t actor : destroyed) removed(actor, 1);
-    const bool taken = boxes(player, world, action);
-    return deliver(world) || taken;
+    for (const std::uint32_t actor : destroyed) {
+        lost(actor);
+        removed(actor, 1);
+    }
+    const std::vector<Taken> turrets = enemies_->take_over(*scene_, *combat_, player, action);
+    for (const Taken& t : turrets) taken(t);
+    const bool gone = boxes(player, world, action);
+    return deliver(world) || gone || !turrets.empty();
 }
 
 }  // namespace fcop

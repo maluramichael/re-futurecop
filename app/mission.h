@@ -75,6 +75,9 @@ public:
         every_ = every;
     }
     void place(float x, float z);
+    // For tests.
+    const fcop::Combat& combat() const { return *combat_; }
+    const fcop::ScriptMachine& scripts() const { return script_->machine(); }
     // The armour is gone: the next steps end in the restart. For scripts and tests.
     void die() { player_.health = 0; }
     // The power-up of all three weapons, as if just picked up. For scripts and tests.

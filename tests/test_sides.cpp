@@ -1,0 +1,343 @@
+// Two sides that fight each other and the neutral turrets of Precinct Assault (docs/precinct-assault.md): whom an actor
+// shoots at, whom its shots hit, who takes a turret and what that is worth. In scenes made for it.
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "re/test.h"
+#include "sim/combat.h"
+#include "sim/enemies.h"
+#include "sim/triggers.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+constexpr int kRed = 1, kBlue = 2, kNobody = 10;
+constexpr int kRedPoints = 25, kBluePoints = 26, kRedEarned = 31, kBlueEarned = 32, kComment = 56;
+constexpr std::uint32_t kPlayerNumber = 12;
+constexpr int kEverybody = 0x200, kByRank = 0x40;  // flags of a gun block
+constexpr std::uint8_t kEnd = 0;
+
+void put16(std::vector<std::uint8_t>& f, std::size_t at, int v) {
+    f[at] = static_cast<std::uint8_t>(v);
+    f[at + 1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+// Flat ground of 64x64 cells, the red player far off in a corner. Weapon 3 flies straight, weapon 5 hits at once,
+// weapon 9 has a splash of two cells. All do 50.
+struct Field {
+    fcop::Terrain terrain;
+    fcop::Scene scene;
+    fcop::MissionScripts scripts;
+
+    Field() {
+        terrain.width = terrain.depth = 64;
+        fcop::GroundFace f;
+        f.corners = 4;
+        f.v[0] = {0, 0, -64};
+        f.v[1] = {64, 0, -64};
+        f.v[2] = {64, 0, 0};
+        f.v[3] = {0, 0, 0};
+        terrain.ground.push_back(f);
+        fcop::Model box;
+        box.shapes.push_back({});
+        for (int i = 0; i < 8; ++i)
+            box.shapes[0].push_back({(i & 1) ? 0.5f : -0.5f, (i & 2) ? 1.0f : 0.0f, (i & 4) ? 0.5f : -0.5f});
+        scene.models.emplace(1, box);
+        actor(kPlayerNumber, 1, kRed, 5000, 0x82240);
+        weapon(3, 2, 0);
+        weapon(5, 12, 0);
+        weapon(9, 2, 1024);
+        scripts.code = {kEnd};
+    }
+    fcop::Actor& actor(std::uint32_t number, int kind, int team, int points, int flags) {
+        fcop::Actor a;
+        a.number = number;
+        a.kind = static_cast<std::uint8_t>(kind);
+        a.fields.assign(128, 0);
+        put16(a.fields, 0, flags);
+        put16(a.fields, 2, flags >> 16);
+        put16(a.fields, 4, points);
+        a.fields[8] = static_cast<std::uint8_t>(team);
+        put16(a.fields, 16, -1);
+        scene.actors.push_back(a);
+        return scene.actors.back();
+    }
+    void weapon(int id, int type, int radius) {
+        fcop::Actor a;
+        a.number = 900 + id;
+        a.kind = 98;
+        a.fields.assign(32, 0);
+        a.fields[0] = static_cast<std::uint8_t>(id);
+        a.fields[1] = static_cast<std::uint8_t>(type);
+        a.fields[6] = 1;
+        put16(a.fields, 8, 16);
+        put16(a.fields, 12, 50);
+        put16(a.fields, 14, radius);
+        put16(a.fields, 18, 8192);
+        put16(a.fields, 22, 10240);
+        scene.actors.push_back(a);
+    }
+    // Looks for a team within 12 cells, all around and with a clear line, and hits everybody.
+    static void gun(fcop::Actor& a, int id, int team, int flags = kEverybody) {
+        put16(a.fields, 16, id);
+        put16(a.fields, 18, flags);
+        a.fields[20] = 3;
+        a.fields[21] = 4;
+        put16(a.fields, 22, team);
+        put16(a.fields, 24, 4096);
+        put16(a.fields, 26, 4096);
+        put16(a.fields, 28, 6144);
+        put16(a.fields, 30, 32);
+        put16(a.fields, 40, 2457);
+        a.fields[44] = 7;
+    }
+    void stand(std::uint32_t number, float x, float z) {
+        scene.instances.push_back({1, number, fcop::stand({x, 0, z}, 0)});
+    }
+    fcop::Actor& turret(std::uint32_t number, int team, float x, float z, int points = 500, int id = 3) {
+        fcop::Actor& a = actor(number, 8, team, points, 0x40);
+        gun(a, id, kRed + kBlue - team);
+        stand(number, x, z);
+        return a;
+    }
+    // Class 36 as its spawner makes one: here it is there at once. It grows back after 25 seconds.
+    void neutral(std::uint32_t number, float x, float z, int points = 500) {
+        fcop::Actor& a = actor(number, 36, 0, points, 0x100148);
+        gun(a, 3, kNobody);
+        a.fields[10] = 3;
+        a.fields[52] = kRed;
+        a.fields[53] = kBlue;
+        a.fields[54] = 1;
+        a.fields[55] = 2;
+        a.fields[56] = 60;
+        put16(a.fields, 58, 1024);
+        a.spawner = true;
+        a.spawn_every = 7500;
+        a.spawn_alive = 1;
+        a.spawn_total = 65535;
+        a.slots = {{"Cobj", 1}};
+        stand(number, x, z);
+        // Its use script keeps who took it (on the stack from the start) in variable 21 and counts the runs in 20.
+        const std::uint32_t at = static_cast<std::uint32_t>(scripts.code.size());
+        const fcop::Code code{0x95, 0x1D, 0x81, 0x94, 0x30, kEnd};
+        scripts.code.insert(scripts.code.end(), code.begin(), code.end());
+        scripts.actors[number].slot = {0, 0, at};
+    }
+    void tank(std::uint32_t number, int team, float x, float z) {
+        actor(number, 5, team, 100, 0x40);
+        stand(number, x, z);
+    }
+};
+
+struct Fight {
+    Field& field;
+    std::vector<fcop::SpeechClip> clips;
+    fcop::Triggers triggers;
+    fcop::Enemies enemies;
+    fcop::World world;
+    fcop::Combat combat;
+    fcop::Movers movers;
+    fcop::ForceFields fields;
+    fcop::Radio radio;
+    fcop::Player player;
+    std::vector<std::uint32_t> gone;
+
+    explicit Fight(Field& f, float x = 60, float z = -60)
+        : field(f),
+          triggers(f.scripts, 1),
+          enemies(f.scene),
+          world(f.terrain, f.scene),
+          combat(f.scene),
+          movers(f.scene, world, combat),
+          fields(f.scene),
+          radio(clips) {
+        triggers.start(f.scene, combat, enemies, movers, fields, radio);
+        player.place(x, z, 0, world);
+        for (const fcop::Actor& a : f.scene.actors)
+            if (a.spawner) enemies.spawn_now(a.number, false);
+    }
+    void step(unsigned buttons = 0) {
+        player.step(buttons, world, 0);
+        enemies.step(field.scene, combat, player, world, triggers.spawns());
+        combat.step(buttons, player, world);
+        const std::vector<std::uint32_t> destroyed = combat.take_destroyed();
+        for (const std::uint32_t actor : destroyed) fcop::leave_wreck(field.scene, actor);
+        gone.insert(gone.end(), destroyed.begin(), destroyed.end());
+        triggers.step(player, world, combat.take_hits(), destroyed, combat.take_fired(), {}, buttons & fcop::kAction);
+    }
+    void run(int steps) {
+        for (int i = 0; i < steps; ++i) step();
+    }
+    int points(std::uint32_t actor) const { return combat.body(actor)->vitals.hit_points; }
+    int variable(int n) const { return triggers.machine().variable(n); }
+    // Red, blue, and what both earned.
+    bool score(int red, int blue) const {
+        return variable(kRedPoints) == red && variable(kBluePoints) == blue && variable(kRedEarned) == red &&
+               variable(kBlueEarned) == blue;
+    }
+};
+
+// The first copy a spawner makes.
+constexpr std::uint32_t copy_of(std::uint32_t spawner, std::uint32_t n = 1) {
+    return spawner + 0x10000u * n;
+}
+
+}  // namespace
+
+RE_TEST(turrets_of_two_sides_destroy_each_other) {
+    for (const int id : {3, 5}) {
+        Field f;
+        f.turret(20, kRed, 20, -30, 200, id);
+        f.turret(21, kBlue, 28, -30, 200, id);
+        Fight g(f);
+        g.run(30);
+        check(g.points(20) < 200 && g.points(21) < 200, "both are hurt");
+        g.run(400);
+        check(!g.gone.empty(), "one falls, weapon " + std::to_string(id));
+        check(g.player.health == 1, "the player far off is left alone");
+    }
+}
+
+RE_TEST(an_actor_shoots_at_its_target_and_nobody_else) {
+    Field f;
+    f.turret(20, kRed, 20, -30);
+    f.turret(21, kRed, 20, -24);
+    f.tank(30, kBlue, 28, -30);
+    f.tank(31, kBlue, 20, -44);
+    Fight g(f);
+    g.run(300);
+    check(g.gone == std::vector<std::uint32_t>{30}, "the one in range goes, the one 14 cells away stays");
+    check(g.points(20) == 500 && g.points(21) == 500, "nobody of the own side is hurt");
+    check(!g.enemies.find(20)->sees(), "nobody left to shoot at");
+}
+
+RE_TEST(a_gun_picks_the_nearest_or_by_rank) {
+    for (const bool ranked : {false, true}) {
+        Field f;
+        Field::gun(f.turret(20, kRed, 20, -30, 500, 5), 5, kBlue, kEverybody | (ranked ? kByRank : 0));
+        f.tank(30, kBlue, 24, -30);
+        f.tank(31, kBlue, 12, -30);
+        f.scene.actors.back().fields[11] = 10;
+        Fight g(f);
+        for (int i = 0; i < 100 && g.gone.empty(); ++i) g.step();
+        check(!g.gone.empty() && g.gone[0] == (ranked ? 31u : 30u), ranked ? "the important one" : "the nearest");
+    }
+}
+
+RE_TEST(shots_of_an_actor_hit_who_the_flags_allow) {
+    fcop::WeaponStats shot;
+    shot.type = 2;
+    shot.damage = 40;
+    shot.speed = 16;
+    shot.range = 20;
+    const auto left = [&](bool all, int flags, float radius) {
+        Field f;
+        f.turret(20, kRed, 20, -30);
+        f.actor(40, 11, kRed, 100, flags);
+        f.stand(40, 23, -30);
+        f.tank(30, kBlue, 28, -30);
+        Fight g(f);
+        fcop::WeaponStats stats = shot;
+        stats.radius = radius;
+        g.combat.shoot(20, stats, {20, 0.5f, -30}, g.player, g.world, {30, all});
+        for (int i = 0; i < 200 && !g.combat.shots().empty(); ++i) g.combat.step(0, g.player, g.world);
+        const std::vector<fcop::Hit> hits = g.combat.take_hits();
+        check(std::all_of(hits.begin(), hits.end(), [](const fcop::Hit& h) { return h.by == 20; }), "it says who shot");
+        return std::vector<int>{g.points(40), g.points(30), g.points(20)};
+    };
+    check(left(true, 0, 0) == std::vector<int>{60, 100, 500}, "a gun with the flag hits whoever is in between");
+    check(left(false, 0, 0) == std::vector<int>{100, 100, 500}, "one without passes everybody");
+    check(left(false, 0x200, 0) == std::vector<int>{60, 100, 500}, "but for actors that have the flag themselves");
+    check(left(true, 0x80, 0)[0] == 100, "no damage where the player does none either");
+    const std::vector<int> blast = left(true, 0, 6);
+    check(blast[0] < 60 && blast[1] < 100 && blast[2] < 500, "a splash hurts all around, friends and the shooter too");
+}
+
+RE_TEST(the_player_takes_a_neutral_turret_with_the_action_key) {
+    Field f;
+    f.neutral(50, 20, -30);
+    f.tank(30, kBlue, 29, -30);
+    Fight g(f, 16.5f, -30);
+    const std::uint32_t turret = copy_of(50);
+    g.run(60);
+    const fcop::Body* body = g.combat.body(turret);
+    check(body && body->vitals.team == 0 && g.score(0, 0), "near is not enough");
+    check(g.points(30) == 100 && !g.combat.target(), "it shoots at nobody, and nobody can lock on to it");
+    g.step(fcop::kAction);
+    body = g.combat.body(turret);
+    check(body->vitals.team == kRed && body->radar == 1 && g.enemies.find(turret)->neutral.owner == 0, "it is red");
+    check(g.score(1, 0), "a point");
+    check(g.variable(20) == 1 && g.variable(21) == static_cast<int>(kPlayerNumber), "its script runs for the player");
+    for (const fcop::Instance& i : f.scene.instances)
+        if (i.actor == turret) check(i.shift.u == 60 && i.shift.v == 0, "in the colours of red");
+    g.step(fcop::kAction);
+    check(g.score(1, 0), "only once");
+    g.run(200);
+    check(g.gone == std::vector<std::uint32_t>{30}, "it shoots at blue");
+}
+
+RE_TEST(the_action_key_reaches_a_turret_from_four_cells) {
+    for (const float away : {4.2f, 5.5f}) {
+        Field f;
+        f.neutral(50, 30, -30);
+        Fight g(f, 30 - away, -30);
+        g.step();
+        g.step(fcop::kAction);
+        check(g.score(away < 5 ? 1 : 0, 0), "from " + std::to_string(away));
+    }
+}
+
+RE_TEST(a_tank_takes_a_neutral_turret_by_coming_near) {
+    Field f;
+    f.neutral(50, 20, -30);
+    f.tank(30, kBlue, 17, -30);
+    f.neutral(51, 40, -30);
+    f.tank(31, kBlue, 48, -30);
+    Fight g(f);
+    g.run(3);
+    const std::uint32_t turret = copy_of(50);
+    check(g.combat.body(turret)->vitals.team == kBlue && g.combat.body(turret)->radar == 2, "it is blue");
+    check(g.combat.body(copy_of(51))->vitals.team == 0, "the one eight cells away stays neutral");
+    check(g.score(0, 1) && g.variable(21) == 30 && g.variable(kComment) == 0, "a point for blue, taken by the tank");
+    for (const fcop::Instance& i : f.scene.instances)
+        if (i.actor == turret) check(i.shift.u == 120, "in the colours of blue");
+}
+
+RE_TEST(the_opponent_takes_turrets_and_comments_on_them) {
+    Field f;
+    f.neutral(50, 20, -30, 60);
+    f.actor(287, 37, kBlue, 1000, 0x240);
+    f.stand(287, 22, -30);
+    Fight g(f, 24, -40);
+    g.run(2);
+    check(g.score(0, 1) && g.variable(kComment) == 6, "one more for blue");
+    g.combat.damage(copy_of(50), 100, g.world);
+    g.step();
+    check(g.score(1, 1) && g.variable(kComment) == 8, "destroyed it is a point for the player");
+}
+
+RE_TEST(a_taken_turret_pays_when_destroyed_and_grows_back_neutral) {
+    Field f;
+    f.neutral(50, 20, -30, 60);
+    Fight g(f, 16.5f, -30);
+    g.step();
+    g.combat.damage(copy_of(50), 100, g.world);
+    g.step();
+    check(g.gone.size() == 1 && g.score(0, 0), "a neutral one is worth nothing");
+    g.enemies.spawn_now(50, false);
+    g.step();
+    g.step(fcop::kAction);
+    check(g.score(1, 0), "taken");
+    g.combat.damage(copy_of(50, 2), 100, g.world);
+    g.step();
+    check(g.gone.size() == 2 && g.score(1, 1), "the other side gets a point");
+    check(!g.combat.body(copy_of(50, 3)), "it is away");
+    g.run(7500 / fcop::kStepTicks + 2);
+    const fcop::Body* body = g.combat.body(copy_of(50, 3));
+    check(body && body->alive && body->vitals.team == 0 && body->radar < 0, "after 25 seconds it is there and neutral");
+    for (const fcop::Instance& i : f.scene.instances)
+        if (i.actor == copy_of(50, 3)) check(i.shift.u == 0, "without the colours of a side");
+}

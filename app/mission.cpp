@@ -129,8 +129,9 @@ void Mission::start() {
     // The script goes first: it decides which actors the mission has at all.
     script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
     script_->load(level_.scene, weapons_);
-    world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
+    // The spawners leave the scene first: their copies bring their own boxes into the world.
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
+    world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
     combat_ = std::make_unique<fcop::Combat>(level_.scene, weapons_, &level_.effects);
     movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
     fields_ = std::make_unique<fcop::ForceFields>(level_.scene);
@@ -226,7 +227,8 @@ void Mission::animate() {
         fcop::add_screens(moving_, level_.scene);
     }
     for (const fcop::Part& part : walker_parts())
-        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
+        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera(),
+                        part.shift);
 }
 
 std::vector<fcop::Part> Mission::walker_parts() const {
@@ -484,8 +486,12 @@ fcop::hud::State Mission::hud_state() const {
     const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {
         // What a spawner made has its number plus a multiple of 0x10000.
         const auto found = shown_.find(actor & 0xFFFF);
-        if (found == shown_.end() || !(found->second.byte & 31) || !seen.insert(actor).second) return;
+        if (found == shown_.end()) return;
         fcop::hud::Contact c = found->second;
+        // A turret that was taken shows its side.
+        const fcop::Body* body = combat_->body(actor);
+        if (body && body->radar >= 0) c.byte = body->radar;
+        if (!(c.byte & 31) || !seen.insert(actor).second) return;
         c.east = place.t.x;
         c.south = -place.t.z;
         // The front of a model is its z.
