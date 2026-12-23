@@ -460,7 +460,7 @@ namespace {
 struct OpenMap {
     const wchar_t* map;
     float tank_x, tank_z, big_x, big_z;
-    int batch = 1;  // the player goes shopping from this many points on
+    int batch = 1;        // the player goes shopping from this many points on
     bool drives = false;  // the base stands on the water: the player keeps to the hover and goes straight
     // Where an opponent finds the walker when it offers itself, on a map where an idle player does not lose.
     float lure_x = 0, lure_z = 0;
