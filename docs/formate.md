@@ -383,7 +383,10 @@ Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Eng
 ### Waffen, Schadenstabellen, Wracks
 
 - Waffenblock (Klassen 98 und 99): Byte 26 Effekt beim Treffer, 27 Mündungsfeuer, 28 Toncode des Schusses, 31 Schadensart (Mini-Gun 1, Laser und Flamme 2, Mörser 4, Elektrowaffe und Schild 8). Belegt an `M2C`: der Test nennt für jede Waffe ihren `Cwav`. Die Gegnerwaffen 3, 5 und 7 haben den Code 0, sind also stumm.
-- Aktor, Klassenfeld 12 (`u8`): Nummer seiner Schadenstabelle. Klasse 91: Byte 0 Nummer, ab 4 fünf Gruppen zu 4 Effekten (eine je Schadensquelle): Tod, unter 3/4, unter 1/2, höchstens 1/4 der Trefferpunkte. Am Programm abgelesen: ohne Eintrag explodiert ein zerstörter Aktor mit Effekt 91. Vermutet: die Engine nimmt je Spalte den ersten Eintrag der Gruppen 1 bis 4 und 0. Bei Fußsoldaten liest das Programm einzelne Bytes: 1 zerrissen, 26 beim Umfallen, 4 am Ende der Todesanimation. Ist Bit 0 von Byte 24 leer, nimmt es am Ende in der Hälfte der Fälle statt 4 die 26.
+- Aktor, Klassenfeld 12 (`u8`): Nummer seiner Schadenstabelle. Mit Aktorflag `0x40000` ist es stattdessen die Nummer eines Effekts, der beim Tod kommt (13 Türme in `M1A1` mit 91). Klasse 91, am Programm abgelesen und an den Dateien geprüft (Test `damage_tables_are_read_as_the_program_does`):
+  - Byte 0 Nummer, 1 Effekt beim Umfallen, 4 Effekt von Anfang an (von der Engine noch nicht gezeigt), 5 Effekt eines zerrissenen Fußsoldaten.
+  - Ab Byte 8 fünf Gruppen zu 4 Effekten: Tod, unter 3/4, unter 1/2, höchstens 1/4 der Trefferpunkte. Gruppe 0 gilt für jeden Schaden, Gruppe n für die Schadensart 2 hoch n (2 Laser und Flamme, 4, 8 Strom, 16).
+  - Ist Bit 0 von Byte 2 leer, zeigt Gruppe 0 beim Tod in der Hälfte der Fälle den Effekt aus Byte 1.
 - `aRSL`: hinter jedem Modell steht sein Rest, `NULL` keiner. Belegt im Bild an `Cobj` 24, 45, 51 und 56 (Blutlache, Brandfleck, Ruine, ausgebranntes Gerippe). Bei Türmen (8, 33, 36) auch die Paare in den Slots 2/3 und 4/5.
 
 ## Missionslogik: `RPNS`, `SHDR`, `Cfun`, `Ctos`

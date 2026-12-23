@@ -53,7 +53,7 @@ struct Body {
     // gone at once when it is run over, caught by a blast or hit far too hard.
     bool falls = false, tears = false;
     bool falling = false;
-    int kinds = 0;   // of the damage it took, collected; 8 alone is the electric death
+    int kinds = 0;   // of the damage it took since the last shot that flew into it; 8 alone is the electric death
     int full = 0;    // hit points at the start
     int column = 0;  // of its damage table, how badly it is hurt
     int kind = 0;    // class
@@ -255,8 +255,8 @@ private:
     void touch(Player& player, World& world);
     void burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner, Player& player, World& world);
     void wound(Player& player, int points) const;
-    // crushed: by the walker's touch or by a blast, not by a shot.
-    void hurt(Body& body, int damage, World& world, int kind = 0);  // the damage's, or kCrushing
+    void hurt(Body& body, int damage, World& world, int kind = 0);  // the damage's, or kBlast and so on
+    void report(const Body& body, int column);
 
     std::array<Weapon, kWeapons> weapons_;
     std::vector<Body> bodies_;

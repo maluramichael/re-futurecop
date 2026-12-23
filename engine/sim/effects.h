@@ -14,7 +14,7 @@ namespace fcop {
 constexpr std::uint32_t kCarried = 0x80000000u, kServed = 0xFFFFFFFFu;
 
 // What an event names besides the four columns of a damage table.
-constexpr int kTorn = 4, kFalls = 5, kLies = 6, kShocked = 7;
+constexpr int kTorn = 4, kFalls = 5, kShocked = 6;
 
 // Something that shows or sounds, as the combat reports it.
 struct EffectEvent {
@@ -23,10 +23,12 @@ struct EffectEvent {
     int bank = 0;
     int sound = 0;        // sound code, 0 none
     bool player = false;  // the sound is the player's side's
-    // Of an actor: its damage table and the column instead of an effect. column -1: not an actor.
+    // Of an actor: its damage table and the column instead of an effect, or effect if it has one instead of a table.
+    // column -1: not an actor.
     int table = 0, column = -1;
     std::uint32_t shot = 0;  // what the effect goes with: a shot or kCarried and an actor, 0 nothing
     bool alone = false;      // without its sound and its chain
+    int kinds = 0;           // with a column: the kinds of damage the actor took, they pick the groups of its table
 };
 
 struct Particle {
@@ -83,6 +85,7 @@ private:
         bool ends = false;  // with what it goes with
         bool fed = true;    // that was still there in this step
     };
+    void show_table(const EffectEvent& event);
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot, bool alone);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1

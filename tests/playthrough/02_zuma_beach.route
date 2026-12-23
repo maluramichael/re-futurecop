@@ -78,9 +78,9 @@ hold none 30
 hold action 8
 hold none 60
 goto 134.3 -96.5
+kill 149
 kill 293
 kill 148
-kill 149
 hold none 60
 
 # Armour, the switch that turns the flames off, a boost for the gun and rockets.

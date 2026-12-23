@@ -9,8 +9,9 @@
 namespace fcop::combat_math {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
-// Kinds of damage besides those the weapons name: run over or caught in a blast, flames, electric gun and shield.
-constexpr int kCrushing = -1, kBurning = 2, kShock = 8;
+// Kinds of damage besides those the weapons name: caught in a blast, run over, struck by a shot that flies, flames,
+// electric gun and shield. Program: the second and the third make the actor forget the kinds it took before.
+constexpr int kBlast = -1, kRunOver = -2, kStruck = -3, kBurning = 2, kShock = 8;
 // Types of the weapons that work in their own way: flamethrower, concussion beam and K-9 drone. The fusion torpedo is a
 // homing shot with a splash.
 constexpr int kFlamethrower = 14, kBeamType = 17, kDroneType = 21;

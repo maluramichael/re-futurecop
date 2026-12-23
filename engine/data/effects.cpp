@@ -21,15 +21,11 @@ float cells(int v) {
 void take(const Actor& a, EffectData& out, int bank) {
     if (a.kind == kDamageClass) {
         DamageTable table;
-        // Five groups of four, one per kind of damage. vermutet: the first of the four others that names an effect
-        // counts, the group of every kind (the first) after them.
-        for (int column = 0; column < 4; ++column)
-            for (const int group : {1, 2, 3, 4, 0})
-                if (!table.effect[column]) table.effect[column] = a.u8(4 + group * 4 + column);
-        table.torn = a.u8(1);
-        table.falls = a.u8(26);
-        table.lies = a.u8(4);
-        table.either = !(a.u8(24) & 1);
+        for (int group = 0; group < kDamageGroups; ++group)
+            for (int column = 0; column < 4; ++column) table.effect[group][column] = a.u8(8 + group * 4 + column);
+        table.torn = a.u8(5);
+        table.falls = a.u8(1);
+        table.either = !(a.u8(2) & 1);
         out.damage[a.u8(0)] = table;
         return;
     }

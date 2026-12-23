@@ -80,7 +80,7 @@ bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
     // vermutet: it pays with the hit points before the bite. The original asks in the order of its lists.
     shot.strength -= std::max({kLeastCost, body.vitals.hit_points, body.contact});
     events_.push_back({shot.at, shot.stats.hit});
-    hurt(body, shot.stats.damage, world, shot.stats.kind);
+    hurt(body, shot.stats.damage, world, kStruck);
     if (shot.strength < 0) return false;
     // The nearest one of another side before the walker, not before the drone.
     const Vec3 ahead = forward_of(player);

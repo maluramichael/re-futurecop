@@ -728,11 +728,63 @@ RE_TEST_DATA(what_tears_a_soldier_apart) {
                                            : "torn") +
                " " + std::to_string(g.enemies.find(number)->fall.track);
     };
-    const std::string electric = shot(182, 3), burnt = shot(182, 2), popup = shot(193, 3);
+    const std::string electric = shot(182, 3), burnt = shot(182, 2), popup = shot(193, 3), rocket = shot(182, 16);
+    check(rocket.rfind("torn", 0) == 0, "a rocket makes it forget other kinds of damage: " + rocket);
     check(electric == "falls 42", "electric gun: " + electric);
     check(burnt.rfind("falls ", 0) == 0 && burnt != "falls 42", "flamethrower: " + burnt);
     check(popup == "falls 60", "class 27, electric gun: " + popup);
     check(dies(193, 25) == falls && dies(193, 0) == falls, "class 27: " + dies(193, 25) + ", " + dies(193, 0));
+}
+
+// Who has no damage table goes quietly, but for a soldier torn apart (class 26). A turret of M1A1 names its effect
+// itself (flag 0x40000).
+RE_TEST_DATA(only_a_torn_soldier_explodes_without_a_table) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::MissionFile global = fcop::load_mission(root + L"GlblData");
+    // How many particles and sounds the end of that actor starts, after so much damage at once.
+    const auto shows = [&](const wchar_t* map, std::uint32_t number, int kind, int damage) {
+        const fcop::MissionFile file = fcop::load_mission(root + map);
+        const fcop::EffectData data = fcop::load_effects(global, file);
+        Range r;
+        for (const fcop::Actor& a : fcop::load_actors(file).actors) {
+            const fcop::Vitals v = fcop::vitals(a);
+            const bool bare = a.kind == kind && !a.disabled && !v.effects && !(v.flags & 0x80);
+            if (number ? a.number != number : !bare) continue;
+            check(a.kind == kind, "of class " + std::to_string(kind));
+            const fcop::Resource* cobj = fcop::find_resource(file.resources, "Cobj", a.slots.at(0).number);
+            check(cobj != nullptr, "its model is there");
+            if (!cobj) return -1;
+            r.scene.models.emplace(a.slots[0].number, fcop::parse_model(cobj->data));
+            r.add(a);
+            r.scene.instances.back().model = a.slots[0].number;
+            number = a.number;
+            break;
+        }
+        Game g(r, 5);
+        const fcop::Body* body = g.combat.body(number);
+        check(body != nullptr, "act" + std::to_string(number) + " can be hit");
+        if (!body) return -1;
+        g.combat.take_events();
+        g.combat.damage(number, damage, g.world);
+        fcop::Effects effects(data);
+        int shown = 0;
+        for (int step = 0; step < 400; ++step) {
+            for (const fcop::EffectEvent& e : g.combat.take_events())
+                if (e.column >= 0) effects.play(e);
+            shown += static_cast<int>(effects.particles().size() + effects.take_sounds().size());
+            g.step();
+            effects.step();
+        }
+        check(!g.combat.body(number)->alive, "act" + std::to_string(number) + " is gone");
+        return shown;
+    };
+    const int quiet = shows(L"M2C", 318, 27, 1000), torn = shows(L"M3A", 0, 26, 1000);
+    const int gun = shows(L"M4A1", 4, 20, 1000), item = shows(L"Un", 57, 11, 1000),
+              turret = shows(L"M1A1", 41, 8, 30000);
+    check(quiet == 0, "act318 of M2C, class 27: " + std::to_string(quiet));
+    check(gun == 0 && item == 0, "act4 of M4A1 and act57 of Un: " + std::to_string(gun) + ", " + std::to_string(item));
+    check(torn > 0, "a soldier of M3A torn apart: " + std::to_string(torn));
+    check(turret > 0, "act41 of M1A1: " + std::to_string(turret));
 }
 
 // Zuma Beach, soldier 83 (class 26) with weapon 7: type 14, 6 points a flame, with the flames of effect 52.

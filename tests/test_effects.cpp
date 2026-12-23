@@ -247,8 +247,7 @@ RE_TEST(sound_table_picks_the_bank_and_clamps) {
     check(!fcop::read_sound_table(cut, sounds), "a cut table");
 }
 
-// Bytes 1, 26 and 4 of a soldier's damage table: torn apart, falling, lying there. Without an entry only the first
-// shows the plain blast (91). Bit 0 of byte 24 keeps the end from borrowing the effect of the fall.
+// A soldier torn apart, falling, lying there. Without an entry only the first shows the plain blast (91).
 RE_TEST(soldiers_die_with_the_effects_of_their_table) {
     fcop::EffectData data;
     for (const int n : {40, 41, 42, 91}) {
@@ -256,17 +255,50 @@ RE_TEST(soldiers_die_with_the_effects_of_their_table) {
         data.sounds.push_back({n, false, n, 1});
     }
     fcop::DamageTable full;
-    full.torn = 40, full.falls = 41, full.lies = 42;
+    full.torn = 40, full.falls = 41, full.effect[0][0] = 42;
     data.damage[7] = full;
     const auto shows = [&](int table, int column) {
         fcop::EffectEvent e;
         e.table = table, e.column = column;
         return list(waves(data, e));
     };
-    check(shows(7, fcop::kTorn) == "40 " && shows(7, fcop::kFalls) == "41 " && shows(7, fcop::kLies) == "42 ",
-          "from the table: " + shows(7, fcop::kTorn) + shows(7, fcop::kFalls) + shows(7, fcop::kLies));
+    check(shows(7, fcop::kTorn) == "40 " && shows(7, fcop::kFalls) == "41 " && shows(7, 0) == "42 ",
+          "from the table: " + shows(7, fcop::kTorn) + shows(7, fcop::kFalls) + shows(7, 0));
     check(shows(0, fcop::kTorn) == "91 ", "torn without a table: " + shows(0, fcop::kTorn));
-    check(shows(0, fcop::kFalls).empty() && shows(0, fcop::kLies).empty(), "falling without a table is quiet");
+    check(shows(0, fcop::kFalls).empty() && shows(0, 0).empty(), "falling without a table is quiet");
+}
+
+// Group 0 of a damage table is for any damage, group n for the kind 1 << n. Every kind the actor took shows its own.
+RE_TEST(the_kind_of_damage_picks_the_effect) {
+    fcop::EffectData data;
+    for (const int n : {40, 41, 42, 43, 91}) {
+        data.defs[0][n] = def(93, {{0x16, n}, {0x49, 0x10}});
+        data.sounds.push_back({n, false, n, 1});
+    }
+    fcop::DamageTable t;
+    t.effect[0][0] = 40, t.effect[1][0] = 41, t.effect[3][0] = 43, t.effect[0][2] = 42;
+    data.damage[7] = t;
+    const auto shows = [&](int table, int effect, int column, int kinds) {
+        fcop::EffectEvent e;
+        e.table = table, e.effect = effect, e.column = column, e.kinds = kinds;
+        return list(waves(data, e));
+    };
+    check(shows(7, 0, 0, 0) == "40 " && shows(7, 0, 0, 2) == "41 " && shows(7, 0, 0, 8) == "43 ", "one kind");
+    check(shows(7, 0, 0, 10) == "41 43 ", "two kinds: " + shows(7, 0, 0, 10));
+    check(shows(7, 0, 0, 4) == "40 " && shows(7, 0, 2, 8) == "42 ", "a group that names nothing leaves it to group 0");
+    check(shows(0, 0, 0, 0).empty() && shows(9, 0, 0, 8).empty(), "no table, or one the mission lacks: quiet");
+    check(shows(0, 91, 0, 0) == "91 " && shows(0, 91, 2, 0).empty(), "an effect of its own, only at the end");
+}
+
+// Byte 1 the fall, 2 bit 0 no draw, 5 torn apart, 8 on the groups (M2C, the tables 20 and 26 of the shared file).
+RE_TEST_DATA(damage_tables_are_read_as_the_program_does) {
+    const Loaded m = load(game_dir);
+    const fcop::DamageTable& t = m.data.damage.at(26);
+    check(t.effect[0][0] == 9 && t.effect[0][2] == 150 && t.effect[0][3] == 152, "any damage");
+    check(t.effect[1][0] == 0 && t.effect[1][1] == 190 && t.effect[3][2] == 212, "flames and electricity");
+    check(t.falls == 17 && t.torn == 0 && t.either, "fall and draw");
+    check(m.data.damage.at(20).effect[0][0] == 183 && m.data.damage.at(20).falls == 186, "table 20");
+    check(!m.data.damage.at(28).either, "table 28 does not draw");
 }
 
 // Which sound each weapon and explosion of the first mission starts, without playing any.
@@ -335,7 +367,7 @@ RE_TEST_DATA(effect_sounds_of_the_first_mission) {
     }
     text = "explosions:";
     for (const auto& [number, w] : blasts) text += " " + std::to_string(number) + "=" + list(w);
-    check(blasts == std::map<int, std::vector<int>>{{10, {128}},
+    check(blasts == std::map<int, std::vector<int>>{{10, {}},
                                                     {22, {30, 28}},
                                                     {23, {30, 27}},
                                                     {24, {43}},
@@ -347,7 +379,7 @@ RE_TEST_DATA(effect_sounds_of_the_first_mission) {
                                                     {101, {30, 26}},
                                                     {102, {32, 29}},
                                                     {109, {}},
-                                                    {110, {128}},
+                                                    {110, {}},
                                                     {200, {139, 27}},
                                                     {201, {46, 54, 44, 28, 43}},
                                                     {202, {53, 46, 27, 41, 43}},

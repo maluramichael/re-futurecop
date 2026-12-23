@@ -14,7 +14,7 @@ constexpr std::size_t kMostParticles = 600, kMostLater = 100;
 constexpr std::size_t kMostArcs = 64;
 constexpr int kDeepest = 12;                               // chains of the CD go nine deep
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
-// What the program shows for an actor whose table names no explosion.
+// What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
 constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
 
@@ -41,23 +41,36 @@ void Effects::sound(int code, const Vec3& at, bool player) {
 
 void Effects::play(const EffectEvent& e) {
     sound(e.sound, e.at, e.player);
-    int effect = e.effect;
-    if (e.column >= 0) {
-        const auto table = data_.damage.find(e.table);
-        const DamageTable t = table == data_.damage.end() ? DamageTable{} : table->second;
-        if (e.column == kTorn)
-            effect = t.torn;
-        else if (e.column == kFalls)
-            effect = t.falls;
-        else if (e.column == kShocked)
-            effect = kElectricDeath;
-        else if (e.column == kLies)
-            effect = t.either && random() < 0.5f ? t.falls : t.lies;
-        else
-            effect = t.effect[e.column & 3];
-        if (!effect && (e.column == 0 || e.column == kTorn)) effect = kPlainBlast;
+    if (e.column >= 0)
+        show_table(e);
+    else
+        spawn(e.bank, e.effect, e.at, e.player, 0, e.shot, e.alone);
+}
+
+// Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
+// one. Without a table an actor goes quietly, only a soldier torn apart has a blast of its own.
+void Effects::show_table(const EffectEvent& e) {
+    const auto found = data_.damage.find(e.table);
+    const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
+    const auto show = [&](int effect) {
+        spawn(e.bank, effect, e.at, e.player, 0, e.shot, e.alone);
+        return effect != 0;
+    };
+    if (e.effect && (e.column == 0 || e.column == kFalls)) {
+        show(e.effect);
+    } else if (e.column == kTorn) {
+        show(t.torn ? t.torn : kPlainBlast);
+    } else if (e.column == kFalls) {
+        show(t.falls);
+    } else if (e.column == kShocked) {
+        show(kElectricDeath);
+    } else {
+        const int column = e.column & 3;
+        bool shown = false;
+        for (int group = 1; group < kDamageGroups; ++group)
+            if (e.kinds >> group & 1) shown |= show(t.effect[group][column]);
+        if (!shown) show(!column && t.either && random() < 0.5f ? t.falls : t.effect[0][column]);
     }
-    spawn(e.bank, effect, e.at, e.player, 0, e.shot, e.alone);
 }
 
 void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {

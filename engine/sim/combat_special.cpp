@@ -146,7 +146,7 @@ bool Combat::spread(Ring& ring, const Player& player, World& world) {
         const float far = around(b.centre(), ring.at);
         if (far < ring.last || far >= reach) continue;
         if (const int damage = static_cast<int>(ring.stats.damage * (reach - far) / reach))
-            hurt(b, damage, world, kCrushing);
+            hurt(b, damage, world, kBlast);
     }
     ring.last = ring.radius;
     return !over;

@@ -125,7 +125,8 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
 ## Effekte, Töne und Wracks
 
 - Ein Schuss zeigt das Mündungsfeuer und spielt den Ton seiner Waffe, ein Treffer zeigt den Treffereffekt. Welche Nummern das sind, steht im Waffenblock (`formate.md`).
-- Ein Aktor mit Schadenstabelle zeigt ihre Effekte, wenn er unter 3/4, unter 1/2 und auf ein Viertel seiner Trefferpunkte fällt, und beim Tod. Ohne Tabelle bleibt nur die Explosion beim Tod.
+- Ein Aktor mit Schadenstabelle zeigt ihre Effekte, wenn er unter 3/4, unter 1/2 und auf ein Viertel seiner Trefferpunkte fällt, und beim Tod. **Ohne Tabelle vergeht er still**, gleich welcher Klasse. Nur ein zerrissener Fußsoldat (Klasse 26) zeigt dann die allgemeine Explosion 91 (am Programm abgelesen, Test `only_a_torn_soldier_explodes_without_a_table`).
+- **Schadensart** (am Programm abgelesen, Test `the_kind_of_damage_picks_the_effect`): ein Aktor sammelt die Arten, die ihn treffen, und zeigt für jede den Effekt ihrer Gruppe. Nennt keine einen, kommt Gruppe 0. Ein fliegendes Geschoss, das einschlägt, und die Berührung mit dem Walker löschen die gesammelten Arten, Flächenschaden lässt sie stehen.
 - **Fußsoldaten fallen erst um** (Klassen 26 und 27). Solange die Todesanimation läuft, stehen sie still, halten niemanden auf, nehmen keine Treffer, sind kein Ziel und schießen nicht. Danach sind sie zerstört: jetzt erst kommen ihr Rest und das Skript für "zerstört und weg", das Skript für den Treffer läuft sofort. Am Programm abgelesen und an den Modellen von `M2C` geprüft (Tests `ways_soldiers_fall`, `a_shot_soldier_falls_before_it_is_destroyed`, `soldiers_draw_every_way_to_fall`, `what_tears_a_soldier_apart`):
   - Klasse 26 würfelt eine der Spuren 58 bis 67. Die 67 ist in jedem Modell leer, dafür nimmt sie 68. Nach 58 bis 63 bleibt der Rest liegen, nach 64, 65, 66 und 68 nichts.
   - Klasse 27 nennt ihre Spur in Feld 56, der Rest bleibt immer. Bei 255 (`act318`) gibt es keine Animation, sie wird sofort zu ihrem Rest.
@@ -237,7 +238,7 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - An der Station rückt die Kamera beim Nachladen nicht heran wie im Original.
 - Der Blitz der Elektrowaffe nimmt noch feste Werte statt des Strahls aus Effekt 50.
-- Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen. Ihr Endeffekt kommt immer aus der ersten Gruppe der Schadenstabelle, das Original wählt die Gruppe nach der Schadensart.
+- Die Todesanimation der Fußsoldaten ist noch nicht im Bild mit dem Original verglichen.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.

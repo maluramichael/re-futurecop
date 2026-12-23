@@ -57,12 +57,14 @@ struct EffectDef {
     int angle[2] = {}, turn[2] = {};
 };
 
-// Which effects an actor with this table shows: [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit points.
+// Which effects an actor with this table shows, per group [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit
+// points. Group 0 is for any damage, group n for the kind with the value 1 << n.
+constexpr int kDamageGroups = 5;
 struct DamageTable {
-    int effect[4] = {};
-    // Of a foot soldier: torn apart at once, or as it starts to fall and once it lies there. With either, half of those
-    // that lie there show the effect of falling again.
-    int torn = 0, falls = 0, lies = 0;
+    int effect[kDamageGroups][4] = {};
+    // Of a foot soldier: torn apart at once, or as it starts to fall. With either, half of those group 0 destroys show
+    // the effect of falling instead.
+    int torn = 0, falls = 0;
     bool either = false;
 };
 

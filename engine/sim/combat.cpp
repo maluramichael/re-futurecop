@@ -241,7 +241,7 @@ void Combat::touch(Player& player, World& world) {
                          reach.high.y > b.box.low.y && reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
         if (now) {
             if (b.contact > 0 && !(b.touching && (b.vitals.flags & kStopsPlayer))) wound(player, b.contact);
-            if (player_contact_ > 0) hurt(b, player_contact_, world, kCrushing);
+            if (player_contact_ > 0) hurt(b, player_contact_, world, kRunOver);
         }
         b.touching = now;
     }
@@ -582,12 +582,12 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         if (stats.flags & kWearsOff)
             splash.damage -=
                 static_cast<int>(stats.damage * std::min(length(shot.at - shot.start) / stats.range, 1.0f));
-        if (struck) hurt(*struck, stats.damage, world, stats.kind);
+        if (struck) hurt(*struck, stats.damage, world, kStruck);
         burst(shot.at, splash, shot.owner, player, world);
     } else if (stats.radius > 0)
         burst(shot.at, stats, shot.owner, player, world);
     else if (struck)
-        hurt(*struck, stats.damage, world, stats.kind);
+        hurt(*struck, stats.damage, world, kStruck);
     else if (on_player)
         wound(player, stats.damage);
     return false;
@@ -603,14 +603,27 @@ void Combat::burst(const Vec3& at, const WeaponStats& stats, std::uint32_t owner
     if (!owner)
         for (Body& b : bodies_)
             if (b.alive && !(b.vitals.flags & kNoSplashDamage))
-                if (const int damage = share(b.centre())) hurt(b, damage, world, kCrushing);
+                if (const int damage = share(b.centre())) hurt(b, damage, world, kBlast);
     wound(player, share({player.x, player.y, player.z}));
+}
+
+// What happens to an actor, for its damage table.
+void Combat::report(const Body& body, int column) {
+    constexpr std::uint32_t kOneEffect = 0x40000;  // the number is that of an effect, not of a table
+    const bool one = (body.vitals.flags & kOneEffect) != 0;
+    const int number = body.vitals.effects;
+    events_.push_back({body.centre(), one ? number : 0, 0, 0, false, one ? 0 : number, column});
+    events_.back().kinds = body.kinds;
 }
 
 void Combat::hurt(Body& body, int damage, World& world, int kind) {
     if (body.vitals.flags & kNoDirectDamage) return;
     body.vitals.hit_points -= damage;
-    if (kind != kCrushing) body.kinds |= kind & ~1;
+    constexpr int kKept = 0x1e;  // of the kind, a bit for each group of the damage table but the first
+    if (kind == kRunOver || kind == kStruck)
+        body.kinds = 0;
+    else if (kind != kBlast)
+        body.kinds |= kind & kKept;
     hits_.push_back({body.actor, body.vitals.hit_points < 0 && body.part < 0});
     if (body.vitals.hit_points >= 0) {  // destroyed below zero, not at it
         // Smoke and fire once each, as the hit points fall below 3/4, 1/2 and 1/4.
@@ -621,7 +634,7 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
                                                         : 0;
         if (column > body.column) {
             body.column = column;
-            events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, column});
+            report(body, column);
             // It goes along with the actor. ponytail: that of a gun of a carrier stays where it was struck.
             if (body.part < 0) events_.back().shot = kCarried | body.actor;
         }
@@ -629,7 +642,7 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
     }
     body.alive = false;
     if (body.part >= 0) {
-        events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, 0});
+        report(body, 0);
         lost_.push_back({body.actor, body.part});
         return;
     }
@@ -637,10 +650,11 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
         if (part.actor == body.actor) part.alive = false;
     world.remove(body.actor);
     // Program: four times its hit points below zero is too much to fall over, if only bullets did it.
-    const bool torn = body.tears && (kind == kCrushing || (!body.kinds && body.vitals.hit_points <= -4 * body.full));
+    const bool torn =
+        body.tears && (kind == kBlast || kind == kRunOver || (!body.kinds && body.vitals.hit_points <= -4 * body.full));
     body.falling = body.falls && !torn;
     const int column = torn ? kTorn : !body.falling ? 0 : body.tears && body.kinds == kShock ? kShocked : kFalls;
-    events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, column});
+    report(body, column);
     (body.falling ? falling_ : destroyed_).push_back(body.actor);
 }
 
@@ -648,7 +662,7 @@ void Combat::lies(std::uint32_t actor) {
     for (Body& b : bodies_) {
         if (b.actor != actor || !b.falling) continue;
         b.falling = false;
-        events_.push_back({b.centre(), 0, 0, 0, false, b.vitals.effects, kLies});
+        report(b, 0);
         destroyed_.push_back(actor);
     }
 }
