@@ -408,9 +408,9 @@ RE_TEST_DATA(the_big_tank_of_mission_2_loses_its_guns_one_by_one) {
 
 RE_TEST_DATA(every_message_of_mission_3_has_an_effect) {
     const std::set<int> sent = messages_of(Mission1(game_dir, L"M3B"));
-    const std::set<int> handled{7,  19, 22, 30, 31, 32,  33,  34,  35,  38,  45,  46,  50, 51, 52,
-                                56, 57, 58, 59, 60, 61,  62,  63,  64,  65,  69,  75,  80, 82, 83,
-                                85, 86, 97, 98, 99, 100, 101, 103, 105, 110, 122, 124, 126};
+    const std::set<int> handled{7,  19, 22, 30, 31, 32,  33,  34,  35,  38,  45,  46,  50, 51,
+                                52, 56, 57, 58, 59, 60,  61,  62,  63,  64,  65,  69,  75, 80,
+                                82, 83, 85, 86, 97, 100, 101, 103, 105, 110, 122, 124, 126};
     for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
     check(sent.count(83) && sent.count(45) && sent.count(38),
           "the lift, the wheel and the boss's weapon are among them");
@@ -511,11 +511,11 @@ RE_TEST_DATA(the_ground_of_mission_3_burns) {
     const Mission1 m(game_dir, L"M3B");
     const fcop::World world(m.terrain, m.scene);
     std::map<int, int> walker, hover;
-    for (float x = 85; x < 205; x += 0.5f)
-        for (float z = -145; z < -65; z += 0.5f)
+    for (int east = 0; east < 240; ++east)
+        for (int north = 0; north < 160; ++north)
             for (const bool flies : {false, true}) {
                 fcop::Player p;
-                p.place(x, z, 0, world);
+                p.place(85 + east * 0.5f, -145 + north * 0.5f, 0, world);
                 if (flies) p.start_as_hover();
                 p.step(0, world, 0);
                 if (p.state == fcop::State::Ground || p.state == fcop::State::Dead)
