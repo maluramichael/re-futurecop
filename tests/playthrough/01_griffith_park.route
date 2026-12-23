@@ -22,22 +22,59 @@ goto 76.6 -109
 goto 76.6 -77
 goto 99.3 -79.4
 
-# Down to the observatory, with a last repair before it.
-goto 109.1 -87
+# The sub boss: the way down wakes the tanks, the third one destroyed brings the saucer a few seconds later.
+# Its crash takes the wall out of the gate to the observatory yard.
+goto 105 -92
+goto 117.7 -110
+kill 117
+hold none 600
+kill 117
+hold none 600
+blast 462
+hold none 1200
+
+# Through the gate into the yard, repair there.
+goto 121 -100
 goto 114.2 -101.2
 hold none 30
 hold action 8
 hold none 60
-goto 121 -103
-goto 122.5 -81.5
+
+# Red switch: call the lift down, ride it up.
+goto 117.6 -95.5
+hold action 1
+hold none 300
+goto 116.6 -95.5
+hold action 1
+hold none 300
+goto 117 -93.7
+hold action 1
+hold none 60
+
+# Blue switch: through where the red beams were, the second lift, then over the roofs.
+goto 120 -84
+goto 114.4 -86.5
+hold action 1
+hold none 300
+goto 113.5 -86.5
+hold action 1
+hold none 300
+goto 127.5 -88
+goto 135 -88
+goto 136.5 -88
+hold action 1
+hold none 60
+
+# Green switch, behind where the blue beams were.
+goto 138.5 -72
+hold action 1
+hold none 60
 
 # Standing before the observatory takes the shields off both towers.
 goto 131.6 -94.8
 kill 345
 goto 123.5 -108.7
 kill 110
-# The jump into the pit is only found from about here.
-goto 124 -109.2
 
 # The cannon from the ledge north of the pit: the gun has a clear line from there.
 goto 130 -108

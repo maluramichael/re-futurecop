@@ -42,18 +42,26 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 
 ## Weg durch Griffith Park
 
-Alles **belegt** durch den Test (die Route läuft durch), die Bedeutung der Aktoren ist aus ihren Skripten gelesen.
+Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier Meldungen zu Mauer und Schaltern), die Bedeutung der Aktoren ist aus ihren Skripten gelesen. Die Farben der Strahlen sind an Bildern der Engine abgelesen.
 
 | Abschnitt | Was nötig ist |
 |---|---|
 | Start im Süden | Sperre 92 zerschießen |
 | Westen | Generator 166 zerstören, seine Kette aus Skripten räumt die Sperre nach Norden (14, 17) |
-| Unterwegs | Reparaturstationen 421 und 104 (die 721 steht auf dem Dach); die erste vor dem Generator, sonst reicht die Panzerung nicht |
+| Unterboss | Auslöser 159 weckt die Panzer des Spawners 117. Der dritte zerstörte bringt nach 5 s die Untertasse (Spawner 462). Unter halber Panzerung schützt sie sich und stürzt ins Tor: die Mauer 178 fällt |
+| Hof | durch das Tor, Reparatur an Station 104 |
+| Roter Schalter | Box 576 ruft den Aufzug 518, oben Auslöser 97 mit dem Schalter 435: die roten Strahlen 429, 433 und 436 gehen aus |
+| Blauer Schalter | hinter dem Tor Aufzug 484 (Ruftaste 552) aufs Dach, über die Dächer nach Osten zu Auslöser 190 mit dem Schalter 448: die blauen Strahlen 246, 417 und 472 gehen aus |
+| Grüner Schalter | Auslöser 449 mit dem Schalter 475 im Nordosten: die grünen Strahlen 502 und 507 gehen aus |
 | Vor der Sternwarte | dort zu stehen (Auslöser 634) nimmt den Türmen 345 und 110 den Schutz |
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
+Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route lädt an den Stationen 421 und 104 nach (die 721 steht auf dem Dach), am Ende bleiben nur Schüsse der Mini-Gun.
+
 Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
+
+**Abkürzung, die die Route nicht nimmt:** mit zwei Sprüngen bei (111, -77) kommt der Walker am Unterboss vorbei in den Hof. **Die gibt es im Original auch** (am laufenden Original gemessen): ein Sprung aus dem Stand führt aus dem Gang auf den Block der Höhe 1, der zweite auf das Sims der Höhe 2 läuft Schritt für Schritt wie in der Engine. Die Engine weicht hier nicht ab. Nach `spielablauf.md`, Abschnitt 5, sind Abkürzungen für den Autopiloten tabu.
 
 ## Weg durch Zuma Beach
 
@@ -111,10 +119,6 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Boss | Schalter 116 weckt ihn; vorher die Verstärkungen am Kai (504 und 299). Er zieht Runden um das offene Wasser, der Autopilot steht als Hover in deren Mitte bei (88, -137) |
 
 Am Ende bleiben etwa 25 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
-
-## Was die Route durch Griffith Park auslässt
-
-Der Ablauf in `spielablauf.md` führt über Unterboss, roten, blauen und grünen Schalter. Die Route braucht nichts davon und auch keinen Aufzug und kein Hover: mit zwei Sprüngen bei (111, -77) kommt der Walker auf Höhe 2 und weiter nach Süden. **Diese Abkürzung gibt es im Original auch** (am laufenden Original gemessen): ein Sprung aus dem Stand führt aus dem Gang auf den Block der Höhe 1, der zweite Sprung auf das Sims der Höhe 2 läuft Schritt für Schritt wie in der Engine, und vom Sims geht es nach Südwesten hinab. Die Engine weicht hier nicht ab. Nach `spielablauf.md`, Abschnitt 5, sind Abkürzungen für den Autopiloten tabu: die Route über die Schalter und Aufzüge zu führen, ist eine eigene Aufgabe.
 
 ## Grenzen des Autopiloten
 

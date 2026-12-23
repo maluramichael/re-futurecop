@@ -350,8 +350,12 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
 // optimisation run them, the one with AddressSanitizer too.
 #ifndef _DEBUG
+// The way a player goes: the sub boss opens the gate, then the red, blue and green switch.
 RE_TEST_DATA(the_autopilot_wins_mission_1) {
     plays_to_the_victory(game_dir, L"M2C", kRoute1);
+    for (const char* line :
+         {"destroyed actor 178", "message 46 value 1 to 435", "message 46 value 1 to 448", "message 46 value 1 to 475"})
+        check(heard(line), line);
 }
 RE_TEST_DATA(the_autopilot_wins_mission_2) {
     plays_to_the_victory(game_dir, L"M3A", kRoute2);
