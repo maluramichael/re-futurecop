@@ -190,7 +190,7 @@ goto 106.2 -88
 hold action 4
 hold none 30
 goto 121.7 -88
-goto 124.6 -86.5
+goto 125.3 -86.5
 blast 410
 goto 125 -88
 hold action 4
@@ -238,16 +238,14 @@ clear 20
 goto 150 -88
 clear 20
 
-# Torpedoes and armour on the upper deck.
+# Armour on the upper deck.
 goto 160 -88
 goto 162 -80
 goto 162 -72
-goto 160 -69.4
-hold action 4
-hold none 60
-goto 162 -72
 goto 170 -72
-goto 177.4 -69.4
+goto 177.5 -71.5
+goto 177.5 -69.4
+hold forward 12
 hold action 4
 hold none 60
 

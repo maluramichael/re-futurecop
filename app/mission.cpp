@@ -327,6 +327,7 @@ void Mission::step(unsigned buttons, int turn) {
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
+    enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->step(held, player_, *world_);
     if (ticks_ % kAttachedTicks == 0)
         for (const auto& [actor, effect] : script_->attached()) {
@@ -695,6 +696,13 @@ bool Mission::clear(int quiet) {
     }
     animate();
     return restarts == restarts_;
+}
+
+bool Mission::is_command(const std::string& line) {
+    const std::string verb = line.substr(0, line.find(' '));
+    for (const char* known : {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "won"})
+        if (verb == known) return true;
+    return false;
 }
 
 bool Mission::command(const std::string& line) {

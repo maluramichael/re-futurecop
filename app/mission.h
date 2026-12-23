@@ -67,6 +67,7 @@ public:
     // (kill with the heavy weapon too), "clear <quiet steps>", "thrift" or "won". Those are all a player can do; false
     // for anything else and when the command did not come to its end.
     bool command(const std::string& line);
+    static bool is_command(const std::string& line);
     // Calls picture after every so many steps of the commands above, with the frame ready to be captured.
     void film(std::function<void()> picture, int every) {
         picture_ = std::move(picture);

@@ -22,10 +22,12 @@
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
 //                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, gun, heavy,
 //                      special, target, none, joined with +), goto <x> <z>, kill <actor> (turns, locks on and fires
-//                      until it is gone), won (fails unless the mission is won), place <x> <z> (puts the walker there,
-//                      also where no way leads), radio <stream> (asks for that radio message), die (armour to zero),
-//                      film <steps> <folder> (from here on a picture every so many steps into the folder) and where;
-//                      through the menu also mission (waits until the chosen mission runs)
+//                      until it is gone), blast <actor> (with the heavy weapon too), drive <x> <z> (a hover, straight
+//                      on), clear <steps> (fights until nobody is in sight for so long), thrift (from here on it
+//                      fires only with a clear line), won (fails unless the mission is won), place <x> <z> (puts the
+//                      walker there, also where no way leads), radio <stream> (asks for that radio message), die
+//                      (armour to zero), film <steps> <folder> (from here on a picture every so many steps into the
+//                      folder) and where; through the menu also mission (waits until the chosen mission runs)
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
@@ -137,8 +139,7 @@ struct Script {
         }
         if (!mission && mission_won && line == "won") return 0;
         fcop::Camera c;
-        if (mission && (line.rfind("hold ", 0) == 0 || line.rfind("goto ", 0) == 0 || line.rfind("kill ", 0) == 0 ||
-                        line == "won")) {
+        if (mission && Mission::is_command(line)) {
             if (!mission->command(line)) {
                 say("failed: " + line + " " + mission->where());
                 return 2;
