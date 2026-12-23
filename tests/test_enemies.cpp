@@ -433,18 +433,27 @@ RE_TEST(what_drives_stops_the_walker) {
         g.step();
         closest = std::min(closest, std::hypot(g.player.x - e->at.x, g.player.z - e->at.z));  // it may go around
     }
-    check(closest > 0.5f, "stopped by it: " + std::to_string(closest));
+    // It drives on while he is thrown back, so the two overlap more than at a body that stands.
+    check(closest > 0.4f, "stopped by it: " + std::to_string(closest));
 }
 
-// Recorded in the original: a vehicle keeps its speed through where the walker stands.
+// Recorded in the original: a vehicle keeps its speed through where the walker stands. With flag 0x40 it throws the
+// walker aside, without it the walker stays; both cost him the contact damage.
 RE_TEST(what_drives_does_not_wait_for_the_walker) {
-    Range r;
-    r.add(driver(r, 20, 0x81040));
-    Game g(r, 5);  // standing at x 25
-    g.run(400);
-    const fcop::Enemy* e = g.enemies.find(10);
-    check(e && std::abs(e->at.x - (20 + 400 * 8 * 29 / 8192.0f)) < 0.4f,
-          "unhindered: " + std::to_string(e ? e->at.x : 0));
+    for (const std::uint32_t flags : {0x81040u, 0x81000u}) {
+        Range r;
+        fcop::Actor a = driver(r, 20, flags);
+        put16(a.fields, 6, 10);  // contact damage
+        r.add(a);
+        Game g(r, 5);  // standing at x 25
+        g.run(400);
+        const fcop::Enemy* e = g.enemies.find(10);
+        check(e && std::abs(e->at.x - (20 + 400 * 8 * 29 / 8192.0f)) < 0.4f,
+              "unhindered: " + std::to_string(e ? e->at.x : 0));
+        const float moved = std::hypot(g.player.x - 25, g.player.z + 32);
+        check((flags & 0x40) ? moved > 0.3f : moved < 0.01f, "the walker moved " + std::to_string(moved));
+        check(g.lost() > 0, "hurt: " + std::to_string(g.lost()));
+    }
 }
 
 // Braking behind each other. Every rule here is read from the program, none is recorded in the running original yet.

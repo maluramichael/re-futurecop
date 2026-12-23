@@ -198,6 +198,7 @@ goto 98 -85
 goto 98.5 -86
 blast 322
 goto 99.5 -88
+goto 103 -88
 goto 106.2 -88
 hold action 4
 hold none 30
