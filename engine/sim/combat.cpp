@@ -293,6 +293,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     const Vec3 to = mark.at      ? *mark.at
                     : target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z}
                                  : bodies_[target].centre();
+    const Vec3 flash = mark.flash ? *mark.flash : from;
     if (stats.type == kFlamethrower) {
         events_.push_back({from, 0, 1, stats.sound});
         auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
@@ -312,8 +313,10 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         const bool stopped = world.blocked(from, to, at);
         if (stats.type == kElectric)
             strike(stats, from, stopped ? at : to);
-        else
-            events_.push_back({from, stats.muzzle, 0, stats.sound});
+        else {
+            events_.push_back({flash, stats.muzzle, 0, stats.sound});
+            events_.back().way = to - flash;
+        }
         events_.push_back({stopped ? at : to, stats.hit});
         if (stopped || mark.at) return;  // a beam between two posts only shows
         if (target < 0)
@@ -342,8 +345,9 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         if (target < 0 && stats.type == 2) shot.target = kAtPlayer;
         if (follows(stats.type)) shot.target = target < 0 ? kAtPlayer : target;
     }
-    events_.push_back({from, stats.muzzle, 0, stats.sound});
+    events_.push_back({flash, stats.muzzle, 0, stats.sound});
     events_.back().shot = shot.id;
+    events_.back().way = mark.flash && shot.gravity == 0 ? to - flash : shot.way;
     shots_.push_back(shot);
 }
 
@@ -522,6 +526,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const EffectDef& light = powered ? weapon.powered_flame : weapon.flame;
     const int flash = stats.type == kBeamType ? light.chain : own ? 0 : stats.muzzle;
     events_.push_back({from, flash, 1, stats.sound, true});
+    events_.back().way = locked ? locked->centre() - from : ahead;
     if (stats.type == kShieldType) return;
     if (stats.type == kFlamethrower) {
         burning_ = kBurnTicks;

@@ -184,6 +184,8 @@ struct Mark {
     std::uint32_t actor = 0;   // 0 the player
     bool all = false;          // the shot hits everybody on its way (flag 0x200 of the gun block)
     const Vec3* at = nullptr;  // of a flamethrower: a place instead
+    // Where the muzzle effect shows: the point of the gun's model. The shot itself starts at from.
+    const Vec3* flash = nullptr;
 };
 
 class Combat {

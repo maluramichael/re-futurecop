@@ -217,6 +217,27 @@ RE_TEST_DATA(enemy_gun_turret) {
     behaves(Records(game_dir), {38, 8, 50, 12, 100, 7, 89});
 }
 
+// Program: a shot leaves point 0 of the gun's model, and its muzzle ring shows there. The shot of the engine still
+// starts in the middle of the turret.
+RE_TEST_DATA(enemy_muzzle_effect_shows_at_the_gun) {
+    Range r;
+    check(Records(game_dir).range(38, r), "act38 is in M2C");
+    r.scene.models.at(1).mounts[0] = 7;  // the box's corner ahead, right and on top
+    Game g(r, 5);
+    for (int i = 0; i < 600 && g.combat.shots().empty(); ++i) g.run(1);
+    check(!g.combat.shots().empty(), "the turret fires");
+    if (g.combat.shots().empty()) return;
+    const fcop::Shot shot = g.combat.shots().front();
+    for (const fcop::EffectEvent& e : g.combat.take_events()) {
+        if (e.shot != shot.id) continue;
+        const float x = e.at.x - shot.start.x, z = e.at.z - shot.start.z;
+        check(std::hypot(x, z) > 0.2f && e.at.y > shot.start.y + 0.3f, "the ring is out at the barrel");
+        check(x * shot.way.x + z * shot.way.z > 0 && x * e.way.x + z * e.way.z > 0, "on the side of the walker");
+        return;
+    }
+    check(false, "the shot has its muzzle effect");
+}
+
 // Class 20, carrier with a mounted gun, weapon 2.
 RE_TEST_DATA(enemy_carrier) {
     behaves(Records(game_dir), {112, 20, 30, 8, 100, 94, 188});

@@ -52,6 +52,7 @@ struct EffectDef {
     int turned = 0;     // class 89: the first corner, 4096 a turn, below 0 any
     float accel = 0;    // class 92: cells per second the growth loses each second
     bool ends = false;  // classes 89 and 92: with what it was made at
+    bool faces = false;  // class 92: the angles count from the direction of what it was made at
     // Class 88, a beam: jagged lines from a middle to points around it. life 0: as long as what it was made at. fade is
     // the time until a line is black.
     struct Beam {
@@ -64,8 +65,8 @@ struct EffectDef {
         bool ends = false;     // with what it was made at, whatever is left of its life
         bool chains = false;   // its chain follows the last repeat instead of the delay
     } beam;
-    // Class 92 as a ring that tumbles: its angles about the south axis and the vertical (4096 a turn) and what they
-    // gain per tick, in 256ths.
+    // Class 92 as a flat ring: angle[0] turns its plane about the vertical, angle[1] tips it (1024 level, 0 upright),
+    // below 0 any up to that (4096 a turn); turn is what they gain per tick, in 256ths.
     int angle[2] = {}, turn[2] = {};
 };
 

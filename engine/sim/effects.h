@@ -29,6 +29,7 @@ struct EffectEvent {
     std::uint32_t shot = 0;  // what the effect goes with: a shot or kCarried and an actor, 0 nothing
     bool alone = false;      // without its sound and its chain
     int kinds = 0;           // with a column: the kinds of damage the actor took, they pick the groups of its table
+    Vec3 way{};              // where what made it faces, zero none
 };
 
 struct Particle {
@@ -76,6 +77,7 @@ struct Ripple {
     std::uint32_t with = 0;
     Vec3 centre;
     float radius = 0, swell = 0;
+    float turned = 0, tipped = 1024;  // of a flat one, as add_flat_ring takes them
     int ticks = 0;
     bool fed = true;
 };
@@ -117,6 +119,7 @@ private:
         bool alone = false;
         int hung = 0;  // the effect that hangs on the actor and led to this one, 0 none
         float half = 0;
+        Vec3 way{};
     };
     // A chain that waits, or the repeats of a beam or of an effect that hangs on an actor.
     struct Later {

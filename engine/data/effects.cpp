@@ -179,6 +179,7 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.accel = word(0x36) > 0 ? cells(word(0x36)) * (300.0f / 128) * (300.0f / 256) : 0;
             d.follows = (word(0x32) & 0x100) != 0;
             d.ends = (word(0x32) & 0x1040) != 0;
+            d.faces = (word(0x32) & 0x104) != 0;
             d.start = word(0x4c) < 0 ? word(0x4c) / 4096.0f : cells(word(0x4c));
             d.end = cells(word(0x38));
             d.swell = cells(word(0x34)) * 300 / 256;

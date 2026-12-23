@@ -138,6 +138,7 @@ struct Enemy {
     bool halted = false;  // a script has stopped its turning
     bool sees() const;    // anybody
     Vec3 mounts[2];       // of a post of an electric fence, from its feet: where the beams leave
+    Vec3 barrel{};        // point 0 of the gun's model from its feet, zero none: where the muzzle effect shows
     bool sees_player() const;
 };
 

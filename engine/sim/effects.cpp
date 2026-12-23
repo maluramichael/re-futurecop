@@ -47,7 +47,7 @@ void Effects::play(const EffectEvent& e) {
     if (e.column >= 0)
         show_table(e);
     else
-        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0});
+        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0, e.way});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -56,7 +56,7 @@ void Effects::show_table(const EffectEvent& e) {
     const auto found = data_.damage.find(e.table);
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
-        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0});
+        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0, e.way});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -140,7 +140,7 @@ void Effects::later(const Later& next) {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, half] = from;
+    const auto [shot, alone, hung, half, way] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     // A number the bank does not have may be in the other one.
     auto found = data_.defs[bank].find(effect);
@@ -163,7 +163,7 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
     } else if (d.kind == 88) {
         if (arcs_.size() < kMostArcs) arcs_.push_back(strike(d, at, shot, [this] { return random(); }));
         if (!alone && !hung && d.repeats > 1 && d.every > 0)
-            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0}, d.beam.ends});
+            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0, way}, d.beam.ends});
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos)
             halos_.push_back({&d, shot, at, d.start < 0 ? -d.start * half : d.start, 0, true});
@@ -177,9 +177,17 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
         if (discs_.size() < kMostDiscs) discs_.push_back({&d, shot, at, 0, turned * kTurnAround, true});
     } else if (d.kind == 92) {
         const float radius = d.start < 0 ? -d.start * (half > 0 ? half : kHalfBody) : d.start;
-        if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, 0, true});
+        // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
+        // it: an upright ring then stands across that way, a level one lies along it.
+        const auto angle = [&](int i) { return d.angle[i] < 0 ? random() * -d.angle[i] : d.angle[i]; };
+        float turned = angle(0), tipped = angle(1);
+        if (d.faces && (way.x != 0 || way.z != 0)) {
+            turned += std::atan2(-way.z, way.x) * 4096 / kTurnAround;
+            tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
+        }
+        if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped});
         if (!alone && !hung && d.repeats > 1 && d.every > 0)
-            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0}, d.ends});
+            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0, way}, d.ends});
     } else {
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
@@ -207,13 +215,13 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             delay = times * d.pause;
         else if (chains && delay > 0)  // the chain takes its place
             times = std::min(times, static_cast<int>(std::ceil(delay / std::max(d.pause, kSeconds))));
-        if (times > 1) later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half}, true});
+        if (times > 1) later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half, way}, true});
     }
     if (!chains) return;
     if (delay > 0)
-        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half}, hung || d.beam.ends});
+        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half, way}, hung || d.beam.ends});
     else
-        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half});
+        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half, way});
 }
 
 void Effects::step() {
@@ -385,12 +393,8 @@ void add_ripple(std::vector<TerrainVertex>& list, const Ripple& w, const Vec3& e
                   twice(left(d.from)), twice(left(d.to)), eye, false);
         return;
     }
-    float turned = 0, tipped = 1024;  // level
-    if (d.turn[0] || d.turn[1]) {
-        turned = d.angle[0] + w.ticks * d.turn[0] / 256.0f;
-        tipped = d.angle[1] + w.ticks * d.turn[1] / 256.0f;
-    }
-    add_flat_ring(list, w.centre, w.radius, d.width, turned, tipped, twice(left(d.from)), twice(left(d.to)), eye,
+    add_flat_ring(list, w.centre, w.radius, d.width, w.turned + w.ticks * d.turn[0] / 256.0f,
+                  w.tipped + w.ticks * d.turn[1] / 256.0f, twice(left(d.from)), twice(left(d.to)), eye,
                   {d.sides, (d.shape & 0x10) == 0, (d.shape & 0x200) != 0});
 }
 

@@ -94,11 +94,13 @@ RE_TEST(effect_definition_reads_the_fields_of_its_class) {
 namespace {
 
 // What the effects 1 of bank 0 draw, seen from 100 cells above the place they were played at.
-std::vector<fcop::TerrainVertex> shape(const fcop::EffectDef& d, int steps = 0) {
+std::vector<fcop::TerrainVertex> shape(const fcop::EffectDef& d, int steps = 0, const fcop::Vec3& way = {}) {
     fcop::EffectData data;
     data.defs[0][1] = d;
     fcop::Effects effects(data);
-    effects.play({{}, 1});
+    fcop::EffectEvent event{{}, 1};
+    event.way = way;
+    effects.play(event);
     for (int i = 0; i < steps; ++i) effects.step();
     fcop::SceneMesh mesh;
     fcop::Camera eye;
@@ -133,11 +135,12 @@ RE_TEST(effect_class_89_is_one_disc_of_light) {
     check(star[0].color == 0xFF000000u && star[1].color == 0xFFFF6F00u, "black tips, bright base");
 }
 
-// 92: speed 0x34, end 0x38, width 0x3a, segments 0x40, colours 0x42 and 0x45, start 0x4c, fade 0x48, flags 0x52.
+// 92: speed 0x34, end 0x38, width 0x3a, segments 0x40, colours 0x42 and 0x45, start 0x4c, fade 0x48, flags 0x52; the
+// angle 0x3e (1024 level) tips the ring.
 RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
     // One cell wide at the start, grows by 600/256 cells a second to four, one band of a quarter cell, 24 segments.
     std::vector<std::pair<int, int>> bytes{{0x35, 4},    {0x39, 8},    {0x3a, 0x80}, {0x40, 24},
-                                           {0x42, 0x40}, {0x45, 0x20}, {0x4d, 2},    {0x49, 0x10}};
+                                           {0x42, 0x40}, {0x45, 0x20}, {0x4d, 2},    {0x49, 0x10}, {0x3f, 4}};
     const auto ring = shape(def(92, bytes));
     check(ring.size() == 24 * 12, "one band all around: " + std::to_string(ring.size()));
     check(std::abs(reach(ring) - 1.25f) < 0.03f, "radius and width: " + std::to_string(reach(ring)));
@@ -153,6 +156,28 @@ RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
     const std::size_t whole = shape(def(92, bytes)).size();
     bytes.back() = {0x52, 0xC0};
     check(whole > 0 && shape(def(92, bytes)).size() * 2 == whole, "a ball, or its upper half");
+    // Tipped 0 it stands upright, and with flag 4 across the way of what made it, as at the muzzle of a turret.
+    bytes.back() = {0x52, 0};
+    bytes.push_back({0x3f, 0});
+    const auto thin = [](const std::vector<fcop::TerrainVertex>& ring, float fcop::TerrainVertex::*axis) {
+        return std::all_of(ring.begin(), ring.end(),
+                           [axis](const fcop::TerrainVertex& v) { return std::abs(v.*axis) < 0.02f; });
+    };
+    using V = fcop::TerrainVertex;
+    check(thin(shape(def(92, bytes), 0, {0, 0, 1}), &V::x), "upright, the way not asked for");
+    bytes.push_back({0x32, 4});
+    const auto across = shape(def(92, bytes), 0, {0, 0, 1});
+    check(thin(across, &V::z) && !thin(across, &V::x) && !thin(across, &V::y), "upright across the way");
+    // It leans with a way that goes down: its points then keep their place along that way, not across the floor.
+    const auto spread = [&](float y, float z) {
+        float low = 1e9f, high = -1e9f;
+        for (const V& v : shape(def(92, bytes), 0, {0, -1, 1})) {
+            const float at = v.y * y + v.z * z;
+            low = std::min(low, at), high = std::max(high, at);
+        }
+        return high - low;
+    };
+    check(spread(-0.7071f, 0.7071f) < 0.05f && spread(0, 1) > 1, "leaning with the way");
 }
 
 // 93 whose picture the data do not have: a round glow, black at its rim.

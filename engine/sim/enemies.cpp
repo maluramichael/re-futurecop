@@ -323,6 +323,14 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         }
     }
 
+    // Program: every shot leaves point 0 of the gun's model. A carrier has its guns on several parts, and a pop-up
+    // moves: both keep the middle.
+    const Model& gun = scene.models.at(parts.back().model);
+    if (a.kind != 28 && !e.popup.on && (gun.mounts[0] >= 0 || !gun.mount_tracks.empty())) {
+        const Vec3 point = apply(place, mount(gun, 0, 0));
+        e.barrel = {point.x - e.at.x, point.y - e.at.y, point.z - e.at.z};
+    }
+
     if (a.kind == 6)
         for (int k = 0; k < 2; ++k) {
             const Vec3 top = apply(place, top_of(scene.models.at(parts.back().model), k, 0));
@@ -616,7 +624,13 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
 void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
     w.timer -= w.stats.delay;
     --w.burst;
-    combat.shoot(e.actor, w.stats, s.muzzle, player, world, {w.target, (w.block.flags & kHitsAll) != 0});
+    Mark mark{w.target, (w.block.flags & kHitsAll) != 0};
+    Vec3 barrel;
+    if (e.barrel.x != 0 || e.barrel.y != 0 || e.barrel.z != 0) {
+        barrel = plus(e.at, apply(stand({}, e.aim - e.aim0), e.barrel));
+        mark.flash = &barrel;
+    }
+    combat.shoot(e.actor, w.stats, s.muzzle, player, world, mark);
 }
 
 bool Enemies::wants_player(const Enemy& e, const GunBlock& b, const Combat& combat) const {
