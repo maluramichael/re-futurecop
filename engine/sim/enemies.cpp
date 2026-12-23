@@ -182,7 +182,7 @@ Enemies::Enemies(Scene& scene) {
             team_ = vitals(a).team;
             player_ = static_cast<int>(a.number);
             player_group_ = a.u8(9);
-            player_rank_ = a.u8(11) & 15;
+            player_rank_ = std::min<int>(a.u8(11), 15);
         }
     }
     for (const Actor& a : scene.actors) {

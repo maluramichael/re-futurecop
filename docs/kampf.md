@@ -93,7 +93,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 - **Bouncing Mine:** fällt an der Mündung ohne Tempo herunter, prallt mit 5/8 des senkrechten und 7/8 des waagrechten Tempos ab und geht hoch, sobald sie liegt (unter 0,75 Zellen/s je Achse). Kommt ein Gegner näher als 2 Zellen plus seinen Radius, springt sie einmal mit 4 Zellen/s hoch und zündet nach 300 Takten. Requisiten der Klasse 11 lösen sie nicht aus. Berührt sie einen Aktor oder eine Wand, geht sie sofort hoch.
 - **Grenade Launcher:** Wurfbogen wie der Mörser mit 7,6 Zellen/s, auf dem Boden wie die Mine, aber ohne Annäherung. Der Zünder ist um bis zu 31/64 länger, gewürfelt.
 - **Shockwave Generator:** kein Geschoss. Ein Ring um den Walker wächst mit 5,6 Zellen/s (verstärkt 6,6) von 0,6 auf 4 (5,6) Zellen und trifft bis 2,4 (0,8) Zellen darüber hinaus. Er schadet jeden vierten Schritt allen zwischen dem Radius beim vorigen Mal und dem äußeren Rand, wer weit draußen steht also mehrmals. Wer dichter am Walker steht als der Anfangsradius, bleibt verschont, ebenso, wer eine halbe Zelle unter der Mitte endet. Verstärkt sind es drei Ringe im Abstand von 0,1 s. Alle Maße kommen aus den Effekten 170 und 175 (Test `special_weapon_effects_and_models`). Gezeichnet wird er als Halbkugel in den beiden Farben des Effekts, wie im Original.
-- **Gegner mit Art 9** (Waffe 3 in `M2C`) werfen dieselbe Granate, sie trifft wie alle ihre Geschosse nur den Spieler.
+- **Gegner mit Art 9** (Waffe 3 in `M2C`) werfen dieselbe Granate. Ihre Druckwelle trifft auch andere Aktoren.
 
 ## Zielerfassung
 
@@ -147,12 +147,16 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
 
 ## Gegner
 
-Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Er schießt auf den Spieler, wenn der Block die Klasse 1 oder das Team 31 als Ziel nennt. Die Waffe selbst ist eine Definition der Klasse 98.
+Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die Waffe selbst ist eine Definition der Klasse 98.
 
-- **Sehen:** alle paar Takte (Block +14) sucht er den Spieler in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält ihn, solange er in Reichweite und im Haltekegel (+10) ist.
-- **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf den Spieler zeigt.
+- **Ziel:** der Block nennt, auf wen er schießt: Klasse, Nummer, Gruppe, Team, mehrere Teams oder ein Flag (Zielart, `formate.md`). Der Spieler ist ein Ziel unter anderen. Am Programm abgelesen, getestet in `tests/test_sides.cpp`.
+- **Auswahl:** das nächste Ziel. Mit dem Block-Flag `0x40` das mit dem höchsten Rang (Feld 11, höchstens 15), bei gleichem Rang das nächste. Mit `0x4000` sucht er vor jedem Schuss neu.
+- **Sehen:** alle paar Takte (Block +14) sucht er in seiner Reichweite (+12) und seinem Suchkegel (+8). Im Modus 3 braucht er dabei freie Sicht. Er behält sein Ziel, solange es in Reichweite und im Haltekegel (+10) ist.
+- **Wen ein Schuss trifft:** den Spieler immer. Andere Aktoren nur, wenn der Block das Flag `0x200` hat oder der getroffene Aktor selbst dieses Flag trägt (Feld 0). Nie den Schützen und keine Kopie desselben Erzeugers. Das Team spielt keine Rolle.
+- **Flächenschaden** trifft alle im Umkreis, auch die eigene Seite und den Schützen, außer Aktoren mit einem der Flags `0x200080`. Er nimmt bis zum Radius gleichmäßig ab. In `M2C` schaden sich Gegner damit auch gegenseitig.
+- **Schießen:** Salve (Feld Burst) mit dem Abstand "delay", danach "reload". Ist die Sicht verdeckt, wartet der Schuss. Mit einem der Block-Flags `0x807` schießt er erst, wenn er auf sein Ziel zeigt.
 - **Abgeschaltet:** Block-Flag `0x100`. Ein Skriptbefehl schaltet die Waffe ein, das kommt mit den Skripten.
-- **Geschosse:** wie beim Spieler. Typ 2 folgt dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers (Test `flames_of_an_enemy_fly_before_they_burn` mit Soldat 83 aus `M3A`), Flächenschaden fällt bis zum Radius ab.
+- **Geschosse:** wie beim Spieler. Die Typen 3, 18, 19 und 21 folgen ihrem Ziel, Typ 2 nur dem Spieler, Typ 4 fliegt im Bogen, 10 bis 12 treffen sofort, Typ 14 stößt dieselben fliegenden Flammen aus wie der Flammenwerfer des Spielers (Test `flames_of_an_enemy_fly_before_they_burn` mit Soldat 83 aus `M3A`), Flächenschaden fällt bis zum Radius ab.
 - **Feuerstöße der Kulisse:** nennt ein Block mit Typ 14 einen anderen Aktor als Ziel (Zielart 0), brennt er auf diesen zu, auch ohne den Spieler zu sehen. So arbeiten die Öfen von `M3A`. Der Spieler nimmt Schaden, wenn er im Strahl steht.
 - **Mehrfachturm (28):** Türme mit eigenen Trefferpunkten sind eigene Ziele. Ist einer weg, fehlen sein Modell und seine Waffe, der Träger fährt weiter. Fällt der Träger, fallen alle.
 - **Drehen:** Klassen 6, 8 und 30 mit der Geschwindigkeit aus Feld 40 (0 heißt fest), mit dem Flag `0x20` in Feld 44 höchstens 67,5 Grad zu jeder Seite. Ohne Ziel drehen sie zurück.
@@ -237,7 +241,9 @@ Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die 
 - Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.
 - Wo die Daten keine Drehgeschwindigkeit nennen (20, 28), 80 Grad je Sekunde. Fahrzeuge und Läufer zielen sofort.
-- Geschosse der Gegner treffen nur den Spieler, Gelände und Wände, auch ihr Flächenschaden trifft nur den Spieler. So schießen sie sich nicht gegenseitig ab.
+- Typ 2 folgt dem Spieler und zielt bei Aktoren in Fahrt nur vor. Im Original zielt er bei beiden nur vor, die Engine weicht beim Spieler noch ab.
+- Flammen eines Aktors verbrennen nur den Spieler.
+- Suchart 0 nimmt im Original das erste, Suchart 2 irgendein Ziel, die Engine immer das nächste. In den angesehenen Karten kommen beide nicht vor.
 - Ein Erzeuger, den ein Skript einschaltet, setzt seine erste Kopie sofort.
 - Ein Erzeuger wartet vor der ersten Kopie ein volles Intervall (das Original würfelt bei positivem Intervall).
 - Eine Rakete endet spätestens nach 5 s. Das Original bremst sie ab dann.

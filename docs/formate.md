@@ -235,10 +235,13 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 
 | Offset | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel, `0x40` hält den Spieler auf | Programm |
+| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel, `0x40` hält den Spieler auf, `0x200` Schüsse von Aktoren treffen ihn immer | Programm |
 | 4 | `i16` | Trefferpunkte | Programm |
 | 6 | `i16` | Kontaktschaden | Programm |
-| 8 | `u8` | Team, der Spieler hat 31 | Programm |
+| 8 | `u8` | Team, der Spieler hat 31, in Precinct Assault 1 (rot) | Programm |
+| 9 | `u8` | Gruppe, Zielart 3 der Waffenblöcke fragt danach | Programm |
+| 11 | `u8` | Rang als Ziel, das Programm begrenzt ihn auf 15 | Programm |
+| 14, 15 | `u8` | Versatz der Textur nach U und V, für alle Flächen des Modells | Programm, belegt im Bild |
 
 Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer, `u8` Platz (0 Gun, 1 Heavy, 2 Special), 2 offene Byte, ab 4 der normale Block, ab 36 der verstärkte. Steckplatz 0 nennt das Geschossmodell, bei Klasse 99 Steckplatz 3 das verstärkte (Test `special_weapon_effects_and_models`). Das Mündungsfeuer hängt am Geschoss: beim Spieler aus Bank 1, bei Gegnern aus Bank 0.
 
@@ -298,8 +301,8 @@ Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). W
 | Offset | Inhalt |
 |---|---|
 | 0 | Nummer der Waffe (Klasse 98), negativ keine |
-| 2 | Flags: `0x807` nur nach vorn, `0x100` abgeschaltet bis zu einem Skriptbefehl |
-| 4 | `u8` Suchart (3 mit freier Sicht), `u8` Zielart (1 Aktorklasse, 2 Aktornummer, 4 Team) |
+| 2 | Flags: `0x807` nur nach vorn, `0x40` Ziel nach Rang, `0x100` abgeschaltet bis zu einem Skriptbefehl, `0x200` Schüsse treffen jeden Aktor, `0x1000` Flächenschaden nimmt mit dem Weg ab, `0x2000` Drall, `0x4000` sucht vor jedem Schuss neu |
+| 4 | `u8` Suchart (3 mit freier Sicht), `u8` Zielart (0 keine, 1 Aktorklasse, 2 Aktornummer, 3 Gruppe, 4 Team, 5 Teams als Bitmaske, 7 Flag) |
 | 6 | Ziel dazu |
 | 8, 10 | Such- und Haltekegel, 4096 ist rundum |
 | 12 | Reichweite: Wert × 16 / 8192 Zellen |
@@ -308,6 +311,7 @@ Am Programm abgelesen, die Werte an `M2C` geprüft (`tests/test_enemies.cpp`). W
 - Klassen 5, 6, 8, 9, 20, 26, 27 und 30: ein Block ab Offset 16. Klasse 28: je ein Block ab 16, 64, 80 und 96 für die Türme auf den Steckplätzen 3 bis 6. Das Byte 56 + i sind Flags des Turms: 1 eigene Trefferpunkte (er lässt sich einzeln erfassen und abschießen), 4 ohne Waffe. Belegt an Spawner 65 von `M3A`: vier Waffen, zwei Türme mit eigenen Trefferpunkten (`the_big_tank_of_mission_2_loses_its_guns_one_by_one`).
 - Wege (Klassen 5, 20, 26, 28), ab 32: `u16` Flags (1 darf umkehren, `0x10` folgt dem Boden), `i16` Tempo (Einheiten je Takt = (Wert × 256 / 300) / 16, 8192 sind eine Zelle), `i16` Höhe über den Knoten (Wert × 16 / 8192 Zellen).
 - Türme (6, 8, 30): 36 Blickrichtung, 40 Drehgeschwindigkeit (je Takt (Wert × 16 / 218) / 16 von 4096), 44 Flags (`0x20` begrenzt).
+- Neutrale Türme (36), ab Offset 16 und 36 wie Klasse 8, dazu je Seite (rot, blau) ein Byte: 52, 53 Team, 54, 55 Radarfarbe, 56, 57 Schritt des Texturversatzes nach U und V (einmal für Rot, zweimal für Blau). 58 `u16` Abstand zum Übernehmen in 1/512 Zelle, zu dem das Programm 1024 addiert.
 - Klasse 27: 13 der Ton des Aktors (`u8`, Nummer der Tontabelle), 32 Flags (1 wechselt nur auf ein Skript, 2 versteckt ohne direkten Treffer, 4 dreht sich oben zum Spieler, 8 steht am Ausfahrziel platziert, der Versatz zählt dann rückwärts, `0x10` dreht sich oben um, `0x20` genaue Wartezeiten, `0x40` sein Ton nur, solange er auf- oder abtaucht, `0x80` taucht erst auf, wenn die versteckte Spur auf ihrem letzten Bild steht), 38, 40, 42 Versatz nach Osten, Süden, oben (`i16`, Wert / 512 Zellen), 44 Tempo (`i16`, Wert × 16 / 300 Einheiten je Takt, 8192 sind eine Zelle), 46 und 48 Wartezeit unten und oben (Wert × 4096 / 218 Takte), 50 bis 54 die Animationsspuren versteckt, auftauchen, abtauchen, oben, Schuss (`u8`), 55 Zeichenflags, 56 die Spur der Todesanimation (`u8`, 255 keine). Belegt an `M2C`: die Felder 13 und 46 bis 54, die Tests lassen act202 auf- und abtauchen und act193 schießen. Die Flags 1, `0x10`, `0x80` und die Nachrichten 85 und 86 sind am Programm abgelesen, die Tests setzen sie an act202.
 
 Vermutet, nur im Bild geprüft:
@@ -473,14 +477,13 @@ Am Programm abgelesen.
 - **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `04` der Spieler löst nur in dem Schritt aus, in dem die Aktionstaste nach unten geht, sonst bleibt die Box bestehen, `10` aus bis zur Nachricht 124, `40` Kamerabereich: solange die Box noch da ist, egal ob an, und der Spieler waagrecht darin steht, gelten die Zonenkameras), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist. Die Mitte nach Osten und Süden merkt sich das Spiel abgeschnitten auf 1/32 Zelle (im Speicher des laufenden Spiels gesehen).
 - **Kontaktauslöser (Klasse 14):** die Klassenfelder beginnen wie bei jedem Aktor mit 16 Byte Flags, Trefferpunkte und Team, dann 16 Radius (Wert / 512 Zellen, auf allen Achsen), 18 die Bodenebene (wie Feld 6 der Box), 20 Flags, 21 woran er sein Gegenüber erkennt (1 Aktorklasse, 2 Aktornummer), 22 der Wert dazu. Flags: `01` entfernt das Gegenüber, `02` bleibt und führt bei jeder Berührung Skript 0 aus (ohne `02` verschwindet er bei der ersten und führt nur Skript 1 aus), `04` nur im Schritt der Aktionstaste, `08` bremst, `10` aus, `20` führt beim Einschalten Skript 2 aus. **Belegt** (`tests/test_script.cpp`): 150 Kontaktauslöser in den Dateien, keiner mit `01` oder `08`. `M1A1` Aktor 68 wartet auf den Spieler und die Aktionstaste.
 - **Angehängte Trefferboxen (Klasse 38):** ein Kontaktauslöser, der auf einem Teil eines anderen Aktors mitfährt. Wie Klasse 14, dazu 24 `i16` der Träger, 26 `u8` das Teil + 1 (0 der Ursprung), 28, 30, 32 `i16` die ganze Größe nach oben und entlang der beiden waagrechten Achsen des Trägers (Wert / 512 Zellen). Feld 6 ist der Schaden je Schritt der Berührung. Nur `M3B` hat welche, 9 Stück: 453, 455 bis 462 an den Trägern 330, 331, 329, 39, 41, 43, 42, 44 und 45, darunter die Stampfer im Tunnel. Alle Skripte sind leer, der Schaden ist 10, bei 462 ist er 25. Sie sind aus, bis der Schalter 172 (Aktionstaste) und die Box 193 die Nachricht 122 an ihre Gruppe schicken. **Belegt:** `hit_boxes_of_mission_3_ride_on_actors`, `the_riding_hit_boxes_of_mission_3_hurt`.
-- **Von allein laufende Skripte (Flag `0x100000`):** alle 300 Takte, zuerst im ersten Schritt, führt von den lebenden Aktoren mit diesem Flag der nächste am Spieler Skript 2 aus, sofern er näher als 17 Zellen ist (waagrecht, längere Achse plus halbe kürzere). Die neutralen Türme (Klasse 36) sind ausgenommen. In `M4A1` sind das unter anderem die Bildschirme (34).
+- **Von allein laufende Skripte (Flag `0x100000`):** alle 300 Takte, zuerst im ersten Schritt, führt von den lebenden Aktoren mit diesem Flag der nächste am Spieler Skript 2 aus, sofern er näher als 17 Zellen ist (waagrecht, längere Achse plus halbe kürzere). Die neutralen Türme (Klasse 36) sind ausgenommen, bei ihnen läuft Skript 2 bei der Übernahme (`precinct-assault.md`). In `M4A1` sind das unter anderem die Bildschirme (34).
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
 - **Nachrichten:** stehen im nächsten Abschnitt.
 
 Vermutet oder noch nicht nachgebaut:
 
 - Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Was die anderen sind, ist offen.
-- Offen: die neutralen Türme von Precinct Assault (Klasse 36) führen Skript 2 aus, wenn man sie mit der Aktionstaste übernimmt. Die Übernahme ist nicht gebaut.
 - Vermutet: die Berührung eines Kontaktauslösers ist wie bei der Box gerechnet. Das Original meldet sie beim Zusammenstoß bewegter Körper, ein stehender Körper löst dort womöglich nicht erneut aus.
 - Offen: ein Kontaktauslöser kann auch nach Byte, Team oder Teammaske warten (Feld 21 = 3 bis 8), keine Datei nutzt das, die Engine kennt nur 1 und 2.
 - Meint eine Box eine Aktornummer, nimmt die Engine jeden lebenden Aktor mit ihr, das Original den nächsten und wählt nur gelegentlich neu.
@@ -497,7 +500,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
 | 22 | Aktor auf Weg | Tempo: (v × 10496 / 300) / 16 Einheiten je Takt |
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
-| 31 bis 35 | Aktor mit Waffen | wen die Waffen suchen: Klasse, Aktornummer, Byte 11, Team oder Teammaske v. Die Engine kennt nur den Spieler und eine Aktornummer |
+| 31 bis 35 | Aktor mit Waffen | wen die Waffen suchen: Klasse, Aktornummer, Gruppe (Feld 9), Team oder Teammaske v, wie die Zielart im Waffenblock |
 | 38 | Aktor mit Waffen | seine Waffen werden zur Waffe v. `M3B`: der Boss bekommt unter 1100 Trefferpunkten die 13 |
 | 45 | Türme (6, 8, 30) | 0 hält die Drehung an, sonst läuft sie. `M3B`: das Wasserrad 55 |
 | 46 | Aktor der Klasse 30 | Körper wird zum Modell aus Slot 0, 2, 3 oder 4 (v 0 bis 3): Schadensstufen, keine Anbauteile. `M2C`: Schildblätter 155, `Cobj` 112 bis 115 |

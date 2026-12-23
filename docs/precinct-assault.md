@@ -6,7 +6,7 @@ What the guides say about this mode is in `spielablauf.md`, section 3. This page
 - **Read from the program:** read in the original, not measured in the running game.
 - **Assumed:** marked as such.
 
-The mode is not playable yet. The gaps are listed at the end.
+Both sides fight and the neutral turrets work, the opponent does not yet. The mode is not playable to the end. The gaps are listed at the end.
 
 ## Maps
 
@@ -71,9 +71,12 @@ Tanks queue: buying raises a flag, a timer takes one tank per round. Choppers of
 
 ## Neutral turrets (class 36, read from the program)
 
-- The player takes one with the action key next to it. Tanks and Sky Captain take it by coming near.
-- Taking one gives a point, destroying one that is taken gives a point to the other side. The program does this, no script.
-- A taken turret changes its team, its colour, its radar colour and whom it shoots at. It grows back neutral.
+- The player takes one with the action key. Tanks (class 5) and Sky Captain take it by coming near. The distance is field 58 plus two cells plus the radius of who takes it.
+- Taking one gives a point, destroying one that is taken gives a point to the other side. The program does this, no script. Its use script (slot 2) runs for who took it.
+- A taken turret changes its team, its colour, its radar colour and whom it shoots at. It grows back neutral. The fields are in `formate.md`.
+- Nobody can lock on to a neutral one. It still takes damage from shots that hit it, destroying it then is worth nothing.
+- The program tells the opponent what to comment on in variable 56: 6 he took one, 7 he broke a taken one, 8 the player got the point.
+- **Tested:** `tests/test_sides.cpp` in scenes made for it. `the_player_takes_a_neutral_turret_that_shoots_at_blue` walks to turret 46 of `ConFt` with inputs only and takes it, then it hurts a turret of the blue base.
 
 ## Sky Captain (class 37, read from the program)
 
@@ -113,11 +116,10 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 
 ## What the engine lacks
 
-- Enemies shoot at the player only, and shots of actors hit nobody else. The mode needs both sides to fight each other.
-- Neutral turrets, choppers (class 9) and Sky Captain (class 37) stand still.
+- Choppers (class 9) and Sky Captain (class 37) stand still.
+- Flames of an actor burn only the player.
 - Boxes that wait for tanks, the spawner queue and the outposts were never played through.
 - A dead walker restarts the mission. Here it comes back at its base with full armour and ammunition.
 - Variables 3 and 19 are not set from the menu, and a win does not raise the beaten level.
 - No points on the screen, no result screen, no stealth and no shield boost.
-- The player's walker is blue, on these maps it has to be red.
 - The damage by the floor of the other base is not found in the data yet.
