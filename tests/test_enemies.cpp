@@ -748,7 +748,8 @@ RE_TEST_DATA(flames_of_an_enemy_fly_before_they_burn) {
     };
     const auto burnt = [&](float away) {
         Range r;
-        for (fcop::Actor a : fcop::load_actors(file).actors) {
+        const std::vector<fcop::Actor> all = fcop::load_actors(file).actors;
+        for (const fcop::Actor& a : all) {
             if (a.kind == 98) r.scene.actors.push_back(a);
             if (a.number == 83) r.add(a);
         }
