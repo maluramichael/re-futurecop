@@ -22,7 +22,8 @@ $BackgroundEnv = "FUTURECOP_BACKGROUND"    # Abschnitt 18
 $CmakeArgs = @()
 $DataEnv = ""                          # eigener Testrahmen: Spielordner als Umgebungsvariable (nur mit -Full gesetzt)
 $BuildTarget = @()                     # nur diese Ziele bauen (z. B. die Testprogramme), leer = alles
-$TestEnv = @{ FUTURECOP_TEST_MEM_MB = "2048" }
+# Per case: under ASan on a loaded machine the longest Precinct Assault match took 1220 s, the runner's 1800 s is close.
+$TestEnv = @{ FUTURECOP_TEST_MEM_MB = "2048"; FUTURECOP_TEST_TIMEOUT_S = "3600" }
 $BuildLock = ""                        # Mutex von tools/build.ps1, z. B. "Global\SPIEL-build"
 $AsanOptions = "quarantine_size_mb=32" # the long autopilot runs of the 32 bit exe run out of memory without it
 $TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (z. B. Lua); Hook-Nachbauten z. B. "third_party|^src/.*/game/"
