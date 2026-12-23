@@ -238,7 +238,8 @@ World::Body Player::contact_body() const {
     const auto at = [this](float walker, float hover) { return walker + (hover - walker) * transform; };
     const float front = at(kWalkerBody.front, kHoverBody.front), back = at(kWalkerBody.back, kHoverBody.back);
     World::Body b;
-    b.place = stand({x, y, z}, static_cast<float>(heading + kTurn / 4) * kRadian);  // as models are turned
+    b.place = stand({x, y, z},
+                    (static_cast<float>(heading) + static_cast<float>(kTurn) / 4) * kRadian);  // as models are turned
     b.middle = apply(b.place, middle);
     b.centre = {0, at(kWalkerBody.middle, kHoverBody.middle), (front - back) / 2};
     b.half = {at(kWalkerBody.side, kHoverBody.side), at(kWalkerBody.half, kHoverBody.half), (front + back) / 2};
