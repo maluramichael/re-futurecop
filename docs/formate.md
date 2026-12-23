@@ -373,7 +373,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | 87 als Flamme einer Waffe | wächst im Flug | 32 `i16` Radius am Anfang, 34 `i16` Zuwachs über die ganze Dauer, 46 bis 50 drei Dauern, 52 `i16` Abstand zur nächsten, 58 `i16` Tempo |
 | 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 40 und 42 `i16` Winkel um die Senkrechte und Kippung (4096 je Umdrehung, 1024 liegt flach), 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 58 und 60 `i16` Zuwachs der beiden Winkel je Takt in 1/256, 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
 | 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
-| 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |
+| 94 | Schauer aus Punkten | 12 `i32` Dauer (1/65536 s, 0: bis zum Boden), 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` (die Engine liest es als Dauer, am Programm ist es eine Rate der Bewegung), 61 Farbe, 64 Endfarbe |
 
 **Strahl (88)**, am Programm abgelesen, die Felder an allen 15 Strahlen aus `GlblData` im Test:
 

@@ -3,7 +3,7 @@
 // nothing is ever read from a screen. Sound, message boxes, the cursor, DirectShow and registry writes are switched
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
-//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, lock, run, place, corners), the process ends
+//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, lock, run, place, onto, corners), the process ends
 //                 after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
@@ -61,6 +61,24 @@ template <class T> T at(DWORD address) {
     return v;
 }
 
+// Every foot soldier (actor class 26 or 27) of the step: what it does and which animation it shows. A spawner
+// gives all its soldiers one number, the object's address tells them apart.
+void record_soldiers() {
+    static FILE* f = nullptr;
+    if (!f) {
+        f = std::fopen((g_out + "\\soldiers.csv").c_str(), "w");
+        std::fputs("step,object,number,class,health,x,y,z,flags,mode,track,frame\n", f);
+    }
+    for (DWORD a = at<DWORD>(0x50e400), n = 0; a && n < 2000; a = at<DWORD>(a), ++n) {
+        const int kind = at<BYTE>(a + 0x16);
+        if (kind != 26 && kind != 27) continue;
+        std::fprintf(f, "%d,%08lx,%d,%d,%d,%d,%d,%d,%08lx,%d,%d,%d\n", g_step, a, at<WORD>(a + 0x14), kind, at<short>(a + 0x1c),
+                     at<int>(a + 0x50), at<int>(a + 0x54), at<int>(a + 0x58), at<DWORD>(a + 0x24),
+                     at<BYTE>(a + (kind == 26 ? 0x15f : 0xdc)), at<BYTE>(a + 0xd9), at<short>(a + 0xd4));
+    }
+    std::fflush(f);
+}
+
 void record() {
     const DWORD p = at<DWORD>(0x511fd0), c = at<DWORD>(0x511f48);
     if (!g_trace) {
@@ -79,6 +97,7 @@ void record() {
                  at<short>(p + 0xc8 + 0xc), at<short>(p + 0x1c), at<int>(p + 0x68), at<int>(p + 0x5c), at<int>(p + 0x60), at<int>(p + 0x64),
                  static_cast<signed char>(at<BYTE>(m + 0x311)), at<int>(at<DWORD>(0x511f80) + 0x5c));
     std::fflush(g_trace);
+    record_soldiers();
     static bool boxed = false;
     if (boxed) return;
     boxed = true;
@@ -510,6 +529,19 @@ DWORD WINAPI drive(void*) {
                 const DWORD m = at<DWORD>(p + 0xac);
                 std::memset(reinterpret_cast<void*>(m + 0x15c), 0, 12);
                 say("place %d %d %d", x, y, z);
+            }
+        } else if (std::sscanf(step.c_str(), "onto %d %d %d", &x, &y, &z) == 3) {
+            // onto <actor number> <dx> <dz>: the walker goes to where that actor is now, plus the offset
+            const DWORD p = at<DWORD>(0x511fd0);
+            DWORD a = at<DWORD>(0x50e400);
+            for (int n = 0; a && n < 2000 && at<WORD>(a + 0x14) != x; a = at<DWORD>(a), ++n) {}
+            if (p && a) {
+                *reinterpret_cast<int*>(p + 0x50) = at<int>(a + 0x50) + y;
+                *reinterpret_cast<int*>(p + 0x58) = at<int>(a + 0x58) + z;
+                std::memset(reinterpret_cast<void*>(at<DWORD>(p + 0xac) + 0x15c), 0, 12);
+                say("onto %d: %d %d", x, at<int>(a + 0x50) + y, at<int>(a + 0x58) + z);
+            } else {
+                say("onto %d: no such actor", x);
             }
         } else if (step == "corners") {
             const DWORD m = at<DWORD>(at<DWORD>(0x511fd0) + 0xac);

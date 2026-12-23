@@ -46,6 +46,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission |
 | `run <n> [vk ...]` | n simulation steps with these keys held |
 | `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
+| `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 
 | Scenario | What it does |
@@ -64,6 +65,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 | File | Content |
 |---|---|
 | `trace.csv` | one row per step: walker position, heading, speed, jump and animation state, camera position and angles, model centre, camera preset and mode |
+| `soldiers.csv` | one row per step and foot soldier (classes 26 and 27): object address, actor number, health, position, flags, mode, animation track and frame |
 | `boxes.txt` | the trigger boxes of the loaded mission |
 | `oracle.log` | what the DLL did, files the game opened, crashes |
 
