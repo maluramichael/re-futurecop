@@ -169,14 +169,12 @@ The program counts for both sides while the scripts run, the engine does the sam
 
 ## Winning and losing on the open maps (engine, not measured in the original)
 
-The tests play level 1 with player inputs only: the walker buys at its base (a dreadnought once it has 50 points, tanks else) and shoots what comes. To lose it does nothing.
+The tests play level 1 with player inputs only: the player buys at its base as a hover (a dreadnought once it has 50 points, tanks else) and shoots what comes. To lose it does nothing.
 
 | Map | What the winning player does | What the losing one does |
 |---|---|---|
-| `ConFt`, `Slim` | buys at its base from 20 points on | nothing |
-| `Mp` | buys at its base | nothing |
-| `HK` | buys at its base, as a hover | nothing |
-| `OVMP` | buys at its base | walks up to Sky Captain again and again: an idle player does not lose here |
+| `ConFt`, `HK`, `Mp` | buys at its base | nothing |
+| `OVMP`, `Slim` | buys at its base | goes up to Sky Captain again and again: an idle player does not lose here |
 
 ## Compared with recordings
 

@@ -460,33 +460,28 @@ namespace {
 struct OpenMap {
     const wchar_t* map;
     float tank_x, tank_z, big_x, big_z;
-    int batch = 1;        // the player goes shopping from this many points on
-    bool drives = false;  // the base stands on the water: the player keeps to the hover and goes straight
     // Where an opponent finds the walker when it offers itself, on a map where an idle player does not lose.
     float lure_x = 0, lure_z = 0;
+    bool lure_drives = false;  // there is no way on foot
 };
-constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f, 20},
-                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 1, true},
+constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
+                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f},
                                 {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
-                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 1, false, 128.0f, -144.0f},
-                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 20}};
+                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 128.0f, -144.0f},
+                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 88.0f, -100.0f, true}};
 
 bool announced() {
     return std::any_of(said.begin(), said.end(), [](const std::string& line) { return line.rfind("radio ", 0) == 0; });
 }
 
 // The player buys at its base, a dreadnought when it can and tanks else, and shoots what comes: with inputs only,
-// against the opponent at level 1.
+// against the opponent at level 1. It goes as a hover, straight from one generator to the other. That does not always
+// end within the autopilot's mark, the box of a generator is wider.
 void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     const auto mission = precinct(game_dir, window, m.map, true);
     const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
     if (!mission) return check(false, name + "the map loads");
     const auto value = [&](int i) { return mission->scripts().variable(i); };
-    const auto go = [&](float x, float z) {
-        // The hover does not always stop within the autopilot's mark, the box of a generator is wider.
-        if (m.drives) return mission->drive_to(x, z), true;
-        return mission->walk_to(x, z);
-    };
     const auto press = [&] {
         mission->hold(fcop::kAction, 1);
         mission->hold(0, 1);
@@ -494,18 +489,17 @@ void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     const auto buy_tanks = [&] {
         while (value(kRedPoints) > 0 && value(kRedTanks) < 20 && !mission->over()) {
             const int before = value(kRedPoints);
-            if (!go(m.tank_x, m.tank_z)) break;
+            mission->drive_to(m.tank_x, m.tank_z);
             press();
             if (value(kRedPoints) >= before) break;
         }
     };
     for (int round = 0; round < 400 && !mission->over(); ++round) {
         if (value(kRedPoints) >= 50) {
-            go(m.big_x, m.big_z);
+            mission->drive_to(m.big_x, m.big_z);
             press();
-            buy_tanks();
         }
-        if (value(kRedPoints) >= m.batch) buy_tanks();
+        buy_tanks();
         mission->clear(100);
         mission->hold(0, 50);
     }
@@ -520,13 +514,21 @@ void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     check(!mission->result() && value(kOpponentLevel) == 1, name + "the next level begins");
 }
 
-// The player does nothing, or where that is not enough walks up to the opponent again and again.
+// The player does nothing, or where that is not enough goes up to the opponent again and again.
+void offer(Mission& mission, const OpenMap& m) {
+    if (m.lure_x == 0) return;
+    if (m.lure_drives)
+        mission.drive_to(m.lure_x, m.lure_z);
+    else
+        mission.walk_to(m.lure_x, m.lure_z);
+}
+
 void lose(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     const auto mission = precinct(game_dir, window, m.map, true);
     const std::string name = std::string(m.map, m.map + std::wcslen(m.map)) + ": ";
     if (!mission) return check(false, name + "the map loads");
     for (int round = 0; round < 400 && !mission->over(); ++round) {
-        if (m.lure_x != 0) mission->walk_to(m.lure_x, m.lure_z);
+        offer(*mission, m);
         mission->hold(0, 600);
     }
     const fcop::hud::Result* result = mission->result();
@@ -536,7 +538,7 @@ void lose(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     mission->hold(fcop::kMapKey, 1);
     check(!mission->result() && mission->scripts().variable(kOpponentLevel) == 0, name + "the same level again");
     for (int round = 0; round < 400 && !mission->over(); ++round) {
-        if (m.lure_x != 0) mission->walk_to(m.lure_x, m.lure_z);
+        offer(*mission, m);
         mission->hold(0, 600);
     }
     mission->hold(0, 1);
