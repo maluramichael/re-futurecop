@@ -62,6 +62,12 @@ struct Neutral {
     float reach = 0;               // cells, besides the radius of who takes it
 };
 
+// Middle, radius and half height of a model as its first frame has them (3DBB). The middle counts from its origin.
+struct Extent {
+    Vec3 centre;
+    float radius = 0, half = 0;
+};
+
 struct Enemy {
     std::uint32_t actor = 0;
     int kind = 0;
@@ -74,7 +80,14 @@ struct Enemy {
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;
     int from = -1, to = -1;
-    float speed = 0, along = 0, height = 0;  // cells per second, cells, cells over the path
+    float along = 0, height = 0;  // cells, cells over the path
+    float speed = 0, cruise = 0;  // cells per second: now, and what it drives when nothing is ahead
+    float gain = 0, loss = 0;     // how much of it a step adds and takes
+    float wanted = 0;             // while it brakes: down to this speed
+    int braking = 0;              // ticks left of that
+    int next = -1;                // the node after to, once somebody has asked
+    bool never_brakes = false;
+    Extent extent;
     bool follow_ground = false, may_return = false;
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
@@ -138,6 +151,11 @@ private:
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts) const;
     void move(Enemy& enemy, const World& world);
+    // Whoever could be in the way of a vehicle, and the braking of all that drive.
+    struct Obstacle;
+    std::vector<Obstacle> obstacles(const Combat& combat, const Player& player) const;
+    void brake(const Combat& combat, const Player& player);
+    void brake_for(Enemy& enemy, const Obstacle& ahead);
     // How the parts of an actor move, as Instance::moves.
     static int moves(const Enemy& enemy, const Actor& actor, const Instance& part);
     // Where a gun shoots from, the way to its target from there and whether nothing is between.
@@ -172,6 +190,9 @@ private:
     std::map<std::uint32_t, WeaponStats> weapons_;
     int team_ = 0, player_ = -1;              // the player's team and actor number
     int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11
+    bool player_blocks_ = false;              // vehicles brake for the player
+    Extent player_extent_;
+    std::map<std::uint32_t, Extent> others_;  // of the actors that are an obstacle and do not act
     unsigned rng_ = 1;
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     int ticks_ = 0;       // of the mission, for when an animation started

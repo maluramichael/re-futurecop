@@ -88,7 +88,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Laufsteg | als Hover mit Anlauf über das Ende |
 | Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |
 
-Am Ende bleiben etwa 29 Prozent Panzerung und kaum Munition.
+Am Ende bleiben etwa 40 Prozent Panzerung und kaum Munition.
 
 ## Was die Route durch Griffith Park auslässt
 

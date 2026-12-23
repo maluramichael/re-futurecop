@@ -166,6 +166,12 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
 - Auch die 6 Fußsoldaten der Klasse 27 in `M2C` durchlaufen diese Zustände, zu sehen ist davon ihre Schussspur. Bei act415 ist die Spur zum Auftauchen ein Standbild ohne Ende, er steht dann nach dem Programm erst nach 60 s oben.
 - **Im Weg:** Der Quader eines Gegners auf einem Weg fährt mit und hält den Spieler auf (Klassen 20 und 28 immer, 5 und 26 mit dem Flag `0x40`).
 - **Wege:** Klassen 5, 20, 26 und 28 fahren auf ihrem `Cnet`-Netz, an Kreuzungen zufällig weiter (fester Startwert, also jedes Mal gleich), zurück nur in Sackgassen. Gesperrte Knoten lassen sie aus, sind alle gesperrt, warten sie. Läufer (26) bleiben stehen, solange sie den Spieler sehen.
+- **Bremsen hintereinander** (nur am Programm abgelesen, **noch keine Aufnahme am laufenden Original**; die Tests in `tests/test_enemies.cpp` prüfen diese Regeln an gebauten Szenen):
+  - **Hindernis** ist der nächste Aktor mit dem Flag `0x2000`, wenn zwischen den Radien beider Modelle weniger als 2 Zellen liegen, er höchstens 60 Grad neben der Fahrtrichtung ist und höchstens 0,625 Zellen höher oder tiefer (die halben Höhen zählen mit). Wer sich schon berührt, zählt als Berührung. Mit Bit 8 im Wegfeld 32 bremst ein Aktor nie.
+  - **Hindernis ohne Weg:** höchstens 16 Grad neben der Richtung und mit den Mitten unter 2 Zellen auseinander bleibt das Fahrzeug stehen, ein Läufer (26) geht mit einem Viertel seines Tempos weiter. Sonst geht das Tempo gegen die Hälfte.
+  - **Hindernis mit Weg:** Tempo auf die Hälfte dessen, was der andere fährt. Auf demselben Netz mit demselben Zielknoten bremst nur, wer es weiter hat. Mit anderem Zielknoten bremst er nur für den, der von seinem Ziel kommt (Gegenverkehr oder schon einen Knoten weiter) oder dessen Ziel sein übernächster Knoten ist. Bremst der andere schon, endet dessen Bremsen, damit sich zwei nicht gegenseitig festhalten.
+  - **Dauer:** 300 Takte (1 s) nach dem letzten Mal, so lange wird das Fahrzeug nur langsamer. Feld 40 ist die Zunahme des Tempos je Takt, Feld 42 die Abnahme. Mit den Werten der Dateien ist das meist nach einem Schritt vorbei.
+  - **Der Walker** ist nur dort ein Hindernis, wo sein Aktor das Flag trägt: in `M1A1`, `M3A`, `M4A1` und den Precinct-Assault-Karten `ConFt`, `HK`, `JOKE`, `Mp`, `Slim`, nicht in `M2C`, `M3B`, `LAX1`, `LAX2`, `OV` und `Un` (in den Dateien nachgesehen, Test `which_walkers_vehicles_brake_for` an sieben Karten).
 - **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
 
 ### Die Gegnerklassen von `M2C`
@@ -238,6 +244,7 @@ Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die 
 - Kontaktschaden wirkt je Schritt. Was den Spieler aufhält (Flag `0x40`), kostet ihn nur einmal je Anstoß.
 - "Zeigt auf den Spieler" heißt: höchstens 10 Grad daneben.
 - Ein Fahrer wartet vor dem Walker, statt in ihn hineinzufahren (0,3 Zellen vor dessen Mitte), und fährt weiter, sobald der Weg frei ist.
+- Gebremst wird überall. Im Original zählt als Hindernis nur, was im Bild ist oder das Flag `0x100` trägt; in der Engine soll die Kamera nicht ändern, wo jemand fährt.
 - Ein fallender Fußsoldat zählt für seinen Erzeuger noch als lebend, der Ersatz kommt also erst danach.
 - Beim Auftauchen bleibt der Körper der Klasse 27 der Quader um das erste Bild der Animation.
 - Wo die Daten keine Drehgeschwindigkeit nennen (20, 28), 80 Grad je Sekunde. Fahrzeuge und Läufer zielen sofort.
@@ -251,6 +258,7 @@ Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die 
 
 ## Offen
 
+- Bremsen hintereinander: am laufenden Original aufnehmen (Bremsweg, die 16 Grad, die Sekunde danach). In Kurven fahren Fahrzeuge im Original langsamer (Feld 38), die Engine nicht.
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - An der Station rückt die Kamera beim Nachladen nicht heran wie im Original.

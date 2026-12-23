@@ -77,7 +77,7 @@ blast 119
 goto 133.9 -108.5
 goto 128.5 -108.6
 goto 126 -109.8
-goto 128 -110.7
+goto 128 -111.3
 hold action 4
 hold none 120
 goto 122.6 -109.8
@@ -104,6 +104,7 @@ goto 90 -121.5
 goto 88.5 -124.7
 hold none 10
 blast 293
+clear 20
 goto 90 -121.5
 goto 94 -120.5
 goto 106 -120
@@ -242,6 +243,7 @@ clear 20
 
 # Armour on the upper deck.
 goto 160 -88
+goto 160 -84
 goto 162 -80
 goto 162 -72
 goto 170 -72

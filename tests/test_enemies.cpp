@@ -399,6 +399,8 @@ fcop::Actor driver(Range& r, int kind, std::uint32_t flags) {
     a.east = 20;
     a.south = 32;
     put16(a.fields, 34, 546);
+    put16(a.fields, 40, 819);
+    put16(a.fields, 42, 8192);
     fcop::PathNode from, to;
     from.at = {20, 0, -32};
     to.at = {40, 0, -32};
@@ -447,6 +449,233 @@ RE_TEST(what_drives_waits_in_front_of_the_walker) {
     g.player.place(25, -40, 2048, g.world);
     g.run(100);
     check(e->at.x > waits + 1, "drives on: " + std::to_string(e->at.x));
+}
+
+// Braking behind each other. Every rule here is read from the program, none is recorded in the running original yet.
+// Vehicles with a radius of half a cell on net 7, nodes 0 to 3 at x 20, 40 and 60 and the fork (40, -50) off node 1.
+namespace {
+
+constexpr std::uint32_t kInTheWay = 0x2000;
+
+struct Road : Range {
+    Road() {
+        scene.models.at(1).bounds.push_back({{0, 0.5f, 0}, 0.5f, 0.5f, 0.5f, 0.5f});
+        std::vector<fcop::PathNode> net(4);
+        net[0].at = {20, 0, -32};
+        net[1].at = {40, 0, -32};
+        net[2].at = {60, 0, -32};
+        net[3].at = {40, 0, -50};
+        const int links[4][3] = {{1, -1, -1}, {0, 2, 3}, {1, -1, -1}, {1, -1, -1}};
+        for (int n = 0; n < 4; ++n) std::copy(links[n], links[n] + 3, net[n].link);
+        scene.paths[7] = scene.paths[8] = net;
+    }
+    // Field 34 is the speed: 1092 is 58 units a tick, 2.12 cells a second.
+    fcop::Actor& drives(std::uint32_t number, float x, int speed, int kind = 5, std::uint32_t net = 7) {
+        fcop::Actor a = living(number, kind, kInTheWay, 1000, 0, 0);
+        a.slots = {{"Cobj", 1}, {"Cnet", net}};
+        a.east = x;
+        a.south = 32;
+        put16(a.fields, 34, speed);
+        put16(a.fields, 40, 819);
+        put16(a.fields, 42, 8192);
+        add(a, x);
+        return scene.actors.back();
+    }
+    void stands(std::uint32_t number, float x, float z, std::uint32_t flags = kInTheWay) {
+        add(living(number, 11, flags, 10, 0, 0), x, z);
+    }
+};
+
+float speed(int field) {
+    return static_cast<float>(((field * 256 / 300) >> 4) * 300) / 8192;
+}
+
+bool about(float a, float b) {
+    return std::abs(a - b) < 0.01f;
+}
+
+const fcop::Enemy& of(const Game& g, std::uint32_t number) {
+    return *g.enemies.find(number);
+}
+
+// How slow the one number 10 gets on its way from x 20 past somebody, and where it is in the end.
+struct Drive {
+    float slowest = 100, x = 0;
+};
+Drive drive(Road& r, int steps = 300) {
+    Game g(r, 30);
+    g.run(2);
+    Drive d;
+    for (int i = 0; i < steps; ++i) {
+        g.step();
+        d.slowest = std::min(d.slowest, of(g, 10).speed);
+    }
+    d.x = of(g, 10).at.x;
+    return d;
+}
+
+}  // namespace
+
+// Field 40 is what it gets faster a tick, 42 what it gets slower, in the units of the speed.
+RE_TEST(a_vehicle_starts_from_standing) {
+    Road r;
+    put16(r.drives(10, 20, 1092).fields, 40, 81);
+    Game g(r, 30);
+    g.step();
+    check(about(of(g, 10).speed, ((69 * fcop::kStepTicks) >> 4) * 300 / 8192.0f),
+          "after a step: " + std::to_string(of(g, 10).speed));
+    g.run(3);
+    check(about(of(g, 10).speed, speed(1092)), "then as fast as it can: " + std::to_string(of(g, 10).speed));
+}
+
+RE_TEST(a_vehicle_stops_for_what_stands_ahead) {
+    Road r;
+    r.drives(10, 20, 1092);
+    r.stands(11, 26, -32);
+    const Drive d = drive(r);
+    check(d.slowest == 0, "stands: " + std::to_string(d.slowest));
+    check(d.x > 23.8f && d.x < 24.2f, "the middles 2 cells apart: " + std::to_string(d.x));
+}
+
+RE_TEST(a_foot_soldier_only_slows_down_to_a_quarter) {
+    Road r;
+    r.drives(10, 20, 1092, 26);
+    r.stands(11, 26, -32);
+    const Drive d = drive(r);
+    check(about(d.slowest, speed(1092) / 4), "a quarter: " + std::to_string(d.slowest));
+}
+
+RE_TEST(a_vehicle_does_not_stop_beside_its_way) {
+    // 1.5 cells beside it: at first within 16 degrees but too far away, then outside of them.
+    Road beside;
+    beside.drives(10, 20, 1092);
+    beside.stands(11, 26, -33.5f);
+    const Drive slow = drive(beside);
+    check(slow.slowest > speed(1092) * 0.49f && slow.slowest < speed(1092) * 0.6f,
+          "towards half its speed: " + std::to_string(slow.slowest));
+    check(slow.x > 30, "and past it: " + std::to_string(slow.x));
+}
+
+RE_TEST(who_is_no_obstacle) {
+    const auto unhindered = [](Road& r, const std::string& what) {
+        const Drive d = drive(r);
+        check(about(d.slowest, speed(1092)), what + ": " + std::to_string(d.slowest));
+    };
+    Road no_flag;
+    no_flag.drives(10, 20, 1092);
+    no_flag.stands(11, 26, -32, 0);
+    unhindered(no_flag, "without flag 0x2000");
+
+    Road high;
+    high.drives(10, 20, 1092);
+    high.add(living(11, 11, kInTheWay, 10, 0, 0), 26, -32);
+    high.scene.instances.back().place.t.y = 0.7f;
+    unhindered(high, "0.7 cells higher");
+
+    Road never;
+    put16(never.drives(10, 20, 1092).fields, 32, 8);
+    never.stands(11, 26, -32);
+    unhindered(never, "path flag 8");
+
+    Road wide;
+    wide.drives(10, 20, 1092);
+    wide.stands(11, 26, -35.2f);
+    unhindered(wide, "more than 2 cells between them");
+}
+
+// 300 ticks after the last sight of it the vehicle drives on, not before.
+RE_TEST(a_vehicle_waits_a_second_after_the_way_is_free) {
+    Road r;
+    r.drives(10, 20, 1092);
+    r.stands(11, 26, -32);
+    Game g(r, 30);
+    g.run(200);
+    check(of(g, 10).speed == 0, "stands");
+    g.combat.damage(11, 1000, g.world);
+    int steps = 0;
+    while (of(g, 10).speed == 0 && steps < 100) {
+        g.step();
+        ++steps;
+    }
+    check(std::abs(steps - 300 / fcop::kStepTicks) <= 1, "a second: " + std::to_string(steps));
+    check(about(of(g, 10).speed, speed(1092)), "at its speed again: " + std::to_string(of(g, 10).speed));
+}
+
+// Same net, same node ahead: only who has the longer way to it brakes, to half the speed of the one in front. On
+// another net who has the other one in front of it does.
+RE_TEST(the_one_behind_brakes) {
+    for (const std::uint32_t net : {7u, 8u}) {
+        Road r;
+        r.drives(10, 20, 1092);
+        r.drives(11, 20, 546, 5, net);
+        Game g(r, 30);
+        g.enemies.order(10, 19, 0);
+        g.run(130);  // the lead of the other one: 3.7 cells
+        g.enemies.order(10, 19, 1);
+        g.run(2);
+        float front = 100, behind = 100, nearest = 100;
+        for (int i = 0; i < 450; ++i) {
+            g.step();
+            front = std::min(front, of(g, 11).speed);
+            behind = std::min(behind, of(g, 10).speed);
+            nearest = std::min(nearest, of(g, 11).at.x - of(g, 10).at.x);
+        }
+        const std::string who = "net " + std::to_string(net) + ": ";
+        check(about(front, speed(546)), who + "the one in front drives on: " + std::to_string(front));
+        check(about(behind, speed(546) / 2), who + "half its speed: " + std::to_string(behind));
+        check(nearest > 2.5f, who + "it never catches up: " + std::to_string(nearest));
+    }
+}
+
+// Oncoming on the same net: both brake, neither stands for good.
+RE_TEST(two_that_meet_brake_and_pass) {
+    Road r;
+    r.drives(10, 20, 1092);
+    r.drives(11, 60, 1092);
+    Game g(r, 30);
+    // Number 11 is past node 1 when 10 sets off.
+    g.enemies.order(10, 7, 2);
+    g.enemies.order(11, 7, 0);
+    g.enemies.order(10, 19, 0);
+    g.run(400);
+    g.enemies.order(10, 19, 1);
+    g.run(2);
+    float slowest = 100;
+    int passed = 0;
+    for (int i = 0; i < 1200 && !passed; ++i) {
+        g.step();
+        slowest = std::min({slowest, of(g, 10).speed, of(g, 11).speed});
+        if (of(g, 10).at.x > of(g, 11).at.x) passed = i;
+    }
+    check(passed > 0, "they pass");
+    check(slowest < speed(1092) * 0.6f, "slower: " + std::to_string(slowest));
+}
+
+// The walker has the flag in some missions (M1A1, M3A, M4A1, Precinct Assault) and none in others (M2C, M3B).
+RE_TEST(vehicles_brake_for_a_walker_with_the_flag) {
+    for (const bool flag : {false, true}) {
+        Road r;
+        r.scene.actors[0] = living(1, 1, flag ? 0x82240 : 0x80240, 5000, 1, 31);
+        r.scene.actors[0].slots = {{"Cobj", 1}};
+        r.drives(10, 20, 1092);
+        Game g(r, 6);
+        g.run(flag ? 120 : 70);
+        const float x = of(g, 10).at.x, fast = of(g, 10).speed;
+        if (flag)
+            check(fast == 0 && x > 23.8f && x < 24.2f, "waits 2 cells before the walker: " + std::to_string(x));
+        else
+            check(about(fast, speed(1092)), "does not brake: " + std::to_string(fast));
+    }
+}
+
+RE_TEST_DATA(which_walkers_vehicles_brake_for) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const std::pair<const wchar_t*, bool> missions[] = {{L"M2C", false}, {L"M3A", true},  {L"M3B", false},
+                                                        {L"M1A1", true}, {L"M4A1", true}, {L"LAX1", false},
+                                                        {L"ConFt", true}};
+    for (const auto& [name, blocks] : missions)
+        for (const fcop::Actor& a : fcop::load_actors(fcop::load_mission(root + name)).actors)
+            if (a.kind == 1) check(((a.i32(0) & 0x2000) != 0) == blocks, "the walker of " + std::to_string(a.number));
 }
 
 // A walker (class 26) is in the way only with flag 0x40, as the standing ones of the props (program).
@@ -513,6 +742,8 @@ RE_TEST(walkers_follow_their_path_and_stop_to_shoot) {
     walker.east = 20;
     walker.south = 32;
     put16(walker.fields, 34, 273);
+    put16(walker.fields, 40, 819);
+    put16(walker.fields, 42, 8192);
     put16(walker.fields, 16, 1);      // weapon 1
     put16(walker.fields, 20, 0x101);  // mode 1, a class
     put16(walker.fields, 22, 1);      // the player

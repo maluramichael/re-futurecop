@@ -43,6 +43,22 @@ constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the 
 constexpr float kStopsShort = 0.3f;
 constexpr float kInstant = 1000;
 
+// What drives brakes for the nearest actor with this flag (program, not recorded): so near its body, within 60 degrees
+// of its way and hardly higher or lower. It stands for what has no path within 16 degrees and with the middles so near.
+constexpr std::uint32_t kObstacle = 0x2000, kTouches = 0x200;
+constexpr float kBrakesWithin = 2, kStopsWithin = 2, kSameHeight = 0x1400 / 8192.0f;
+constexpr float kInTheCone = 0.5f, kStraightAhead = 0xF600 / 65536.0f;
+constexpr int kBrakes = 300;     // ticks, again and again while the other one is there
+constexpr int kNeverBrakes = 8;  // of the path flags, field 32
+
+// A speed of the files, and what a step adds to one, in cells per second.
+float path_speed(int field) {
+    return ((field * 256 / 300) >> 4) * 300 / 8192.0f;
+}
+float path_change(int field) {
+    return ((field * 256 / 300 * kStepTicks) >> 4) * 300 / 8192.0f;
+}
+
 // The classes that are an enemy, a vehicle or a walker.
 constexpr int kProp = 11;
 
@@ -64,6 +80,13 @@ float wrap(float a) {
 
 Vec3 plus(const Vec3& a, const Vec3& b) {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+Extent extent(const Scene& scene, std::uint32_t model) {
+    const auto found = scene.models.find(model);
+    if (found == scene.models.end() || found->second.bounds.empty()) return {};
+    const FrameBound& b = found->second.bounds[0];
+    return {b.centre, b.radius, b.half};
 }
 
 float flat(const Vec3& a, const Vec3& b) {
@@ -183,11 +206,19 @@ Enemies::Enemies(Scene& scene) {
             player_ = static_cast<int>(a.number);
             player_group_ = a.u8(9);
             player_rank_ = std::min<int>(a.u8(11), 15);
+            player_blocks_ = (vitals(a).flags & kObstacle) != 0;
+            if (!a.slots.empty() && a.slots[0].type == "Cobj")
+                player_extent_ = extent(scene, static_cast<std::uint32_t>(a.slots[0].number));
         }
     }
     for (const Actor& a : scene.actors) {
         // Spawners also put up props: the statues of the La Brea temple.
-        if (!acts(a.kind) && !(a.spawner && a.kind == kProp)) continue;
+        if (!acts(a.kind) && !(a.spawner && a.kind == kProp)) {
+            if (!(vitals(a).flags & kObstacle)) continue;
+            for (const Instance& i : scene.instances)
+                if (i.actor == a.number) others_.emplace(a.number, extent(scene, i.model));
+            continue;
+        }
         std::vector<Instance> parts;
         for (const Instance& i : a.disabled ? scene.waiting : scene.instances)
             if (i.actor == a.number) parts.push_back(i);
@@ -229,6 +260,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     Enemy e;
     e.actor = a.number;
     e.kind = a.kind;
+    e.extent = extent(scene, parts.front().model);
     // The gun stands last: its heading is where a turret looks.
     const Transform& place = parts.back().place;
     e.at = e.start = parts.front().place.t;
@@ -303,7 +335,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         if (slot.type != "Cnet") continue;
         const auto found = scene.paths.find(slot.number);
         if (found == scene.paths.end() || found->second.empty()) continue;
-        // Fields: 32 path flags (1 may turn back, 0x10 follows the ground), 34 speed, 36 height over the nodes.
+        // Fields: 32 path flags (1 may turn back, 0x10 follows the ground), 34 speed, 36 height over the nodes, 40 and
+        // 42 how fast it gets faster and slower.
         const std::vector<PathNode>& net = found->second;
         const Vec3 here{a.east, 0, -a.south};
         int nearest = 0;
@@ -314,7 +347,10 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         for (const int link : net[nearest].link)
             if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
         e.stopped = (a.i16(32) & 0x40) != 0;
-        e.speed = ((a.i16(34) * 256 / 300) >> 4) * 300 / 8192.0f;
+        e.cruise = path_speed(a.i16(34));
+        e.gain = path_change(a.i16(40));
+        e.loss = path_change(a.i16(42));
+        e.never_brakes = a.i16(32) & kNeverBrakes;
         e.height = a.i16(36) * 16 / 8192.0f;
         e.may_return = a.i16(32) & 1;
         e.follow_ground = (a.i16(32) & 0x10) || a.kind == 26;
@@ -353,18 +389,150 @@ int Enemies::next_node(const Enemy& e) {
     return net[e.from].blocked ? -1 : e.from;
 }
 
+// Somebody in the way of what drives, or what drives itself.
+struct Enemies::Obstacle {
+    std::uint32_t actor = 0, flags = 0;
+    int enemy = -1;  // of enemies_, when it follows a path
+    Vec3 centre;
+    float radius = 0, half = 0;
+    Bounds box;
+};
+
+std::vector<Enemies::Obstacle> Enemies::obstacles(const Combat& combat, const Player& player) const {
+    std::vector<Obstacle> all;
+    std::map<std::uint32_t, int> drivers;
+    for (int n = 0; n < static_cast<int>(enemies_.size()); ++n)
+        if (enemies_[n].path) drivers.emplace(enemies_[n].actor, n);
+    for (const Body& b : combat.bodies()) {
+        if (!b.alive || b.part >= 0 || (b.vitals.flags & kUntouched)) continue;
+        Obstacle o;
+        o.actor = b.actor;
+        o.flags = b.vitals.flags;
+        o.box = b.box;
+        if (const auto driver = drivers.find(b.actor); driver != drivers.end()) {
+            const Enemy& e = enemies_[driver->second];
+            o.enemy = driver->second;
+            o.centre = plus(e.at, apply(stand({}, e.heading), e.extent.centre));
+            o.radius = e.extent.radius;
+            o.half = e.extent.half;
+        } else if (b.vitals.flags & kObstacle) {
+            const auto other = others_.find(b.actor);
+            const Enemy* e = other == others_.end() ? find(b.actor) : nullptr;
+            const Extent size = other != others_.end() ? other->second : e ? e->extent : Extent{};
+            o.centre = b.centre();
+            o.radius = size.radius;
+            o.half = size.half;
+        } else {
+            continue;
+        }
+        all.push_back(o);
+    }
+    if (player_blocks_ && player.state != State::Dead) {
+        Obstacle o;
+        o.flags = kObstacle | kTouches;
+        o.centre = plus({player.x, player.y, player.z}, {0, player_extent_.centre.y, 0});
+        o.radius = player_extent_.radius;
+        o.half = player_extent_.half;
+        o.box = {{player.x - 0.3f, player.y, player.z - 0.3f}, {player.x + 0.3f, player.y + 1, player.z + 0.3f}};
+        all.push_back(o);
+    }
+    return all;
+}
+
+// In the original only what is in view or has flag 0x100 is an obstacle, here everybody: the camera must not change
+// where somebody drives.
+void Enemies::brake(const Combat& combat, const Player& player) {
+    using combat_math::operator-;
+    const std::vector<Obstacle> all = obstacles(combat, player);
+    for (const Obstacle& me : all) {
+        if (me.enemy < 0) continue;
+        Enemy& e = enemies_[me.enemy];
+        if (e.stopped || e.never_brakes || e.to < 0) continue;
+        const Obstacle* nearest = nullptr;
+        float gap = kBrakesWithin;
+        for (const Obstacle& o : all) {
+            if (&o == &me || !(o.flags & kObstacle)) continue;
+            const float between = std::max(0.0f, combat_math::length(o.centre - me.centre) - o.radius - me.radius);
+            if (between >= gap) continue;
+            // Who already touches it is a matter of the contact.
+            const bool touch = me.box.low.x < o.box.high.x && o.box.low.x < me.box.high.x &&
+                               me.box.low.y < o.box.high.y && o.box.low.y < me.box.high.y &&
+                               me.box.low.z < o.box.high.z && o.box.low.z < me.box.high.z;
+            if (touch && ((me.flags | o.flags) & kTouches)) continue;
+            nearest = &o;
+            gap = between;
+        }
+        if (!nearest) continue;
+        const Vec3 way = nearest->centre - me.centre;
+        if (std::abs(way.y) + me.half - nearest->half > kSameHeight) continue;
+        const Vec3 ahead = combat_math::unit((*e.path)[e.to].at - (*e.path)[e.from].at);
+        const float away = combat_math::length(way);
+        const float cosine = away < 0x10 / 8192.0f ? 1 : (ahead.x * way.x + ahead.y * way.y + ahead.z * way.z) / away;
+        if (cosine <= kInTheCone) continue;
+        if (nearest->enemy >= 0) {
+            brake_for(e, *nearest);
+            continue;
+        }
+        e.braking = kBrakes;
+        if (cosine >= kStraightAhead && away < kStopsWithin)
+            e.wanted = e.kind == 26 ? e.cruise / 4 : 0;
+        else
+            e.wanted = e.speed / 2 + e.cruise / 4;
+    }
+}
+
+// The other one is on a path too. On the same net only the one behind brakes, and only for somebody on its own way.
+void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
+    Enemy& other = enemies_[ahead.enemy];
+    if (other.path == e.path) {
+        const std::vector<PathNode>& net = *e.path;
+        const auto left = [&net](const Enemy& who) {
+            return who.to < 0 ? 0 : flat(net[who.from].at, net[who.to].at) - who.along;
+        };
+        // One that waits at a node still has that node as its goal.
+        const int goal = other.to < 0 ? other.from : other.to;
+        if (goal == e.to) {
+            if (left(e) <= left(other)) return;
+        } else if (other.to < 0 || e.to != other.from) {
+            // Chosen only now, so that whoever meets nobody goes the way it always went.
+            if (e.next < 0) e.next = next_node(e);
+            if (e.next != goal) {
+                e.braking = std::min(e.braking, 1);
+                return;
+            }
+        }
+    }
+    e.wanted = std::min(other.speed / 2, e.cruise);
+    e.braking = kBrakes;
+    if (other.braking > 0) other.braking = 1;  // so that two do not wait for each other
+}
+
 void Enemies::move(Enemy& e, const World& world) {
+    if (!e.path) return;
     // Walkers stand still to shoot.
-    if (!e.path || e.stopped || e.to < 0 || e.speed <= 0 || (e.kind == 26 && e.sees())) return;
+    if (e.stopped || e.to < 0 || (e.kind == 26 && e.sees())) {
+        e.speed = 0;
+        return;
+    }
+    // While it brakes it only gets slower.
+    e.braking = std::max(0, e.braking - kStepTicks);
+    const float wanted = e.braking ? e.wanted : e.cruise;
+    if (e.speed > wanted)
+        e.speed = std::max({e.speed - e.loss, wanted, 0.0f});
+    else if (!e.braking)
+        e.speed = std::min(e.speed + e.gain, wanted);
+    if (e.speed <= 0) return;
     const std::vector<PathNode>& net = *e.path;
     e.along += e.speed * kSeconds;
     float length = flat(net[e.from].at, net[e.to].at);
     for (int hops = 0; e.along >= length && hops < 4; ++hops) {
         e.along -= length;
-        const int next = next_node(e);
+        const int next = e.next >= 0 && !net[e.next].blocked ? e.next : next_node(e);
+        e.next = -1;
         if (next < 0) {
             // Waits at the node until a script lets it go again.
             e.stopped = true;
+            e.speed = 0;
             e.along = 0;
             e.from = e.to;
             e.to = -1;
@@ -844,6 +1012,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         flare(e, combat, player, world);
         shoot(e, combat, player, world);
     }
+    brake(combat, player);
 }
 
 bool Enemies::order(std::uint32_t actor, int message, int value) {
@@ -892,12 +1061,13 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
         if (!e.path) return false;
         const std::vector<PathNode>& net = *e.path;
         if (message == kSpeed) {
-            e.speed = ((value * 0x2900 / 300) >> 4) * 300 / 8192.0f;
+            e.cruise = ((value * 0x2900 / 300) >> 4) * 300 / 8192.0f;
             return true;
         }
         if (message == 7) {
             if (value >= static_cast<int>(net.size())) return false;
             e.goal = value;
+            e.next = -1;
             return true;
         }
         e.stopped = value == 0;
