@@ -147,6 +147,7 @@
   "start_weapons_in_every_map",
   "station_far_away_stays_closed",
   "station_opens_serves_and_closes",
+  "steps_hover_vehicles_and_the_supply_station_name_their_sounds",
   "supplies_of_every_map",
   "targets_are_picked_straight_ahead",
   "terrain_damage_is_reported",
