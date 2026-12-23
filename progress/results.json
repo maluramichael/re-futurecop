@@ -68,6 +68,7 @@
   "enemy_fires_by_sector",
   "enemy_grenade_is_lobbed",
   "enemy_gun_turret",
+  "enemy_muzzle_effect_shows_at_the_gun",
   "enemy_path_turret_and_scripted_gun",
   "enemy_popup_fires_with_its_animation",
   "enemy_popup_leaves_at_the_end_of_its_animation",
