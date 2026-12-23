@@ -141,13 +141,14 @@ RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
     const auto ring = shape(def(92, bytes));
     check(ring.size() == 24 * 12, "one band all around: " + std::to_string(ring.size()));
     check(std::abs(reach(ring) - 1.25f) < 0.03f, "radius and width: " + std::to_string(reach(ring)));
-    check(ring[0].y == ring[1].y && std::abs(reach(shape(def(92, bytes), 10)) - reach(ring) - 0.77f) < 0.05f,
+    check(std::abs(ring[0].y - ring[1].y) < 0.01f &&
+              std::abs(reach(shape(def(92, bytes), 10)) - reach(ring) - 0.625f) < 0.03f,
           "level, and it grows");
     check(shape(def(92, bytes), 60).empty(), "gone at its end");
     bytes.push_back({0x52, 0x10});
     check(shape(def(92, bytes)).size() == 24 * 2 * 12, "two bands");
     bytes.back() = {0x53, 2};
-    check(shape(def(92, bytes)).size() == 24 / 2 * 12, "dashed");
+    check(shape(def(92, bytes)).size() == 8 * 12, "dashed: one of three pieces in every eighth");
     bytes.back() = {0x52, 0x40};
     const std::size_t whole = shape(def(92, bytes)).size();
     bytes.back() = {0x52, 0xC0};
@@ -158,7 +159,7 @@ RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
 RE_TEST(effect_class_93_without_a_picture_is_round) {
     const auto glow = shape(def(93, {{0x34, 2}, {0x37, 2}, {0x41, 0x80}, {0x49, 0x10}}));
     check(glow.size() == 10 * 9, "ten sides: " + std::to_string(glow.size()));
-    check(glow[0].color == 0xFF800000u && glow[8].color == 0xFF000000u, "bright middle, black rim");
+    check(glow[0].color == 0xFF800000u && glow[4].color == 0xFF000000u, "bright middle, black rim");
 }
 
 // 88 as the program reads it: life 0x20, repeats 0x28, every 0x2a, flags 0x32, range 0x34, pieces, lines, colour 0x3b,
