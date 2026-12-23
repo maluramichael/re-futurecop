@@ -321,6 +321,13 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Falle:** Die Maschinen kommen nacheinander angeflogen. Wer eine verfehlt, muss auf ihre nächste Runde warten (R2). Eigene Springminen verletzen mit, ein Schritt über die Kante ist tödlich (R2).
 - **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Einzelne Türme an den Wänden fehlen im PC-Bild, sie stehen aber in den PC-Kartendaten (zerstörbar).
 
+**Belegt an den Daten (`M1A1`)**, Nummern sind Aktornummern:
+- **Unterboss:** Box 266 (146 / -121) bringt die Dachflugzeuge 53 und 312 (je 1000 Trefferpunkte) und das Kraftfeld 380. Der Abschuss von 53 schaltet den Lift 237 frei und entfernt das Kraftfeld.
+- **Boss:** Box 85 (124 / -144) bringt die Gunships 82, 25 und 168, jedes genau einmal. Jedes zählt bei seinem Tod Flag 4 hoch, ab 3 ist der Einsatz gewonnen. Es sind auf dem PC also auf jeder Stufe drei. Die Stufe ändert die Trefferpunkte: schwer 1500, normal 1000, leicht 800.
+- **Stationen nur auf leicht:** die Panzerung 104 und die Munition 293 gibt es nur, wenn die Stufe leicht ist. Stationen kommen nach der Benutzung nicht wieder.
+
+**Offen:** Der Autopilot gewinnt diese Mission noch nicht. Er kommt auf der Stufe normal mit wenig Panzerung bis zum Unterboss.
+
 ### M6: Studio City
 - **Lage und Auftrag:** Ein ehemaliger Rüstungsentwickler, durch Selbstversuche mutiert, lebt im Untergrund, baut mit Atommüll eine Mutantenarmee und will L.A. mit einem plutonioaktiven Gift auslöschen.
 - **Neu:** Shockwave Generator. Farbstimmung rot/grün.

@@ -78,6 +78,7 @@
   "every_message_of_mission_2_has_an_effect",
   "every_message_of_mission_3_has_an_effect",
   "every_message_of_mission_4_has_an_effect",
+  "every_message_of_mission_5_has_an_effect_or_is_listed_as_open",
   "every_mission_of_the_menu_has_its_files",
   "every_script_of_every_mission_file_lists_without_an_unknown_byte",
   "first_mission_from_the_start_to_the_first_gate",

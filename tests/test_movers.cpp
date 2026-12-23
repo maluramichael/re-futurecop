@@ -716,3 +716,17 @@ RE_TEST_DATA(a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down) {
     for (const float x : {184.6f, 185.4f})
         check(std::abs(height(x) + 1) < 0.3f, "a floor between the banks, at " + std::to_string(height(x)));
 }
+
+// Mission 5, Hell's Gate Prison (M1A1).
+
+RE_TEST_DATA(every_message_of_mission_5_has_an_effect_or_is_listed_as_open) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"M1A1"));
+    // With an effect, and open in docs/formate.md.
+    const std::set<int> handled{7,  19, 22, 30, 31,  32,  33,  34,  35,  38,  45,  46,  50,  51, 52,
+                                56, 57, 58, 59, 60,  61,  62,  63,  64,  65,  69,  70,  75,  80, 82,
+                                83, 85, 86, 97, 100, 101, 103, 105, 110, 120, 121, 122, 124, 126},
+        open{91};
+    for (const int n : sent)
+        check(handled.count(n) || open.count(n), "message " + std::to_string(n) + " is neither handled nor listed");
+    check(sent.count(91) && sent.count(82), "the warden's call and the lifts are among them");
+}
