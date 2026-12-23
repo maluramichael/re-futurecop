@@ -210,7 +210,8 @@ RE_TEST_DATA(precinct_la_cantina_layout) {
     const fcop::Terrain ground = fcop::build_terrain(mission, shapes);
     check(ground.width - 2 * ground.border == 64 && ground.depth - 2 * ground.border == 96, "64 by 96 cells to play");
     int wet = 0;
-    for (const fcop::GroundFace& f : ground.ground) wet += f.plane == 0 && ((f.surface & 63) == 1 || (f.surface & 63) == 2);
+    for (const fcop::GroundFace& f : ground.ground)
+        wet += f.plane == 0 && ((f.surface & 63) == 1 || (f.surface & 63) == 2);
     check(wet == 0, "no water and no deadly ground");
 
     std::map<unsigned, int> items;  // what it gives to the ticks until the next one comes
@@ -223,10 +224,14 @@ RE_TEST_DATA(precinct_la_cantina_layout) {
         if (a.kind == 8 && !a.disabled) ++turrets[fcop::vitals(a).team];
         if (a.kind == 1) check((a.south > 112) == (fcop::vitals(a).team == 1), "red starts in the south, blue north");
     }
-    check(items == std::map<unsigned, int>{{fcop::kRefillGun, 15000},     {fcop::kRefillGun << 1, 15000},
-                                           {fcop::kRefillGun << 2, 15000}, {fcop::kArmour, 15000},
-                                           {fcop::kPowerGun, 30000},       {fcop::kPowerGun << 1, 30000},
-                                           {fcop::kPowerGun << 2, 30000},  {0x40000, 30000}},
+    check(items == std::map<unsigned, int>{{fcop::kRefillGun, 15000},
+                                           {fcop::kRefillGun << 1, 15000},
+                                           {fcop::kRefillGun << 2, 15000},
+                                           {fcop::kArmour, 15000},
+                                           {fcop::kPowerGun, 30000},
+                                           {fcop::kPowerGun << 1, 30000},
+                                           {fcop::kPowerGun << 2, 30000},
+                                           {0x40000, 30000}},
           "ammunition and armour every 50 s, the three boosts and stealth every 100 s");
     check(neutral == 32, "32 neutral turrets");
     check(turrets == std::map<int, int>{{1, 8}, {2, 8}}, "eight turrets in each base");
