@@ -441,6 +441,30 @@ RE_TEST_DATA(the_lift_of_mission_3_waits_for_its_message) {
     check(s.movers.order(s.scene, s.world, s.combat, 250, 83, 0) && ride() == after, "0 stops it again");
 }
 
+// A lift that runs by its own waiting time holds it while stopped. The maps named send message 83.
+RE_TEST_DATA(a_stopped_lift_holds_its_waiting_time) {
+    for (const wchar_t* map : {L"M3B", L"M1A1", L"LAX2", L"OV", L"M4A1"}) {
+        const Mission1 m(game_dir, map);
+        Sim s(m);
+        for (const fcop::Lift& l : s.movers.lifts()) {
+            if (l.waits || (l.flags & 0x05) || l.count < 2 || l.wait[l.at] <= 0) continue;
+            const std::uint32_t actor = l.actor;
+            const float before = l.height;
+            const auto moves = [&] {
+                for (int i = 0; i < 4000; ++i) {
+                    s.movers.step(s.scene, s.world, s.combat, s.player, false);
+                    if (s.lift(actor)->height != before) return true;
+                }
+                return false;
+            };
+            check(s.movers.order(s.scene, s.world, s.combat, actor, 83, 0) && !moves(), "0 holds it");
+            check(s.movers.order(s.scene, s.world, s.combat, actor, 83, 1) && moves(), "1 lets it run again");
+            return;
+        }
+    }
+    check(false, "no lift with a waiting time of its own");
+}
+
 // Actor 26 is a wall that falls over: its box lies down.
 RE_TEST_DATA(a_wall_of_mission_3_tips_over) {
     const Mission1 m(game_dir, L"M3B");
