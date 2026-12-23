@@ -37,12 +37,21 @@ struct EffectDef {
     float start = 0, end = 0, swell = 0, width = 0, fade = 0;
     int repeats = 1;
     std::uint32_t from = 0, to = 0;
-    // Of a picture (class 93) and a beam (class 88): it goes along with what it was made at, else it stays where that
-    // was.
+    // Of classes 88, 89, 92 and 93: it goes along with what it was made at, else it stays where that was.
     bool follows = false;
     // Class 87 changes from -> to -> last -> black, each over its own time; life is their sum.
     std::uint32_t last = 0;
     float stages[3] = {};
+    // Class 89, a disc of light: its middle goes from -> to within stages[0], its rim rim_from -> rim_to within
+    // stages[1], radius and grow as above, life 0 as long as what it was made at.
+    // Flags: 1 the colours swing back and forth, 2 the first wedge is spike + 1 sides wide, 4 a star of thin spikes
+    // (their width is the radius >> spike).
+    // Class 92, a ring or a ball. Flags: 0x10 a second band, 0x40 a ball, 0x80 its upper half only, 0x200 dashed.
+    std::uint32_t rim_from = 0, rim_to = 0;
+    int shape = 0, sides = 0, spike = 0;
+    int turned = 0;     // class 89: the first corner, 4096 a turn, below 0 any
+    float accel = 0;    // class 92: cells per second the growth loses each second
+    bool ends = false;  // classes 89 and 92: with what it was made at
     // Class 88, a beam: jagged lines from a middle to points around it. life 0: as long as what it was made at. fade is
     // the time until a line is black.
     struct Beam {

@@ -120,7 +120,17 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
 - **Bild am Schuss:** ein Bild aus der Folge des Mündungsfeuers (Klasse 93) fliegt nur mit dem Flag `0x100` mit: bei der Flare ja, beim Mörser nicht, dort bleibt es als Rauch am Walker (im laufenden Original ebenso). In der Engine gilt das für das Licht der Bogenschüsse.
 - **Drall:** mit Flag 8 der Waffe (Spieler) oder Block-Flag `0x2000` (Gegner) dreht sich der Schuss um seine Flugrichtung, 64 von 4096 je Takt. Am Programm abgelesen, nicht im Bild verglichen.
 - **Schweif:** führt die Folge des Mündungsfeuers zu einem Leuchten (Klasse 87) mit Punktabstand, zieht der Schuss daran ein Band hinter sich her: additiv, in der Mitte die Farbe des Leuchtens, an den Rändern schwarz. Nach dem Ende des Schusses verblasst es (Test `shots_draw_the_trail_of_their_muzzle_effect`, Mörser in `M2C`).
-- Rakete, Mörsergranate und ein Turmschuss in Mission 1 sind mit dem laufenden Original verglichen. Abweichung: den wachsenden Ring an der Mündung (Klasse 92) zeichnet die Engine als einzelne Quadrate, nur Ringe, die an einem Aktor hängen, als glattes Band.
+- Rakete, Mörsergranate und ein Turmschuss in Mission 1 sind mit dem laufenden Original verglichen.
+
+## Effekte ohne Bild
+
+Am Programm abgelesen, gezeichnet in `add_particles` (`engine/sim/effects.cpp`). Alle Formen sind additiv und zeigen ihre Farbe doppelt so hell. Fusionstorpedo und Erschütterungsstrahl sind in Mission 1 mit Aufnahmen des laufenden Originals verglichen (`docs/oracle.md`, Schritt `weapons`).
+
+- **Klasse 89, eine Lichtscheibe** je Instanz, keine Partikel. Radius aus Feld `0x34` (512 je Zelle), Wachstum `0x38`, Ecken `0x36` (4 bis 20). Die Mitte geht von der Farbe `0x3e` nach `0x41` (in `0x3a`), der Rand von `0x44` nach `0x47` (in `0x3c`); mit Flag 1 (`0x56`) pendeln beide hin und her. Flag 4: statt der Scheibe ein Stern aus schmalen Spitzen, Breite Radius >> `0x52`. Flag 2: der erste Keil jedes Viertels ist `0x52` + 1 Ecken breit. Sie lebt `0x20` (65536 je Sekunde), ohne Dauer so lange wie das, woran sie entstand, und geht mit `0x100` mit ihm. Die Farbe wird erst über die Fläche verlaufen und dann verdoppelt: Die Mündung des Torpedos ist außen orange und innen gelb wie im Original.
+- **Klasse 92, ein wachsender Ring** (Flags `0x52`): vom Radius `0x4c` mit dem Tempo `0x34` bis `0x38`. Eine Beschleunigung `0x36` bremst, unter 4096 wird das Tempo auf 4096 gesetzt. Ein Band der Breite `0x3a` von Farbe `0x42` innen nach `0x45` außen, mit Flag `0x10` zwei Bänder mit `0x42` in der Mitte. Flag `0x200`: gestrichelt. Alle Kanäle verlieren gleich viel, so dass der stärkste nach `0x48` aus ist. Flag `0x40`: statt des Rings eine Kugel mit Verlauf, mit `0x80` nur die obere Hälfte.
+- **Klasse 93** ohne Bild in den Daten: ein runder Lichtpunkt (vermutet).
+- Vermutet: die erste Farbe einer Kugel liegt oben. Nicht gebaut: die Geschwindigkeit der Klasse 89 (zwei Definitionen) und die Viertelbögen (Flag `0x400`) der Klasse 92.
+- Offen: Trümmer (Klasse 90) und Punktschauer (Klasse 94) sind noch Quadrate.
 
 ## Effekte, Töne und Wracks
 
@@ -279,9 +289,8 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - An der Station rückt die Kamera beim Nachladen nicht heran wie im Original.
 - Der Blitz der Elektrowaffe nimmt noch feste Werte statt des Strahls aus Effekt 50.
 - Tod der Fußsoldaten, zwei Unterschiede im Bild (beide an den Effektklassen, nicht am Fall): das Original zeichnet beim Treffer der Mini-Gun nur ein paar gelbe Funken (Effekt 23), die Bilder der Effekte 21 und 22 sind nicht zu sehen, auch nicht an einer Wand. Die Engine zeigt dort einen Feuerball. Der rote Blutschauer beim Umfallen (Effekt 97, Klasse 94) lebt nach den Daten 0,7 s (Klassenfeld 12, am Programm abgelesen), die Engine liest die Dauer aus Klassenfeld 48 (hier 0) und zeigt ihn nur 0,1 s. Das Original lässt die Punkte über Farbraten verblassen und am Boden verschwinden, beides fehlt.
-- Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, bei uns sind es noch Funken und Punkte (Ringe der Klasse 92 zeichnet die Engine als 16 Punkte). Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
+- Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
-- Partikel ohne Bild zeichnet die Engine als Quadrate, etwa die Mündungswirkung des Torpedos.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
 - Feuer auf Wracks: im Original steigt sekundenlang eine große Flamme auf (Aufnahmen von `M3A`), in der Engine liegen die Partikel der Klasse 93 auf einem Punkt und sind ein kleiner heller Fleck.
 - Sofortschüsse der Gegner hält der Schild nicht auf.

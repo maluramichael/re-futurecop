@@ -42,6 +42,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `wait <ms>` | real time passes |
 | `shot <name>` | writes `<name>-<n>.bmp` for every surface of 640x480 or more |
 | `click <x> <y>` | left click by window message |
+| `weapons <gun> <heavy> <special>` | the weapons of the next mission, 0 to 4 in the order of the menu, also locked ones; before the click on START |
 | `key <vk>` | key by window message (virtual-key code, decimal) |
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission |
 | `run <n> [vk ...]` | n simulation steps with these keys held |

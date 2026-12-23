@@ -548,6 +548,13 @@ DWORD WINAPI drive(void*) {
             for (int k = 0; k < 4; ++k)
                 say("corner %d: %d %d %d", k, at<short>(m + 0xec + 8 * k), at<short>(m + 0xee + 8 * k),
                     at<short>(m + 0xf0 + 8 * k));
+        } else if (std::sscanf(step.c_str(), "weapons %d %d %d", &x, &y, &z) == 3) {
+            // weapons <gun> <heavy> <special>: 0 to 4 in the order of the menu, also the locked ones. The menu reads
+            // the pictures of these three widgets when it starts the mission.
+            const int chosen[3] = {x, y, z};
+            const DWORD widgets[3] = {0x487C48, 0x487C5C, 0x487C70};
+            for (int i = 0; i < 3; ++i) *reinterpret_cast<short*>(widgets[i] + 0xE) = static_cast<short>(chosen[i]);
+            say("weapons %d %d %d", x, y, z);
         } else if (std::sscanf(step.c_str(), "key %d", &x) == 1) {
             PostMessageA(g_window, WM_KEYDOWN, x, 0);
             Sleep(150);

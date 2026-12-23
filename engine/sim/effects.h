@@ -61,6 +61,25 @@ struct Halo {
     bool fed = true;  // the actor was still there in this step
 };
 
+// A disc of light (class 89).
+struct Disc {
+    const EffectDef* look = nullptr;
+    std::uint32_t with = 0;
+    Vec3 centre;
+    float age = 0, turned = 0;  // turned: radians
+    bool fed = true;            // what it goes with was still there in this step
+};
+
+// A ring or a ball (class 92) that grows and fades.
+struct Ripple {
+    const EffectDef* look = nullptr;
+    std::uint32_t with = 0;
+    Vec3 centre;
+    float radius = 0, swell = 0;
+    int ticks = 0;
+    bool fed = true;
+};
+
 struct SoundStart {
     int code = 0, wave = 0, most = 1;
     Vec3 at;
@@ -85,6 +104,8 @@ public:
     const std::vector<Trail>& trails() const { return trails_; }
     const std::vector<Arc>& arcs() const { return arcs_; }
     const std::vector<Halo>& halos() const { return halos_; }
+    const std::vector<Disc>& discs() const { return discs_; }
+    const std::vector<Ripple>& ripples() const { return ripples_; }
     const EffectData& data() const { return data_; }
     // The sounds started since the last call.
     std::vector<SoundStart> take_sounds();
@@ -117,6 +138,8 @@ private:
     std::vector<Trail> trails_;
     std::vector<Arc> arcs_;
     std::vector<Halo> halos_;
+    std::vector<Disc> discs_;
+    std::vector<Ripple> ripples_;
     std::vector<Later> later_;
     std::vector<SoundStart> sounds_;
     std::uint32_t seed_ = 1;
@@ -124,10 +147,21 @@ private:
 
 // The colour t (0 to 1) of the way from one to the other, opaque.
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t);
-// A flat ring of light: as bright as color between two bands that end black, or one of them. Its plane is turned by two
-// angles (4096 a turn) about the vertical and the level axis.
+// How a flat ring is cut.
+struct RingCut {
+    int pieces = 32;
+    bool one_band = false;  // only from radius to radius + width
+    bool dashed = false;    // the half of every eighth that lies along an axis
+};
+// A flat ring of light: as bright as color between two bands of the width that end in edge, or one of them from edge to
+// color. Its plane is turned by two angles (4096 a turn) about the vertical and the level axis.
 void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float radius, float width, float turned,
-                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye);
+                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye, const RingCut& cut = {});
+// A thin shell, its colour goes from the top to the lower edge. With rim it is faint where one looks through it and
+// bright at its rim.
+enum class ShellPart { Whole, Front, Top };
+void add_shell(std::vector<TerrainVertex>& list, const Vec3& middle, const Vec3& ahead, float radius, ShellPart part,
+               std::uint32_t top, std::uint32_t low, const Vec3& eye, bool rim = true);
 // A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);

@@ -66,47 +66,18 @@ void lightning(List& list, const Beam& beam, unsigned seed, const Vec3& eye, con
     }
 }
 
-enum class Part { Whole, Front, Top };
-
-// A thin shell: faint where one looks through it, bright at its rim. Its colour goes from the top to the lower edge.
-void shell(List& list, const Vec3& middle, const Vec3& ahead, float radius, Part part, std::uint32_t top,
-           std::uint32_t low, const Vec3& eye) {
-    constexpr int kRound = 32, kRings = 16;
-    const Vec3 up{0, 1, 0}, side = cross(up, ahead);
-    const int rings = part == Part::Top ? kRings / 2 : kRings;
-    const auto point = [&](int ring, int n) {
-        const float a = kCircle * n / kRound, down = kCircle / 2 * ring / kRings;
-        const Vec3 out = (ahead * std::cos(a) + side * std::sin(a)) * std::sin(down) + up * std::cos(down);
-        const Vec3 at = middle + out * radius;
-        const float facing = std::abs(dot(out, unit(eye - at)));
-        return std::pair{out, vertex(at, dim(mix(top, low, static_cast<float>(ring) / rings),
-                                             0.3f + 2.2f * std::pow(1 - facing, 3.0f)))};
-    };
-    const int quarter = kRound / 4;
-    const bool front = part == Part::Front;
-    const int first = front ? -quarter : 0, last = front ? quarter : kRound;
-    for (int ring = 0; ring < rings; ++ring)
-        for (int n = first; n < last; ++n) {
-            const auto a = point(ring, n), b = point(ring, n + 1), c = point(ring + 1, n + 1), d = point(ring + 1, n);
-            for (const auto& [p, q, r] : {std::array{a, b, c}, std::array{a, c, d}})
-                // Both sides: the open half shows its inside.
-                for (const TerrainVertex& v : {p.second, q.second, r.second, p.second, r.second, q.second})
-                    list.push_back(v);
-        }
-}
-
 void shield(List& list, const Shield& s, const Vec3& eye) {
     const std::uint32_t color = s.flash > 0 ? s.powered ? kPoweredStruck : kShieldStruck
                                 : s.powered ? kPoweredColor
                                             : kShieldColor;
-    shell(list, s.at, s.ahead, s.radius, s.powered ? Part::Whole : Part::Front, color, color, eye);
+    add_shell(list, s.at, s.ahead, s.radius, s.powered ? ShellPart::Whole : ShellPart::Front, color, color, eye);
 }
 
 // The shockwave: half a ball in both of its colours. vermutet: the first one is on top.
 void ring(List& list, const Ring& r, const Vec3& eye) {
     if (r.age < 0) return;
     const float left = std::max(0.0f, 1 - r.age / r.look.fade);
-    shell(list, r.at, {1, 0, 0}, r.radius, Part::Top, dim(r.look.from, left), dim(r.look.to, left), eye);
+    add_shell(list, r.at, {1, 0, 0}, r.radius, ShellPart::Top, dim(r.look.from, left), dim(r.look.to, left), eye);
 }
 
 // The concussion beam: it widens and changes its colour with the age of its light.

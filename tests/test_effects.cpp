@@ -91,6 +91,76 @@ RE_TEST(effect_definition_reads_the_fields_of_its_class) {
     check(sprite.size == 2 && sprite.from == 0x803000 && sprite.to == 0x010000 && sprite.life == 1, "size and colours");
 }
 
+namespace {
+
+// What the effects 1 of bank 0 draw, seen from 100 cells above the place they were played at.
+std::vector<fcop::TerrainVertex> shape(const fcop::EffectDef& d, int steps = 0) {
+    fcop::EffectData data;
+    data.defs[0][1] = d;
+    fcop::Effects effects(data);
+    effects.play({{}, 1});
+    for (int i = 0; i < steps; ++i) effects.step();
+    fcop::SceneMesh mesh;
+    fcop::Camera eye;
+    eye.y = 100, eye.pitch = -90;
+    fcop::add_particles(mesh, effects, eye);
+    return mesh.add[fcop::kModelPages - 1];
+}
+
+// The farthest any of them is from the upright line through the middle.
+float reach(const std::vector<fcop::TerrainVertex>& drawn) {
+    float out = 0;
+    for (const fcop::TerrainVertex& v : drawn) out = std::max(out, std::sqrt(v.x * v.x + v.z * v.z));
+    return out;
+}
+
+}  // namespace
+
+// 89: radius 0x34 (512 a cell), sides 0x36, colours 0x3e (middle) and 0x44 (rim), spike 0x52, shape flags 0x56.
+RE_TEST(effect_class_89_is_one_disc_of_light) {
+    // One cell, 16 sides, orange in the middle, black at the rim, a second long.
+    std::vector<std::pair<int, int>> bytes{{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x3e, 0xFF}, {0x3f, 0x6F}};
+    const auto disc = shape(def(89, bytes));
+    check(disc.size() == 16 * 3 * 2, "sixteen wedges, added twice: " + std::to_string(disc.size()));
+    check(std::abs(reach(disc) - 1) < 0.02f, "one cell: " + std::to_string(reach(disc)));
+    check(disc[0].color == 0xFFFF6F00u && disc[1].color == 0xFF000000u, "bright middle, black rim");
+    check(shape(def(89, bytes), 40).empty(), "gone after its life");
+    bytes.push_back({0x56, 4});
+    bytes.push_back({0x52, 3});
+    bytes[2] = {0x36, 4};
+    const auto star = shape(def(89, bytes));
+    check(star.size() == 4 * 3 * 2, "four spikes: " + std::to_string(star.size()));
+    check(star[0].color == 0xFF000000u && star[1].color == 0xFFFF6F00u, "black tips, bright base");
+}
+
+// 92: speed 0x34, end 0x38, width 0x3a, segments 0x40, colours 0x42 and 0x45, start 0x4c, fade 0x48, flags 0x52.
+RE_TEST(effect_class_92_is_a_growing_ring_or_ball) {
+    // One cell wide at the start, grows by 600/256 cells a second to four, one band of a quarter cell, 24 segments.
+    std::vector<std::pair<int, int>> bytes{{0x35, 4},    {0x39, 8},    {0x3a, 0x80}, {0x40, 24},
+                                           {0x42, 0x40}, {0x45, 0x20}, {0x4d, 2},    {0x49, 0x10}};
+    const auto ring = shape(def(92, bytes));
+    check(ring.size() == 24 * 12, "one band all around: " + std::to_string(ring.size()));
+    check(std::abs(reach(ring) - 1.25f) < 0.03f, "radius and width: " + std::to_string(reach(ring)));
+    check(ring[0].y == ring[1].y && std::abs(reach(shape(def(92, bytes), 10)) - reach(ring) - 0.77f) < 0.05f,
+          "level, and it grows");
+    check(shape(def(92, bytes), 60).empty(), "gone at its end");
+    bytes.push_back({0x52, 0x10});
+    check(shape(def(92, bytes)).size() == 24 * 2 * 12, "two bands");
+    bytes.back() = {0x53, 2};
+    check(shape(def(92, bytes)).size() == 24 / 2 * 12, "dashed");
+    bytes.back() = {0x52, 0x40};
+    const std::size_t whole = shape(def(92, bytes)).size();
+    bytes.back() = {0x52, 0xC0};
+    check(whole > 0 && shape(def(92, bytes)).size() * 2 == whole, "a ball, or its upper half");
+}
+
+// 93 whose picture the data do not have: a round glow, black at its rim.
+RE_TEST(effect_class_93_without_a_picture_is_round) {
+    const auto glow = shape(def(93, {{0x34, 2}, {0x37, 2}, {0x41, 0x80}, {0x49, 0x10}}));
+    check(glow.size() == 10 * 9, "ten sides: " + std::to_string(glow.size()));
+    check(glow[0].color == 0xFF800000u && glow[8].color == 0xFF000000u, "bright middle, black rim");
+}
+
 // 88 as the program reads it: life 0x20, repeats 0x28, every 0x2a, flags 0x32, range 0x34, pieces, lines, colour 0x3b,
 // fade 0x3e, spread, drift, hold, width 0x48, flags 0x4a.
 RE_TEST(effect_class_88_is_a_beam) {

@@ -11,7 +11,10 @@ namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr std::size_t kMostParticles = 600, kMostLater = 200;
-constexpr std::size_t kMostArcs = 64, kMostHalos = 64;
+constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
+// A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
+constexpr float kSlowestRipple = 4096 / 512.0f * 300 / 256;
+constexpr float kHalfBody = 0.5f;                          // of what has no model, the program's own value
 constexpr int kDeepest = 12;                               // chains of the CD go nine deep
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
@@ -80,6 +83,15 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
         if (l.from.shot == shot) l.at = at, l.fed = true;
     for (Halo& h : halos_)
         if (h.with == shot) h.centre = at, h.fed = true;
+    const auto along = [&](auto& list) {
+        for (auto& one : list)
+            if (one.with == shot) {
+                if (one.look->follows) one.centre = at;
+                one.fed = true;
+            }
+    };
+    along(discs_);
+    along(ripples_);
     for (Trail& t : trails_) {
         if (t.shot != shot) continue;
         t.fed = true;
@@ -113,9 +125,14 @@ void Effects::take_down(std::uint32_t actor, int effect) {
     halos_.erase(
         std::remove_if(halos_.begin(), halos_.end(), [&](const Halo& h) { return h.with == with && h.look == look; }),
         halos_.end());
-    arcs_.erase(
-        std::remove_if(arcs_.begin(), arcs_.end(), [&](const Arc& a) { return a.with == with && a.look == look; }),
-        arcs_.end());
+    const auto drop = [&](auto& list) {
+        list.erase(std::remove_if(list.begin(), list.end(),
+                                  [&](const auto& one) { return one.with == with && one.look == look; }),
+                   list.end());
+    };
+    drop(arcs_);
+    drop(discs_);
+    drop(ripples_);
 }
 
 void Effects::later(const Later& next) {
@@ -150,6 +167,19 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos)
             halos_.push_back({&d, shot, at, d.start < 0 ? -d.start * half : d.start, 0, true});
+    } else if (d.kind == 89) {
+        // Without an end of its own there is one per actor, however often it repeats.
+        if (d.life <= 0)
+            discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
+                                        [&](const Disc& o) { return o.with == shot && o.look == &d; }),
+                         discs_.end());
+        const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
+        if (discs_.size() < kMostDiscs) discs_.push_back({&d, shot, at, 0, turned * kTurnAround, true});
+    } else if (d.kind == 92) {
+        const float radius = d.start < 0 ? -d.start * (half > 0 ? half : kHalfBody) : d.start;
+        if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, 0, true});
+        if (!alone && !hung && d.repeats > 1 && d.every > 0)
+            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0}, d.ends});
     } else {
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
@@ -159,11 +189,11 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             p.from = d.from;
             p.to = d.to;
             p.sprite = d.sprite;
-            const float around = d.kind == 92 ? static_cast<float>(n) / d.count * kTurnAround : random() * kTurnAround;
-            const float up = d.kind == 92 || d.kind == 93 ? 0 : random();
-            const float speed = d.speed * (d.kind == 92 || d.kind == 93 ? 1 : 0.3f + random());
+            const float around = random() * kTurnAround;
+            const float up = d.kind == 93 ? 0 : random();
+            const float speed = d.speed * (d.kind == 93 ? 1 : 0.3f + random());
             p.way = {std::cos(around) * speed * (1 - up), up * speed + d.rise, std::sin(around) * speed * (1 - up)};
-            p.fall = d.kind == 90 || d.kind == 94 || d.kind == 89 ? kFall : 0;
+            p.fall = d.kind == 90 || d.kind == 94 ? kFall : 0;
             particles_.push_back(p);
         }
     }
@@ -215,6 +245,29 @@ void Effects::step() {
                 arcs_.end());
     halos_.erase(std::remove_if(halos_.begin(), halos_.end(), [](const Halo& h) { return !h.fed; }), halos_.end());
     for (Halo& h : halos_) h.ticks += kStepTicks, h.fed = false;
+    discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
+                                [](Disc& o) {
+                                    const bool gone = o.with && !o.fed;
+                                    const float life = o.look->life;
+                                    o.age += kSeconds;
+                                    o.fed = false;
+                                    if (life <= 0) return !o.with || gone;
+                                    return o.age >= life || (gone && o.look->ends);
+                                }),
+                 discs_.end());
+    ripples_.erase(std::remove_if(ripples_.begin(), ripples_.end(),
+                                  [](Ripple& w) {
+                                      const EffectDef& d = *w.look;
+                                      const bool gone = w.with && !w.fed;
+                                      w.fed = false;
+                                      w.ticks += kStepTicks;
+                                      if (d.accel > 0) w.swell = std::max(w.swell - d.accel * kSeconds, kSlowestRipple);
+                                      w.radius += w.swell * kSeconds;
+                                      if (gone && d.ends) return true;
+                                      if (d.end > 0 && w.radius >= d.end) return true;
+                                      return d.fade > 0 ? w.ticks >= d.fade * 300 : !w.with || gone;
+                                  }),
+                   ripples_.end());
     // spawn() may add to the list while it is walked.
     std::vector<Later> waiting;
     waiting.swap(later_);
@@ -252,6 +305,95 @@ std::uint32_t glow_color(const EffectDef& d, float age) {
     return 0xFF000000u;
 }
 
+std::uint32_t twice(std::uint32_t c) {  // the program shows a colour twice as bright
+    std::uint32_t out = 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
+    return out;
+}
+
+// A colour of a disc: there after `over` seconds, and back and forth if it swings. A shorter time does not change it.
+std::uint32_t swung(std::uint32_t from, std::uint32_t to, float age, float over, bool swings) {
+    if (over < 16 / 4096.0f) return from | 0xFF000000u;
+    float t = age / over;
+    if (swings) t = std::fmod(t, 2.0f), t = t > 1 ? 2 - t : t;
+    return mix(from, to, std::min(t, 1.0f));
+}
+
+// The disc of class 89 as the program cuts it: four quarters of wedges around the middle, or thin spikes.
+void add_disc(std::vector<TerrainVertex>& list, const Disc& disc, const Vec3& right, const Vec3& up, const Vec3& eye) {
+    using namespace combat_math;
+    const EffectDef& d = *disc.look;
+    const float radius = d.radius + d.grow * disc.age;
+    const int quarter = d.sides / 4;
+    if (radius <= 0 || quarter <= 0) return;
+    const bool swings = (d.shape & 1) != 0;
+    const std::uint32_t middle = swung(d.from, d.to, disc.age, d.stages[0], swings),
+                        rim = swung(d.rim_from, d.rim_to, disc.age, d.stages[1], swings);
+    constexpr float kNearer = 1;  // cells towards the eye, the program's sorting depth of a disc
+    const auto vertex = [&](float angle, float r, std::uint32_t color) {
+        const Vec3 at = disc.centre + right * (std::cos(angle) * r) - up * (std::sin(angle) * r);  // clockwise
+        const Vec3 near = at + unit(eye - at) * kNearer;
+        return TerrainVertex{near.x, near.y, near.z, color, 0, 0};
+    };
+    const float step = kTurnAround / (quarter * 4);
+    if ((d.shape & 6) == 4) {
+        const float base = radius / static_cast<float>(1 << std::min(d.spike, 16));
+        for (int n = 0; n < quarter * 4; ++n) {
+            const float a = disc.turned + step * n;
+            for (const TerrainVertex& v : {vertex(a, radius, rim), vertex(a + kTurnAround / 4, base, middle),
+                                           vertex(a - kTurnAround / 4, base, middle)})
+                list.push_back(v);
+        }
+        return;
+    }
+    const int wide = d.shape & 2 ? d.spike : 0;
+    for (int q = 0; q < 4; ++q) {
+        const float turned = disc.turned + kTurnAround / 4 * q;
+        float a = turned;
+        for (int n = 0; n < quarter; ++n) {
+            const float b = turned + step * (wide + 1 + n);
+            for (const TerrainVertex& v : {vertex(0, 0, middle), vertex(a, radius, rim), vertex(b, radius, rim)})
+                list.push_back(v);
+            a = b;
+        }
+    }
+}
+
+// The ring or ball of class 92: every channel loses the same, so that the strongest runs out after the fade time.
+void add_ripple(std::vector<TerrainVertex>& list, const Ripple& w, const Vec3& eye) {
+    using combat_math::operator-;
+    const EffectDef& d = *w.look;
+    int most = 0;
+    for (int shift = 0; shift < 24; shift += 8)
+        most = std::max({most, static_cast<int>(d.from >> shift & 255), static_cast<int>(d.to >> shift & 255)});
+    const int gone = d.fade > 0 ? static_cast<int>(w.ticks * most / (d.fade * 300)) : 0;
+    const auto left = [gone](std::uint32_t c) {
+        std::uint32_t out = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8)
+            out |= static_cast<std::uint32_t>(std::max(static_cast<int>(c >> shift & 255) - gone, 0)) << shift;
+        return out;
+    };
+    if (d.shape & 0x40) {
+        // Half a cell towards the eye, the program's sorting depth: smaller and nearer looks the same from there.
+        const Vec3 to = w.centre - eye;
+        const float far = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+        const float near = far > 1 ? (far - 0.5f) / far : 1;
+        using combat_math::operator+;
+        using combat_math::operator*;
+        // vermutet: the first colour is on top, as of the shockwave.
+        add_shell(list, eye + to * near, {1, 0, 0}, w.radius * near, d.shape & 0x80 ? ShellPart::Top : ShellPart::Whole,
+                  twice(left(d.from)), twice(left(d.to)), eye, false);
+        return;
+    }
+    float turned = 0, tipped = 1024;  // level
+    if (d.turn[0] || d.turn[1]) {
+        turned = d.angle[0] + w.ticks * d.turn[0] / 256.0f;
+        tipped = d.angle[1] + w.ticks * d.turn[1] / 256.0f;
+    }
+    add_flat_ring(list, w.centre, w.radius, d.width, turned, tipped, twice(left(d.from)), twice(left(d.to)), eye,
+                  {d.sides, (d.shape & 0x10) == 0, (d.shape & 0x200) != 0});
+}
+
 // A ribbon from the shot back along its points: added light, its colour in the middle and black at the edges.
 void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye) {
     using namespace combat_math;
@@ -281,9 +423,8 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
 }  // namespace
 
 void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float radius, float width, float turned,
-                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye) {
+                   float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye, const RingCut& cut) {
     using namespace combat_math;
-    constexpr int kPieces = 32;
     constexpr float kBam = kTurnAround / 4096;
     constexpr float kNearer = 1;  // cells the ring is drawn towards the eye, vermutet
     const float a = turned * kBam, b = (1024 - tipped) * kBam;
@@ -291,21 +432,57 @@ void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float r
     const Vec3 level{-std::sin(a), 0, -std::cos(a)},
         other{std::cos(b) * std::cos(a), -std::sin(b), -std::cos(b) * std::sin(a)};
     const auto point = [&](int n, float r) {
-        const float round = kTurnAround * n / kPieces;
+        const float round = kTurnAround * n / cut.pieces;
         const Vec3 at = centre + level * (std::cos(round) * r) + other * (std::sin(round) * r);
         // Same place in the picture, but in front of the wall the walker stands at, as the original draws it.
         return at + unit(eye - at) * kNearer;
     };
     const auto vertex = [](const Vec3& v, std::uint32_t c) { return TerrainVertex{v.x, v.y, v.z, c, 0, 0}; };
     const float rim[3] = {radius, radius + width, radius + 2 * width};
-    for (int n = 0; n < kPieces; ++n)
-        for (int band = 0; band < 2; ++band) {
+    const int eighth = cut.pieces / 8;
+    for (int n = 0; n < cut.pieces; ++n) {
+        if (cut.dashed) {
+            const int at = n % eighth, from_axis = n / eighth % 2 ? eighth - 1 - at : at;
+            if (from_axis >= eighth / 2) continue;
+        }
+        for (int band = 0; band < (cut.one_band ? 1 : 2); ++band) {
             const std::uint32_t in = band ? color : edge, beyond = band ? edge : color;
             const TerrainVertex p = vertex(point(n, rim[band]), in), q = vertex(point(n, rim[band + 1]), beyond),
                                 r = vertex(point(n + 1, rim[band + 1]), beyond),
                                 s = vertex(point(n + 1, rim[band]), in);
             // Both ways round, so that either side of the ring shows.
             for (const TerrainVertex& v : {p, q, r, p, r, s, p, r, q, p, s, r}) list.push_back(v);
+        }
+    }
+}
+
+void add_shell(std::vector<TerrainVertex>& list, const Vec3& middle, const Vec3& ahead, float radius, ShellPart part,
+               std::uint32_t top, std::uint32_t low, const Vec3& eye, bool rim) {
+    using namespace combat_math;
+    constexpr int kRound = 32, kRings = 16;
+    const Vec3 up{0, 1, 0}, side = cross(up, ahead);
+    const int rings = part == ShellPart::Top ? kRings / 2 : kRings;
+    const auto point = [&](int ring, int n) {
+        const float a = kTurnAround * n / kRound, down = kTurnAround / 2 * ring / kRings;
+        const Vec3 out = (ahead * std::cos(a) + side * std::sin(a)) * std::sin(down) + up * std::cos(down);
+        const Vec3 at = middle + out * radius;
+        const float facing = std::abs(dot(out, unit(eye - at)));
+        const std::uint32_t color = mix(top, low, static_cast<float>(ring) / rings);
+        const float by = rim ? 0.3f + 2.2f * std::pow(1 - facing, 3.0f) : 1;
+        std::uint32_t lit = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8)
+            lit |= static_cast<std::uint32_t>(std::clamp((color >> shift & 255) * by, 0.0f, 255.0f)) << shift;
+        return TerrainVertex{at.x, at.y, at.z, lit, 0, 0};
+    };
+    const int quarter = kRound / 4;
+    const bool front = part == ShellPart::Front;
+    const int first = front ? -quarter : 0, last = front ? quarter : kRound;
+    for (int ring = 0; ring < rings; ++ring)
+        for (int n = first; n < last; ++n) {
+            const TerrainVertex a = point(ring, n), b = point(ring, n + 1), c = point(ring + 1, n + 1),
+                                d = point(ring + 1, n);
+            // Both sides: the open half shows its inside.
+            for (const TerrainVertex& v : {a, b, c, a, c, b, a, c, d, a, d, c}) list.push_back(v);
         }
 }
 
@@ -332,16 +509,18 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp};
     for (const Trail& t : effects.trails()) add_trail(out.add[kModelPages - 1], t, {eye.x, eye.y, eye.z});
     for (const Arc& a : effects.arcs()) add_arc(out.add[kModelPages - 1], a, {eye.x, eye.y, eye.z});
-    const auto twice = [](std::uint32_t c) {  // the program shows a colour twice as bright
-        std::uint32_t out = 0xFF000000u;
-        for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
-        return out;
-    };
     for (const Halo& h : effects.halos())
         add_flat_ring(out.add[kModelPages - 1], h.centre, h.radius, h.look->width,
                       h.look->angle[0] + h.ticks * h.look->turn[0] / 256.0f,
                       h.look->angle[1] + h.ticks * h.look->turn[1] / 256.0f, twice(h.look->from), twice(h.look->to),
                       {eye.x, eye.y, eye.z});
+    // The program doubles a colour after it has blended it over the surface: an orange disc is yellow only in its
+    // middle. Adding the disc twice does the same.
+    std::vector<TerrainVertex> discs;
+    for (const Disc& d : effects.discs()) add_disc(discs, d, right, up, {eye.x, eye.y, eye.z});
+    for (int pass = 0; pass < 2; ++pass)
+        out.add[kModelPages - 1].insert(out.add[kModelPages - 1].end(), discs.begin(), discs.end());
+    for (const Ripple& w : effects.ripples()) add_ripple(out.add[kModelPages - 1], w, {eye.x, eye.y, eye.z});
     for (const Particle& p : effects.particles()) {
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();

@@ -145,13 +145,23 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.beam.chains = (flags & 0x800) != 0;
             break;
         }
-        case 89:  // sparks
-            d.count = byte(0x36);
+        case 89:  // a disc of light, a star or wedges
+            // ponytail: the velocity (0x4a to 0x50) is left out, two definitions of the CD have one.
+            d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
+            d.sides = byte(0x36);
+            d.radius = cells(word(0x34));
+            d.grow = cells(word(0x38)) * 300 / 256;
+            d.stages[0] = seconds(word(0x3a));
+            d.stages[1] = seconds(word(0x3c));
             d.from = rgb(0x3e);
             d.to = rgb(0x41);
-            d.life = seconds(word(0x38) + word(0x3a) + word(0x3c));
-            d.size = 0.08f;
-            d.speed = 1.5f;
+            d.rim_from = rgb(0x44);
+            d.rim_to = rgb(0x47);
+            d.spike = byte(0x52);
+            d.turned = word(0x54);
+            d.shape = word(0x56);
+            d.follows = (word(0x32) & 0x100) != 0;
+            d.ends = (word(0x32) & 0x1040) != 0;
             break;
         case 90:  // debris
             d.count = std::min(byte(0x49), 24);
@@ -161,13 +171,14 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.size = 0.12f;
             d.speed = 2;
             break;
-        case 92:  // a ring that grows
-            d.count = 16;
+        case 92:  // a ring or a ball that grows
             d.from = rgb(0x42);
             d.to = rgb(0x45);
-            d.life = 0.4f;
-            d.size = 0.15f;
-            d.speed = cells(word(0x34));
+            d.shape = word(0x52);
+            d.sides = std::max(8, word(0x40) / 8 * 8);
+            d.accel = word(0x36) > 0 ? cells(word(0x36)) * (300.0f / 128) * (300.0f / 256) : 0;
+            d.follows = (word(0x32) & 0x100) != 0;
+            d.ends = (word(0x32) & 0x1040) != 0;
             d.start = word(0x4c) < 0 ? word(0x4c) / 4096.0f : cells(word(0x4c));
             d.end = cells(word(0x38));
             d.swell = cells(word(0x34)) * 300 / 256;
