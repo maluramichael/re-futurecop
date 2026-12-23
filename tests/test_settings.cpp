@@ -82,13 +82,31 @@ RE_TEST(settings_are_saved_and_keep_what_the_player_wrote) {
               back.integer_scale && back.width == 1280 && back.height == 960,
           "every value comes back");
     check(fcop::data_folder(path) == s.data, "the data folder alone");
-    const std::string text = read(path);
+    const std::string text = fcop::test::ascii(read(path));
     check(text.find("; my note") != std::string::npos && text.find("unknown_key=7") != std::string::npos &&
               text.find("launcher_args=-play") != std::string::npos,
           "comments, unknown keys and the switches of the launcher stay");
     DeleteFileW(path.c_str());
     check(fcop::data_folder(path).empty() && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES,
           "reading the data folder creates nothing");
+}
+
+RE_TEST(settings_keep_a_data_folder_in_any_alphabet) {
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-alphabet.ini";
+    // An older ini: ANSI, with umlauts and a key of the player.
+    write(path, "[futurecop]\r\ndata=E:\\Spiele \xE4\xF6\xFC\r\nwidth=800\r\nunknown_key=7\r\n");
+    const std::wstring umlauts = fcop::data_folder(path);
+    fcop::Settings s = fcop::load_settings(path);
+    check(s.data == umlauts && fcop::data_folder(path) == umlauts && s.width == 800, "the old values stay");
+
+    s.data = L"E:\\\u0418\u0433\u0440\u044B \u6E38\u620F";
+    check(fcop::save_settings(path, s), "saved");
+    check(fcop::load_settings(path).data == s.data && fcop::data_folder(path) == s.data, "Cyrillic and Chinese");
+    check(fcop::test::ascii(read(path)).find("unknown_key=7") != std::string::npos, "unknown keys stay");
+
+    DeleteFileW(path.c_str());
+    check(fcop::save_settings(path, s) && fcop::data_folder(path) == s.data, "also into a new file");
+    DeleteFileW(path.c_str());
 }
 
 RE_TEST(saved_game_comes_back_and_a_broken_one_is_refused) {

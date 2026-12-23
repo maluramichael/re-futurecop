@@ -89,7 +89,7 @@ BOOL RemoveDirectoryW(const wchar_t* path);
 // Milliseconds since the program started.
 DWORD GetTickCount();
 void Sleep(DWORD ms);
-// Files like futurecop.ini, in UTF-8.
+// Files like futurecop.ini, in UTF-8; a UTF-16 LE file with its mark is read too.
 DWORD GetPrivateProfileStringW(const wchar_t* section, const wchar_t* key, const wchar_t* fallback, wchar_t* out,
                                DWORD size, const wchar_t* path);
 UINT GetPrivateProfileIntW(const wchar_t* section, const wchar_t* key, int fallback, const wchar_t* path);
