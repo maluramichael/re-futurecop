@@ -44,7 +44,7 @@ Missions | LAX Spaceport | -
 Missions | Long Beach | -
 Missions | Boss fights | -
 Precinct Assault | Bases, points and unit production | -
-Precinct Assault | AI opponent | -
+Precinct Assault | AI opponent | opponent_defends_against_the_nearer_threat,opponent_hunts_the_player_while_it_has_under_ten_turret_actors,opponent_attacks_with_two_tanks_or_the_dreadnought,opponent_free_takes_the_first_thing_in_its_order,opponent_claims_an_outpost_at_thirty_points,opponent_orders_by_its_plan,opponent_values_of_levels_0_5_and_9,precinct_the_opponent_starts_with_the_values_of_its_level,precinct_an_idle_player_loses_against_the_opponent_confluence,precinct_the_opponent_takes_turrets_and_an_outpost_on_the_open_maps
 Precinct Assault | All arenas including the hidden map | -
 Audio | Music | -
 Audio | Sound effects and voices | sound_table_picks_the_bank_and_clamps,effect_sounds_of_the_first_mission,radio_messages_play_one_after_another

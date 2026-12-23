@@ -6,7 +6,10 @@
 
 #include "data/scene.h"
 #include "sim/combat.h"
+#include "sim/opponent.h"
 #include "sim/player.h"
+#include "sim/script.h"
+#include "sim/supplies.h"
 #include "sim/world.h"
 
 // The other actors that act: who shoots, drives and walks on the paths, comes out of spawners and changes hands. The
@@ -26,6 +29,7 @@ struct EnemyWeapon {
     int part = -1;             // of a carrier: gone when that one is shot off
     int at_actor = -1;         // a flamethrower that burns towards another actor, not at the player
     bool other = false;        // of a gun with flag 0x20: the next shot leaves the second mount
+    float arc = -1;            // of Sky Captain: it fires this far off its nose, below 0 as the flags say
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -79,6 +83,20 @@ struct Flight {
     Vec3 point;
 };
 
+// Class 37, Sky Captain: what it decides is in sim/opponent.h, here is what it takes to fly, die and come back.
+struct Lead {
+    bool on = false;
+    Opponent mind;
+    int decide = 0;             // ticks until the next decision
+    int full = 0;               // hit points of its level
+    int retreat_below = 0;      // hit points
+    int hit_points = 0;         // of the last step
+    int dead = 0;               // ticks until it is back, 0 while it lives
+    float speed = 0, turn = 0;  // as its level flies, the retreat adds to both
+    Bounds box = kNothing;      // at home
+    std::vector<Instance> parts;
+};
+
 // Middle, radius and half height of a model as its first frame has them (3DBB). The middle counts from its origin.
 struct Extent {
     Vec3 centre;
@@ -110,6 +128,7 @@ struct Enemy {
     int goal = -1;         // the node a script sends it to
     PopUp popup;
     Flight flight;
+    Lead lead;
     Neutral neutral;
     Fall fall;            // once it is dying
     int fallen = 0;       // ticks since then
@@ -138,6 +157,12 @@ public:
     explicit Enemies(Scene& scene);
     // One step, after the player's and before the combat's. The boxes of those on a path go along in the world.
     void step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script = {});
+    // Sky Captain, after the load actions of the scripts have run: its level from variable 19, the orders cleared.
+    void muster(Combat& combat, const Player& player, ScriptMachine& variables);
+    // One step of Sky Captain before step(): it decides, buys through the variables, goes home, dies and comes back.
+    void command(Scene& scene, Combat& combat, const Player& player, ScriptMachine& variables, Supplies& supplies);
+    // Something happened that the program tells it about: it thinks again at once.
+    void replan();
     // The messages of a script to the spawner of this actor number, or with group to all spawners of that group
     // (field 9): switch it on or off, or have it make one now. Returns how many spawners heard it.
     int enable(std::uint32_t who, bool group, bool on);
@@ -206,6 +231,13 @@ private:
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);
     void fly(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    // Its way towards the goal for one step, and its height over the ground.
+    void steer(Enemy& enemy, const Vec3& goal, const World& world);
+    // false while it goes home to be repaired: it decides nothing then.
+    bool retreat(Enemy& enemy, Combat& combat, ScriptMachine& variables, const Supplies& supplies);
+    void repair(Enemy& enemy, Combat& combat, ScriptMachine& variables);
+    void come_back(Enemy& enemy, Scene& scene, Combat& combat, ScriptMachine& variables);
+    std::vector<Seen> sightings(const Enemy& enemy, const Combat& combat, const Player& player) const;
     unsigned random() { return rng_ = rng_ * 1103515245u + 12345u; }
 
     std::vector<Enemy> enemies_;

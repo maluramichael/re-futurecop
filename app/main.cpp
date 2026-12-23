@@ -8,6 +8,7 @@
 //   -camera <x,y,z,yaw,pitch[,fov]>  where the free camera starts (cells, degrees), default: above the middle of the
 //                             map with a vertical field of view of 60
 //   -play              developer, with -level: play the mission without the menu
+//   -opponent <0-9>    developer, with -play: the level of the opponent in Precinct Assault
 //   -controls <kind>   modern or original (controls=original in futurecop.ini)
 //   -skipintro         no legal notice, logo or intro film (skip_intro=1 in futurecop.ini)
 //   -res <W>x<H>       size of the window
@@ -191,6 +192,7 @@ struct Options {
     std::wstring controls;
     bool has_weapons = false;
     int weapons[fcop::kWeapons] = {};  // as the menu counts them
+    int opponent = 0;                  // the level of Sky Captain
     int fullscreen = -1;               // -1: as in futurecop.ini
     int width = 0, height = 0;
 };
@@ -210,6 +212,8 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
         } else if (arg == L"-controls" && more) {
             o.controls = args[++i];
             if (o.controls != L"modern" && o.controls != L"original") return false;
+        } else if (arg == L"-opponent" && more) {
+            if (swscanf_s(args[++i].c_str(), L"%d", &o.opponent) != 1 || o.opponent < 0 || o.opponent > 9) return false;
         } else if (arg == L"-weapons" && args.size() - i > fcop::kWeapons) {
             for (int& w : o.weapons)
                 if (swscanf_s(args[++i].c_str(), L"%d", &w) != 1 || w < 0 || w >= fcop::kChoices) return false;
@@ -290,7 +294,7 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
-    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}));
+    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}), o.opponent);
     script.mission = &mission;
     if (!o.shot.empty()) {
         fcop::Image frame;

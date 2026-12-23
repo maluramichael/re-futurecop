@@ -4,7 +4,8 @@ add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp 
   test_picture.cpp test_radio.cpp test_combat.cpp test_effects.cpp test_enemies.cpp test_supplies.cpp
   test_sim.cpp test_terrain.cpp
   test_script.cpp test_precinct.cpp test_sides.cpp test_movers.cpp test_mission.cpp ${CMAKE_SOURCE_DIR}/app/mission.cpp
-  test_settings.cpp)
+  test_settings.cpp
+  test_opponent.cpp)
 target_include_directories(futurecop_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_compile_definitions(futurecop_test PRIVATE FUTURECOP_ROUTES="${CMAKE_CURRENT_SOURCE_DIR}/playthrough")
 target_link_libraries(futurecop_test PRIVATE fcop_engine)

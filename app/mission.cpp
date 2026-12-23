@@ -74,8 +74,10 @@ bool Mission::has_player(const Level& level) {
     return false;
 }
 
-Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say, const fcop::Loadout& weapons)
-    : window_(window),
+Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say, const fcop::Loadout& weapons,
+                 int opponent)
+    : opponent_(opponent),
+      window_(window),
       level_(std::move(level)),
       voices_(fcop::background_mode()),
       original_(original_controls),
@@ -142,6 +144,7 @@ void Mission::start() {
     level_.scene = fresh_;
     // The script goes first: it decides which actors the mission has at all.
     script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
+    script_->machine().set_variable(19, opponent_);
     script_->load(level_.scene, weapons_);
     // The spawners leave the scene first: their copies bring their own boxes into the world.
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
@@ -168,6 +171,7 @@ void Mission::start() {
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
     script_->start(level_.scene, *combat_, *enemies_, *movers_, *fields_, *radio_);
+    enemies_->muster(*combat_, player_, script_->machine());
     read_radar();
     say_script();
     run_radio(0);
@@ -372,6 +376,7 @@ void Mission::step(unsigned buttons, int turn) {
     fields_->step(player_);
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
+    enemies_->command(level_.scene, *combat_, player_, script_->machine(), *supplies_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->step(held, player_, *world_);
@@ -403,6 +408,7 @@ void Mission::step(unsigned buttons, int turn) {
         destroyed_ = true;
         say_("destroyed actor " + std::to_string(gone));
     }
+    if (!wrecked.empty()) enemies_->replan();
     // The box around the legs in this frame: its radius touches the trigger boxes, its middle holds the camera.
     const fcop::Model* legs = model(0);
     if (legs && !legs->bounds.empty()) {
@@ -435,6 +441,7 @@ void Mission::step(unsigned buttons, int turn) {
     // only the walker comes back.
     const bool precinct = fcop::precinct_assault(level_.scene.actors);
     if (precinct && player_.state == fcop::State::Dead && script_->outcome() != fcop::Outcome::Lost) {
+        if (!dead_) enemies_->replan();
         if (++dead_ > kWalkerBackSteps) {
             place_walker();
             combat_->rearm(player_);

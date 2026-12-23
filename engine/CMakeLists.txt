@@ -38,6 +38,7 @@ add_library(fcop_engine STATIC
   sim/effects.cpp sim/effects.h
   sim/arcs.cpp sim/arcs.h
   sim/aircraft.cpp
+  sim/opponent.cpp sim/opponent.h sim/sky_captain.cpp
   sim/enemies.cpp sim/enemies.h
   sim/messages.cpp
   sim/movers.cpp sim/movers.h

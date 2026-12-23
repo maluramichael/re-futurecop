@@ -2,11 +2,13 @@
 
 What the guides say about this mode is in `spielablauf.md`, section 3. This page is what the engine is built on.
 
-- **Proven:** `tests/test_precinct.cpp` runs the scripts of all six maps and checks the result, `tests/test_mission.cpp` plays `ConFt`.
+- **Proven:** `tests/test_precinct.cpp` runs the scripts of all six maps and checks the result, `tests/test_mission.cpp` plays `ConFt` and the five open maps, `tests/test_opponent.cpp` checks the decisions of the opponent in scenes made for it.
 - **Read from the program:** read in the original, not measured in the running game.
 - **Assumed:** marked as such.
 
-Both sides fight, bases and outposts make units, the walker comes back and a map can be won and lost. The opponent (Sky Captain) does not play yet. The gaps are listed at the end.
+Both sides fight, bases and outposts make units, the walker comes back and a map can be won and lost. The opponent (Sky Captain) plays at its ten levels. The gaps are listed at the end.
+
+A developer starts a match with `futurecop.exe -level ConFt -play -opponent 0` (0 to 9, the game calls them levels 1 to 10).
 
 ## Maps
 
@@ -25,8 +27,8 @@ Points, prices, limits, outposts, announcer and the end are script code in the m
 
 | Variable | Content | Source |
 |---|---|---|
-| 3 | number of players | proven by the load conditions |
-| 16, 17 | reached, goal: equal means won | proven |
+| 3 | number of players, the engine sets it in this mode only | proven by the load conditions |
+| 16, 17 | reached, goal: against the opponent unequal means the player won, see "End" | proven, the reading read from the program |
 | 19 | level of the opponent, 0 to 9 | proven by the load conditions |
 | 25, 26 | points | proven |
 | 27, 29 | living tanks | proven |
@@ -38,7 +40,7 @@ Points, prices, limits, outposts, announcer and the end are script code in the m
 | 44 to 55 | orders of the opponent, see below | scripts and program |
 | 56 | event the opponent comments on, 1 to 9 | scripts and program |
 
-The load action of the opponent sets 40 to 43 to 1 to 4 in some order, which would give two outposts away. The program clears them when it creates the opponent. Assumed: that happens after the load action.
+The load action of the opponent sets 40 to 43 to 1 to 4 in some order, which would give two outposts away, and 17 to 1. The program clears 40 to 43 when it creates the opponent, which is after the load action (read from the program).
 
 ## Prices, points and limits (proven)
 
@@ -53,7 +55,7 @@ The load action of the opponent sets 40 to 43 to 1 to 4 in some order, which wou
 
 - The generators are trigger boxes (class 95, base) and contact triggers (class 14) that wait for the action key. The two for 50 points stay switched off until a side first has 50.
 - An outpost starts with a neutral contact trigger. It hands the 30 points over to the tank generator of the side that used it. That one brings the chopper generator, swaps two neutral turrets for turrets of that side and colours the marks on map and radar.
-- **End:** a tank or dreadnought steps into the box in the middle of the other base. Then the countdown runs for 1750 ticks (5.8 s). Won when variable 16 equals variable 17 (the script of the red base sets 16 to 1). Variable 23 is 1 in this mode: the program then shows the end screen of the two sides, it does not turn a win into a loss. Read from the program.
+- **End:** a tank or dreadnought steps into the box in the middle of the other base. Then the countdown runs for 1750 ticks (5.8 s). The script of the red base sets 16 to 1. Variable 23 is 1 in this mode: the program then shows the result screen of the two sides, which reads 16 against 17 the other way round than the campaign. The load action of the opponent has set 17 to 1, so reaching the blue base (16 stays 0) wins and raises the level, reaching the red base loses. Read from the program.
 - A generator works while the walker is in its box and the action key goes down: one press, one unit.
 - Vehicles brake for the walker (`kampf.md`): tanks queue behind a walker that stays at its generator.
 - **Tested** on `ConFt` without an opponent: `precinct_bought_units_and_an_outpost_win_confluence` buys a chopper and tanks, claims an outpost, buys the dreadnought and the fortress and wins. The test hands over the points for outpost and big units, everything is bought with inputs. `precinct_blue_tanks_in_the_red_base_lose_confluence` orders blue tanks through flag 12 and loses.
@@ -98,25 +100,29 @@ Jet choppers and the flying fortress. The record names speed, turn rate, the hei
 
 ## Sky Captain (class 37, read from the program)
 
-A map has up to four of them. The load conditions pick exactly one per level (proven): levels 0 to 2, 3 to 5, 6 to 8 and 9, in `JOKE` 0 to 8 and 9. With two players there is none. It is an aircraft of class 9 with two more weapons and a plan.
+A map has up to four of them. The load conditions pick exactly one per level (proven): levels 0 to 2, 3 to 5, 6 to 8 and 9, in `JOKE` 0 to 8 and 9. With two players there is none. It is an aircraft of class 9 with two more weapons and a plan (`sim/opponent.cpp` decides, `sim/sky_captain.cpp` retreats, dies and comes back, `sim/aircraft.cpp` flies it).
 
 **What the level (0 to 9) changes**
 
 | | Rule |
 |---|---|
 | Hit points | of 1000: 250 (0, 1), 500 (2, 3), 750 (4, 5), 1000 (6, 7), 1125 (8), 1250 (9) |
-| Speed | slower below level 3, faster above it |
-| Weapons | the first tightens its aim from level 1, the second from 3 and again from 7 |
+| Speed | of 3.6 cells/s: slower by 0.29 a level below 3, faster by 0.15 a level above it (2.7 at 0, 4.5 at 9) |
+| Aim | the first gun fires only at what is within 22.5° ahead at level 0, the second up to level 2; from then on at everything not behind it (157.5°). The third is as in the data |
 | Next decision after | 848 - 80 × level ticks plus up to 255; in defence minus up to 31 |
 | Units at the start | level 0 none. Else 10, more tanks at low levels, more choppers at high ones |
 
 **Plan, chosen anew at each decision**
 
-1. **Defence:** an enemy tank within 64 cells of its base, a dreadnought within 72, or fewer than ten turrets of its own. It hunts the nearer of the two.
+1. **Defence:** an enemy tank within 64 cells of its base, a dreadnought within 72, or fewer than ten turret actors of its own. A turret is two actors in the program, its body and its gun part, so this means fewer than five turrets. It hunts the nearer threat, without one the player.
 2. **Attack:** two of its tanks, or its dreadnought, near the base of the player. It flies along.
-3. **Free:** the first that applies of: the player nearby below a quarter of the hit points, a dreadnought, a tank, a neutral turret, a chopper, a taken turret, the fortress. Each has its own distance.
+3. **Free:** the first that applies of: the player nearby below a quarter of the hit points, a dreadnought, a tank, a neutral turret, a chopper, a taken turret, the fortress. Each has its own distance. After that any neutral turret, any taken one, else the point of its plan (half way between the bases).
 
-**Retreat:** below half of its hit points (a quarter during attack and defence) less a random part. It flies home or to a nearer armour item and is whole again within two cells of its base or half a cell of the item.
+**A new decision** comes at once when something of the map is destroyed, when its side takes or loses a turret and when the walker dies (read from the program).
+
+**Retreat:** below half of its hit points (a quarter during attack and defence) less a random part. It flies home or to a nearer armour item and is whole again within two cells of its base or half a cell of the item. It takes an armour item within 1.5 cells at any time.
+
+**Death:** the other side gets ten points (its removal script). It comes back after (14 - level) × 150 ticks of 1/300 s at its start, whole.
 
 **Orders:** it does not visit generators. It writes a number into a variable and pays, timers in the scripts make the units.
 
@@ -128,14 +134,33 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 | 49, 51, 53, 55 | choppers from outposts 1 to 4 |
 
 - Outside defence it buys a free outpost whenever it has 30 points. A coin at the start decides which pair comes first.
-- In defence it buys choppers, first at the base, then at outposts 3 and 4. With all outposts taken and more than 65 to 72 points it can order the fortress. The guides say it never does.
-- Free, it buys a dreadnought from 50 points while it has none, then tanks in groups at outposts 1 and 2. The groups grow with the level.
+- In defence it buys choppers while it has fewer than 4 (5 from level 4, 6 from 8), first at the base, then at outposts 3 and 4. Near its base, with more than 65 to 72 points and no fortress of its own, it orders one. The guides say it never does.
+- Free, it buys a dreadnought from 50 points while it has none, then tanks in groups at outposts 1 and 2 and from the base. The groups grow with the level.
 - At attack it sends tanks and choppers from outposts 1 and 2.
+
+It has no income of its own: points come from turrets it takes and from what it destroys. Against a player who does nothing it wins on `ConFt` at level 0 (tested) and on `HK`; on `JOKE`, `OVMP` and `Slim` it can run out of points after taking every neutral turret and then waits half way. Whether the original does the same is not compared (assumed).
+
+**The messages on the screen** (variable 56): 1 the attack starts, 2 its guns take the player along, 3 it hunts the weak player, 4 repaired, 5 hit by the player, 6 to 8 about turrets, 9 back.
+
+## Compared with recordings
+
+Two recordings of the original: level 1 on Proving Grounds (PlayStation, result screen at the end) and level 10 on La Cantina (PC, the displays during the match). The engine was measured on La Cantina at level 10 with a player who does nothing.
+
+| | Recording | Engine | |
+|---|---|---|---|
+| Level 1, units | starts with none, four jets bought over the match | starts with none, buys four jets in defence | agrees |
+| Level 10, units at the start | 3 tanks, 7 choppers | 0 to 3 tanks, the rest of ten choppers, drawn | agrees |
+| First point | about 4 s | about 6 s | close |
+| First outpost claimed | about 42 s | about 68 s | **differs** |
+| Distance to the walker while attacking | about 4 to 5 cells, estimated from the screen | flies up to 1 cell of its target (the keep distance of its record) | **differs**, the recording is not measured |
+| Rate of fire | a shot about every second, hard to tell from turret fire | guns every 60 ms, 0.5 s and 2 s (weapon data) | not comparable |
+
+The flight speed is that of the program (read from it). Why the original collects its points faster is not found: route, reach of the turrets or how often it decides.
 
 ## What the engine lacks
 
-- Sky Captain (class 37) stands still.
+- The level is not set from the menu, and a win does not raise the beaten level.
+- A destroyed Sky Captain disappears at once; the original lets it fall to the ground first.
 - Flames of an actor burn only the player.
-- Variables 3 and 19 are not set from the menu, and a win does not raise the beaten level.
 - No points on the screen and no result screen.
 - No script message of this mode is left without an effect on any of the six maps (test `precinct_no_script_message_of_the_six_maps_stays_unknown`).

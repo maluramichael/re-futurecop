@@ -390,6 +390,15 @@ bool Combat::set_hit_points(std::uint32_t actor, int points) {
     return found;
 }
 
+void Combat::revive(std::uint32_t actor, const Bounds& box) {
+    each_of(actor, [&](Body& b) {
+        b.alive = true;
+        b.box = box;
+        b.vitals.hit_points = b.full;
+        b.column = b.kinds = 0;
+    });
+}
+
 Body* Combat::edit(std::uint32_t actor) {
     Body* out = nullptr;
     each_of(actor, [&](Body& b) {

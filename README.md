@@ -11,7 +11,7 @@ first four Crime War missions from start to finish. The repository contains no o
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
-**Features: 35 of 53 (66 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 5/10, Precinct Assault 0/3, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-23 06:06, details in [docs/progress.md](docs/progress.md).
+**Features: 36 of 53 (68 %).** Data 2/2, Graphics 4/7, Flow 4/6, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 5/10, Precinct Assault 1/3, Audio 1/2, Game 2/5, Extras 3/3. As of 2026-12-23 15:37, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -50,7 +50,8 @@ disc images. The screenshots are taken with this engine and show art of the orig
 
 ## Not there yet
 
-The other six Crime War missions, Precinct Assault, music, footstep and engine
+The other six Crime War missions, Precinct Assault from the menu (a map with its opponent already runs with
+`futurecop.exe -level ConFt -play -opponent 0`), music, footstep and engine
 sounds, two players and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
 looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
 [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

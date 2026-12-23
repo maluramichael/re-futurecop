@@ -69,6 +69,17 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
         return;
     }
 
+    if (e.lead.on) {
+        const std::uint32_t who = e.lead.mind.chase;
+        const Body* body = who != kNobody && who ? combat.body(who) : nullptr;
+        Vec3 goal = f.point;
+        if (f.state == kChases && who == 0) goal = {player.x, player.y, player.z};
+        if (f.state == kChases && body) goal = body->centre();
+        // Nearer than it keeps, it flies the other way.
+        if (flat(e.at, goal) < f.keep) goal = {2 * e.at.x - goal.x, goal.y, 2 * e.at.z - goal.z};
+        steer(e, goal, world);
+        return;
+    }
     EnemyWeapon& eyes = f.eyes;
     const Body* body = eyes.seen && eyes.target ? combat.body(eyes.target) : nullptr;
     if (eyes.seen && (eyes.target ? !body || !body->alive : player.state == State::Dead)) {
@@ -103,6 +114,14 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
         roam(e);
     }
 
+    steer(e, goal, world);
+}
+
+void Enemies::steer(Enemy& e, const Vec3& goal, const World& world) {
+    Flight& f = e.flight;
+    World::Floor floor;
+    const bool over = world.floor(e.at.x, e.at.z, e.at.y + 1, floor);
+    const float above = e.at.y - e.extent.half - floor.height;
     // It turns as fast as it can and flies where it looks.
     const float bearing = std::atan2(goal.x - e.at.x, goal.z - e.at.z);
     float off = std::remainder(bearing - e.heading, 2 * kPi);

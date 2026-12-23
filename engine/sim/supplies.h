@@ -38,6 +38,8 @@ public:
     void step(const Scene& scene, unsigned buttons, Player& player, Combat& combat);
     // A station has the player: it stands still until it is served.
     bool serving() const;
+    // Somebody else takes the item lying there.
+    void take(std::size_t item) { items_[item].gone = items_[item].respawn; }
     // The stations that began to serve since the last call.
     std::vector<std::uint32_t> take_served();
     void draw(SceneMesh& out, const Scene& scene, float time, const Camera& eye) const;

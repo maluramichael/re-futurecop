@@ -12,6 +12,7 @@ constexpr int kScenery = 96;  // class
 constexpr int kPlayerClass = 1;
 // The pointed variable that ends the mission, and the variables that say how.
 constexpr int kEndCountdown = 2, kDone = 16, kNeeded = 17;
+constexpr int kTwoSides = 23;  // 1 in Precinct Assault
 // Variables of Precinct Assault (docs/precinct-assault.md).
 constexpr int kPoints = 25, kEarned = 31;  // of red, those of blue follow
 constexpr int kComment = 56;               // what the opponent has to say something about
@@ -61,6 +62,9 @@ std::vector<std::string> Triggers::take_log() {
 void Triggers::load(Scene& scene, const Loadout& weapons, int difficulty) {
     constexpr int kDifficulty = 2, kFirstWeapon = 10;  // variables 10 to 12
     machine_.set_variable(kDifficulty, difficulty);
+    // One player: Precinct Assault has its opponent only then. The program sets it for the campaign too, but there the
+    // scripts then take other ways (mission 3, FUT-5838), which is not followed up yet.
+    if (precinct_assault(scene.actors)) machine_.set_variable(3, 1);
     for (int slot = 0; slot < kWeapons; ++slot) machine_.set_variable(kFirstWeapon + slot, weapons[slot]);
     std::set<std::uint32_t> left;
     for (const Actor& a : scene.actors) {
@@ -292,6 +296,7 @@ void Triggers::lost(std::uint32_t turret) {
     if (!e || e->neutral.owner < 0) return;
     const int side = 1 - e->neutral.owner;
     point(side);
+    if (side == 1) enemies_->replan();
     const Body* body = combat_->body(turret);
     const bool opponent = std::any_of(combat_->bodies().begin(), combat_->bodies().end(),
                                       [](const Body& b) { return b.alive && b.kind == kOpponentClass; });
@@ -433,7 +438,11 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
     const int countdown = machine_.pointed(kEndCountdown);
     machine_.tick(kStepTicks);
     if (countdown > 0 && machine_.pointed(kEndCountdown) == 0 && outcome_ == Outcome::Running)
-        outcome_ = machine_.variable(kDone) == machine_.variable(kNeeded) ? Outcome::Won : Outcome::Lost;
+        // In Precinct Assault the program's result screen reads the two the other way round (it raises the level when
+        // they differ): the load script of the opponent sets the goal to 1, and reaching the red base sets 16 to 1.
+        outcome_ = (machine_.variable(kDone) == machine_.variable(kNeeded)) != (machine_.variable(kTwoSides) == 1)
+                       ? Outcome::Won
+                       : Outcome::Lost;
     timers();
     self_use(player);
     for (const Hit& hit : hits)
