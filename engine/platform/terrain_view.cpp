@@ -310,6 +310,33 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     models(D3DCMP_GREATEREQUAL, 1, false, Part::Solid);
     pass(D3DCMP_GREATEREQUAL, 0xFF, false, true);  // the solid texels of translucent faces
     models(D3DCMP_GREATEREQUAL, 0xFF, false, Part::Translucent);
+    // Taken off what is there: shadows on the ground, then dark smoke.
+    const auto take_off = [&](bool on) {
+        d->SetRenderState(D3DRS_BLENDOP, on ? D3DBLENDOP_REVSUBTRACT : D3DBLENDOP_ADD);
+        d->SetRenderState(D3DRS_SRCBLEND, on ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
+        d->SetRenderState(D3DRS_DESTBLEND, on ? D3DBLEND_ONE : D3DBLEND_INVSRCALPHA);
+        d->SetRenderState(D3DRS_ALPHABLENDENABLE, on);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, !on);
+        d->SetRenderState(D3DRS_CULLMODE, on ? D3DCULL_NONE : D3DCULL_CCW);
+    };
+    if (moving) {
+        take_off(true);
+        d->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+        d->SetRenderState(D3DRS_ALPHAREF, 1);
+        d->SetTexture(0, nullptr);
+        d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
+        d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+        draw_list(d, moving->shadows);
+        d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+        d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        for (const auto& [id, vertices] : moving->dark) {
+            const auto texture = sprites_.find(id);
+            if (texture == sprites_.end()) continue;
+            d->SetTexture(0, texture->second);
+            draw_list(d, vertices);
+        }
+        take_off(false);
+    }
     pass(D3DCMP_LESS, 0xFF, true, true);  // and the mixing ones on top
     models(D3DCMP_LESS, 0xFF, true, Part::Translucent);
     d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);  // light: beams and glows

@@ -26,10 +26,12 @@ struct EffectEvent {
     // Of an actor: its damage table and the column instead of an effect, or effect if it has one instead of a table.
     // column -1: not an actor.
     int table = 0, column = -1;
-    std::uint32_t shot = 0;  // what the effect goes with: a shot or kCarried and an actor, 0 nothing
-    bool alone = false;      // without its sound and its chain
-    int kinds = 0;           // with a column: the kinds of damage the actor took, they pick the groups of its table
-    Vec3 way{};              // where what made it faces, zero none
+    std::uint32_t shot = 0;   // what the effect goes with: a shot or kCarried and an actor, 0 nothing
+    bool alone = false;       // without its sound and its chain
+    int kinds = 0;            // with a column: the kinds of damage the actor took, they pick the groups of its table
+    Vec3 way{};               // where what made it faces, zero none
+    float half = 0;           // half the height of the actor it is about, 0 unknown
+    std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
 };
 
 struct Particle {
@@ -37,19 +39,26 @@ struct Particle {
     float age = 0, life = 0, size = 0, fall = 0;
     std::uint32_t from = 0, to = 0;
     int sprite = -1;
+    float fade = 0;  // from -> to within so long
+    float lift = 0, grow = 0, angle = 0, spin = 0;
+    float floor = -1e9f;  // it comes to rest there
+    bool dark = false;
 };
 
 // The ribbon a glow (class 87) draws behind the shot it goes with: a point every gap, each fading on its own.
 struct Trail {
     struct Point {
         Vec3 at, way;
-        float age = 0;
+        float age = 0, turned = 0;  // turned: of the flame picture on it
     };
     std::uint32_t shot = 0;  // 0 the shot has ended
     const EffectDef* look = nullptr;
     Vec3 head, last;            // where the shot is, and where the newest point was made
     bool fed = false;           // follow() was called since the last step
     std::vector<Point> points;  // oldest first
+    // Of one that a piece of debris drags: where the piece flies, and how long it burns.
+    Vec3 way{};
+    float fall = 0, floor = 0, age = 0, lasts = 0;
 };
 
 // A ring (class 92) that neither grows nor fades: it turns around the actor it hangs on.
@@ -131,6 +140,10 @@ private:
         bool fed = true;    // that was still there in this step
     };
     void show_table(const EffectEvent& event);
+    // The definition of that number, in the other bank when this one does not have it, or null.
+    const EffectDef* look_up(int bank, int effect) const;
+    // Whether the chain of that effect comes round to it again.
+    bool looped(int bank, int effect) const;
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
     void later(const Later& next);
     void sound(int code, const Vec3& at, bool player);

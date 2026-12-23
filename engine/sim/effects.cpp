@@ -20,6 +20,7 @@ constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
 constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
+constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite narrower
 
 }  // namespace
 
@@ -44,10 +45,14 @@ void Effects::sound(int code, const Vec3& at, bool player) {
 
 void Effects::play(const EffectEvent& e) {
     sound(e.sound, e.at, e.player);
+    if (e.drops)
+        later_.erase(std::remove_if(later_.begin(), later_.end(),
+                                    [&e](const Later& l) { return l.from.shot == e.drops && !l.from.hung; }),
+                     later_.end());
     if (e.column >= 0)
         show_table(e);
     else
-        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0, e.way});
+        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, e.half, e.way});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -56,7 +61,7 @@ void Effects::show_table(const EffectEvent& e) {
     const auto found = data_.damage.find(e.table);
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
-        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, 0, e.way});
+        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, e.half, e.way});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -139,16 +144,30 @@ void Effects::later(const Later& next) {
     if (later_.size() < kMostLater) later_.push_back(next);
 }
 
+const EffectDef* Effects::look_up(int bank, int effect) const {
+    for (const int b : {bank, 1 - bank})
+        if (const auto found = data_.defs[b].find(effect); found != data_.defs[b].end()) return &found->second;
+    return nullptr;
+}
+
+bool Effects::looped(int bank, int effect) const {
+    for (int n = 0, at = effect; n < kDeepest; ++n) {
+        const EffectDef* const d = look_up(bank, at);
+        if (!d || !d->chain || d->chain == at) return false;
+        at = d->chain;
+        if (at == effect) return true;
+    }
+    return false;
+}
+
 void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from) {
     const auto [shot, alone, hung, half, way] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
-    // A number the bank does not have may be in the other one.
-    auto found = data_.defs[bank].find(effect);
-    if (found == data_.defs[bank].end()) {
-        found = data_.defs[1 - bank].find(effect);
-        if (found == data_.defs[1 - bank].end()) return;
-    }
-    const EffectDef& d = found->second;
+    const EffectDef* const found = look_up(bank, effect);
+    if (!found) return;
+    // Program: such a loop stops with what made it. A shot is gone as it strikes, so its hit shows none of it.
+    if (!hung && !shot && looped(bank, effect)) return;
+    const EffectDef& d = *found;
     if (!alone) sound(d.sound, at, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
         if (trails_.size() < kMostTrails) {
@@ -156,7 +175,7 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             t.shot = shot;
             t.look = &d;
             t.head = t.last = at;
-            t.points.push_back({at, {}, 0});  // the ribbon is there from the start
+            t.points.push_back({at, {}, 0, random() * kTurnAround});  // the ribbon is there from the start
             t.fed = true;
             trails_.push_back(t);
         }
@@ -192,17 +211,49 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
             p.at = at;
-            p.life = std::max(d.life, kShortest);
+            p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
+            p.fade = d.kind == 93 && d.fade > 0 ? d.fade : p.life;
             p.size = d.size;
             p.from = d.from;
             p.to = d.to;
             p.sprite = d.sprite;
             const float around = random() * kTurnAround;
-            const float up = d.kind == 93 ? 0 : random();
-            const float speed = d.speed * (d.kind == 93 ? 1 : 0.3f + random());
-            p.way = {std::cos(around) * speed * (1 - up), up * speed + d.rise, std::sin(around) * speed * (1 - up)};
-            p.fall = d.kind == 90 || d.kind == 94 ? kFall : 0;
+            float out = 0, up = 0;
+            if (d.kind == 93) {
+                if (d.size < 0) p.size = std::max(-d.size * (half > 0 ? half : kHalfBody), kThinnest);
+                p.grow = d.grow;
+                p.lift = d.lift;
+                p.spin = d.spin;
+                p.dark = d.dark;
+                const float steep = d.angle[1] * kTurnAround / 4096;
+                out = std::cos(steep) * d.speed;
+                up = std::sin(steep) * d.speed;
+            } else if (d.kind == 90) {
+                out = d.speed * (1 + random());
+                up = d.rise * random();
+                p.fall = kFall;
+                // vermutet: debris rests on the level what broke stood on.
+                p.floor = at.y - (half > 0 ? half : kHalfBody);
+            } else {
+                const float high = random(), speed = d.speed * (0.3f + random());
+                out = speed * (1 - high);
+                up = speed * high;
+                p.fall = kFall;
+            }
+            p.way = {std::cos(around) * out, up, std::sin(around) * out};
             particles_.push_back(p);
+            const EffectDef* const burn = d.kind == 90 && n < d.trails ? look_up(bank, d.trail) : nullptr;
+            if (burn && burn->kind == 87 && burn->gap > 0 && trails_.size() < kMostTrails) {
+                Trail t;
+                t.look = burn;
+                t.head = t.last = at;
+                t.points.push_back({at, {}, 0, random() * kTurnAround});
+                t.way = p.way;
+                t.fall = p.fall;
+                t.floor = p.floor;
+                t.lasts = burn->lasts;
+                trails_.push_back(t);
+            }
         }
     }
     if (alone) return;
@@ -225,10 +276,16 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
 }
 
 void Effects::step() {
+    const auto moved = [](const Vec3& at, const Vec3& way) {
+        return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
+    };
     for (Particle& p : particles_) {
         p.age += kSeconds;
-        p.way.y -= p.fall * kSeconds;
-        p.at = {p.at.x + p.way.x * kSeconds, p.at.y + p.way.y * kSeconds, p.at.z + p.way.z * kSeconds};
+        p.way.y += (p.lift - p.fall) * kSeconds;
+        p.size += p.grow * kSeconds;
+        p.angle += p.spin * kSeconds;
+        p.at = moved(p.at, p.way);
+        if (p.at.y < p.floor) p.at.y = p.floor, p.way = {}, p.fall = 0;
     }
     particles_.erase(
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
@@ -239,15 +296,27 @@ void Effects::step() {
         const float life = t.look->life;
         for (Trail::Point& p : t.points) {
             p.age += kSeconds;
-            p.at = {p.at.x + p.way.x * kSeconds, p.at.y + p.way.y * kSeconds, p.at.z + p.way.z * kSeconds};
+            p.way.y += t.look->lift * kSeconds;
+            p.at = moved(p.at, p.way);
+        }
+        if (t.age < t.lasts) {
+            t.age += kSeconds;
+            t.way.y -= t.fall * kSeconds;
+            t.head = moved(t.head, t.way);
+            if (t.head.y < t.floor) t.head.y = t.floor, t.way = {}, t.fall = 0;
+            // Program: the next one is made when the newest is the gap away, so a piece at rest burns upward.
+            const Vec3 newest = t.points.empty() ? t.head : t.points.back().at;
+            if (t.points.empty() ||
+                std::hypot(t.head.x - newest.x, t.head.y - newest.y, t.head.z - newest.z) >= t.look->gap)
+                t.points.push_back({t.head, {}, 0, random() * kTurnAround});
         }
         t.points.erase(
             std::remove_if(t.points.begin(), t.points.end(), [life](const Trail::Point& p) { return p.age >= life; }),
             t.points.end());
     }
-    trails_.erase(
-        std::remove_if(trails_.begin(), trails_.end(), [](const Trail& t) { return !t.shot && t.points.empty(); }),
-        trails_.end());
+    trails_.erase(std::remove_if(trails_.begin(), trails_.end(),
+                                 [](const Trail& t) { return !t.shot && t.points.empty() && t.age >= t.lasts; }),
+                  trails_.end());
     const Chance chance = [this] { return random(); };
     arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
                 arcs_.end());
@@ -404,7 +473,7 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
     const EffectDef& d = *t.look;
     Vec3 last = t.head;
     float age = 0;
-    bool begun = t.shot != 0;
+    bool begun = t.shot != 0 || t.age < t.lasts;
     for (std::size_t n = t.points.size(); n-- > 0;) {
         const Trail::Point& p = t.points[n];
         if (begun) {
@@ -415,13 +484,37 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
             for (const float to : {1.0f, -1.0f}) {
                 const TerrainVertex c = at(last + side * (wide_a * to), 0xFF000000u);
                 const TerrainVertex e = at(p.at + side * (wide_b * to), 0xFF000000u);
-                for (const TerrainVertex& v : {a, c, e, a, e, b}) list.push_back(v);
+                // Both halves wound the same way round: the pass shows fronts only.
+                if (to > 0)
+                    for (const TerrainVertex& v : {a, c, e, a, e, b}) list.push_back(v);
+                else
+                    for (const TerrainVertex& v : {a, e, c, a, b, e}) list.push_back(v);
             }
         }
         begun = true;
         last = p.at;
         age = p.age;
     }
+}
+
+// One picture that faces the eye, turned in the picture plane.
+void add_picture(std::vector<TerrainVertex>& list, const Vec3& at, float half, float turned, std::uint32_t color,
+                 const Sprite* sprite, const Vec3& right, const Vec3& up) {
+    const float u = sprite ? static_cast<float>(sprite->width) / sprite->side : 0;
+    const float v = sprite ? static_cast<float>(sprite->height) / sprite->side : 0;
+    const float s = std::sin(turned), c = std::cos(turned);
+    const auto corner = [&](float x, float y) {
+        const float a = x * c - y * s, b = x * s + y * c;
+        return TerrainVertex{at.x + (right.x * a + up.x * b) * half,
+                             at.y + (right.y * a + up.y * b) * half,
+                             at.z + (right.z * a + up.z * b) * half,
+                             color,
+                             x < 0 ? 0 : u,
+                             y > 0 ? 0 : v};
+    };
+    for (const TerrainVertex& w :
+         {corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, 1), corner(1, -1), corner(-1, -1)})
+        list.push_back(w);
 }
 
 }  // namespace
@@ -528,30 +621,27 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     for (const Particle& p : effects.particles()) {
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();
-        float u = 0, v = 0;
-        if (textured) {
-            u = static_cast<float>(sprite->second.width) / sprite->second.side;
-            v = static_cast<float>(sprite->second.height) / sprite->second.side;
-        }
-        const std::uint32_t color = mix(p.from, p.to, std::min(p.age / p.life, 1.0f));
+        const std::uint32_t color = mix(p.from, p.to, std::min(p.age / p.fade, 1.0f));
         const float half = p.size / 2;
         if (p.sprite >= 0 && !textured) {
             // vermutet: a picture the data do not have (number 2 of the hits) is a plain glow.
             add_glow(out.add[kModelPages - 1], p.at, half, 0.3f, color, right, up);
             continue;
         }
-        const auto corner = [&](float x, float y) {
-            return TerrainVertex{p.at.x + (right.x * x + up.x * y) * half,
-                                 p.at.y + (right.y * x + up.y * y) * half,
-                                 p.at.z + (right.z * x + up.z * y) * half,
-                                 color,
-                                 x < 0 ? 0 : u,
-                                 y > 0 ? 0 : v};
-        };
-        std::vector<TerrainVertex>& list = textured ? out.sprites[p.sprite] : out.add[kModelPages - 1];
-        for (const TerrainVertex& corner_of :
-             {corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, 1), corner(1, -1), corner(-1, -1)})
-            list.push_back(corner_of);
+        std::vector<TerrainVertex>& list = !textured ? out.add[kModelPages - 1]
+                                           : p.dark  ? out.dark[p.sprite]
+                                                     : out.sprites[p.sprite];
+        add_picture(list, p.at, half, p.angle, color, textured ? &sprite->second : nullptr, right, up);
+    }
+    // Program: a glow with that flag shows picture 10 on every point, as wide as its ribbon is there.
+    constexpr int kFlame = 10;
+    const auto flame = effects.data().sprites.find(kFlame);
+    for (const Trail& t : effects.trails()) {
+        const EffectDef& d = *t.look;
+        if (!d.puffs || flame == effects.data().sprites.end()) continue;
+        for (const Trail::Point& p : t.points)
+            add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
+                        glow_color(d, p.age), &flame->second, right, up);
     }
 }
 

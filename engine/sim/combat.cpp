@@ -710,6 +710,8 @@ void Combat::report(const Body& body, int column) {
     const int number = body.vitals.effects;
     events_.push_back({body.centre(), one ? number : 0, 0, 0, false, one ? 0 : number, column});
     events_.back().kinds = body.kinds;
+    events_.back().half = (body.box.high.y - body.box.low.y) / 2;
+    if (body.part < 0) events_.back().drops = kCarried | body.actor;
 }
 
 void Combat::hurt(Body& body, int damage, World& world, int kind, std::uint32_t by) {

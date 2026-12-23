@@ -292,11 +292,10 @@ Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden 
 - Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - An der Station rückt die Kamera beim Nachladen nicht heran wie im Original.
 - Der Blitz der Elektrowaffe nimmt noch feste Werte statt des Strahls aus Effekt 50.
-- Tod der Fußsoldaten, zwei Unterschiede im Bild (beide an den Effektklassen, nicht am Fall): das Original zeichnet beim Treffer der Mini-Gun nur ein paar gelbe Funken (Effekt 23), die Bilder der Effekte 21 und 22 sind nicht zu sehen, auch nicht an einer Wand. Die Engine zeigt dort einen Feuerball. Der rote Blutschauer beim Umfallen (Effekt 97, Klasse 94) lebt nach den Daten 0,7 s (Klassenfeld 12, am Programm abgelesen), die Engine liest die Dauer aus Klassenfeld 48 (hier 0) und zeigt ihn nur 0,1 s. Das Original lässt die Punkte über Farbraten verblassen und am Boden verschwinden, beides fehlt.
+- Tod der Fußsoldaten: der rote Blutschauer (Effekt 97, Klasse 94) verblasst im Original über Farbraten und verschwindet am Boden, beides fehlt.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen. Aktoren der Klasse 25 mit eigenem Team verbrennt die Flamme nicht.
-- Feuer auf Wracks: im Original steigt sekundenlang eine große Flamme auf (Aufnahmen von `M3A`), in der Engine liegen die Partikel der Klasse 93 auf einem Punkt und sind ein kleiner heller Fleck.
 - Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.

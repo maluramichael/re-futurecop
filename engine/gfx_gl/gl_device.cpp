@@ -275,6 +275,9 @@ HRESULT IDirect3DDevice9::SetRenderState(D3DRENDERSTATETYPE state, DWORD value) 
         case D3DRS_DESTBLEND:
             destination_ = value;
             return D3D_OK;
+        case D3DRS_BLENDOP:
+            operation_ = value;
+            return value == D3DBLENDOP_ADD || value == D3DBLENDOP_REVSUBTRACT ? D3D_OK : D3DERR_INVALIDCALL;
         case D3DRS_CULLMODE:
             cull_ = value;
             return D3D_OK;
@@ -340,6 +343,7 @@ HRESULT IDirect3DDevice9::DrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT count, con
     glDepthMask(z_write_ ? GL_TRUE : GL_FALSE);
     enable(GL_BLEND, blend_);
     glBlendFunc(blend_factor(source_), blend_factor(destination_));
+    glBlendEquation(operation_ == D3DBLENDOP_REVSUBTRACT ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD);
     // Clockwise on the screen is the front in Direct3D; with row 0 on top OpenGL sees it the other way round.
     enable(GL_CULL_FACE, cull_ != D3DCULL_NONE);
     glFrontFace(GL_CCW);

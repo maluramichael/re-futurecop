@@ -247,9 +247,27 @@ void Mission::animate() {
         view_->set_video(picture);
         fcop::add_screens(moving_, level_.scene);
     }
-    for (const fcop::Part& part : walker_parts())
+    const std::vector<fcop::Part> walker = walker_parts();
+    for (const fcop::Part& part : walker)
         fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera(),
                         part.shift);
+    cast_shadows(walker, time);
+}
+
+// On the highest floor below, under the player by the first of its parts, the legs.
+void Mission::cast_shadows(const std::vector<fcop::Part>& walker, float time) {
+    const auto cast = [&](const fcop::Model& model, const fcop::Transform& place, int frame) {
+        fcop::World::Floor floor;
+        if (world_->floor(place.t.x, place.t.z, place.t.y + 0.25f, floor))
+            fcop::add_shadow(moving_, model, place, frame, floor.height);
+    };
+    for (const fcop::Instance& i : level_.scene.instances) {
+        if (!i.shadow || i.hidden) continue;
+        const fcop::Model& model = level_.scene.models.at(i.model);
+        cast(model, i.place, fcop::shown_frame(i, model, time));
+    }
+    if (!walker.empty() && player_.stealth <= 0 && (fcop::vitals(actor_).flags & fcop::kShadow))
+        cast(level_.scene.models.at(walker[0].model), walker[0].place, walker[0].frame);
 }
 
 std::vector<fcop::Part> Mission::walker_parts() const {

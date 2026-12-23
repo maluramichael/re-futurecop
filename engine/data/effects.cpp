@@ -17,6 +17,14 @@ float seconds(int v) {
 float cells(int v) {
     return v / 512.0f;
 }
+// Program: a velocity gains w / 256 a tick and a place gains a sixteenth of it, in 8192ths of a cell.
+float lift(int w) {
+    return w * (300.0f * 300.0f / (4096.0f * 8192.0f));
+}
+// Program: debris moves velocity * 218 / 4096 a tick.
+float thrown(int w) {
+    return w * (218.0f * 300.0f / (4096.0f * 8192.0f));
+}
 
 void take(const Actor& a, EffectData& out, int bank) {
     if (a.kind == kDamageClass) {
@@ -122,6 +130,9 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.grow = d.life > 0 ? cells(word(0x36)) / d.life : 0;
             d.gap = cells(word(0x48));
             d.speed = cells(word(0x4e));
+            d.puffs = (word(0x56) & 2) != 0;
+            d.lift = lift(word(0x52));
+            d.lasts = a.i32(0x20 - kActorHeader) / 65536.0f;
             break;
         case 88: {                         // a beam
             constexpr float kBody = 0.5f;  // half the height of what has no model, the program's own value
@@ -167,9 +178,13 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.count = std::min(byte(0x49), 24);
             d.from = 0xC07030;
             d.to = 0x202020;
+            d.trail = byte(0x35);
+            d.trails = byte(0x36);
             d.life = seconds(word(0x38) + word(0x3a));
             d.size = 0.12f;
-            d.speed = 2;
+            // vermutet: the pieces leave at this speed to twice it, and up to the second more upward.
+            d.speed = thrown(word(0x3a));
+            d.rise = thrown(word(0x3e));
             break;
         case 92:  // a ring or a ball that grows
             d.from = rgb(0x42);
@@ -192,20 +207,29 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
                 d.turn[i] = word(0x4e + i * 2);
             }
             break;
-        case 93:  // one sprite
+        case 93: {  // one sprite that faces the eye
             d.sprite = byte(0x34);
             d.follows = (word(0x32) & 0x100) != 0;
-            d.size = cells(std::max(word(0x36), 0x28)) * 2;  // the program draws no sprite narrower
-            d.speed = seconds(word(0x3c));
-            d.rise = seconds(word(0x3e));
+            // A half width; below 0 that many 4096ths of half the height of whoever it shows on, 0 exactly that. Kept
+            // here as twice it, the whole width; a factor stays below 0.
+            const int size = word(0x36);
+            d.size = size > 0 ? cells(std::max(size, 0x28)) * 2 : size < 0 ? size / 2048.0f : -2;
+            d.angle[1] = word(0x3a);  // vermutet: how steeply it leaves, 4096 a turn
+            d.speed = word(0x3c) * (300.0f / (16 * 8192));
+            d.lift = lift(word(0x3e));
             d.from = rgb(0x41);
             d.to = rgb(0x45);
-            d.life = seconds(word(0x48));
+            d.fade = word(0x48) / 4800.0f;
+            d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
+            d.grow = cells(word(0x4a)) * 300 / 256 * 2;
+            d.spin = word(0x52) * (300.0f / 256 * 2 * 3.14159265f / 4096);
+            d.dark = (word(0x56) & 0x30) == 0x20;
             break;
+        }
         case 94:  // a burst of points
             d.count = std::clamp(word(0x34), 0, 40);
             d.speed = cells(word(0x38));
-            d.life = seconds(word(0x44));
+            d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
             d.from = rgb(0x51);
             d.to = rgb(0x54);
             d.size = 0.08f;

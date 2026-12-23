@@ -49,6 +49,7 @@ struct Instance {
     float since = 0;
     int still = -1;       // the frame a script has stopped it at, -1 it runs
     bool hidden = false;  // there, but not drawn (actor flag 0x20)
+    bool shadow = false;  // the actor's main model, its flags ask for a shadow
     Shift shift;
 };
 // The frame an instance shows at this second of the mission.
@@ -156,6 +157,9 @@ struct SceneMesh {
     std::array<TerrainMesh, kModelPages> pages;  // solid and half blended
     std::array<std::vector<TerrainVertex>, kModelPages> add;
     std::map<int, std::vector<TerrainVertex>> sprites;  // added light, by Cpyr sprite id
+    // Both are taken off what lies behind: untextured shadows, and dark smoke by Cpyr sprite id.
+    std::vector<TerrainVertex> shadows;
+    std::map<int, std::vector<TerrainVertex>> dark;
 };
 
 // A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.
@@ -165,6 +169,9 @@ std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal);
 // count as animated.
 bool is_animated(const Model& model);
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye);
+// The shadow of a model standing at place, on the ground at this height: an octagon from the box of the frame, darkest
+// in the middle, gone 8 cells up.
+void add_shadow(SceneMesh& out, const Model& model, const Transform& place, int frame, float ground);
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
                const Shift& shift = {});
 // The shift of an actor's own record, none for the classes that keep something else there.

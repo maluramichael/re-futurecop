@@ -120,6 +120,7 @@ private:
     // A step of a command, filmed.
     void act(unsigned buttons, int turn);
     void animate();
+    void cast_shadows(const std::vector<fcop::Part>& walker, float time);
     // Of the radio message on show, or nullptr.
     const std::uint32_t* radio_picture() const;
     // A model of the player actor, nullptr when the mission has none in that slot.

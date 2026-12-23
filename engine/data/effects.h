@@ -27,7 +27,13 @@ struct EffectDef {
     float spread = 0;     // class 88: how far a line strays with every piece
     float size = 0;       // across
     float life = 0;
-    float speed = 0, rise = 0;  // cells per second
+    float speed = 0, rise = 0;  // cells per second; rise: of debris, up to so much upward on top
+    float lift = 0;             // classes 87 and 93: upward, cells per second each second
+    float spin = 0;             // class 93: radians per second
+    bool dark = false;          // class 93: taken off what is behind instead of added
+    bool puffs = false;         // class 87: a flame picture on every point of the ribbon
+    float lasts = 0;            // class 87 on a piece of debris: how long it burns
+    int trail = 0, trails = 0;  // class 90: the effect so many of the pieces drag along
     // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
     // one has to be away for the next.
     float radius = 0, grow = 0, gap = 0;

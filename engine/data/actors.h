@@ -43,6 +43,8 @@ ActorList load_actors(const MissionFile& mission);
 // Flags of an actor: it cannot be touched, radar and map leave it out (the program never changes this one), it is not
 // drawn.
 constexpr std::uint32_t kUntouched = 0x4, kUnlisted = 0x10, kUnseen = 0x20;
+// It casts the dark octagon on the ground (program: SetModelInstance).
+constexpr std::uint32_t kShadow = 0x80000;
 struct Vitals {
     std::uint32_t flags = 0;
     int hit_points = 0;

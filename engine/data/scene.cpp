@@ -577,6 +577,8 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     for (const Actor& a : scene.actors) {
         const std::size_t first = scene.instances.size();
         builder.place(a, ground);
+        if (a.kind < 87 && a.fields.size() > 3 && (vitals(a).flags & kShadow) && scene.instances.size() > first)
+            scene.instances[first].shadow = true;
         // Scenery and effects keep other things where an actor has its flags.
         if (a.kind < 90 && a.fields.size() > 3 && (vitals(a).flags & kUnseen))
             for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].hidden = true;
@@ -593,6 +595,29 @@ bool is_animated(const Model& model) {
 
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye) {
     add_frame(out, model, place, frame_at(model, 0, time), time, eye);
+}
+
+void add_shadow(SceneMesh& out, const Model& model, const Transform& place, int frame, float ground) {
+    // Program (DrawGroundShadow): 0x60 of each colour taken off in the middle (0x40 without a 3D card), less by the
+    // height, nothing at the rim.
+    const float height = place.t.y - ground, strength = 0x60 * (1 - height / 8);
+    if (model.bounds.empty() || height < -1 / 32.0f || strength < 1) return;
+    const FrameBound& box =
+        model.bounds[std::min(static_cast<std::size_t>(std::max(frame, 0)), model.bounds.size() - 1)];
+    const std::uint32_t dark = 0xFF000000u + static_cast<std::uint32_t>(strength) * 0x010101u;
+    // The four tips a quarter past the box, the corners between them at three quarters of that.
+    constexpr float kWay[8][2] = {{1, 0},  {0.75f, 0.75f},   {0, 1},  {-0.75f, 0.75f},
+                                  {-1, 0}, {-0.75f, -0.75f}, {0, -1}, {0.75f, -0.75f}};
+    const auto on_ground = [&](float x, float z, std::uint32_t color) {
+        const Vec3 p = apply(place, {box.centre.x + x, 0, box.centre.z + z});
+        // A hair above, or the ground shows through.
+        return TerrainVertex{p.x, ground + 1 / 64.0f, p.z, color, 0, 0};
+    };
+    for (int i = 0; i < 8; ++i) {
+        out.shadows.push_back(on_ground(0, 0, dark));
+        for (const float* way : {kWay[i], kWay[(i + 1) % 8]})
+            out.shadows.push_back(on_ground(way[0] * box.half.x * 1.25f, way[1] * box.half.z * 1.25f, 0xFF000000u));
+    }
 }
 
 namespace {

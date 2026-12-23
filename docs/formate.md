@@ -236,7 +236,7 @@ Jeder Aktor, der in der Welt lebt (nicht Effekte, Auslöser, Szenerie, Decals, W
 
 | Offset | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel, `0x40` hält den Spieler auf, `0x200` Schüsse von Aktoren treffen ihn immer | Programm |
+| 0 | `u32` | Flags: `0x80` kein direkter Schaden, `0x200080` kein Flächenschaden, `0x20005` kein Ziel, `0x40` hält den Spieler auf, `0x200` Schüsse von Aktoren treffen ihn immer, `0x80000` wirft einen Schatten | Programm |
 | 4 | `i16` | Trefferpunkte | Programm |
 | 6 | `i16` | Kontaktschaden | Programm |
 | 8 | `u8` | Team, der Spieler hat 31, in Precinct Assault 1 (rot) | Programm |
@@ -382,15 +382,19 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 
 | Klasse | Effekt | Felder |
 |---|---|---|
-| 87 | Leuchten in drei Farbstufen, am Geschoss ein Schweif | 32 `i16` Größe, 34 `i16` Zuwachs, 36, 39, 42 Farben, 46, 48, 50 `i16` Dauern, 52 `i16` Abstand der Schweifpunkte, 58 `i16` Tempo |
+| 87 | Leuchten in drei Farbstufen: am Geschoss ein Schweif, an einem Trümmerstück eine Flamme | 12 `i32` wie lange es auf einem Trümmerstück brennt (1/65536 s), 32 `i16` Größe, 34 `i16` Zuwachs, 36, 39, 42 Farben, 46, 48, 50 `i16` Dauern, 52 `i16` Abstand der Schweifpunkte, 58 `i16` Tempo, 62 `i16` Beschleunigung nach oben (Wert × 90000 / 2^25 Zellen je s²), 66 `u16` Flags (2: auf jedem Punkt ein Flammenbild, Bild 10 aus `Cpyr`; 4: das Band ist ohne Textur) |
 | 88 | Strahl: zackige Linien von einer Mitte zu zufälligen Punkten darum | 12 `i32` Dauer (65536 je Sekunde, 0: so lange wie der Besitzer), 20 `i8` Wiederholungen (negativ: keine), 22 `i16` deren Abstand, 30 `u16` Flags, 32 `i16` Reichweite, 34 `i16` Stücke je Linie, 36 `i16` Linien, 39 Farbe, 42 `i16` Verblassen (4800 je Sekunde), 44 `i16` Streuung je Stück (65536 je Zelle), 46 `i16` Drift, 48 `i16` Takte bis zum nächsten Einschlag, 52 `i16` halbe Breite, 54 `u16` Flags. Siehe unten |
 | 89 | Funken | 34 `u8` Anzahl, 36, 38, 40 `i16` Dauern, 42 Farbe, 45 Endfarbe |
-| 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
+| 90 | Trümmer | 33 `u8` Effekt, den Stücke mitziehen, 34 `u8` wie viele von ihnen, 36, 38 `i16` Dauern, 40 `i16` höchstes Tempo, 42 `i16` höchster Aufschlag nach oben, 53 `u8` Anzahl |
 | 91 | Schadenstabelle, siehe unten | |
 | 87 als Flamme einer Waffe | wächst im Flug | 32 `i16` Radius am Anfang, 34 `i16` Zuwachs über die ganze Dauer, 46 bis 50 drei Dauern, 52 `i16` Abstand zur nächsten, 58 `i16` Tempo |
 | 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 40 und 42 `i16` Winkel um die Senkrechte und Kippung (4096 je Umdrehung, 1024 liegt flach), 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 58 und 60 `i16` Zuwachs der beiden Winkel je Takt in 1/256, 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
-| 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
-| 94 | Schauer aus Punkten | 12 `i32` Dauer (1/65536 s, 0: bis zum Boden), 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` (die Engine liest es als Dauer, am Programm ist es eine Rate der Bewegung), 61 Farbe, 64 Endfarbe |
+| 93 | ein Bild aus `Cpyr`, zum Auge gedreht | 12 `i32` Dauer (1/65536 s), 32 `u8` Bild, 34 `i16` halbe Breite in 1/512 Zelle, mindestens 40 (negativ: Wert / 4096 mal die halbe Höhe des Besitzers, 0: diese Höhe), 38 `i16` Steilheit des Flugs (vermutet, 4096 je Umdrehung), 40 `i16` Tempo (Wert × 300 / 131072 Zellen je s), 42 `i16` Beschleunigung nach oben (wie bei 87), 45 Farbe, 49 Endfarbe, 52 `i16` Farbwechsel (4800 je Sekunde), 54 `i16` Wachstum, 62 `i16` Drehung, 66 `u16` Flags (`0x20` ohne `0x10`: zieht Farbe ab, dunkler Rauch) |
+| 94 | Schauer aus Punkten | 12 `i32` Dauer (1/65536 s, 0: bis zum Boden), 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` (eine Rate der Bewegung), 61 Farbe, 64 Endfarbe |
+
+**Flammen auf Wracks.** Effekt 59 (Klasse 90) lässt zwei der zehn Trümmerstücke den Effekt 117 (Klasse 87) mitziehen. Liegt ein Stück, entsteht jedes Mal ein neuer Punkt, sobald der letzte um den Abstand gestiegen ist: fünf Sekunden lang eine Flamme. Am Original gemessen (Turm 60 von `M3A`), die Felder im Test (`a_broken_turret_burns_where_its_pieces_land`). Vermutet: Tempo und Richtung der Stücke, und dass sie auf der Höhe liegen bleiben, auf der das Zerbrochene stand.
+
+**Schleifen.** Ketten, die auf sich zurückführen (21 und 22, 150 und 151), enden im Programm mit dem, was sie gemacht hat. Ein Treffer zeigt von ihnen nichts (das Geschoss ist weg), die der Schadensstufen enden mit der nächsten Stufe und mit dem Tod. **Belegt** im Test (`a_smoke_that_loops_ends_with_what_made_it`) und in Aufnahmen des Originals.
 
 **Strahl (88)**, am Programm abgelesen, die Felder an allen 15 Strahlen aus `GlblData` im Test:
 
@@ -400,6 +404,8 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 - Flags in Feld 54: 2 erst neu, wenn die Linie schwarz ist, 8 am fernen Ende spitz. Flags in Feld 30: `0x100` hängt am Besitzer, `0x1000` endet mit ihm, `0x800` der Folgeeffekt kommt erst nach der letzten Wiederholung.
 - Breite: in der Mitte hell, an beiden Rändern schwarz, nie schmaler als 3/4 Bildpunkt bei 640.
 - Die Engine setzt nicht um: Flag 4 in Feld 54 (die Hälfte der Linien trifft einen nahen Spieler, Feld 26 ist der Schaden), 1 und `0x20` (das ferne Ende liegt auf dem Boden) und `0x80` in Feld 30 (Anfang an einem zufälligen Punkt des Modells). Als halbe Höhe des Besitzers nimmt sie immer 0,5 Zellen, das ist der Wert des Programms ohne Besitzer.
+
+**Schatten** (Aktorflag `0x80000`: Walker, Fahrzeuge, Türme, Palmen), am Programm abgelesen und am Original gemessen: ein Achteck auf dem Boden unter dem Aktor, um die Mitte des `3DBB`-Kastens, 1,25 mal dessen halbe Breiten. Es zieht in der Mitte `0x60` je Farbe ab, am Rand nichts, und verblasst bis acht Zellen Höhe.
 
 Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Engine daraus macht: Dauern zu 4096 je Sekunde, Längen zu 512 je Zelle, Farbfolge Rot, Grün, Blau, Zahl und Bahn der Punkte, Größe von Funken und Trümmern.
 

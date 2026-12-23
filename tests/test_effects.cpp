@@ -85,10 +85,13 @@ std::string list(const std::vector<int>& numbers) {
 }  // namespace
 
 RE_TEST(effect_definition_reads_the_fields_of_its_class) {
-    const fcop::EffectDef sprite =
-        def(93, {{0x15, 7}, {0x16, 9}, {0x34, 10}, {0x37, 2}, {0x41, 0x80}, {0x42, 0x30}, {0x45, 1}, {0x49, 0x10}});
+    const fcop::EffectDef sprite = def(
+        93,
+        {{0x15, 7}, {0x16, 9}, {0x34, 10}, {0x37, 2}, {0x41, 0x80}, {0x42, 0x30}, {0x45, 1}, {0x49, 0x12}, {0x22, 1}});
     check(sprite.chain == 7 && sprite.sound == 9 && sprite.sprite == 10, "chain, sound, sprite");
-    check(sprite.size == 2 && sprite.from == 0x803000 && sprite.to == 0x010000 && sprite.life == 1, "size and colours");
+    check(sprite.size == 2 && sprite.from == 0x803000 && sprite.to == 0x010000, "size and colours");
+    check(sprite.life == 1 && std::abs(sprite.fade - 0.96f) < 0.001f,
+          "it lives by field 12 and fades by its own field");
 }
 
 namespace {
@@ -534,4 +537,96 @@ RE_TEST_DATA(the_idol_of_mission_3_stands_in_rings_of_light) {
     const fcop::EffectDef& ring = m.data.defs[0].at(232);
     check(ring.kind == 92 && ring.again == 10 && ring.pause == 0.25f && ring.swell == 0 && ring.turn[0] == 1300,
           "ten rings that turn");
+}
+
+RE_TEST(sprite_and_glow_fields_move_a_flame) {
+    const fcop::EffectDef glow = def(87, {{0x53, 0x08}, {0x56, 0x06}, {0x22, 0x05}});
+    check(glow.puffs && glow.lasts == 5 && std::abs(glow.lift - 5.493f) < 0.01f,
+          "a glow with flame pictures that rises and burns five seconds");
+    const fcop::EffectDef smoke = def(93, {{0x37, 0xFF},
+                                           {0x36, 0x00},
+                                           {0x3b, 0x04},
+                                           {0x3d, 0x01},
+                                           {0x3f, 0x08},
+                                           {0x49, 0x12},
+                                           {0x4b, 0x02},
+                                           {0x53, 0x04},
+                                           {0x56, 0x24},
+                                           {0x22, 0x01}});
+    check(smoke.size == -0.125f && smoke.angle[1] == 1024 && smoke.dark, "a dark sprite a factor of its actor wide");
+    check(std::abs(smoke.fade - 0.96f) < 0.001f && smoke.life == 1 && smoke.grow > 2 && smoke.lift > 0.6f &&
+              smoke.spin > 1.8f,
+          "that fades, grows, rises and turns");
+    const fcop::EffectDef debris = def(90, {{0x35, 117}, {0x36, 2}, {0x3f, 0x04}});
+    check(debris.trail == 117 && debris.trails == 2 && debris.rise > 0, "two of the pieces drag an effect along");
+}
+
+// The turret's death (M3A): effect 59 throws the pieces, two of them drag effect 117.
+RE_TEST_DATA(a_broken_turret_burns_where_its_pieces_land) {
+    const Loaded m = load(game_dir, L"M3A");
+    const fcop::EffectDef& flame = m.data.defs[0].at(117);
+    check(flame.kind == 87 && flame.puffs && flame.lasts == 5 && std::abs(flame.lift - 5.493f) < 0.01f &&
+              flame.life == 0.75f && flame.gap > 0.39f,
+          "the flame's fields");
+    const fcop::EffectDef& pieces = m.data.defs[0].at(59);
+    check(pieces.kind == 90 && pieces.count == 10 && pieces.trail == 117 && pieces.trails == 2, "the debris' fields");
+    const fcop::EffectDef &smoke = m.data.defs[0].at(21), &glare = m.data.defs[0].at(22);
+    check(smoke.dark && !glare.dark && smoke.life == 1 && smoke.size < 0 && smoke.grow > 0 && smoke.lift > 0,
+          "a sprite is light or dark, lives by field 12");
+
+    fcop::Effects effects(m.data);
+    fcop::EffectEvent death{{0, 2.6f, 0}, 59};
+    death.half = 0.6f;
+    effects.play(death);
+    const auto run = [&effects](float seconds) {
+        for (int n = 0; n < static_cast<int>(seconds * 37.5f); ++n) effects.step();
+    };
+    run(2);
+    check(effects.trails().size() == 2, "two pieces burn");
+    for (const fcop::Trail& t : effects.trails()) {
+        check(std::abs(t.head.y - 2) < 0.01f, "at rest on the level the turret stood on");
+        float top = t.head.y;
+        for (const fcop::Trail::Point& p : t.points) top = std::max(top, p.at.y);
+        check(top > t.head.y + 0.4f, "and their flame rises from there");
+    }
+    fcop::SceneMesh mesh;
+    const fcop::Camera camera{0, 6.5f, -8, 0, -30};
+    fcop::add_particles(mesh, effects, camera);
+    check(mesh.sprites.count(10) && !mesh.sprites[10].empty(), "with the flame picture on it");
+    // Every lit triangle turns the same side to the eye, else the pass would leave one half of a ribbon out.
+    const std::vector<fcop::TerrainVertex>& lit = mesh.add[fcop::kModelPages - 1];
+    int front = 0, back = 0;
+    for (std::size_t n = 0; n + 2 < lit.size(); n += 3) {
+        const fcop::TerrainVertex &a = lit[n], &b = lit[n + 1], &c = lit[n + 2];
+        const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+        const float side = (uy * vz - uz * vy) * (camera.x - a.x) + (uz * vx - ux * vz) * (camera.y - a.y) +
+                           (ux * vy - uy * vx) * (camera.z - a.z);
+        front += side > 1e-6f;
+        back += side < -1e-6f;
+    }
+    check(front + back > 0 && (!front || !back), "one winding: " + std::to_string(front) + "/" + std::to_string(back));
+    run(5);
+    check(effects.trails().empty(), "after five seconds it is out");
+}
+
+RE_TEST_DATA(a_smoke_that_loops_ends_with_what_made_it) {
+    const Loaded m = load(game_dir, L"M3A");
+    fcop::Effects effects(m.data);
+    const auto run = [&effects](float seconds) {
+        for (int n = 0; n < static_cast<int>(seconds * 37.5f); ++n) effects.step();
+    };
+    effects.play({{1, 1, 1}, 21});
+    run(0.5f);
+    check(effects.particles().empty(), "a hit shows none of 21 and 22: the shot is gone");
+    // A damage band of actor 5 shows them for as long as it lasts.
+    fcop::EffectEvent band{{1, 1, 1}, 151};
+    band.shot = fcop::kCarried | 5;
+    effects.play(band);
+    run(5);
+    check(!effects.particles().empty(), "151 and 150 take turns");
+    fcop::EffectEvent next{{1, 1, 1}};
+    next.drops = band.shot;
+    effects.play(next);
+    run(5);
+    check(effects.particles().empty(), "until the next band or the death of the actor");
 }

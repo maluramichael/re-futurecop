@@ -461,3 +461,27 @@ RE_TEST_DATA(mission_8_boss_room_is_full_of_canisters) {
     }
     check(all == 58 && inside == 58, "canisters: " + std::to_string(inside) + " of " + std::to_string(all));
 }
+
+// Flag 0x80000 of an actor asks for the dark octagon on the ground: the palms of M3A have it, not all of class 11.
+RE_TEST_DATA(an_actor_that_asks_for_a_shadow_casts_an_octagon) {
+    const fcop::MissionFile mission = fcop::load_mission(game_root(game_dir) + L"\\missions\\M3A");
+    int shadowed = 0, items = 0;
+    for (const fcop::Actor& a : fcop::load_actors(mission).actors)
+        if (a.kind == 11) ++items, shadowed += (fcop::vitals(a).flags & fcop::kShadow) != 0;
+    check(shadowed == 39 && items == 74, "class 11: " + std::to_string(shadowed) + " of " + std::to_string(items));
+
+    fcop::Model box;
+    box.bounds.push_back({{0, 0, 0}, 2, {1, 1, 0.5f}});
+    fcop::Transform place;
+    place.t = {10, 3, 20};
+    fcop::SceneMesh mesh;
+    fcop::add_shadow(mesh, box, place, 0, 3);
+    check(mesh.shadows.size() == 24, "eight triangles");
+    float wide = 0;
+    for (const fcop::TerrainVertex& v : mesh.shadows) wide = std::max(wide, std::abs(v.x - 10));
+    check(wide == 1.25f && mesh.shadows[0].color == 0xFF606060 && mesh.shadows[1].color == 0xFF000000,
+          "a quarter wider than the box, taking 0x60 off in the middle and nothing at the rim");
+    mesh.shadows.clear();
+    fcop::add_shadow(mesh, box, place, 0, -5);
+    check(mesh.shadows.empty(), "none from eight cells up");
+}
