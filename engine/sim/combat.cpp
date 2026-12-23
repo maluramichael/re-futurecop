@@ -204,7 +204,7 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls) {
     body.falls = falls;
     body.tears = falls && a.kind == 26;
     body.group = a.u8(9);
-    body.rank = a.u8(11) & 15;
+    body.rank = std::min<int>(a.u8(11), 15);
     first_.emplace(body.actor, static_cast<int>(bodies_.size()));
     bodies_.push_back(body);
 }
