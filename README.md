@@ -7,7 +7,7 @@
 <!-- links:end -->
 
 A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
-first two Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
+first three Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
