@@ -7,7 +7,7 @@
 <!-- links:end -->
 
 A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
-first three Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
+first four Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
@@ -28,18 +28,21 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![A watchtower and the wall of the factory](docs/images/beach.jpg)<br>A watchtower and the wall of the factory | ![Under the tower with the glass cockpit](docs/images/tower.jpg)<br>Under the tower with the glass cockpit |
 | ![La Brea Tar Pits, the third mission: along the aqueduct](docs/images/aqueduct.jpg)<br>La Brea Tar Pits, the third mission: along the aqueduct | ![One of the temple switches of La Brea](docs/images/temple.jpg)<br>One of the temple switches of La Brea |
 | ![The idol of La Brea in its rings of light](docs/images/idol.jpg)<br>The idol of La Brea in its rings of light | ![The boss of La Brea: a pool of blood full of tentacles](docs/images/kettle.jpg)<br>The boss of La Brea: a pool of blood full of tentacles |
+| ![Venice Beach, the fourth mission: the canal gate is open](docs/images/canal.jpg)<br>Venice Beach, the fourth mission: the canal gate is open | ![Electric fences around the casino of Venice Beach](docs/images/fence.jpg)<br>Electric fences around the casino of Venice Beach |
+| ![The dice tunnel to the casino](docs/images/casino.jpg)<br>The dice tunnel to the casino | ![The boss of Venice Beach is a submarine that dives](docs/images/submarine.jpg)<br>The boss of Venice Beach is a submarine that dives |
 <!-- gallery:end -->
 
 ## What works
 
-- **Griffith Park, Zuma Beach and La Brea Tar Pits, the first three missions, can be won.** Mission scripts bring radio messages, switch
-  enemy spawners on, open the way and call in the bosses. An autopilot plays them from the start to the victory with player inputs only.
+- **Griffith Park, Zuma Beach, La Brea Tar Pits and Venice Beach, the first four missions, can be won.** Mission scripts
+  bring radio messages, switch enemy spawners on, open the way and call in the bosses. An autopilot plays
+  them from the start to the victory with player inputs only.
 - **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
   films and loading picture.
 - **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
   falling and water behave like the original.
 - **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original. Target lock, ammunition,
-  supply stations and power-ups. With only three missions playable, the menu does not unlock most of them yet
+  supply stations and power-ups. With only four missions playable, the menu does not unlock most of them yet
   (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
 - **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
 - **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window

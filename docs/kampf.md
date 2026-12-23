@@ -220,6 +220,19 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die Daten der PC-Fassung. Am laufenden PC-Original ist das nicht verglichen, ebenso wenig der Rest dieses Einsatzes.
 
+## Venice Beach
+
+**Belegt** an `OV` (`tests/test_movers.cpp`, `tests/test_mission.cpp`), die Reihenfolge steht in `durchspielen.md`:
+
+- **Elektrozäune:** die Pfosten sind Türme der Klasse 6 mit Waffe 3 (Typ 11), die mit Zielart 2 auf die Nummer des Nachbarpfostens zielen. Ihr Strahl ist der Blitz der Klasse 88 aus dem Mündungseffekt 230, er wechselt zwischen den zwei Aufhängungen des Modells (Waffenflag `0x20`). Der Strahl zeigt sich nur: tödlich ist die Box dazwischen, die Nachricht 60 an das Team des Spielers schickt. Schalter 437 und 448 stellen die Waffen ab.
+- **Gefangener im Kasino:** vier Pfosten zielen auf die Gruppe 2, der auch der Spieler angehört. Schalter 116 schaltet sie ab und weckt den Boss.
+- **Boss 455:** Mehrfachturm auf Netz 7 mit 5000 Trefferpunkten auf Normal. Er wartet am Kai, bis ihn ein Schuss trifft, und zieht dann endlos Runden von etwa 58 s. Boxen auf dem Weg setzen mit den Nachrichten 63 und 64, ob er zu erfassen ist, die Höhe geben die Knoten des Netzes: aufgetaucht -2,5, sonst -4 und -8. Sein Tod gewinnt den Einsatz nach gut acht Sekunden.
+- **Minen:** auf seiner Runde räumt er sie selbst ab (Boxen 166, 167, 168 und 193).
+
+Mit einer Aufnahme der PS1-Fassung verglichen: Zäune, Strahlen am Gefangenen, Kasino und U-Boot sehen gleich aus. Am laufenden PC-Original ist dieser Einsatz nicht verglichen.
+
+Offen: Klassenfeld 32 hat das Bit `0x4000`, das den Aktor im Original als Boden anmeldet. **Vermutet:** man kann dort auf dem U-Boot stehen, in der Engine nicht.
+
 ## Berührung und Tod
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.

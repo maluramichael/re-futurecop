@@ -492,7 +492,7 @@ Vermutet oder noch nicht nachgebaut:
 
 Am Programm abgelesen, nicht am laufenden Original nachgemessen. Belegt an `M2C` (`tests/test_movers.cpp`): die Mission sendet 7, 19, 30, 46, 50, 60, 61, 62, 63, 64, 65, 75, 80, 82, 97, 100 und 124, und jede davon hat unten eine Wirkung oder steht als offen da.
 
-Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern an ihre Ableger, 0x39 an alle mit der Gruppe (Klassenfeld 9). Die Engine stellt am Ende des Schritts zu, das Original im Schritt des Empfängers. Die neue Kameraansicht (97) gilt wie im Original erst im folgenden Schritt. 105, 124 und 126 und die Nachrichten an Spawner wirken sofort.
+Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern an ihre Ableger, 0x39 an alle mit der Gruppe (Klassenfeld 9), 0x3A an alle mit dem Team, auch an den Spieler. Die Engine stellt am Ende des Schritts zu, das Original im Schritt des Empfängers. Die neue Kameraansicht (97) gilt wie im Original erst im folgenden Schritt. 105, 124 und 126 und die Nachrichten an Spawner wirken sofort.
 
 | Nummer | Empfänger | Wirkung |
 |---|---|---|
@@ -507,15 +507,16 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 | 50 | alle mit Modell | spielt Animationsspur v ihres Modells. `M2C`: Kuppel 115 (0 zu, 1 öffnet, 2 offen) |
 | 51, 52 | alle mit Modell | 51 lässt die Animation ab Bild v weiterlaufen, 52 hält sie auf Bild v an |
 | 56 | alle mit Körper | Trefferpunkte v × 100, auch die der einzelnen Türme. `M3A` stellt damit die Panzer nach dem Schwierigkeitsgrad ein |
-| 57 | alle | Toncode v des Aktors. Im Original wird das sein Dauerton, die Engine spielt ihn einmal |
+| 57 | alle | Toncode v des Aktors. Es wird sein Dauerton, 0 schaltet ihn ab |
 | 58 | alle | Kontaktschaden v |
 | 59 | alle | 0 nicht mehr zu berühren (Aktorflag 4), sonst wieder |
-| 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1 |
+| 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1. An den Spieler geschickt ist es dessen Tod: `OV` tut das über sein Team an Wasserkanten und Zäunen |
 | 61 | alle | Aktor weg ohne Wrack, Skript 1 mit 0, bei v = 1 ohne Skript |
 | 62 | alle | Radarbyte v |
 | 63, 64 | alle mit Körper | 0 löscht, sonst setzt die Flags für unverwundbar (`0x1000080`) und kein Ziel (`0x20000`) |
 | 65 | alle mit Körper | Trefferpunkte v |
 | 69 | alle | 0 unsichtbar (Aktorflag `0x20`), sonst wieder zu sehen |
+| 70 | Ableger eines Spawners | keine. An den Spawner selbst geht sie mit 0x3C und 0x3D |
 | 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
 | 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
 | 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
@@ -534,6 +535,12 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 
 Die Skriptoperation 0x3B (Netz, 1 oder 0, Knoten) sperrt oder öffnet einen Knoten. Das Netz ist seine Stelle in der Datei, ab 0 gezählt, nicht die Nummer der Ressource (am Programm abgelesen; belegt an `M3A` und `M2C`: nur so gibt es jeden genannten Knoten). Wer nirgends weiter kann, hält an und braucht 19.
 
+Spawner der Klassen 10 (Aufzug) und 32 (Station) warten mit ihrem einen Exemplar, bis Nachricht 70 kommt. **Belegt** an `OV`: der Lift 467 und die Station 94.
+
+**Kulissen (Klasse 96)** sind im Original keine Aktoren und haben die eigene Skriptoperation 0x3E (Nummer, Nachricht, Wert), am Programm abgelesen. Sie gilt nur für die erste Kulisse mit der Nummer: 25 Lebensdauer (0 sofort weg, über 0 nach Wert x 300 Takten, unter 0 nie), 26 Tempo der Animation, 27 verstecken (0) oder zeigen. Die Engine kennt 27 und die 25 mit 0, mehr sendet `OV` nicht. Klassenfeld 9 sind Flags: 1 und 2 Zeichenart, 4 hin und zurück, 8 still, `0x10` von Anfang an versteckt (**belegt** an `OV` 534 bis 543), `0x20` flackert zufällig, `0x40` behält die Neigung.
+
+`OV` schickt die Nachricht 70 auch an acht Nummern, die in der Karte kein Spawner sind (Kulissen 189, 277, 364, 365, 465 und 466, Aufkleber 473, Gegenstand 442). Die Ausgabe sagt dazu `no such spawner`. Sie haben auch im Original keinen Empfänger.
+
 Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 
 | Nummer | In `M2C` | Grund |
@@ -542,9 +549,8 @@ Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 | 19 | Szenerie 255 | ohne Weg: ohne Wirkung auch im Original |
 | 30 | Turm 358 | die Waffe des Sockels zielt nicht auf den Spieler, die Engine legt sie deshalb nicht an |
 
-Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe. Teamnachrichten (0x3A) und die Operation für Kartenmarken (0x3E) sendet `M2C` nicht, sie bleiben offen.
-
-`M3A` sendet nur Nachrichten mit einer Wirkung (`every_message_of_mission_2_has_an_effect`), und im Lauf des Autopiloten bleibt keine Zeile `unknown ...` oder `unhandled ...` (`the_autopilot_wins_mission_2`). Für `M3B` gilt dasselbe (`every_message_of_mission_3_has_an_effect`, `the_autopilot_wins_mission_3`).
+Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe.
+`M3A` sendet nur Nachrichten mit einer Wirkung (`every_message_of_mission_2_has_an_effect`), und im Lauf des Autopiloten bleibt keine Zeile `unknown ...` oder `unhandled ...` (`the_autopilot_wins_mission_2`). Für `M3B` gilt dasselbe (`every_message_of_mission_3_has_an_effect`, `the_autopilot_wins_mission_3`) und für `OV` (`every_message_of_mission_4_has_an_effect`, `the_autopilot_wins_mission_4`). Dort geht die 19 auch an Gegenstände (11), Böden (12) und Boxen (95), die keinen Weg haben: ohne Wirkung.
 
 ### Ende des Einsatzes
 

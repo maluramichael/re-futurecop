@@ -287,6 +287,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - In der Endzone ist die Reihenfolge von Strombrücke und Zugbrücke frei: V1 und V2 schalten sie verschieden.
 - **Boss:** Er erscheint, sobald der Strom am Gefangenen im Kasino abgeschaltet ist (V1, V2, R1).
 - **Falle:** Vorher die Verstärkungen für Heavy und Special am Kai holen oder freischießen (R1, R2). Taucht das Boot ab, ist es lange unverwundbar, eine verpasste Salve kostet viel Zeit (R1, R2).
+- **Am Lauf der Engine belegt:** Das Boot bleibt am Kai, bis es getroffen wird. Danach ist es auf jeder Runde mehrmals kurz oben, auch Mini-Gun und Raketen ohne Verstärkung schaden ihm. Munition gibt es auf der Karte nicht.
 - **Widerspruch Special:** W1 nennt Special ohne Verstärkung wirkungslos. R1 und R2 siegen mit Springminen, haben die Verstärkung aber auch. Offen, an den Daten zu klären.
 - **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Die Kartenbilder am Kasino sind auf dem PC animiert.
 

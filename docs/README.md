@@ -8,7 +8,7 @@
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |
 | [steuerung.md](steuerung.md) | X1-Alpha: Bewegung, Kamera, Kollision, Tasten |
 | [oracle.md](oracle.md) | Running the original unattended: stand-in DirectDraw, key scripts, step-by-step recordings |
-| [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Routen durch die ersten drei Einsätze, Lücken |
+| [durchspielen.md](durchspielen.md) | Autopilot: Aufruf, Routen durch die ersten vier Einsätze, Lücken |
 | [kampf.md](kampf.md) | Waffen, Zielerfassung, Schaden, Gegner |
 | [anzeige.md](anzeige.md) | Anzeige, Radar, Karte, Nachladen und Verstärken |
 | [spielablauf.md](spielablauf.md) | Mechanik, alle Einsätze mit Zielen und Fallen, Precinct Assault, Cheats, Fehler des Originals |

@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten drei Einsätze (`M2C`, `M3A` und `M3B`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, keine Unverwundbarkeit, kein gesetzter Zustand. **Hilfen: 0.**
+Der Autopilot spielt die ersten vier Einsätze (`M2C`, `M3A`, `M3B` und `OV`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, keine Unverwundbarkeit, kein gesetzter Zustand. **Hilfen: 0.**
 
 ## Aufruf
 
@@ -14,6 +14,7 @@ Oder mit dem fertigen Programm, mit den Spieldaten im Ordner aus `-data`:
 futurecop.exe -data <Ordner> -level M2C -play -script tests/playthrough/01_griffith_park.route
 futurecop.exe -data <Ordner> -level M3A -play -script tests/playthrough/02_zuma_beach.route
 futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playthrough/03_la_brea_tar_pits.route
+futurecop.exe -data <Ordner> -level OV -play -weapons 0 2 2 -script tests/playthrough/04_venice_beach.route
 ```
 
 Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 bis 4 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
@@ -29,7 +30,7 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | Befehl | Was der Autopilot tut |
 |---|---|
 | `goto <x> <z>` | sucht mit der echten Bewegung einen Weg aus Gehen und Springen und läuft ihn; was unterwegs erfasst wird, bekommt die Mini-Gun, ab 40 Trefferpunkten und 3 Zellen Abstand auch Raketen. Findet er keinen Weg, etwa weil ein Fahrzeug davorsteht, wartet er und tritt zur Seite, höchstens fünfmal |
-| `kill <Aktor>` | dreht sich hin, wechselt das Ziel, schießt mit Mini-Gun und Mörser, mit Raketen, wenn die Gun leer ist oder das Ziel zäh ist. Ist das Ziel über 12 Zellen weg, schießt er solange auf den nächsten bewaffneten Gegner in Sicht. In einem Kraftfeld läuft er dagegen an |
+| `kill <Aktor>` | dreht sich hin, wechselt das Ziel, schießt mit Mini-Gun und Mörser, mit Raketen, wenn die Gun leer ist oder das Ziel zäh ist. Ist das Ziel über 12 Zellen weg, schießt er solange auf den nächsten bewaffneten Gegner in Sicht. In einem Kraftfeld läuft er dagegen an. Nach 12000 Schritten gibt er auf: ein Boss, der taucht, ist lange nicht zu treffen |
 | `drive <x> <z>` | fährt als Hover geradeaus dorthin und baut vorher um, wenn nötig. Er sucht keinen Weg, die Route nennt die Kurven |
 | `blast <Aktor>` | wie `kill`, aber immer auch mit der Heavy-Waffe |
 | `clear <Schritte>` | kämpft mit allen Waffen gegen den nächsten Gegner in Sicht und weicht dabei seitlich aus, bis so viele Schritte lang keiner mehr zu sehen ist |
@@ -90,6 +91,25 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |
 
 Am Ende bleiben etwa 40 Prozent Panzerung und kaum Munition.
+
+## Weg durch Venice Beach
+
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: Mini-Gun, Hypervelocity Rockets, Plasma Flare (`-weapons 0 2 2`), die neuen dieses Einsatzes.
+
+| Abschnitt | Was nötig ist |
+|---|---|
+| Startkanal | als Hover zu den drei Schaltern in den Käfigen |
+| Erste Insel | zu Fuß die Schalter 173, 174 und 171, dann öffnet das Kanaltor |
+| Zweite Insel | Schalter 177 auf dem Dach, danach hebt der Autopilot die Raketen für den Boss auf (`save`) |
+| Kanal im Westen | Schalter 239 und 244 legen die Brücken um, das Eisentor 472 wird zerschossen |
+| Strand | als Hover an den Minen vorbei zum Steg, zu Fuß über die Trennmauer |
+| Seitentor | Schalter 608, dann 437: der erste Elektrozaun ist aus |
+| Zugbrücke | Schalter 359, dahinter der Lift 354, er fährt auf die Aktionstaste |
+| Dächer | mit einem Sprung über den Kanal zum Schalter 361, dann 448: der letzte Zaun ist aus |
+| Kasino | Wächter 66, 432, 310, 306 und 311, Panzerung an beiden Enden des Gangs |
+| Boss | Schalter 116 weckt ihn; vorher die Verstärkungen am Kai (504 und 299). Er zieht Runden um das offene Wasser, der Autopilot steht als Hover in deren Mitte bei (88, -137) |
+
+Am Ende bleiben etwa 18 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
 
 ## Was die Route durch Griffith Park auslässt
 
