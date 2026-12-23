@@ -23,6 +23,7 @@ Unten rechts das Bild des laufenden Funkspruchs, 128 x 96 ab (508, 380), ohne Sp
 Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand zeigt nach Norden.
 
 - Jeder Aktor bringt ein Byte mit: Bit 0 bis 4 Farbe (0 heißt unsichtbar), Bit 5 bis 7 Form (0 Punkt, 1 Dreieck, 2 und höher Raute). Farben ab 23 blinken.
+- Aktoren mit Flag `0x10` (aus den Daten, das Programm ändert es nie) oder `0x20` (unsichtbar) stehen weder im Radar noch auf der Karte. **Belegt** am laufenden Original in `M3A` (`the_radar_leaves_out_the_sunk_turrets_of_mission_2`).
 - In Mission 1: Gegner rote Punkte, Versorgungsstationen gelbe Dreiecke, der Spieler ein weißes Dreieck in der Mitte.
 - Die Kartenmarken (Klasse 35) zeigen Ziele, außerhalb als Pfeil am Rand.
 - Eine Station verschwindet, sobald sie benutzt wird.

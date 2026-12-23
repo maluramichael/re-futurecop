@@ -42,12 +42,15 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `wait <ms>` | real time passes |
 | `shot <name>` | writes `<name>-<n>.bmp` for every surface of 640x480 or more |
 | `click <x> <y>` | left click by window message |
+| `mission <n>` | START loads mission n (1 to 8), also a locked one; before the click on START |
 | `weapons <gun> <heavy> <special>` | the weapons of the next mission, 0 to 4 in the order of the menu, also locked ones; before the click on START |
 | `key <vk>` | key by window message (virtual-key code, decimal) |
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission |
 | `run <n> [vk ...]` | n simulation steps with these keys held |
 | `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
 | `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
+| `actors <name>` | writes `<name>.csv`: every actor of the active list with class, health, flags, radar byte and position |
+| `peek <actor> <offset> <count>` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log` |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 
 | Scenario | What it does |
@@ -56,8 +59,9 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `jump.txt` | mission 1: jumps from standing and running |
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
+| `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 
-In the menu the screen is `<name>-0.bmp`. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).
+In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).
 
 ## Steps and recordings
 

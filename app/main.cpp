@@ -145,8 +145,8 @@ struct Script {
                 say("failed: " + line + " " + mission->where());
                 return 2;
             }
-        } else if (mission && std::sscanf(line.c_str(), "place %f %f", &east, &north) == 2) {
-            mission->place(east, north);
+        } else if (mission && std::sscanf(line.c_str(), "place %f %f %d", &east, &north, &(y = -1)) >= 2) {
+            mission->place(east, north, y);
         } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
         } else if (mission && std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {

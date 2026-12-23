@@ -886,8 +886,8 @@ bool Mission::command(const std::string& line) {
     return true;
 }
 
-void Mission::place(float x, float z) {
-    player_.place(x, z, player_.heading, *world_);
+void Mission::place(float x, float z, int heading) {
+    player_.place(x, z, heading < 0 ? player_.heading : heading % fcop::kTurn, *world_);
     camera_.reset(player_, *world_);
     animate();
 }

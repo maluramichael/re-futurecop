@@ -222,6 +222,8 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 **Belegt** an `M3A` (`tests/test_movers.cpp`, `tests/test_mission.cpp`), die Reihenfolge steht in `durchspielen.md`:
 
 - **Magnetfalle:** das Kraftfeld 284 (Klasse 31, Radius 9,2 Zellen) zieht zur Mitte. Seine Kraft wächst mit dem Quadrat des Abstands, am Rand ist sie am größten. Es geht aus, wenn die vier Anlagen am Rand zerstört sind.
+- **Am laufenden Original gemessen** (`tools/oracle/scenarios/zuma.txt`): ein stehender Walker 3,51 Zellen vor der Mitte ist 100 Schritte später bei 1,44 und 200 Schritte später bei 0,91 Zellen, die Engine liegt je höchstens 0,03 Zellen daneben (`the_magnet_trap_of_mission_2_draws_to_its_middle_until_it_is_off`). Die ganzzahlige Formel des Programms trifft die Aufzeichnung über 300 Schritte auf die Einheit. Ab 0,65 Zellen stößt das Gerät in der Mitte den Walker auf 0,79 Zellen zurück, in beiden gleich. Nahe der Mitte zieht das Original durch seine Rundung von Süden her etwas stärker (16 bis 18 statt 15 Einheiten je Schritt), die Engine rechnet ohne sie: ein Rückstoß folgt dort alle 68 statt alle 77 Schritte.
+- **Bilder:** Start, Generator, Tor, Arena, Schalter, Riesenpanzer und Turm liegen im Ausschnitt und in den Aktoren deckungsgleich mit dem Original. Im Radar des Originals fehlen Aktoren mit Flag `0x10` (die versenkten Türme um Panzer und Arena), seit FUT-5936 auch in der Engine. Marken mit blinkender Farbe zeigen sich je nach Takt.
 - **Unterboss:** der Riesenpanzer kommt aus Spawner 65, hat 1200 Trefferpunkte auf Normal und vier Waffen, zwei davon einzeln abzuschießen.
 - **Boss:** die Kanzel ist erst zu treffen, wenn Schild und Schaft des Turms weg sind. Dann fliegt sie ihren Weg ab, ihr Tod gewinnt den Einsatz.
 

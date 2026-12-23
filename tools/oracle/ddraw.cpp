@@ -3,7 +3,7 @@
 // nothing is ever read from a screen. Sound, message boxes, the cursor, DirectShow and registry writes are switched
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
-//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, lock, run, place, onto, corners), the process ends
+//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, peek, actors, corners), the process ends
 //                 after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
@@ -543,11 +543,41 @@ DWORD WINAPI drive(void*) {
             } else {
                 say("onto %d: no such actor", x);
             }
+        } else if (std::sscanf(step.c_str(), "peek %d %x %d", &x, &y, &z) == 3) {
+            // peek <actor number> <offset hex> <count>: bytes of that actor's object to oracle.log
+            DWORD a = at<DWORD>(0x50e400);
+            for (int n = 0; a && n < 2000 && at<WORD>(a + 0x14) != x; a = at<DWORD>(a), ++n) {}
+            std::string bytes;
+            char hex[4];
+            for (int i = 0; a && i < z && i < 256; ++i) {
+                std::snprintf(hex, sizeof(hex), " %02x", at<BYTE>(a + y + i));
+                bytes += hex;
+            }
+            say("peek %d %x:%s", x, y, a ? bytes.c_str() : " no such actor");
+        } else if (std::sscanf(step.c_str(), "actors %63s", name) == 1) {
+            // actors <name>: every actor of the active list to <name>.csv, radar is its colour and shape byte
+            FILE* f = std::fopen((g_out + "\\" + name + ".csv").c_str(), "w");
+            if (f) {
+                std::fputs("object,number,class,health,flags,radar,x,y,z\n", f);
+                for (DWORD a = at<DWORD>(0x50e400), n = 0; a && n < 2000; a = at<DWORD>(a), ++n)
+                    std::fprintf(f, "%08lx,%d,%d,%d,%08lx,%d,%d,%d,%d\n", a, at<WORD>(a + 0x14), at<BYTE>(a + 0x16),
+                                 at<short>(a + 0x1c), at<DWORD>(a + 0x24), at<BYTE>(a + 0x23), at<int>(a + 0x50),
+                                 at<int>(a + 0x54), at<int>(a + 0x58));
+                std::fclose(f);
+            }
         } else if (step == "corners") {
             const DWORD m = at<DWORD>(at<DWORD>(0x511fd0) + 0xac);
             for (int k = 0; k < 4; ++k)
                 say("corner %d: %d %d %d", k, at<short>(m + 0xec + 8 * k), at<short>(m + 0xee + 8 * k),
                     at<short>(m + 0xf0 + 8 * k));
+        } else if (std::sscanf(step.c_str(), "mission %d", &x) == 1) {
+            // mission <n>: START loads mission n (1 to 8) instead of the first one, also a locked one. The menu has a
+            // table of 24 byte entries, the n-th one is copied over the first. Before the click on START.
+            const DWORD table = 0x4882E0;  // Crime War, 8 entries
+            DWORD old = 0;
+            VirtualProtect(reinterpret_cast<void*>(table), 24, PAGE_READWRITE, &old);
+            std::memcpy(reinterpret_cast<void*>(table), reinterpret_cast<const void*>(table + (x - 1) * 24), 24);
+            say("mission %d", x);
         } else if (std::sscanf(step.c_str(), "weapons %d %d %d", &x, &y, &z) == 3) {
             // weapons <gun> <heavy> <special>: 0 to 4 in the order of the menu, also the locked ones. The menu reads
             // the pictures of these three widgets when it starts the mission.

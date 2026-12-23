@@ -167,7 +167,7 @@ bool item_def(const Actor& a, ItemDef& out) {
 int radar_byte(const Actor& a) {
     // Definitions, effects, triggers and decals keep other things there.
     for (const int k : {1, 5, 6, 8, 9, 10, 11, 12, 16, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
-        if (k == a.kind) return a.u8(10);
+        if (k == a.kind) return vitals(a).flags & kUnlisted ? 0 : a.u8(10);
     return 0;
 }
 

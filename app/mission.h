@@ -76,7 +76,7 @@ public:
         picture_ = std::move(picture);
         every_ = every;
     }
-    void place(float x, float z);
+    void place(float x, float z, int heading = -1);
     // For tests.
     const fcop::Combat& combat() const { return *combat_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }

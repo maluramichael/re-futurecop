@@ -1,0 +1,41 @@
+# Mission 2 (M3A), Zuma Beach: pictures of the spots compared with the engine (docs/kampf.md), then a walker left
+# standing six cells south of the magnet (trace.csv). Positions are x south, z east in original units.
+wait 9000
+mission 2
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+run 3 98 96
+run 100
+# generator 91 and the gate it feeds
+place 909312 577536 3072
+run 90
+shot generator
+actors generator
+place 983040 720896 3072
+run 90
+shot gate
+# the magnet arena and the lockdown switch
+place 688128 671744 3072
+run 90
+shot arena
+actors arena
+place 674202 811827 0
+run 90
+shot lockdown
+# the giant tank: the trigger first, then close to it
+place 589824 1089536 2048
+run 90
+place 589824 1024000 2048
+run 90
+shot tank
+actors tank
+# the tower
+place 589824 921600 2048
+run 90
+shot tower
+# the pull of the magnet: the field is on since the walker was in the arena
+place 685834 672006 3072
+run 500
