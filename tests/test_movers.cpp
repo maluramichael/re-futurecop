@@ -1,4 +1,4 @@
-// The barriers of missions 1 to 3 against their real files: what the messages of their scripts do.
+// The barriers of missions 1 to 4 against their real files: what the messages of their scripts do.
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -80,14 +80,14 @@ struct Sim {
 
 namespace {
 
-// 0x38 and 0x39 take target, number and value from the stack: the number is the push before the last.
+// 0x38 to 0x3A take target, number and value from the stack: the number is the push before the last.
 std::set<int> messages_of(const Mission1& m) {
     std::set<int> sent;
     const auto scan = [&](const fcop::Code& code, std::size_t start) {
         if (start >= code.size() || !code[start]) return;
         const fcop::Listing l = fcop::disassemble(code, start);
         for (std::size_t i = 2; i < l.ops.size(); ++i)
-            if (l.ops[i].op == 0x38 || l.ops[i].op == 0x39) sent.insert(l.ops[i - 2].value);
+            if (l.ops[i].op >= 0x38 && l.ops[i].op <= 0x3A) sent.insert(l.ops[i - 2].value);
     };
     for (const auto& [number, actor] : m.scripts.actors) {
         for (const std::uint32_t at : actor.slot) scan(m.scripts.code, at);
@@ -563,4 +563,141 @@ RE_TEST_DATA(the_riding_hit_boxes_of_mission_3_hurt) {
         check(box.hurts > 0 && taken > 0, name + " takes " + std::to_string(taken));
         check(touch(5) == 0, name + " leaves alone who is five cells above");
     }
+}
+
+// Mission 4, Venice Beach (OV).
+
+namespace {
+
+// The player goes to a trigger box and presses the action key there.
+void press(Sim& s, std::uint32_t box) {
+    for (const fcop::TriggerBox& one : s.scene.triggers) {
+        if (one.actor != box) continue;
+        s.player.x = one.centre.x, s.player.y = one.centre.y, s.player.z = one.centre.z;
+        s.triggers.step(s.player, s.world, {}, {}, {}, {}, true);
+        return;
+    }
+    check(false, "no box " + std::to_string(box));
+}
+
+int shown(const Sim& s, std::uint32_t actor) {
+    int parts = 0;
+    for (const fcop::Instance& i : s.scene.instances) parts += i.actor == actor && !i.hidden;
+    return parts;
+}
+
+}  // namespace
+
+RE_TEST_DATA(every_message_of_mission_4_has_an_effect) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"OV"));
+    const std::set<int> handled{7,  19, 22, 30, 31, 32, 33, 34, 35, 45, 46, 50,  51,  52,  56,  57,  58,  59, 60,
+                                61, 62, 63, 64, 65, 69, 70, 75, 80, 82, 83, 85, 97, 100, 101, 105, 110, 120, 121,
+                                122, 124, 126};
+    for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
+    check(sent.count(57) && sent.count(64) && sent.count(82), "sounds, the dives and the lift are among them");
+}
+
+// Ten boxes send message 60 to the team of the player: the death of who steps there.
+RE_TEST_DATA(a_message_to_the_players_team_kills_in_mission_4) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    s.combat.step(0, s.player, s.world);
+    check(s.player.health == 1, "well at the start");
+    press(s, 392);
+    s.combat.step(0, s.player, s.world);
+    check(s.player.health == 0, "dead after box 392");
+}
+
+// The posts of a fence shoot at each other by actor number. The beam only shows, the box between them kills.
+RE_TEST_DATA(the_electric_fence_of_mission_4_goes_off_with_its_switch) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    const auto off = [&](std::uint32_t post) {
+        const fcop::Enemy* e = s.enemies.find(post);
+        return !e || e->weapons.empty() || e->weapons[0].off;
+    };
+    const fcop::Enemy* post = s.enemies.find(653);
+    check(post && post->weapons.size() == 1 && post->weapons[0].at_actor == 655, "post 653 aims at 655");
+    check(!off(653) && !off(655), "on at the start");
+    s.player.x = 200, s.player.z = -86;
+    for (int i = 0; i < 60; ++i) {
+        s.enemies.step(s.scene, s.combat, s.player, s.world, {});
+        s.combat.step(0, s.player, s.world);
+    }
+    check(s.player.health == 1, "the beams do not hurt who stands by");
+    press(s, 437);
+    check(off(653) && off(655), "switch 437 turns it off");
+}
+
+RE_TEST_DATA(scenery_of_mission_4_waits_out_of_sight_for_its_switch) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    check(shown(s, 534) == 0 && shown(s, 543) == 0, "534 to 543 are hidden at the start");
+    press(s, 532);
+    check(shown(s, 534) > 0 && shown(s, 543) > 0, "switch 532 shows them");
+}
+
+// Message 57 changes the sound an actor makes all the time, 0 ends it.
+RE_TEST_DATA(a_switch_of_mission_4_silences_the_fences) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    s.triggers.take_sounds();
+    press(s, 448);
+    const std::map<std::uint32_t, int> sounds = s.triggers.take_sounds();
+    check(!sounds.empty(), std::to_string(sounds.size()) + " actors of team 4 hear it");
+    for (const auto& [actor, code] : sounds) check(code == 0, "actor " + std::to_string(actor) + " falls silent");
+    check(s.triggers.take_sounds().empty(), "told once");
+}
+
+// Lift 467 belongs to a spawner: nobody can stand on it before box 462 has set it off.
+RE_TEST_DATA(a_lift_of_mission_4_steps_in_when_its_spawner_is_set_off) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    check(s.lift(467) && s.lift(467)->waits && shown(s, 467) == 0, "not there at the start");
+    press(s, 462);
+    s.movers.step(s.scene, s.world, s.combat, s.player, false);
+    check(!s.lift(467)->waits && shown(s, 467) > 0, "there after box 462");
+    const fcop::Vec3 at = s.at(467);
+    fcop::World::Floor under;
+    check(s.world.floor(at.x, at.z, 9, under) && std::abs(under.height - at.y) < 0.6f, "and one can stand on it");
+}
+
+RE_TEST_DATA(a_station_of_mission_4_steps_in_when_its_wall_falls) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    const auto waits = [&] {
+        for (const fcop::Actor& a : s.scene.actors)
+            if (a.number == 94) return a.disabled;
+        return false;
+    };
+    check(waits(), "station 94 waits");
+    s.combat.damage(27, 10000, s.world);
+    live(s);
+    check(!waits(), "until prop 27 falls");
+}
+
+// The submarine sails its lap forever. Boxes on the way let it dive and rise, and only up there it can be locked on.
+RE_TEST_DATA(the_boss_of_mission_4_dives_out_of_reach) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    const std::uint32_t boss = copy_of(455);
+    press(s, 116);
+    for (int i = 0; i < 200 && !s.combat.body(boss); ++i) live(s);
+    check(s.combat.body(boss) != nullptr, "switch 116 brings it");
+    if (!s.combat.body(boss)) return;
+    int up = 0, down = 0;
+    float high = -9, low = 9;
+    bool hit = false;
+    for (int i = 0; i < 6000; ++i) {
+        live(s);
+        const fcop::Body* b = s.combat.body(boss);
+        const bool reach = !(b->vitals.flags & fcop::kNoTarget);
+        // The first hit sends it off from the casino.
+        if (reach && !hit) s.combat.damage(boss, 100, s.world), hit = true;
+        ++(reach ? up : down);
+        high = std::max(high, b->centre().y), low = std::min(low, b->centre().y);
+    }
+    check(hit && up > 500 && down > 500,
+          "in reach for " + std::to_string(up) + " steps, out of it for " + std::to_string(down));
+    check(high - low > 1, "it dives, from " + std::to_string(high) + " to " + std::to_string(low));
 }
