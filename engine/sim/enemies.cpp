@@ -612,16 +612,16 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         s.wait += s.actor.spawn_every;
         spawn(n, scene, combat, world, script);
     }
-    for (const auto& [actor, part] : combat.take_lost()) {
-        const auto lost = [actor = actor, part = part](const Instance& i) {
+    for (const auto& [owner, mount] : combat.take_lost()) {
+        const auto lost = [actor = owner, part = mount](const Instance& i) {
             return i.actor == actor && i.mount == part;
         };
         scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(), lost),
                               scene.instances.end());
         for (Enemy& e : enemies_)
-            if (e.actor == actor)
+            if (e.actor == owner)
                 e.weapons.erase(std::remove_if(e.weapons.begin(), e.weapons.end(),
-                                               [part = part](const EnemyWeapon& w) { return w.part == part; }),
+                                               [part = mount](const EnemyWeapon& w) { return w.part == part; }),
                                 e.weapons.end());
     }
     for (const std::uint32_t actor : combat.take_falling())
