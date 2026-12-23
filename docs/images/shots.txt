@@ -7,6 +7,10 @@ observatory | Mission 1 won: the cannon of the observatory is destroyed | M2C 13
 start       | Arrival in Griffith Park                              | M2C 0
 menu        | Main screen: city map, difficulty and weapon choice                | -skipintro -res 1280x960 :: wait 1300
 magnet      | Zuma Beach, the second mission: a magnet pulls everything into the arena | M3A 57
-tank        | The giant tank of Zuma Beach                          | M3A 261
-beach       | Hotels, a watchtower and the wall of the factory      | M3A 35
-tower       | Under the tower with the glass cockpit                | M3A 293
+tank        | The giant tank of Zuma Beach                          | M3A 232
+beach       | A watchtower and the wall of the factory              | M3A 33
+tower       | Under the tower with the glass cockpit                | M3A 262
+aqueduct    | La Brea Tar Pits, the third mission: along the aqueduct | M3B 28
+temple      | One of the temple switches of La Brea                 | M3B 300
+idol        | The idol of La Brea in its rings of light             | -level M3B -play :: place 127.69 -102.94; hold none 20; place 100.5 -88; hold none 60
+kettle      | The boss of La Brea: a pool of blood full of tentacles | M3B 446

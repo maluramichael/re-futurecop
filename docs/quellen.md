@@ -49,7 +49,7 @@ W1 was matched by its text: its passwords for missions 5 to 8 are the deviating 
 |---|---|---|
 | 1 Griffith Park | V1, V2, W1 agree | none |
 | 2 Zuma Beach | V1, V2, W1 agree | none |
-| 3 La Brea Tar Pits | V1, V2, W1 agree | number of gates in the timed run |
+| 3 La Brea Tar Pits | V1, V2, W1 agree | none, the game data name six gates in the timed run |
 | 4 Venice Beach | V1, V2 agree, order in the last zone is free | effect of an unpowered special weapon on the boss |
 | 5 Hell's Gate Prison | V1, V2 agree | number of gunships per difficulty |
 | 6 Studio City | V1, V2, W1 agree | none |

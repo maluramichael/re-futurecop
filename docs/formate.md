@@ -355,7 +355,9 @@ Waffen und Effekte nennen nur den Toncode. Die Tabelle aus `GlblData` gilt über
 
 Belegt: zwei Ressourcen in `GlblData`, jede eine Folge von `tACT`-Chunks wie bei Aktoren. Der erste Satz ist von der Klasse 86, sein erstes Byte nennt die Bank (0 oder 1). Die übrigen sind Definitionen der Klassen 87 bis 94. Bank 1 sind die Mündungsfeuer, Bank 0 Treffer und Explosionen. Die Effektaktoren einer Mission kommen zur Bank 0.
 
-Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer, 1 `u8` Folgeeffekt, 2 `u8` Toncode, 16 `i32` Verzögerung des Folgeeffekts (65536 je Sekunde).
+Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer, 1 `u8` Folgeeffekt, 2 `u8` Toncode, 16 `i32` Verzögerung des Folgeeffekts (65536 je Sekunde), 20 `i8` Wiederholungen (0 endlos, negativ keine), 22 `i16` deren Abstand, 30 `u16` Flags (`0x800`: der Folgeeffekt kommt erst nach der letzten Wiederholung).
+
+**Angehängte Effekte** (Schadenstabelle Byte 4, Nachricht 100): einmal erzeugt, danach wiederholen sie sich nach den Feldern 20 und 22, bis der Aktor weg ist oder Nachricht 101 kommt. **Belegt** an den Daten (`an_effect_that_hangs_on_an_actor_repeats_until_it_is_taken_down`, `the_idol_of_mission_3_stands_in_rings_of_light`). Nur angehängte Effekte wiederholen sich in der Engine so, einmalige noch nicht. Offen: Effekt 234 von `M3A` (Klasse 89, Dauer 0) sprüht im Original vermutlich dauernd, die Engine zeigt einen Stoß.
 
 | Klasse | Effekt | Felder |
 |---|---|---|
@@ -384,7 +386,7 @@ Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Eng
 
 - Waffenblock (Klassen 98 und 99): Byte 26 Effekt beim Treffer, 27 Mündungsfeuer, 28 Toncode des Schusses, 31 Schadensart (Mini-Gun 1, Laser und Flamme 2, Mörser 4, Elektrowaffe und Schild 8). Belegt an `M2C`: der Test nennt für jede Waffe ihren `Cwav`. Die Gegnerwaffen 3, 5 und 7 haben den Code 0, sind also stumm.
 - Aktor, Klassenfeld 12 (`u8`): Nummer seiner Schadenstabelle. Mit Aktorflag `0x40000` ist es stattdessen die Nummer eines Effekts, der beim Tod kommt (13 Türme in `M1A1` mit 91). Klasse 91, am Programm abgelesen und an den Dateien geprüft (Test `damage_tables_are_read_as_the_program_does`):
-  - Byte 0 Nummer, 1 Effekt beim Umfallen, 4 Effekt von Anfang an (von der Engine noch nicht gezeigt), 5 Effekt eines zerrissenen Fußsoldaten.
+  - Byte 0 Nummer, 1 Effekt beim Umfallen, 4 Effekt von Anfang an: er hängt am Aktor, bis der stirbt oder ein Skript ihn mit Nachricht 101 abnimmt (`M3B`: die Ringe um das Idol 346 und 17 Fackeln, `M3A`: 9 Aktoren), 5 Effekt eines zerrissenen Fußsoldaten.
   - Ab Byte 8 fünf Gruppen zu 4 Effekten: Tod, unter 3/4, unter 1/2, höchstens 1/4 der Trefferpunkte. Gruppe 0 gilt für jeden Schaden, Gruppe n für die Schadensart 2 hoch n (2 Laser und Flamme, 4, 8 Strom, 16).
   - Ist Bit 0 von Byte 2 leer, zeigt Gruppe 0 beim Tod in der Hälfte der Fälle den Effekt aus Byte 1.
 - `aRSL`: hinter jedem Modell steht sein Rest, `NULL` keiner. Belegt im Bild an `Cobj` 24, 45, 51 und 56 (Blutlache, Brandfleck, Ruine, ausgebranntes Gerippe). Bei Türmen (8, 33, 36) auch die Paare in den Slots 2/3 und 4/5.
@@ -470,7 +472,7 @@ Am Programm abgelesen.
 
 - **Auslöserbox (Klasse 95):** Klassenfelder 0, 2, 4 halbe Größe nach Osten, Süden und oben (Wert / 1024 Zellen), 6 die Bodenebene ihrer Mitte (0 oberste, 1 unterste, sonst n-2), 7 Flags (`01` entfernt, wer nicht der Spieler ist, `02` bleibt und feuert jeden Schritt, `04` der Spieler löst nur in dem Schritt aus, in dem die Aktionstaste nach unten geht, sonst bleibt die Box bestehen, `10` aus bis zur Nachricht 124, `40` Kamerabereich: solange die Box noch da ist, egal ob an, und der Spieler waagrecht darin steht, gelten die Zonenkameras), 8 wen sie meint (-1 den Spieler, sonst die Aktoren dieser Nummer). Berührt ist sie, wenn der Abstand auf allen Achsen kleiner als halbe Größe plus Radius ist. Die Mitte nach Osten und Süden merkt sich das Spiel abgeschnitten auf 1/32 Zelle (im Speicher des laufenden Spiels gesehen).
 - **Kontaktauslöser (Klasse 14):** die Klassenfelder beginnen wie bei jedem Aktor mit 16 Byte Flags, Trefferpunkte und Team, dann 16 Radius (Wert / 512 Zellen, auf allen Achsen), 18 die Bodenebene (wie Feld 6 der Box), 20 Flags, 21 woran er sein Gegenüber erkennt (1 Aktorklasse, 2 Aktornummer), 22 der Wert dazu. Flags: `01` entfernt das Gegenüber, `02` bleibt und führt bei jeder Berührung Skript 0 aus (ohne `02` verschwindet er bei der ersten und führt nur Skript 1 aus), `04` nur im Schritt der Aktionstaste, `08` bremst, `10` aus, `20` führt beim Einschalten Skript 2 aus. **Belegt** (`tests/test_script.cpp`): 150 Kontaktauslöser in den Dateien, keiner mit `01` oder `08`. `M1A1` Aktor 68 wartet auf den Spieler und die Aktionstaste.
-- **Angehängte Trefferboxen (Klasse 38):** nur `M3B` hat welche, 9 Stück. **Belegt:** alle ihre Skripte sind leer, die Engine legt sie nicht an.
+- **Angehängte Trefferboxen (Klasse 38):** ein Kontaktauslöser, der auf einem Teil eines anderen Aktors mitfährt. Wie Klasse 14, dazu 24 `i16` der Träger, 26 `u8` das Teil + 1 (0 der Ursprung), 28, 30, 32 `i16` die ganze Größe nach oben und entlang der beiden waagrechten Achsen des Trägers (Wert / 512 Zellen). Feld 6 ist der Schaden je Schritt der Berührung. Nur `M3B` hat welche, 9 Stück: 453, 455 bis 462 an den Trägern 330, 331, 329, 39, 41, 43, 42, 44 und 45, darunter die Stampfer im Tunnel. Alle Skripte sind leer, der Schaden ist 10, bei 462 ist er 25. Sie sind aus, bis der Schalter 172 (Aktionstaste) und die Box 193 die Nachricht 122 an ihre Gruppe schicken. **Belegt:** `hit_boxes_of_mission_3_ride_on_actors`, `the_riding_hit_boxes_of_mission_3_hurt`.
 - **Von allein laufende Skripte (Flag `0x100000`):** alle 300 Takte, zuerst im ersten Schritt, führt von den lebenden Aktoren mit diesem Flag der nächste am Spieler Skript 2 aus, sofern er näher als 17 Zellen ist (waagrecht, längere Achse plus halbe kürzere). Die neutralen Türme (Klasse 36) sind ausgenommen. In `M4A1` sind das unter anderem die Bildschirme (34).
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
 - **Nachrichten:** stehen im nächsten Abschnitt.
@@ -493,22 +495,33 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 |---|---|---|
 | 7 | Aktor auf Weg | fährt zum Knoten v seines Netzes: an jeder Kreuzung der Nachbar, der am weitesten dorthin zeigt |
 | 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
+| 22 | Aktor auf Weg | Tempo: (v × 10496 / 300) / 16 Einheiten je Takt |
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
+| 31 bis 35 | Aktor mit Waffen | wen die Waffen suchen: Klasse, Aktornummer, Byte 11, Team oder Teammaske v. Die Engine kennt nur den Spieler und eine Aktornummer |
+| 38 | Aktor mit Waffen | seine Waffen werden zur Waffe v. `M3B`: der Boss bekommt unter 1100 Trefferpunkten die 13 |
+| 45 | Türme (6, 8, 30) | 0 hält die Drehung an, sonst läuft sie. `M3B`: das Wasserrad 55 |
 | 46 | Aktor der Klasse 30 | Körper wird zum Modell aus Slot 0, 2, 3 oder 4 (v 0 bis 3): Schadensstufen, keine Anbauteile. `M2C`: Schildblätter 155, `Cobj` 112 bis 115 |
 | 50 | alle mit Modell | spielt Animationsspur v ihres Modells. `M2C`: Kuppel 115 (0 zu, 1 öffnet, 2 offen) |
+| 51, 52 | alle mit Modell | 51 lässt die Animation ab Bild v weiterlaufen, 52 hält sie auf Bild v an |
 | 56 | alle mit Körper | Trefferpunkte v × 100, auch die der einzelnen Türme. `M3A` stellt damit die Panzer nach dem Schwierigkeitsgrad ein |
+| 57 | alle | Toncode v des Aktors. Im Original wird das sein Dauerton, die Engine spielt ihn einmal |
+| 58 | alle | Kontaktschaden v |
+| 59 | alle | 0 nicht mehr zu berühren (Aktorflag 4), sonst wieder |
 | 60 | alle | Flags `0x1000000` und `0x80` weg, dann Schaden v; 0 und 1 zerstören. Skript 1 läuft mit 1 |
 | 61 | alle | Aktor weg ohne Wrack, Skript 1 mit 0, bei v = 1 ohne Skript |
 | 62 | alle | Radarbyte v |
 | 63, 64 | alle mit Körper | 0 löscht, sonst setzt die Flags für unverwundbar (`0x1000080`) und kein Ziel (`0x20000`) |
 | 65 | alle mit Körper | Trefferpunkte v |
+| 69 | alle | 0 unsichtbar (Aktorflag `0x20`), sonst wieder zu sehen |
 | 75 | Kartenmarken (35) | Marke v / 8 bekommt die drei Flags v % 8 |
 | 80 | bewegter Gegenstand (25) | 1 zur zweiten Lage, 0 zurück |
 | 82 | Aufzug (10) | 0 sofort los, 1 bis 10 zum Halt v - 1 (nur wenn er wartet und woanders steht), ab 11 Sprung zum Halt v - 11 |
+| 83 | Aufzug (10) | 0 hält ihn an, sonst fährt er wieder (Flag 2). `M3B`: der Lift 250 |
 | 85 | Schütze (27) | 0 abtauchen, sonst auftauchen. `M3B`, `M4A1` |
 | 86 | Schütze (27) | Tempo der Spuren unten und oben in Sechzehnteln, 0 normal. `M3B` |
 | 97 | Spieler | wählt die Kameraansicht v (0 standard bis 6 zone north, `steuerung.md`). `M2C`: 5, die Zonenkamera |
-| 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse |
+| 100, 101 | alle | hängt die Effektdefinition v an den Aktor, 101 nimmt sie ab. `M2C`: 23 und 26 an der Untertasse, `M3B`: 232, die Ringe um das Idol |
+| 103 | | im Programm ohne Wirkung auf Klasse 11, nur an die schickt `M3B` sie |
 | 105 | | keine |
 | 110 | Kraftfeld (31) | 0 aus, sonst an. `M3A`: der Magnet 284 |
 | 120, 121 | Kontaktauslöser | ändert den Wert (Feld 22) oder die Art (Feld 21), an der er sein Gegenüber erkennt |
@@ -528,13 +541,11 @@ Offen, die Engine schreibt jede einmal in die Ausgabe (`unhandled ...`):
 
 Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der Ausgabe. Teamnachrichten (0x3A) und die Operation für Kartenmarken (0x3E) sendet `M2C` nicht, sie bleiben offen.
 
-`M3A` sendet nur Nachrichten mit einer Wirkung (`every_message_of_mission_2_has_an_effect`), und im Lauf des Autopiloten bleibt keine Zeile `unknown ...` oder `unhandled ...` (`the_autopilot_wins_mission_2`).
+`M3A` sendet nur Nachrichten mit einer Wirkung (`every_message_of_mission_2_has_an_effect`), und im Lauf des Autopiloten bleibt keine Zeile `unknown ...` oder `unhandled ...` (`the_autopilot_wins_mission_2`). Für `M3B` gilt dasselbe (`every_message_of_mission_3_has_an_effect`, `the_autopilot_wins_mission_3`).
 
 ### Ende des Einsatzes
 
 Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist und `var 23` nicht 1. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Nach dem Sieg spielt die Engine den Abschlussfilm der Karte und geht ins Menü, verloren beginnt der Einsatz von vorn.
-
-Vermutet: angehängte Effekte spielt die Engine alle 12 Schritte neu in der Mitte des Körpers.
 
 ### Aufzüge und bewegte Gegenstände
 
@@ -554,6 +565,10 @@ Code in `engine/sim/movers.cpp`. Offsets im Klassenteil wie bei den Waffen, am P
 | 31 | 44, 45 | `u8` Abfall mit dem Abstand (0 keiner, 1 schwächer zum Rand, 2 dasselbe im Quadrat, 3 schwächer zur Mitte, 4 im Quadrat), `u8` Form (1 rund, 2 nur nach Norden und Süden, 3 nur nach Osten und Westen) |
 | 31 | 46 | `u8` Flags: 1 an, 2 wirkt auch senkrecht, 4 nur auf den Hover |
 
+Die Arten 4 und 5 kippen um die erste und die dritte eigene Achse des Modells, ihr Quader legt sich mit. **Belegt** an der Wand 26 von `M3B` (`a_wall_of_mission_3_tips_over`).
+
+**Wasserrad** (`M3B`, Aktor 55): ein Turm der Klasse 30 ohne eingeschaltete Waffen, der sich stetig dreht, 2 von 4096 je Takt. Das Skript zum Start hält ihn an, Nachricht 45 lässt ihn laufen (`the_water_wheel_of_mission_3_turns`). Damit man zwischen seinen Schaufeln stehen kann, zählen die Quader der einzelnen Teile: `3DBB` hat je Bild erst den des ganzen Modells, dann die der Teile, wenn es welche hat.
+
 Ein Gegenstand der Klasse 25 mit Aktorflag `0x40` steht dem Spieler im Weg und nimmt seinen Quader mit.
 
 Belegt an `M2C`: Tor 68 schiebt sich um 0,8 Zellen auf, Aufzug 61 kommt aus 2 Zellen herunter, Aufzug 658 trägt den Spieler 1 Zelle hoch. Belegt an `M3A`: die Torhälften 22 und 23 schwenken auf, wenn der Generator 91 fällt, und der Magnet 284 zieht erst nach Nachricht 110 zur Mitte. Code der Kraftfelder: `engine/sim/force_field.cpp`.
@@ -568,8 +583,6 @@ Wann ein Aufzug losfährt (am Programm abgelesen, die Fälle in `tests/test_move
 Vermutet oder noch nicht nachgebaut:
 
 - Auf einem Aufzug steht, wer höchstens 0,6 Zellen über seinem Boden ist, auch schwebend.
-- Nachricht 83 an einen Aufzug (0 hält ihn an, sonst fährt er wieder: Flag 2) ist am Programm abgelesen und noch nicht gebaut.
-- Die kippenden Arten 4 und 5 der Klasse 25 (`M3B`, `M4A1`) stehen still.
 
 ## Offen
 

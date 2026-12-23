@@ -120,7 +120,7 @@ Code: `add_shots` in `engine/sim/gun_view.cpp`, die Schweife in `engine/sim/effe
 - **Bild am Schuss:** ein Bild aus der Folge des Mündungsfeuers (Klasse 93) fliegt nur mit dem Flag `0x100` mit: bei der Flare ja, beim Mörser nicht, dort bleibt es als Rauch am Walker (im laufenden Original ebenso). In der Engine gilt das für das Licht der Bogenschüsse.
 - **Drall:** mit Flag 8 der Waffe (Spieler) oder Block-Flag `0x2000` (Gegner) dreht sich der Schuss um seine Flugrichtung, 64 von 4096 je Takt. Am Programm abgelesen, nicht im Bild verglichen.
 - **Schweif:** führt die Folge des Mündungsfeuers zu einem Leuchten (Klasse 87) mit Punktabstand, zieht der Schuss daran ein Band hinter sich her: additiv, in der Mitte die Farbe des Leuchtens, an den Rändern schwarz. Nach dem Ende des Schusses verblasst es (Test `shots_draw_the_trail_of_their_muzzle_effect`, Mörser in `M2C`).
-- Rakete, Mörsergranate und ein Turmschuss in Mission 1 sind mit dem laufenden Original verglichen. Abweichung: den wachsenden Ring an der Mündung (Klasse 92) zeichnet die Engine als einzelne Quadrate.
+- Rakete, Mörsergranate und ein Turmschuss in Mission 1 sind mit dem laufenden Original verglichen. Abweichung: den wachsenden Ring an der Mündung (Klasse 92) zeichnet die Engine als einzelne Quadrate, nur Ringe, die an einem Aktor hängen, als glattes Band.
 
 ## Effekte, Töne und Wracks
 
@@ -198,6 +198,17 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 - **Magnetfalle:** das Kraftfeld 284 (Klasse 31, Radius 9,2 Zellen) zieht zur Mitte. Seine Kraft wächst mit dem Quadrat des Abstands, am Rand ist sie am größten. Es geht aus, wenn die vier Anlagen am Rand zerstört sind.
 - **Unterboss:** der Riesenpanzer kommt aus Spawner 65, hat 1200 Trefferpunkte auf Normal und vier Waffen, zwei davon einzeln abzuschießen.
 - **Boss:** die Kanzel ist erst zu treffen, wenn Schild und Schaft des Turms weg sind. Dann fliegt sie ihren Weg ab, ihr Tod gewinnt den Einsatz.
+
+## La Brea Tar Pits
+
+**Belegt** an `M3B` (`tests/test_movers.cpp`, `tests/test_effects.cpp`, `tests/test_mission.cpp`), die Reihenfolge steht in `durchspielen.md`:
+
+- **Tempelstatuen:** kommen als Requisiten aus Spawnern der Klasse 11 (`spawners_of_mission_3_put_up_props`). Unter jeder liegt ein Schalter.
+- **Idol 346:** steht in zehn Ringen aus Licht (Effekt 232), die sich um zwei Achsen drehen. Sie hängen von Anfang an, das Skript nimmt sie ab, wenn alle vier Schalter gedrückt sind. Mit jeder Statue verschwindet einer der Funkeneffekte 235, 243, 245 und 247.
+- **Boss 84:** 1500 Trefferpunkte auf Normal, Auslöser 230 startet den Kampf. Unter 1100 bekommt er Waffe 13. Vier Auslöserboxen (353, 358, 359, 362) steuern Tempo, Waffen und die fallenden Felsen (357). Sein Tod gewinnt den Einsatz nach 10 s.
+- Die Statuen der Gruppe 22 um den Boss haben Flag `0x80`: sie nehmen keinen direkten Schaden und halten Torpedos auf. Mini-Gun und Mörser treffen ihn von (199,5, -82) aus.
+
+Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die Daten der PC-Fassung. Am laufenden PC-Original ist das nicht verglichen, ebenso wenig der Rest dieses Einsatzes.
 
 ## Berührung und Tod
 

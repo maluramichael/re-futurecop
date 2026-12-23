@@ -139,10 +139,28 @@ Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 
 Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
 
+## Boden, der schadet
+
+Die unteren sechs Bits der Oberfläche einer Bodenkachel, Trefferpunkte je Schritt, am Programm abgelesen. Es gilt nur, wer darauf steht oder dicht darüber schwebt. **Belegt** an `M3B` (`the_ground_of_mission_3_burns`): die Blutkanäle schaden dem Walker, dem Hover nicht.
+
+| Oberfläche | Walker | Hover |
+|---|---|---|
+| 6 | 16 | 16 |
+| 7 | 32 | 32 |
+| 8 | 16 | 8 |
+| 9 | 32 | 16 |
+| 10 | tödlich | 8 |
+| 11 | tödlich | 16 |
+| 12 | 8 | 0 |
+| 13 | 16 | 0 |
+| 14, 15 | 1 | 1 |
+
+14 gilt nur dem ersten Spieler, 15 nur dem zweiten.
+
 ## Offen
 
 - `controls.txt` des Spiels wird nicht gelesen.
 - Fahrzeuge, fahrende Plattformen und bewegte Aktoren stehen still bzw. halten nicht auf, Lifte fahren nicht (S8).
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
-- Schadenszonen und Förderbänder wirken nicht (kommen in `M2C` nicht vor).
+- Förderbänder wirken nicht (kommen in `M2C` nicht vor).
 - Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.

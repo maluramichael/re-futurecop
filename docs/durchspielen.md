@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten beiden Einsätze (`M2C` und `M3A`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, keine Unverwundbarkeit, kein gesetzter Zustand. **Hilfen: 0.**
+Der Autopilot spielt die ersten drei Einsätze (`M2C`, `M3A` und `M3B`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, keine Unverwundbarkeit, kein gesetzter Zustand. **Hilfen: 0.**
 
 ## Aufruf
 
@@ -13,9 +13,10 @@ Oder mit dem fertigen Programm, mit den Spieldaten im Ordner aus `-data`:
 ```
 futurecop.exe -data <Ordner> -level M2C -play -script tests/playthrough/01_griffith_park.route
 futurecop.exe -data <Ordner> -level M3A -play -script tests/playthrough/02_zuma_beach.route
+futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playthrough/03_la_brea_tar_pits.route
 ```
 
-Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
+Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 bis 4 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
 
 Beides läuft unsichtbar, ohne Ton und ohne Echtzeit. Das Programm endet mit 0, wenn der Einsatz gewonnen ist, sonst mit 2 und der Zeile, die nicht ging. Gleiche Eingaben geben den gleichen Lauf.
 
@@ -23,12 +24,16 @@ Bilder für ein Video: eine Zeile `film <Schritte> <Ordner>` vor die Route setze
 
 ## Die Routen
 
-Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brauchen keinen Neubau. Sie kennen nur vier Befehle, ein Test ohne Spieldaten weist alles andere ab:
+Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brauchen keinen Neubau. Sie kennen nur diese Befehle, ein Test ohne Spieldaten weist alles andere ab:
 
 | Befehl | Was der Autopilot tut |
 |---|---|
 | `goto <x> <z>` | sucht mit der echten Bewegung einen Weg aus Gehen und Springen und läuft ihn; was unterwegs erfasst wird, bekommt die Mini-Gun, ab 40 Trefferpunkten und 3 Zellen Abstand auch Raketen. Findet er keinen Weg, etwa weil ein Fahrzeug davorsteht, wartet er und tritt zur Seite, höchstens fünfmal |
 | `kill <Aktor>` | dreht sich hin, wechselt das Ziel, schießt mit Mini-Gun und Mörser, mit Raketen, wenn die Gun leer ist oder das Ziel zäh ist. Ist das Ziel über 12 Zellen weg, schießt er solange auf den nächsten bewaffneten Gegner in Sicht. In einem Kraftfeld läuft er dagegen an |
+| `drive <x> <z>` | fährt als Hover geradeaus dorthin und baut vorher um, wenn nötig. Er sucht keinen Weg, die Route nennt die Kurven |
+| `blast <Aktor>` | wie `kill`, aber immer auch mit der Heavy-Waffe |
+| `clear <Schritte>` | kämpft mit allen Waffen gegen den nächsten Gegner in Sicht und weicht dabei seitlich aus, bis so viele Schritte lang keiner mehr zu sehen ist |
+| `thrift` | ab hier schießt er nur noch, wenn die Schusslinie zum Ziel frei ist |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 
@@ -63,7 +68,27 @@ Alles **belegt** durch den Test, er prüft auch, dass kein unbekanntes Skriptbyt
 | Unterboss | der Riesenpanzer; der Gitterboden bricht mit ihm weg, der Spieler fällt in den Tunnel |
 | Turm | Schild 198, Schaft 199 von der oberen Ebene, dann die fliegende Kanzel 288 |
 
-Am Ende bleiben etwa 11 Prozent Panzerung: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+Am Ende bleiben etwa 25 Prozent Panzerung: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+
+## Weg durch La Brea Tar Pits
+
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: Mini-Gun, Fusion Torpedo, Mörser (`-weapons 0 3 0`), wie sie ein Spieler im Menü wählt.
+
+| Abschnitt | Was nötig ist |
+|---|---|
+| Ufer | Wächter 325, 13 und 14, dann der Schalter am Tor |
+| Strand | 102, 93 und 132, Panzerung |
+| Torprüfung | als Hover in einem Zug durch sechs Tore. Jedes (Auslöser 122, 117, 147, 227, 238, 235) bleibt nur 15 s offen, alle müssen zugleich offen sein, der Autopilot braucht 377 Schritte. Danach zu Fuß zum Schalter am Aufzug |
+| Obere Hallen | Schalter vor der breiten Brücke, der Panzer 119 von oben |
+| Pumpen und Stampfer | vorbei, solange sie zurückgezogen sind |
+| Südhalle | 293, 291 und 286 einzeln herauslocken |
+| Wasserrad | es trägt den Walker in den Südhof |
+| Tempel | vier Statuen (228, 248, die dritte ohne Schuss, 410) und ihre Schalter, dazwischen als Hover über die Rampen |
+| Schrein | der Schalter gibt den Lift 250 frei, er fährt auf die Aktionstaste |
+| Laufsteg | als Hover mit Anlauf über das Ende |
+| Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |
+
+Am Ende bleiben etwa 29 Prozent Panzerung und kaum Munition.
 
 ## Was die Route durch Griffith Park auslässt
 
@@ -71,6 +96,6 @@ Der Ablauf in `spielablauf.md` führt über Unterboss, roten, blauen und grünen
 
 ## Grenzen des Autopiloten
 
-- Er plant keine Aufzugfahrten und keinen Weg als Hover.
+- Er plant keine Aufzugfahrten und keinen Weg als Hover: `drive` fährt nur geradeaus.
 - Stürze mit Schaden, Wasser und tödlicher Boden gelten als kein Weg.
 - Er weicht Schüssen nicht aus. Die Route hält, weil Reparaturstationen am Weg liegen.

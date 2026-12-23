@@ -251,7 +251,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 
 **Abgleich**
 - **Reihenfolge, in Aufnahmen gesehen:** Schalter öffnet die Kanalisation, Tor-Prüfung, Wasserrad läuft, vier Tempelschalter (das Spiel zählt sie), Energiefeld der Statue fällt, Statue zerstören, Lift, Sprung als Hover, Labyrinth, Boss.
-- **Tor-Prüfung:** Die weiß gestreiften Pfostenpaare im Kanal sind in V2 zu sehen. Die Zahl sechs ist unbestätigt.
+- **Tor-Prüfung:** Die weiß gestreiften Pfostenpaare im Kanal sind in V2 zu sehen. An den Spieldaten belegt: es sind sechs, jedes bleibt 15 s offen (`durchspielen.md`).
 - **Falle Tor-Prüfung:** Erst alle Gegner im Kanal beseitigen, dann zurück zum Anfang und in einem Zug fahren, ohne weite Bögen und ohne anzustoßen (Spielerbericht). Spieler bleiben hier besonders oft hängen.
 - **Falle Sprung:** Der Funk verlangt ausdrücklich genug Tempo, aus dem Stand reicht es nicht.
 

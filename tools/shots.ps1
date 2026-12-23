@@ -11,7 +11,8 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Every = 75                              # Schritte zwischen zwei Bildern des Laufs
-$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach" }
+$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach"; M3B = "03_la_brea_tar_pits" }
+$Switches = @{ M3B = "-weapons 0 3 0" }  # Waffen, mit denen die Route gewinnt
 $Frame = '^(\w+) (\d+)$'                 # "<Karte> <Bildnummer>"
 $Limit = 300                             # Sekunden für den Lauf
 $Width = 1024                            # Breite der JPEGs im Repo
@@ -81,7 +82,7 @@ foreach ($map in $maps) {
 	$film = Join-Path $tmp $map
 	New-Item -ItemType Directory -Force $film | Out-Null
 	$route = Get-Content (Join-Path $repo "tests/playthrough/$($Routes[$map]).route") -Encoding utf8
-	Invoke-Engine "autopilot-$map" "-level $map -play" (@("film $Every $film") + $route)
+	Invoke-Engine "autopilot-$map" "-level $map -play $($Switches[$map])" (@("film $Every $film") + $route)
 }
 foreach ($s in $shots | Where-Object { $_.Take -notmatch $Frame }) {
 	$switches, $steps = $s.Take -split "::", 2

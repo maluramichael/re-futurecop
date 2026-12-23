@@ -25,12 +25,14 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![Mission 1 won: the cannon of the observatory is destroyed](docs/images/observatory.jpg)<br>Mission 1 won: the cannon of the observatory is destroyed |
 | ![Arrival in Griffith Park](docs/images/start.jpg)<br>Arrival in Griffith Park | ![Main screen: city map, difficulty and weapon choice](docs/images/menu.jpg)<br>Main screen: city map, difficulty and weapon choice |
 | ![Zuma Beach, the second mission: a magnet pulls everything into the arena](docs/images/magnet.jpg)<br>Zuma Beach, the second mission: a magnet pulls everything into the arena | ![The giant tank of Zuma Beach](docs/images/tank.jpg)<br>The giant tank of Zuma Beach |
-| ![Hotels, a watchtower and the wall of the factory](docs/images/beach.jpg)<br>Hotels, a watchtower and the wall of the factory | ![Under the tower with the glass cockpit](docs/images/tower.jpg)<br>Under the tower with the glass cockpit |
+| ![A watchtower and the wall of the factory](docs/images/beach.jpg)<br>A watchtower and the wall of the factory | ![Under the tower with the glass cockpit](docs/images/tower.jpg)<br>Under the tower with the glass cockpit |
+| ![La Brea Tar Pits, the third mission: along the aqueduct](docs/images/aqueduct.jpg)<br>La Brea Tar Pits, the third mission: along the aqueduct | ![One of the temple switches of La Brea](docs/images/temple.jpg)<br>One of the temple switches of La Brea |
+| ![The idol of La Brea in its rings of light](docs/images/idol.jpg)<br>The idol of La Brea in its rings of light | ![The boss of La Brea: a pool of blood full of tentacles](docs/images/kettle.jpg)<br>The boss of La Brea: a pool of blood full of tentacles |
 <!-- gallery:end -->
 
 ## What works
 
-- **Griffith Park and Zuma Beach, the first two missions, can be won.** Mission scripts bring radio messages, switch
+- **Griffith Park, Zuma Beach and La Brea Tar Pits, the first three missions, can be won.** Mission scripts bring radio messages, switch
   enemy spawners on, open the way and call in the bosses. An autopilot plays them from the start to the victory with player inputs only.
 - **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
   films and loading picture.
