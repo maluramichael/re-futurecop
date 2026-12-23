@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -11,7 +12,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <vector>
 
 extern char** environ;
@@ -39,6 +39,13 @@ inline std::wstring wide(const std::string& text) {
     return fcop::wide(text);
 }
 #endif
+
+// The ASCII text of an ini as the engine writes it (UTF-16 LE with its mark on Windows).
+inline std::string ascii(std::string bytes) {
+    if (bytes.compare(0, 2, "\xFF\xFE") == 0) bytes.erase(0, 2);
+    bytes.erase(std::remove(bytes.begin(), bytes.end(), '\0'), bytes.end());
+    return bytes;
+}
 
 // How long a started program may take. tools/check.ps1 runs below normal priority, on a saturated machine a run of
 // seconds took 83 s. The limit of a whole case (FUTURECOP_TEST_TIMEOUT_S, 1800 s unless set) has to stay above the

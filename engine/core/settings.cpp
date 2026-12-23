@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cwchar>
+#include <string>
 
 #include "core/os.h"
 
@@ -10,8 +11,8 @@ namespace {
 
 constexpr wchar_t kSection[] = L"futurecop";
 
-constexpr char kDefaults[] =
-    "; re-futurecop. Command line switches go before these values.\r\n"
+constexpr wchar_t kDefaults[] =
+    L"; re-futurecop. Command line switches go before these values.\r\n"
     "[futurecop]\r\n"
     "; folder with the game data (the CD or an installation), empty: the folder of futurecop.exe\r\n"
     "data=\r\n"
@@ -35,11 +36,48 @@ bool exists(const std::wstring& path) {
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-bool write_defaults(const std::wstring& path) {
-    FILE* f = _wfopen(path.c_str(), L"wb");
+// The whole file: UTF-16 LE with its mark on Windows, where the profile functions keep Unicode only in such a file
+// (else they write the ANSI code page and turn other letters into question marks), UTF-8 elsewhere. Written beside it
+// and moved over, so a failure leaves the old file.
+bool write_whole(const std::wstring& path, const std::wstring& content) {
+    const std::wstring beside = path + L".tmp";
+    FILE* f = _wfopen(beside.c_str(), L"wb");
     if (!f) return false;
-    const bool ok = std::fputs(kDefaults, f) >= 0;
-    return std::fclose(f) == 0 && ok;
+#ifdef _WIN32
+    const std::wstring marked = L'\xFEFF' + content;
+    bool ok = std::fwrite(marked.data(), sizeof(wchar_t), marked.size(), f) == marked.size();
+    ok = std::fclose(f) == 0 && ok;
+    ok = ok && MoveFileExW(beside.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+#else
+    bool ok = std::fputs(utf8(content).c_str(), f) >= 0;
+    ok = std::fclose(f) == 0 && ok;
+    ok = ok && std::rename(utf8(beside).c_str(), utf8(path).c_str()) == 0;
+#endif
+    if (!ok) DeleteFileW(beside.c_str());
+    return ok;
+}
+
+// An older ini in the ANSI code page (or in UTF-8 with a mark) becomes a Unicode one with the same content.
+bool make_unicode(const std::wstring& path) {
+#ifdef _WIN32
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return false;
+    std::string bytes;
+    char buffer[4096];
+    for (std::size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;) bytes.append(buffer, n);
+    const bool complete = !std::ferror(f);
+    std::fclose(f);
+    if (!complete) return false;
+    if (bytes.compare(0, 2, "\xFF\xFE") == 0) return true;
+    if (bytes.compare(0, 3, "\xEF\xBB\xBF") == 0) return write_whole(path, wide(bytes.substr(3)));
+    std::wstring content(bytes.size(), L'\0');  // never more units than bytes
+    const int size = static_cast<int>(bytes.size());
+    content.resize(size ? MultiByteToWideChar(CP_ACP, 0, bytes.data(), size, &content[0], size) : 0);
+    return write_whole(path, content);
+#else
+    (void)path;
+    return true;
+#endif
 }
 
 std::wstring text(const std::wstring& path, const wchar_t* key) {
@@ -53,9 +91,10 @@ std::wstring text(const std::wstring& path, const wchar_t* key) {
 Settings load_settings(const std::wstring& path) {
     Settings s;
     if (!exists(path)) {
-        write_defaults(path);
+        write_whole(path, kDefaults);
         return s;
     }
+    make_unicode(path);  // before the launcher writes into it
     const auto number = [&](const wchar_t* key, int fallback) {
         return static_cast<int>(GetPrivateProfileIntW(kSection, key, fallback, path.c_str()));
     };
@@ -74,12 +113,11 @@ Settings load_settings(const std::wstring& path) {
 }
 
 bool save_settings(const std::wstring& path, const Settings& s) {
-    if (!exists(path) && !write_defaults(path)) return false;
+    if (exists(path) ? !make_unicode(path) : !write_whole(path, kDefaults)) return false;
     bool ok = true;
     const auto put = [&](const wchar_t* key, const std::wstring& value) {
         ok = WritePrivateProfileStringW(kSection, key, value.c_str(), path.c_str()) && ok;
     };
-    // ponytail: the file is ANSI, a data folder outside the system code page is not representable.
     put(L"data", s.data);
     put(L"skip_intro", s.skip_intro ? L"1" : L"0");
     put(L"window", s.fullscreen ? L"borderless" : L"window");

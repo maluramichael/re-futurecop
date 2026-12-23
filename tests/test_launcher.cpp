@@ -17,6 +17,7 @@
 #include "re/test.h"
 #include "support.h"
 
+using fcop::test::ascii;
 using re::test::check;
 using namespace re::launcher;
 
@@ -46,10 +47,10 @@ std::string listed(const std::vector<std::string>& names) {
 struct Folder {
     std::string dir, game;
 
-    Folder() {
+    explicit Folder(const char* name_of_game = "game") {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
         dir = join_path(join_path(executable_dir(), "launcher-model"), std::to_string(stamp));
-        game = join_path(dir, "game");
+        game = join_path(dir, name_of_game);
         for (const char* name : {"ConFt", "GlblData", "HK", "JOKE", "LAX1", "LAX2", "M1A1", "M2C", "M3A", "M3B", "M4A1",
                                  "Mp", "OV", "OVMP", "Slim", "Un"})
             check(write_file(join_path(game, std::string("missions/") + name), "LRTC"), name);
@@ -114,14 +115,15 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     const std::string as_read = content(rig.ini);
     check(rig.value("fullscreen") == "borderless" && rig.value("size") == "800x600" && rig.value("borders") == "blur",
           "read as the game reads it: " + rig.value("fullscreen") + " " + rig.value("size"));
-    check(rig.own.save() && content(rig.ini) == as_read, "nothing changed, nothing written: " + content(rig.ini));
+    // The engine turns an ANSI file into a Unicode one, nothing else changes.
+    check(rig.own.save() && ascii(content(rig.ini)) == ascii(as_read), "nothing changed: " + ascii(content(rig.ini)));
     check(rig.passes("-level M2C") && rig.passes("-res 800x600"), rig.own.command_preview());
 
     rig.own.set("fullscreen", "0");
     rig.own.set("size", "1280x960");
     rig.own.set("controls", "original");
     check(rig.own.save(), "save");
-    const std::string after = content(rig.ini);
+    const std::string after = ascii(content(rig.ini));
     check(after.find("; my note") != std::string::npos && after.find("unknown_key=7") != std::string::npos &&
               after.find("window=window\r\nwidth=1280\r\nheight=960") != std::string::npos,
           "only the changed values: " + after);
@@ -131,12 +133,21 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
           "and the game reads them back");
 }
 
+// A game folder outside the code page, typed into an ini from before the file was Unicode.
+RE_TEST(launcher_saves_a_game_folder_in_any_alphabet) {
+    Rig rig("[futurecop]\r\ndata=%game%\r\n");
+    const Folder other("\xD0\x98\xD0\xB3\xD1\x80\xD1\x8B \xE6\xB8\xB8\xE6\x88\x8F");  // UTF-8, as anvil takes it
+    rig.own.set("game_dir", other.game);
+    check(rig.own.save(), "saved");
+    check(fcop::load_settings(fcop::wide(rig.ini)).data == fcop::wide(other.game), "and the game reads it back");
+}
+
 RE_TEST(launcher_writes_a_new_ini_with_its_comments) {
     Rig rig;
     check(!file_exists(rig.ini), "nothing is written when the launcher opens");
     rig.own.set("borders", "0");
     check(rig.own.save(), "save");
-    const std::string after = content(rig.ini);
+    const std::string after = ascii(content(rig.ini));
     check(after.find("; re-futurecop.") == 0 && after.find("borders=black") != std::string::npos, "new file: " + after);
 }
 

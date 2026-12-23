@@ -39,6 +39,20 @@ struct Ini {
     bool has_section = false;
 };
 
+// The text of a futurecop.ini that Windows wrote (UTF-16 LE with its mark) as UTF-8, which is what goes back to disk.
+std::string from_utf16(const std::string& bytes) {
+    std::wstring out;
+    for (std::size_t i = 2; i + 1 < bytes.size(); i += 2) {
+        const auto unit = static_cast<std::uint32_t>(static_cast<unsigned char>(bytes[i]) |
+                                                     static_cast<unsigned char>(bytes[i + 1]) << 8);
+        if (unit >= 0xDC00 && unit < 0xE000 && !out.empty() && out.back() >= 0xD800 && out.back() < 0xDC00)
+            out.back() = static_cast<wchar_t>(0x10000 + ((out.back() - 0xD800) << 10) + (unit - 0xDC00));
+        else
+            out += static_cast<wchar_t>(unit);
+    }
+    return fcop::utf8(out);
+}
+
 bool read_ini(const std::string& path, const std::string& section, const std::string& key, Ini& out) {
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
@@ -46,6 +60,7 @@ bool read_ini(const std::string& path, const std::string& section, const std::st
     char buffer[4096];
     for (std::size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;) all.append(buffer, n);
     std::fclose(f);
+    if (all.compare(0, 2, "\xFF\xFE") == 0) all = from_utf16(all);
     if (!all.empty() && all.find('\r') == std::string::npos) out.end = "\n";
     bool inside = false;
     for (std::size_t at = 0; at < all.size();) {

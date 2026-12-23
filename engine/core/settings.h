@@ -15,7 +15,8 @@ struct Settings {
     int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
 };
 
-// A missing file is written with the defaults, so the player finds the keys. path must be a full path.
+// A missing file is written with the defaults, so the player finds the keys. An older ANSI file is rewritten as
+// UTF-16 on Windows (same content), so that a data folder in any alphabet survives. path must be a full path.
 Settings load_settings(const std::wstring& path);
 // Writes every value into the file; comments and unknown keys stay. false: the file cannot be written.
 bool save_settings(const std::wstring& path, const Settings& settings);

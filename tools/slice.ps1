@@ -44,8 +44,8 @@ $route = Join-Path $root "run.route"
 	(Get-Content (Join-Path $repo "tests/playthrough/01_griffith_park.route") -Encoding utf8) +
 	@("wait 2000", "quit") | Set-Content $route -Encoding utf8NoBOM
 $ini = Join-Path $app "futurecop.ini"
-$lines = @(Get-Content $ini -Encoding utf8 | Where-Object { $_ -notmatch '^launcher_args=' })
-$lines + "launcher_args=-skipintro -script `"$route`"" | Set-Content $ini -Encoding utf8NoBOM
+$lines = @(Get-Content $ini | Where-Object { $_ -notmatch '^launcher_args=' })
+$lines + "launcher_args=-skipintro -script `"$route`"" | Set-Content $ini -Encoding unicode
 
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $game = Join-Path $root "game.log"
