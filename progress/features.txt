@@ -53,6 +53,6 @@ Game | Settings and key bindings | settings_are_saved_and_keep_what_the_player_w
 Game | Gamepad | -
 Game | Two player co-op and versus | -
 Game | Cheats and unlockables | -
-Extras | Launcher | launcher_and_setup_windows_open_off_screen,settings_dialog_shows_and_returns_the_settings
+Extras | Launcher | launcher_every_switch_has_a_control,launcher_every_key_of_the_ini_has_a_control,launcher_keeps_ini_files_of_players,launcher_draws_itself_off_screen,launcher_starts_the_game_with_the_chosen_settings
 Extras | Installer | setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_menu
 Extras | Autopilot playthrough | the_autopilot_wins_mission_1,the_autopilot_wins_mission_2,the_autopilot_wins_mission_3,the_autopilot_wins_mission_4,the_routes_hold_only_what_a_player_can_do

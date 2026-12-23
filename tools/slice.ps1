@@ -49,7 +49,7 @@ $lines + "launcher_args=-skipintro -script `"$route`"" | Set-Content $ini -Encod
 
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $game = Join-Path $root "game.log"
-$guard = "run --no-project `"$(Join-Path $PSScriptRoot 'guard.py')`" `"$(Join-Path $app 're-futurecop-launcher.exe')`" -play"
+$guard = "run --no-project `"$(Join-Path $PSScriptRoot 'guard.py')`" `"$(Join-Path $app 're-futurecop-launcher.exe')`" -ini `"$ini`" -play"
 $p = Start-Process uv -ArgumentList $guard -WorkingDirectory $app -NoNewWindow -PassThru -RedirectStandardError $game
 $null = $p.Handle   # else ExitCode stays empty
 if (-not $p.WaitForExit($limitMinutes * 60000)) {

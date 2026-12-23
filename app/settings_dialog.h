@@ -1,6 +1,6 @@
 #pragma once
-// The settings of futurecop.ini as a dialog, for the launcher and for the Preferences button of the game. It does
-// not read or write the file: the caller loads and saves (core/settings.h).
+// The settings of futurecop.ini as a dialog, for the Preferences button of the game (the launcher is in launcher/).
+// It does not read or write the file: the caller loads and saves (core/settings.h).
 #include <windows.h>
 
 #include <string>
@@ -9,12 +9,11 @@
 
 namespace fcop {
 
-enum class DialogResult { Cancel, Save, Play };
+enum class DialogResult { Cancel, Save };
 
 struct SettingsDialog {
     Settings settings;        // shown; what the player confirmed once result is not Cancel
     std::wstring exe_folder;  // where the game data is looked for when settings.data is empty
-    bool launcher = false;    // with Play, Save and the developer switches
     DialogResult result = DialogResult::Cancel;
 };
 

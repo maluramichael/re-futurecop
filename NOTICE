@@ -8,5 +8,10 @@ The work of this project is licensed under the Apache License, Version 2.0
 (LICENSE). The game, its data, texts, art and trademarks belong to their owners
 and are not covered by this license.
 
+The launcher is built from anvil (https://github.com/maluramichael/anvil,
+Apache-2.0) and draws with the Archivo fonts, copyright The Archivo Project
+Authors, under the SIL Open Font License 1.1 (OFL.txt, installed beside the
+program).
+
 This project is not affiliated with or endorsed by Electronic Arts or its
 successors. This repository ships no game files and no original code.

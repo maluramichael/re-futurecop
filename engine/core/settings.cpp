@@ -63,7 +63,6 @@ Settings load_settings(const std::wstring& path) {
         return _wcsicmp(text(path, key).c_str(), value) == 0;
     };
     s.data = text(path, L"data");
-    s.launcher_args = text(path, L"launcher_args");
     s.skip_intro = number(L"skip_intro", 1) != 0;
     s.integer_scale = number(L"integer_scale", 0) != 0;
     s.width = number(L"width", 0);
@@ -89,7 +88,6 @@ bool save_settings(const std::wstring& path, const Settings& s) {
     put(L"integer_scale", s.integer_scale ? L"1" : L"0");
     put(L"borders", s.blur_borders ? L"blur" : L"black");
     put(L"controls", s.original_controls ? L"original" : L"modern");
-    put(L"launcher_args", s.launcher_args);
     return ok;
 }
 

@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Arch = "x86"
-$Folders = "engine|app|setup|tests"           # eigener Code
+$Folders = "engine|app|launcher|setup|tests"           # eigener Code
 $Extensions = "c|cpp|h"                # z. B. "c|cpp|h|inc"
 $TestExe = @(".local/bin-{0}/futurecop_test.exe")   # {0} = asan oder leak (ReCheck.cmake); mehrere Testprogramme möglich
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
@@ -24,7 +24,7 @@ $DataEnv = ""                          # eigener Testrahmen: Spielordner als Umg
 $BuildTarget = @()                     # nur diese Ziele bauen (z. B. die Testprogramme), leer = alles
 $TestEnv = @{ FUTURECOP_TEST_MEM_MB = "2048" }
 $BuildLock = ""                        # Mutex von tools/build.ps1, z. B. "Global\SPIEL-build"
-$AsanOptions = ""                      # z. B. "quarantine_size_mb=32"; nie continue_on_error=1 (endet mit 0)
+$AsanOptions = "quarantine_size_mb=32" # the long autopilot runs of the 32 bit exe run out of memory without it
 $TidySkip = "[\\/]third_party[\\/]"  # ohne Lint: Fremdcode (z. B. Lua); Hook-Nachbauten z. B. "third_party|^src/.*/game/"
 
 $repo = Split-Path -Parent $PSScriptRoot

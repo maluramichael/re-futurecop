@@ -35,7 +35,6 @@ void check_data(HWND dlg, const SettingsDialog& state) {
                                 : folder.empty()   ? L"Choose the folder of your CD or installation."
                                                    : L"No usable game data in this folder.";
     SetDlgItemTextW(dlg, IDC_STATUS, status.c_str());
-    if (state.launcher) EnableWindow(GetDlgItem(dlg, IDOK), game.error.empty());
 }
 
 void fill(HWND dlg, const SettingsDialog& state) {
@@ -45,7 +44,6 @@ void fill(HWND dlg, const SettingsDialog& state) {
     CheckDlgButton(dlg, IDC_INTEGER, s.integer_scale);
     CheckDlgButton(dlg, IDC_BLUR, s.blur_borders);
     CheckDlgButton(dlg, IDC_SKIPINTRO, s.skip_intro);
-    SetDlgItemTextW(dlg, IDC_ARGS, s.launcher_args.c_str());
 
     const HWND size = GetDlgItem(dlg, IDC_WINSIZE);
     bool listed = false;
@@ -62,13 +60,6 @@ void fill(HWND dlg, const SettingsDialog& state) {
         SendMessageW(controls, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
     SendMessageW(controls, CB_SETCURSEL, s.original_controls ? 1 : 0, 0);
 
-    if (state.launcher) {
-        SetDlgItemTextW(dlg, IDOK, L"Play");
-    } else {
-        SetWindowTextW(dlg, L"Preferences");
-        SetDlgItemTextW(dlg, IDC_NOTE, L"Data folder and window settings take effect at the next start.");
-        for (const int id : {IDC_ARGS_LABEL, IDC_ARGS, IDC_SAVE}) ShowWindow(GetDlgItem(dlg, id), SW_HIDE);
-    }
     check_data(dlg, state);
 }
 
@@ -87,13 +78,9 @@ INT_PTR CALLBACK proc(HWND dlg, UINT message, WPARAM wp, LPARAM lp) {
         std::wstring path;
         if (browse_folder(dlg, L"Choose your Future Cop CD or installation", path))
             SetDlgItemTextW(dlg, IDC_DATA, path.c_str());
-    } else if (id == IDOK || id == IDC_SAVE || id == IDCANCEL) {
-        // Enter reaches a disabled default button: without game data there is nothing to play.
-        if (id == IDOK && !IsWindowEnabled(GetDlgItem(dlg, IDOK))) return TRUE;
-        if (id != IDCANCEL) read_settings_dialog(dlg, state->settings);
-        state->result = id == IDCANCEL                  ? DialogResult::Cancel
-                        : id == IDOK && state->launcher ? DialogResult::Play
-                                                        : DialogResult::Save;
+    } else if (id == IDOK || id == IDCANCEL) {
+        if (id == IDOK) read_settings_dialog(dlg, state->settings);
+        state->result = id == IDOK ? DialogResult::Save : DialogResult::Cancel;
         DestroyWindow(dlg);
     } else {
         return FALSE;
@@ -117,7 +104,6 @@ void read_settings_dialog(HWND dlg, Settings& s) {
     s.integer_scale = IsDlgButtonChecked(dlg, IDC_INTEGER) == BST_CHECKED;
     s.blur_borders = IsDlgButtonChecked(dlg, IDC_BLUR) == BST_CHECKED;
     s.skip_intro = IsDlgButtonChecked(dlg, IDC_SKIPINTRO) == BST_CHECKED;
-    s.launcher_args = item_text(dlg, IDC_ARGS);
     s.original_controls = SendDlgItemMessageW(dlg, IDC_CONTROLS, CB_GETCURSEL, 0, 0) == 1;
     const LRESULT at = SendDlgItemMessageW(dlg, IDC_WINSIZE, CB_GETCURSEL, 0, 0);
     const LPARAM size = SendDlgItemMessageW(dlg, IDC_WINSIZE, CB_GETITEMDATA, at, 0);

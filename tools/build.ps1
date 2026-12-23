@@ -29,7 +29,7 @@ finally { $null = $gate.Release(); $gate.Dispose() }
 if ($built -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/futurecop.exe", "app/Release/re-futurecop-launcher.exe", "app/Release/fcdump.exe", "setup/Release/re-futurecop-setup.exe", "tests/Release/futurecop_test.exe") {
+foreach ($exe in "app/Release/futurecop.exe", "launcher/Release/re-futurecop-launcher.exe", "app/Release/fcdump.exe", "setup/Release/re-futurecop-setup.exe", "tests/Release/futurecop_test.exe") {
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: schließen, dann neu bauen" }
 }

@@ -1,4 +1,4 @@
-// futurecop.ini, the saved game, the settings dialog, the launcher and the setup.
+// futurecop.ini, the saved game, the Preferences dialog and the setup (the launcher is in test_launcher.cpp).
 #include <cstdio>
 #include <string>
 
@@ -66,7 +66,7 @@ bool same(const fcop::Choice& a, const fcop::Choice& b) {
 
 RE_TEST(settings_are_saved_and_keep_what_the_player_wrote) {
     const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-save.ini";
-    write(path, "[futurecop]\r\n; my note\r\nunknown_key=7\r\nwidth=800\r\n");
+    write(path, "[futurecop]\r\n; my note\r\nunknown_key=7\r\nlauncher_args=-play\r\nwidth=800\r\n");
     fcop::Settings s = fcop::load_settings(path);
     s.data = L"C:\\games\\Future Cop";
     s.fullscreen = true;
@@ -76,16 +76,16 @@ RE_TEST(settings_are_saved_and_keep_what_the_player_wrote) {
     s.integer_scale = true;
     s.width = 1280;
     s.height = 960;
-    s.launcher_args = L"-level M2C -play";
     check(fcop::save_settings(path, s), "saved");
     const fcop::Settings back = fcop::load_settings(path);
     check(back.data == s.data && back.fullscreen && !back.skip_intro && back.original_controls && !back.blur_borders &&
-              back.integer_scale && back.width == 1280 && back.height == 960 && back.launcher_args == s.launcher_args,
+              back.integer_scale && back.width == 1280 && back.height == 960,
           "every value comes back");
     check(fcop::data_folder(path) == s.data, "the data folder alone");
     const std::string text = read(path);
-    check(text.find("; my note") != std::string::npos && text.find("unknown_key=7") != std::string::npos,
-          "comments and unknown keys stay");
+    check(text.find("; my note") != std::string::npos && text.find("unknown_key=7") != std::string::npos &&
+              text.find("launcher_args=-play") != std::string::npos,
+          "comments, unknown keys and the switches of the launcher stay");
     DeleteFileW(path.c_str());
     check(fcop::data_folder(path).empty() && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES,
           "reading the data folder creates nothing");
@@ -146,12 +146,11 @@ RE_TEST_DATA(save_and_load_buttons_keep_the_progress) {
     DeleteFileW(path.c_str());
 }
 
-// Dialog, launcher and setup are for Windows only (docs/macos.md).
+// Dialog and setup are for Windows only (docs/macos.md).
 #ifdef _WIN32
 RE_TEST(settings_dialog_shows_and_returns_the_settings) {
     fcop::SettingsDialog state;
     state.exe_folder = fcop::test::exe_folder();
-    state.launcher = true;
     state.settings.data = fcop::test::exe_folder() + L"\\no-such-folder";
     state.settings.fullscreen = true;
     state.settings.skip_intro = false;
@@ -160,42 +159,34 @@ RE_TEST(settings_dialog_shows_and_returns_the_settings) {
     state.settings.original_controls = true;
     state.settings.width = 800;  // not in the list: stays selectable
     state.settings.height = 600;
-    state.settings.launcher_args = L"-level M2C";
     const HWND dlg = fcop::create_settings_dialog(nullptr, state);
     check(dlg != nullptr, "the dialog is created");
     if (!dlg) return;
-    check(!IsWindowEnabled(GetDlgItem(dlg, IDOK)), "without game data there is nothing to play");
     fcop::Settings read_back;
     fcop::read_settings_dialog(dlg, read_back);
     const fcop::Settings& s = state.settings;
     check(read_back.data == s.data && read_back.fullscreen && !read_back.skip_intro && !read_back.blur_borders &&
               read_back.integer_scale && read_back.original_controls && read_back.width == 800 &&
-              read_back.height == 600 && read_back.launcher_args == s.launcher_args,
+              read_back.height == 600,
           "the controls hold the settings");
     CheckDlgButton(dlg, IDC_SKIPINTRO, BST_CHECKED);
     SendDlgItemMessageW(dlg, IDC_CONTROLS, CB_SETCURSEL, 0, 0);
-    SendMessageW(dlg, WM_COMMAND, IDC_SAVE, 0);
+    SendMessageW(dlg, WM_COMMAND, IDOK, 0);
     check(!IsWindow(dlg) && state.result == fcop::DialogResult::Save && state.settings.skip_intro &&
               !state.settings.original_controls,
-          "Save returns what was picked");
+          "OK returns what was picked");
 }
 
-RE_TEST(launcher_and_setup_windows_open_off_screen) {
+RE_TEST(setup_window_opens_off_screen) {
     const std::wstring here = fcop::test::exe_folder(), shot = here + L"\\test-window.bmp";
-    const std::wstring ini = here + L"\\futurecop.ini";
-    const bool had_ini = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
-    const std::wstring picture_args = L"-shot \"" + shot + L"\"";
-    for (const auto& [name, args] :
-         {std::pair<std::wstring, std::wstring>{L"\\re-futurecop-launcher.exe", picture_args},
-          {L"\\re-futurecop-setup.exe", picture_args + L" /testroot \"" + here + L"\\none\""}}) {
-        DeleteFileW(shot.c_str());
-        std::string text;
-        check(fcop::test::run_program(here + name, args, text) == 0, "ends with 0: " + text);
-        fcop::Image picture;
-        check(fcop::load_bmp(shot, picture) && picture.width > 300 && picture.height > 150, "a picture of the window");
-    }
     DeleteFileW(shot.c_str());
-    if (!had_ini) DeleteFileW(ini.c_str());
+    std::string text;
+    check(fcop::test::run_program(here + L"\\re-futurecop-setup.exe",
+                                  L"-shot \"" + shot + L"\" /testroot \"" + here + L"\\none\"", text) == 0,
+          "ends with 0: " + text);
+    fcop::Image picture;
+    check(fcop::load_bmp(shot, picture) && picture.width > 300 && picture.height > 150, "a picture of the window");
+    DeleteFileW(shot.c_str());
 }
 
 RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_menu) {
@@ -216,9 +207,10 @@ RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_men
     check(fcop::test::run_program(setup, test_root + L"/game \"" + root + L"\"", text) == 3 && !there(app),
           "a folder without game data: nothing is installed");
     check(fcop::test::run_program(setup, test_root + L"/desktop /game \"" + data + L"\"", text) == 0, "installs");
-    for (const wchar_t* file : {L"\\app\\futurecop.exe", L"\\app\\re-futurecop-launcher.exe",
-                                L"\\app\\re-futurecop-setup.exe", L"\\app\\LICENSE.txt", L"\\app\\NOTICE.txt",
-                                L"\\startmenu\\re-futurecop\\re-futurecop.lnk", L"\\desktop\\re-futurecop.lnk"})
+    for (const wchar_t* file :
+         {L"\\app\\futurecop.exe", L"\\app\\re-futurecop-launcher.exe", L"\\app\\re-futurecop-setup.exe",
+          L"\\app\\LICENSE.txt", L"\\app\\NOTICE.txt", L"\\app\\OFL.txt",
+          L"\\startmenu\\re-futurecop\\re-futurecop.lnk", L"\\desktop\\re-futurecop.lnk"})
         check(there(root + file), "installed " + fcop::test::utf8(file));
     check(fcop::data_folder(ini) == data, "the ini remembers the game data");
 

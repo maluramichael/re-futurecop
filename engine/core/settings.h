@@ -13,7 +13,6 @@ struct Settings {
     bool blur_borders = true;
     bool original_controls = false;  // the keys and buttons of the original instead of the modern ones
     int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
-    std::wstring launcher_args;      // more switches the launcher passes to the game
 };
 
 // A missing file is written with the defaults, so the player finds the keys. path must be a full path.

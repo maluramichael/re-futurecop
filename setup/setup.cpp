@@ -153,7 +153,8 @@ bool install(const std::wstring& game, bool desktop, std::wstring& error) {
         error = L"Could not write to " + dir + L". Is the game or the launcher still running?";
         return false;
     }
-    if (!write_payload(IDR_LICENSE, dir + L"\\LICENSE.txt") || !write_payload(IDR_NOTICE, dir + L"\\NOTICE.txt")) {
+    if (!write_payload(IDR_LICENSE, dir + L"\\LICENSE.txt") || !write_payload(IDR_NOTICE, dir + L"\\NOTICE.txt") ||
+        !write_payload(IDR_FONT_LICENSE, dir + L"\\OFL.txt")) {
         error = L"Could not write the license files to " + dir + L".";
         return false;
     }
@@ -205,7 +206,7 @@ bool uninstall(std::wstring& error) {
             return false;
         }
     }
-    for (const wchar_t* name : {L"LICENSE.txt", L"NOTICE.txt"}) DeleteFileW((dir + L"\\" + name).c_str());
+    for (const wchar_t* name : {L"LICENSE.txt", L"NOTICE.txt", L"OFL.txt"}) DeleteFileW((dir + L"\\" + name).c_str());
     DeleteFileW((g_layout.start_menu_dir + L"\\" + kLink).c_str());
     RemoveDirectoryW(g_layout.start_menu_dir.c_str());
     DeleteFileW((g_layout.desktop_dir + L"\\" + kLink).c_str());

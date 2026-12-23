@@ -39,7 +39,7 @@ endif()
 
 # Shared code of the rebuilds, always on a fixed tag. Local checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.3)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
 
@@ -55,9 +55,12 @@ endif()
 set(RE_ALLOW_INT_TO_FLOAT ON)  # many old places in arithmetic, MSVC accepts them
 include(cmake/ReWarnings.cmake)
 
+set(FUTURECOP_VERSION "0.0.0-dev" CACHE STRING "version of launcher and setup, tools/build.ps1 -Version")
+
 add_subdirectory(engine)
 add_subdirectory(app)
 if(WIN32)
+  add_subdirectory(launcher)  # no launcher program on macOS (docs/macos.md)
   add_subdirectory(setup)
 endif()
 add_subdirectory(tests)

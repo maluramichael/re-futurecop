@@ -1,0 +1,220 @@
+// The launcher: a control for every setting and switch, futurecop.ini as the game reads it, and the game started
+// with what was chosen.
+#include <algorithm>
+#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <regex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "core/os.h"
+#include "core/settings.h"
+#include "futurecop_launcher.h"
+#include "gfx/image.h"
+#include "re/launcher/system.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+using namespace re::launcher;
+
+namespace {
+
+std::string content(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+// What the first group of `pattern` matches in a source file.
+std::set<std::string> in_source(const char* file, const char* pattern) {
+    const std::string text = content(std::string(FUTURECOP_SOURCE "/") + file);
+    const std::regex expression(pattern);
+    std::set<std::string> out;
+    for (std::sregex_iterator at(text.begin(), text.end(), expression), end; at != end; ++at) out.insert((*at)[1]);
+    return out;
+}
+
+std::string listed(const std::vector<std::string>& names) {
+    std::string out;
+    for (const std::string& name : names) out += " " + name;
+    return out;
+}
+
+// A folder of its own with a game folder that passes the check: the names the engine looks for, nothing to read.
+struct Folder {
+    std::string dir, game;
+
+    Folder() {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = join_path(join_path(executable_dir(), "launcher-model"), std::to_string(stamp));
+        game = join_path(dir, "game");
+        for (const char* name : {"ConFt", "GlblData", "HK", "JOKE", "LAX1", "LAX2", "M1A1", "M2C", "M3A", "M3B", "M4A1",
+                                 "Mp", "OV", "OVMP", "Slim", "Un"})
+            check(write_file(join_path(game, std::string("missions/") + name), "LRTC"), name);
+        check(write_file(join_path(game, "missions/Load.BMP"), "x"), "Load.BMP");
+    }
+};
+
+// The launcher without a window on that folder.
+struct Rig {
+    Folder folder;
+    ui::BoxView view{fcop::launcher::theme()};
+    fcop::launcher::Launcher own{fcop::launcher::info(), view};
+    std::string ini = join_path(folder.dir, "futurecop.ini");
+
+    // before: the ini as it is at the start, "%game%" in it is the game folder.
+    explicit Rig(std::string before = {}, std::vector<std::string> args = {}) {
+        const size_t at = before.find("%game%");
+        if (at != std::string::npos) before.replace(at, 6, folder.game);
+        if (!before.empty()) check(write_file(ini, before), "write the ini");
+        std::vector<std::string> all = {"-background", "-ini", ini};
+        if (at == std::string::npos) all.insert(all.end(), {"-data", folder.game});
+        all.insert(all.end(), args.begin(), args.end());
+        view.attach(own);
+        own.start(folder.dir, all);
+    }
+    std::string value(const char* id) const { return own.model.value(id); }
+    bool passes(const std::string& words) { return own.command_preview().find(words) != std::string::npos; }
+};
+
+}  // namespace
+
+RE_TEST(launcher_every_switch_has_a_control) {
+    const std::set<std::string> read = in_source("app/main.cpp", "arg == L\"(-[a-z]+)\"");
+    // -background: the launcher hands it on by itself and a control for it would leave a hidden game behind.
+    std::vector<std::string> switches(read.begin(), read.end());
+    switches.erase(std::remove(switches.begin(), switches.end(), "-background"), switches.end());
+    check(switches.size() > 15, "the parser of the game was read:" + listed(switches));
+    Rig rig;
+    const std::vector<std::string> missing = rig.own.model.uncovered_switches(switches);
+    check(missing.empty(), "no control for" + listed(missing));
+    for (const Control& control : rig.own.model.controls())
+        check(!control.has_arg || control.arg.name.empty() || read.count(control.arg.name),
+              "the game does not know " + control.arg.name);
+    check(!rig.own.model.find("-background"), "no control runs the game unseen");
+}
+
+RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
+    const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
+    check(written.size() == 9, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    Rig rig;
+    std::set<std::string> held;
+    for (const Control& control : rig.own.model.controls())
+        for (const IniRef& ref : control.ini) held.insert(ref.key);
+    check(written == held, "one control per key of futurecop.ini:" + listed({held.begin(), held.end()}));
+}
+
+RE_TEST(launcher_keeps_ini_files_of_players) {
+    const std::string before =
+        "; my note\r\n[futurecop]\r\ndata=%game%\r\nskip_intro=1\r\nwindow=Borderless\r\nwidth=800\r\n"
+        "height=600\r\nunknown_key=7\r\nlauncher_args=-level M2C\r\n";
+    Rig rig(before);
+    const std::string as_read = content(rig.ini);
+    check(rig.value("fullscreen") == "borderless" && rig.value("size") == "800x600" && rig.value("borders") == "blur",
+          "read as the game reads it: " + rig.value("fullscreen") + " " + rig.value("size"));
+    check(rig.own.save() && content(rig.ini) == as_read, "nothing changed, nothing written: " + content(rig.ini));
+    check(rig.passes("-level M2C") && rig.passes("-res 800x600"), rig.own.command_preview());
+
+    rig.own.set("fullscreen", "0");
+    rig.own.set("size", "1280x960");
+    rig.own.set("controls", "original");
+    check(rig.own.save(), "save");
+    const std::string after = content(rig.ini);
+    check(after.find("; my note") != std::string::npos && after.find("unknown_key=7") != std::string::npos &&
+              after.find("window=window\r\nwidth=1280\r\nheight=960") != std::string::npos,
+          "only the changed values: " + after);
+    const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
+    check(!game.fullscreen && game.width == 1280 && game.height == 960 && game.original_controls && game.skip_intro &&
+              game.data == fcop::wide(rig.folder.game),
+          "and the game reads them back");
+}
+
+RE_TEST(launcher_writes_a_new_ini_with_its_comments) {
+    Rig rig;
+    check(!file_exists(rig.ini), "nothing is written when the launcher opens");
+    rig.own.set("borders", "0");
+    check(rig.own.save(), "save");
+    const std::string after = content(rig.ini);
+    check(after.find("; re-futurecop.") == 0 && after.find("borders=black") != std::string::npos, "new file: " + after);
+}
+
+RE_TEST(launcher_reads_odd_values_as_the_game_does) {
+    Rig rig("[futurecop]\r\nskip_intro=yes\r\nwidth=800\r\nborders=none\r\ncontrols=ORIGINAL\r\n");
+    check(rig.value("skip_intro") == "0" && rig.value("size") == "0x0" && rig.value("borders") == "blur" &&
+              rig.value("controls") == "original",
+          rig.value("skip_intro") + " " + rig.value("size") + " " + rig.value("borders"));
+    check(rig.own.problems(false).empty(), "nothing to complain about");
+}
+
+RE_TEST(launcher_passes_what_the_workshop_says) {
+    Rig rig;
+    check(rig.passes("-windowed") && rig.passes("-borders blur") && rig.passes("-controls modern") &&
+              rig.passes("-data ") && !rig.passes("-res") && !rig.passes("-level"),
+          "unattended runs get the settings as switches: " + rig.own.command_preview());
+    const std::string dump = join_path(rig.folder.dir, "command.txt");
+    Rig weapons({}, {"-set", "-weapons=0 3 0", "-dump", dump});
+    check(weapons.own.run_switches() == std::optional<int>(0), "dump");
+    check(content(dump).find("-weapons 0 3 0") != std::string::npos, "three arguments, not one: " + content(dump));
+    rig.own.set("-level", "M2C");
+    rig.own.set("-camera", "1,2,3,4,5");
+    check(rig.passes("-level M2C") && rig.passes("-camera 1,2,3,4,5"), "viewer: " + rig.own.command_preview());
+    rig.own.set("-play", "1");
+    check(rig.passes("-play") && !rig.passes("-camera"), "a played mission has no free camera");
+}
+
+RE_TEST(launcher_says_what_is_wrong) {
+    Rig rig;
+    const std::pair<const char*, const char*> wrong[] = {
+        {"size", "800"}, {"-weapons", "0 3"}, {"-weapons", "0 3 9"}, {"-camera", "1,2"}, {"-time", "-1"}};
+    for (const auto& [id, value] : wrong) {
+        rig.own.model.reset("*");
+        rig.own.set("-level", "M2C");
+        rig.own.set(id, value);
+        check(!rig.own.problems(false).empty(), std::string(id) + " = " + value);
+    }
+    check(write_file(join_path(rig.folder.game, "missions/LAX1"), "CTRL"), "the file of the PlayStation");
+    rig.own.recheck();
+    check(!rig.own.folder_state().ok && rig.own.folder_state().text.find("big-endian") != std::string::npos,
+          rig.own.folder_state().text);
+    check(rig.own.set("game_dir", "") && !rig.own.folder_state().ok, "no folder: " + rig.own.folder_state().text);
+}
+
+RE_TEST(launcher_box_is_readable) {
+    const std::vector<std::string> problems = ui::theme_problems(fcop::launcher::theme());
+    check(problems.empty(), "colours:" + listed(problems));
+}
+
+RE_TEST(launcher_draws_itself_off_screen) {
+    const std::string shot = join_path(executable_dir(), "test-launcher.png");
+    std::string text;
+    check(fcop::test::run_program(fcop::test::exe_folder() + L"\\re-futurecop-launcher.exe",
+                                  L"-shot \"" + fcop::wide(shot) + L"\"", text) == 0,
+          "ends with 0: " + text);
+    check(content(shot).compare(0, 4, "\x89PNG") == 0, "a picture of the window");
+    std::remove(shot.c_str());
+}
+
+RE_TEST_DATA(launcher_box_shows_a_picture_of_the_players_data) {
+    Rig rig;
+    rig.own.set("game_dir", fcop::utf8(fcop::test::full_path(fcop::test::wide(game_dir))));
+    const Picture picture = rig.own.title_picture();
+    check(picture.width == 640 && picture.height == 800, "cut from febmp.bin");
+}
+
+RE_TEST_DATA(launcher_starts_the_game_with_the_chosen_settings) {
+    const Folder folder;
+    const std::wstring dir = fcop::wide(folder.dir), shot = dir + L"\\menu.bmp", route = dir + L"\\menu.route";
+    check(write_file(fcop::utf8(route), "wait 500\nshot " + fcop::utf8(shot) + "\nquit\n"), "write the route");
+    const std::wstring args = L"-background -ini \"" + dir + L"\\futurecop.ini\" -data \"" +
+                              fcop::test::full_path(fcop::test::wide(game_dir)) +
+                              L"\" -set size=1280x960 -set \"launcher_args=-script \\\"" + route + L"\\\"\" -play";
+    std::string text;
+    check(fcop::test::run_program(fcop::test::exe_folder() + L"\\re-futurecop-launcher.exe", args, text) == 0,
+          "Play waits for the game and returns its code: " + text);
+    fcop::Image frame;
+    const bool taken = fcop::load_bmp(shot, frame);
+    check(taken && frame.width == 1280 && frame.height == 960,
+          "a window of the chosen size: " + std::to_string(frame.width) + "x" + std::to_string(frame.height));
+}

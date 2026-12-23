@@ -32,6 +32,12 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![The dice tunnel to the casino](docs/images/casino.jpg)<br>The dice tunnel to the casino | ![The boss of Venice Beach is a submarine that dives](docs/images/submarine.jpg)<br>The boss of Venice Beach is a submarine that dives |
 <!-- gallery:end -->
 
+## Launcher
+
+![The launcher: the box the game came in, with Play on the front and the settings beside it](docs/images/launcher.png)
+
+With your game folder the front of the box shows a picture from your own copy. The one above is our own drawing.
+
 ## What works
 
 - **Griffith Park, Zuma Beach, La Brea Tar Pits and Venice Beach, the first four missions, can be won.** Mission scripts
@@ -66,7 +72,8 @@ folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and late
 2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
    changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
    start ("More info", "Run anyway").
-3. Start "re-futurecop" from the Start menu. The launcher has the settings and the Play button.
+3. Start "re-futurecop" from the Start menu. The launcher finds out whether your game data is complete, holds every
+   setting and developer switch and starts the game. Mouse, keyboard and gamepad work.
 
 Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from
 its own folder. Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
