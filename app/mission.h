@@ -45,7 +45,7 @@ public:
     using Say = void (*)(const std::string&);
     // The level needs a player. Draws into the window until destroyed.
     Mission(fcop::Window& window, Level level, bool original_controls, Say say,
-            const fcop::Loadout& weapons = fcop::kStartLoadout);
+            const fcop::Loadout& weapons = fcop::kStartLoadout, int opponent = 0);
     ~Mission();
     Mission(const Mission&) = delete;
     Mission& operator=(const Mission&) = delete;
@@ -123,6 +123,7 @@ private:
     bool render(int width, int height);
     fcop::hud::State hud_state() const;
 
+    int opponent_ = 0;  // the level of Sky Captain
     fcop::Window& window_;
     Level level_;
     fcop::Scene fresh_;  // the scene as the mission starts

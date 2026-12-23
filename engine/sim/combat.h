@@ -224,6 +224,8 @@ public:
     void hurt_player(int points) { owed_ += points; }
     // New hit points for an actor and its parts. false when it has no living body.
     bool set_hit_points(std::uint32_t actor, int points);
+    // A destroyed actor is there again, whole and in this box.
+    void revive(std::uint32_t actor, const Bounds& box);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
     const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }

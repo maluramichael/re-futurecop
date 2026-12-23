@@ -66,7 +66,7 @@ float path_change(int field) {
 constexpr int kProp = 11;
 
 bool acts(int kind) {
-    for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30, kNeutralClass})
+    for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30, kNeutralClass, kOpponentClass})
         if (k == kind) return true;
     return false;
 }
@@ -246,6 +246,7 @@ Enemies::Enemies(Scene& scene) {
             if (p.on) show(scene, i, p, 0);
             i.home = i.place;
             i.moves = moves(enemies_.back(), a, i);
+            if (enemies_.back().lead.on) enemies_.back().lead.parts.push_back(i);
         }
     }
 }
@@ -306,6 +307,11 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
                 add(i ? 48 + 16 * i : 16, static_cast<int>(i));
     } else {
         add(16);
+        // Sky Captain has two more guns, fields 68 and 84.
+        if (a.kind == kOpponentClass) {
+            add(68);
+            add(84);
+        }
     }
 
     if (a.kind == 6)
@@ -342,7 +348,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         e.turn = kUnknownTurn;
     }
     // ponytail: the aircraft of the campaign still stand, turned on with a follow-up card.
-    if (a.kind == kAircraftClass && precinct_) take_off(e, a);
+    if ((a.kind == kAircraftClass || a.kind == kOpponentClass) && precinct_) take_off(e, a);
+    e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
     if (!follows_path(a.kind)) return e;
     for (const ActorSlot& slot : a.slots) {
@@ -593,6 +600,7 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
     w.timer = std::min(w.timer + kStepTicks, w.stats.delay + kStepTicks);
     // A blocked or not yet aimed shot waits.
     if (w.timer < w.stats.delay || !s.clear) return false;
+    if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
     return !(w.block.flags & kOnlyAhead) || std::abs(wrap(s.bearing - e.aim)) <= kAhead;
 }
 
@@ -889,7 +897,9 @@ std::vector<Taken> Enemies::take_over(Scene& scene, Combat& combat, const Player
                 if (found || b.part >= 0 || (b.kind != kTankClass && b.kind != kOpponentClass)) return;
                 const int side = side_of(b.vitals.team);
                 const Vec3 c = b.centre();
-                const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+                // The program takes the radius of the model: half the diagonal of its box.
+                const Vec3 size = combat_math::operator-(b.box.high, b.box.low);
+                const float radius = combat_math::length(size) / 2;
                 if (side < 0 || !within({c.x, b.box.low.y, c.z}, radius, b.kind == kOpponentClass)) return;
                 found = true;
                 taken.by = b.actor;
@@ -911,6 +921,8 @@ std::vector<Taken> Enemies::take_over(Scene& scene, Combat& combat, const Player
                 i.shift.v += n.shift_v * (n.owner + 1);
             }
         out.push_back(taken);
+        // The program lets Sky Captain think again at once when its side takes one.
+        if (taken.side != side_of(team_)) replan();
     }
     return out;
 }
@@ -1038,8 +1050,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
                 if (i.actor == e.actor) world.place(e.actor, scene.models.at(i.model), i.place);
             continue;
         }
-        // An aircraft shoots only while it is after its target.
-        if (e.weapons.empty() || (e.flight.on && e.flight.state != 0)) continue;
+        // An aircraft shoots only while it is after its target, Sky Captain always.
+        if (e.weapons.empty() || (e.flight.on && !e.lead.on && e.flight.state != 0)) continue;
         flare(e, combat, player, world);
         shoot(e, combat, player, world);
     }

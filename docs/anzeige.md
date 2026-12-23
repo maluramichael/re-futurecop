@@ -78,4 +78,4 @@ Unterschiede:
 
 Nicht gebaut, weil Mission 1 es nicht braucht: die Schutz-Verstärkung (`0x80000`, blauer Balken) und die Tarnung (`0x40000`), Anzeigen für zwei Spieler und Precinct Assault, der Modus ohne Munitionsverbrauch, Skripte der Stationen.
 
-Nicht am Original verglichen: Fundstücke (Precinct Assault läuft noch nicht), die Verstärkungen für Heavy und Special, die Zielmarke Pixel für Pixel.
+Nicht am Original verglichen: die Fundstücke von Precinct Assault, die Verstärkungen für Heavy und Special, die Zielmarke Pixel für Pixel.
