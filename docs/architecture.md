@@ -64,7 +64,7 @@ Funksprüche führt `Radio` (`sim/radio.cpp`): Sprüche per Stromname anfordern,
 
 Die Missionslogik führt `Triggers` (`sim/triggers.cpp`) mit der Stapelmaschine `ScriptMachine` (`sim/script.cpp`): Ladebedingungen der Aktoren, Auslöserboxen, Zeitgeber, Schaden, Zerstörung und Versorgung starten Skripte, diese rufen Funksprüche und Spawner und schicken Nachrichten an Aktoren (`sim/messages.cpp`). Aufzüge und Tore bewegt `Movers` (`sim/movers.cpp`), vor dem Schritt des Spielers, Kraftfelder ziehen ihn mit `ForceFields` (`sim/force_field.cpp`). Was geschieht, steht in der Ausgabe (`trigger box ...`, `spawner message ...`, `spawned actor ...`, `unhandled ...`).
 
-Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/effects.cpp`) macht daraus Partikel und Tonstarts, die Anwendung baut die Partikel als Dreiecke zur Kamera und spielt die Töne über `Voices` (`platform/sound_*.cpp`). Definitionen, Bilder und Töne kommen aus `GlblData` und der Mission (`data/effects.cpp`).
+Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/effects.cpp`) macht daraus Partikel, Strahlen (`sim/arcs.cpp`) und Tonstarts, die Anwendung baut die Partikel als Dreiecke zur Kamera und spielt die Töne über `Voices` (`platform/sound_*.cpp`). Definitionen, Bilder und Töne kommen aus `GlblData` und der Mission (`data/effects.cpp`).
 
 ## Schalter
 

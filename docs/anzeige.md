@@ -66,7 +66,7 @@ Gleich:
 
 Unterschiede:
 
-- An der Station fehlen die gelben Blitze um den Walker, und die Kamera rückt beim Nachladen nicht heran. Die zwei blauen Ringe und der Ton sind da (`kampf.md`).
+- An der Station rückt die Kamera beim Nachladen nicht heran. Die gelben Blitze, die zwei blauen Ringe und der Ton sind da (`kampf.md`).
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
 - Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.
 - Das "P" auf dem Dreieck des Spielers fehlt, im Original ist es schwarz und kaum zu sehen.

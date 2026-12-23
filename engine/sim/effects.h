@@ -4,10 +4,14 @@
 
 #include "data/effects.h"
 #include "data/scene.h"
+#include "sim/arcs.h"
 
 // The effects of a mission as time goes on: particles to draw and sounds to start. The same events give the same
 // pictures. Which definition a weapon or an actor uses is from the data, how a particle moves is the engine's own.
 namespace fcop {
+
+// Of EffectEvent::shot: not a shot but the actor of that number, and the player while a supply station serves.
+constexpr std::uint32_t kCarried = 0x80000000u, kServed = 0xFFFFFFFFu;
 
 // What an event names besides the four columns of a damage table.
 constexpr int kTorn = 4, kFalls = 5, kLies = 6, kShocked = 7;
@@ -21,7 +25,8 @@ struct EffectEvent {
     bool player = false;  // the sound is the player's side's
     // Of an actor: its damage table and the column instead of an effect. column -1: not an actor.
     int table = 0, column = -1;
-    std::uint32_t shot = 0;  // the shot the effect goes with, 0 none
+    std::uint32_t shot = 0;  // what the effect goes with: a shot or kCarried and an actor, 0 nothing
+    bool alone = false;      // without its sound and its chain
 };
 
 struct Particle {
@@ -55,32 +60,37 @@ public:
     explicit Effects(const EffectData& data) : data_(data) {}
     void play(const EffectEvent& event);
     // Where a shot is now and which way it flies (unit length), after the step and its events. A shot that is not
-    // followed any more has ended, its trail fades out.
+    // followed any more has ended, its trail fades out. The same for whatever else an effect goes with.
     void follow(std::uint32_t shot, const Vec3& at, const Vec3& way);
     // One step of 8 ticks of 1/300 s.
     void step();
 
     const std::vector<Particle>& particles() const { return particles_; }
     const std::vector<Trail>& trails() const { return trails_; }
+    const std::vector<Arc>& arcs() const { return arcs_; }
     const EffectData& data() const { return data_; }
     // The sounds started since the last call.
     std::vector<SoundStart> take_sounds();
 
 private:
-    // A chain that waits, or a repeating definition.
+    // A chain that waits, or the repeats of a beam.
     struct Later {
         Vec3 at;
         int effect = 0, bank = 0, left = 1;
-        float wait = 0, every = 0, spread = 0;
+        float wait = 0, every = 0;
         std::uint32_t shot = 0;
+        bool alone = false;
+        bool ends = false;  // with what it goes with
+        bool fed = true;    // that was still there in this step
     };
-    void spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot);
+    void spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot, bool alone);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1
 
     const EffectData& data_;
     std::vector<Particle> particles_;
     std::vector<Trail> trails_;
+    std::vector<Arc> arcs_;
     std::vector<Later> later_;
     std::vector<SoundStart> sounds_;
     std::uint32_t seed_ = 1;

@@ -19,10 +19,9 @@ struct EffectDef {
     int sound = 0;     // sound code, 0 none
     float delay = 0;   // of the chain
     int sprite = -1;   // Cpyr sprite id (class 93), else flat points
-    int count = 1;     // particles; of class 88 how often it makes child
-    int child = 0;     // class 88
-    float every = 0;   // class 88: between two children
-    float spread = 0;  // class 88: how far around
+    int count = 1;     // particles, lines of a beam (class 88)
+    float every = 0;   // seconds between two repeats
+    float spread = 0;  // class 88: how far a line strays with every piece
     float size = 0;    // across
     float life = 0;
     float speed = 0, rise = 0;  // cells per second
@@ -35,11 +34,24 @@ struct EffectDef {
     float start = 0, end = 0, swell = 0, width = 0, fade = 0;
     int repeats = 1;
     std::uint32_t from = 0, to = 0;
-    // Of a picture (class 93): it goes along with what it was made at, else it stays where that was.
+    // Of a picture (class 93) and a beam (class 88): it goes along with what it was made at, else it stays where that
+    // was.
     bool follows = false;
     // Class 87 changes from -> to -> last -> black, each over its own time; life is their sum.
     std::uint32_t last = 0;
     float stages[3] = {};
+    // Class 88, a beam: jagged lines from a middle to points around it. life 0: as long as what it was made at. fade is
+    // the time until a line is black.
+    struct Beam {
+        int pieces = 0;        // of a line
+        float range = 0;       // to the far ends
+        float drift = 0;       // the way of the points, below 0 back to the straight line
+        float hold = 0;        // seconds after which half of the lines strike anew, 0 in every step
+        bool waits = false;    // but only those that are black
+        bool pointed = false;  // thin at the far end
+        bool ends = false;     // with what it was made at, whatever is left of its life
+        bool chains = false;   // its chain follows the last repeat instead of the delay
+    } beam;
     // Class 92 as a ring that tumbles: its angles about the south axis and the vertical (4096 a turn) and what they
     // gain per tick, in 256ths.
     int angle[2] = {}, turn[2] = {};

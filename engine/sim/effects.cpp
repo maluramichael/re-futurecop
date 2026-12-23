@@ -11,6 +11,7 @@ namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr std::size_t kMostParticles = 600, kMostLater = 100;
+constexpr std::size_t kMostArcs = 64;
 constexpr int kDeepest = 12;                               // chains of the CD go nine deep
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for an actor whose table names no explosion.
@@ -56,10 +57,14 @@ void Effects::play(const EffectEvent& e) {
             effect = t.effect[e.column & 3];
         if (!effect && (e.column == 0 || e.column == kTorn)) effect = kPlainBlast;
     }
-    spawn(e.bank, effect, e.at, e.player, 0, e.shot);
+    spawn(e.bank, effect, e.at, e.player, 0, e.shot, e.alone);
 }
 
 void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
+    for (Arc& a : arcs_)
+        if (a.with == shot) a.centre = at, a.fed = true;
+    for (Later& l : later_)
+        if (l.shot == shot) l.at = at, l.fed = true;
     for (Trail& t : trails_) {
         if (t.shot != shot) continue;
         t.fed = true;
@@ -79,7 +84,7 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     }
 }
 
-void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot) {
+void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, std::uint32_t shot, bool alone) {
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     // A number the bank does not have may be in the other one.
     auto found = data_.defs[bank].find(effect);
@@ -88,8 +93,8 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
         if (found == data_.defs[1 - bank].end()) return;
     }
     const EffectDef& d = found->second;
-    sound(d.sound, at, player);
-    if (d.kind == 87 && shot && d.gap > 0) {
+    if (!alone) sound(d.sound, at, player);
+    if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
         if (trails_.size() < kMostTrails) {
             Trail t;
             t.shot = shot;
@@ -100,8 +105,9 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             trails_.push_back(t);
         }
     } else if (d.kind == 88) {
-        if (d.child && d.child != effect && later_.size() < kMostLater)
-            later_.push_back({at, d.child, bank, d.count, 0, d.every, d.spread, shot});
+        if (arcs_.size() < kMostArcs) arcs_.push_back(strike(d, at, shot, [this] { return random(); }));
+        if (!alone && d.repeats > 1 && d.every > 0 && later_.size() < kMostLater)
+            later_.push_back({at, effect, bank, d.repeats - 1, d.every, d.every, shot, true, d.beam.ends});
     } else {
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
@@ -119,11 +125,12 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             particles_.push_back(p);
         }
     }
-    if (d.chain && d.chain != effect) {
-        if (d.delay > 0 && later_.size() < kMostLater)
-            later_.push_back({at, d.chain, bank, 1, d.delay, 0, 0, shot});
+    if (!alone && d.chain && d.chain != effect) {
+        const float delay = d.beam.chains ? d.repeats * d.every : d.delay;
+        if (delay > 0 && later_.size() < kMostLater)
+            later_.push_back({at, d.chain, bank, 1, delay, 0, shot, false, d.beam.ends});
         else
-            spawn(bank, d.chain, at, player, depth + 1, shot);
+            spawn(bank, d.chain, at, player, depth + 1, shot, false);
     }
 }
 
@@ -151,19 +158,21 @@ void Effects::step() {
     trails_.erase(
         std::remove_if(trails_.begin(), trails_.end(), [](const Trail& t) { return !t.shot && t.points.empty(); }),
         trails_.end());
+    const Chance chance = [this] { return random(); };
+    arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
+                arcs_.end());
     // spawn() may add to the list while it is walked.
     std::vector<Later> waiting;
     waiting.swap(later_);
     for (Later& l : waiting) {
+        if (l.shot && !l.fed && l.ends) continue;
+        l.fed = false;
         l.wait -= kSeconds;
         if (l.wait > 0) {
             later_.push_back(l);
             continue;
         }
-        Vec3 at = l.at;
-        at.x += (random() * 2 - 1) * l.spread;
-        at.z += (random() * 2 - 1) * l.spread;
-        spawn(l.bank, l.effect, at, false, 1, l.shot);
+        spawn(l.bank, l.effect, l.at, false, 1, l.shot, l.alone);
         if (--l.left > 0) {
             l.wait = l.every;
             later_.push_back(l);
@@ -239,6 +248,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
     const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp};
     for (const Trail& t : effects.trails()) add_trail(out.add[kModelPages - 1], t, {eye.x, eye.y, eye.z});
+    for (const Arc& a : effects.arcs()) add_arc(out.add[kModelPages - 1], a, {eye.x, eye.y, eye.z});
     for (const Particle& p : effects.particles()) {
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();

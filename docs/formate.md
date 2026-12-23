@@ -360,7 +360,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | Klasse | Effekt | Felder |
 |---|---|---|
 | 87 | Leuchten in drei Farbstufen, am Geschoss ein Schweif | 32 `i16` Größe, 34 `i16` Zuwachs, 36, 39, 42 Farben, 46, 48, 50 `i16` Dauern, 52 `i16` Abstand der Schweifpunkte, 58 `i16` Tempo |
-| 88 | ruft einen anderen Effekt wiederholt auf | 32 `u8` Effekt, 34 `u8` Anzahl, 36 `u8` Abstand (1/30 s), 42 `i16` Streuung |
+| 88 | Strahl: zackige Linien von einer Mitte zu zufälligen Punkten darum | 12 `i32` Dauer (65536 je Sekunde, 0: so lange wie der Besitzer), 20 `i8` Wiederholungen (negativ: keine), 22 `i16` deren Abstand, 30 `u16` Flags, 32 `i16` Reichweite, 34 `i16` Stücke je Linie, 36 `i16` Linien, 39 Farbe, 42 `i16` Verblassen (4800 je Sekunde), 44 `i16` Streuung je Stück (65536 je Zelle), 46 `i16` Drift, 48 `i16` Takte bis zum nächsten Einschlag, 52 `i16` halbe Breite, 54 `u16` Flags. Siehe unten |
 | 89 | Funken | 34 `u8` Anzahl, 36, 38, 40 `i16` Dauern, 42 Farbe, 45 Endfarbe |
 | 90 | Trümmer | 36, 38 `i16` Dauern, 53 `u8` Anzahl |
 | 91 | Schadenstabelle, siehe unten | |
@@ -368,6 +368,15 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 | 92 | wachsender Ring | 20 `i8` Wiederholungen, 22 `i16` deren Abstand, 26 `i16` Schaden (eine Waffe setzt ihren ein), 32 `i16` Tempo (Wert × 300 / 256 je Sekunde), 36 `i16` Endradius, 38 `i16` Breite, 46 Farbe, 49 zweite Farbe, 52 `i16` Dauer des Verblassens, 40 und 42 `i16` Winkel um die Senkrechte und Kippung (4096 je Umdrehung, 1024 liegt flach), 56 `i16` Anfangsradius (negativ: Wert / 4096 mal die halbe Höhe des Besitzers), 58 und 60 `i16` Zuwachs der beiden Winkel je Takt in 1/256, 62 `u16` Flags (`0x40` Kugel statt Ring, `0x80` nur ihre obere Hälfte) |
 | 93 | ein Bild aus `Cpyr` | 32 `u8` Art, 34 `i16` Größe, 40 `i16` Tempo, 42 `i16` Steigen, 45 Farbe, 49 Endfarbe, 52 `i16` Dauer |
 | 94 | Schauer aus Punkten | 32 `i16` Anzahl, 36 `i16` Tempo, 48 `i16` Dauer, 61 Farbe, 64 Endfarbe |
+
+**Strahl (88)**, am Programm abgelesen, die Felder an allen 15 Strahlen aus `GlblData` im Test:
+
+- Jede Linie läuft von der Mitte zu einem zufälligen Punkt auf einer Kugel mit der Reichweite als Radius. Negativ: Wert / 4096 mal die halbe Höhe des Besitzers, 0: diese Höhe. Die Punkte dazwischen irren je Stück um bis zu die Streuung zur Seite, zum fernen Ende hin immer weniger.
+- Drift: Wert / 4096 mal ein Sechzehntel der Abweichung je Schritt, bei -4096 zieht sich die Linie also gerade.
+- Ist die Zeit bis zum nächsten Einschlag um (0: in jedem Schritt), schlägt jede Linie mit der halben Wahrscheinlichkeit neu ein, wieder in voller Farbe.
+- Flags in Feld 54: 2 erst neu, wenn die Linie schwarz ist, 8 am fernen Ende spitz. Flags in Feld 30: `0x100` hängt am Besitzer, `0x1000` endet mit ihm, `0x800` der Folgeeffekt kommt erst nach der letzten Wiederholung.
+- Breite: in der Mitte hell, an beiden Rändern schwarz, nie schmaler als 3/4 Bildpunkt bei 640.
+- Die Engine setzt nicht um: Flag 4 in Feld 54 (die Hälfte der Linien trifft einen nahen Spieler, Feld 26 ist der Schaden), 1 und `0x20` (das ferne Ende liegt auf dem Boden) und `0x80` in Feld 30 (Anfang an einem zufälligen Punkt des Modells). Als halbe Höhe des Besitzers nimmt sie immer 0,5 Zellen, das ist der Wert des Programms ohne Besitzer.
 
 Farben sind drei Bytes, 128 ist vermutet neutral. Vermutet ist auch, was die Engine daraus macht: Dauern zu 4096 je Sekunde, Längen zu 512 je Zelle, Farbfolge Rot, Grün, Blau, Zahl und Bahn der Punkte, Größe von Funken und Trümmern.
 

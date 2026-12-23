@@ -622,6 +622,8 @@ void Combat::hurt(Body& body, int damage, World& world, int kind) {
         if (column > body.column) {
             body.column = column;
             events_.push_back({body.centre(), 0, 0, 0, false, body.vitals.effects, column});
+            // It goes along with the actor. ponytail: that of a gun of a carrier stays where it was struck.
+            if (body.part < 0) events_.back().shot = kCarried | body.actor;
         }
         return;
     }

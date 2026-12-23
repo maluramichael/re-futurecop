@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
 #include <vector>
@@ -88,20 +89,131 @@ RE_TEST(effect_definition_reads_the_fields_of_its_class) {
         def(93, {{0x15, 7}, {0x16, 9}, {0x34, 10}, {0x37, 2}, {0x41, 0x80}, {0x42, 0x30}, {0x45, 1}, {0x49, 0x10}});
     check(sprite.chain == 7 && sprite.sound == 9 && sprite.sprite == 10, "chain, sound, sprite");
     check(sprite.size == 2 && sprite.from == 0x803000 && sprite.to == 0x010000 && sprite.life == 1, "size and colours");
-    const fcop::EffectDef again = def(88, {{0x34, 40}, {0x36, 6}, {0x38, 3}, {0x3f, 2}});
-    check(again.child == 40 && again.count == 6 && again.every == 0.1f && again.spread == 1, "the repeating one");
+}
+
+// 88 as the program reads it: life 0x20, repeats 0x28, every 0x2a, flags 0x32, range 0x34, pieces, lines, colour 0x3b,
+// fade 0x3e, spread, drift, hold, width 0x48, flags 0x4a.
+RE_TEST(effect_class_88_is_a_beam) {
+    const fcop::EffectDef d = def(88, {{0x22, 2},
+                                       {0x28, 20},
+                                       {0x2b, 0x10},
+                                       {0x33, 0x19},
+                                       {0x35, 2},
+                                       {0x36, 6},
+                                       {0x38, 3},
+                                       {0x3b, 0x40},
+                                       {0x3c, 0x20},
+                                       {0x3f, 3},
+                                       {0x41, 0x40},
+                                       {0x42, 0},
+                                       {0x43, 0xf0},
+                                       {0x44, 30},
+                                       {0x48, 0x80},
+                                       {0x4a, 0x0a}});
+    check(d.life == 2 && d.repeats == 20 && d.every == 1 && d.follows && d.beam.ends && d.beam.chains, "times, flags");
+    check(d.beam.range == 1 && d.beam.pieces == 6 && d.count == 3 && d.from == 0x402000, "lines and colour");
+    check(d.fade == 0.16f && d.spread == 0.25f && d.beam.drift == -1 && d.beam.hold == 0.1f && d.size == 0.5f, "look");
+    check(d.beam.waits && d.beam.pointed, "waits until it is black, thin at the far end");
+}
+
+RE_TEST(beam_strikes_fades_and_goes_with_its_shot) {
+    fcop::EffectData data;
+    // 1: half a second, one cell far, three lines of four pieces, black after a tenth of a second, then anew.
+    fcop::EffectDef beam;
+    beam.kind = 88, beam.life = 0.5f, beam.count = 3, beam.from = 0x404000, beam.fade = 0.1f, beam.spread = 0.1f;
+    beam.size = 0.1f, beam.repeats = -1;
+    beam.beam.pieces = 4, beam.beam.range = 1, beam.beam.drift = -1, beam.beam.waits = true;
+    data.defs[0][1] = beam;
+    beam.follows = beam.beam.ends = true;
+    beam.life = 0;
+    data.defs[0][2] = beam;
+
+    fcop::Effects still(data);
+    still.play({{5, 0, 0}, 1});
+    check(still.arcs().size() == 1 && still.arcs()[0].strips.size() == 3, "one beam of three lines");
+    for (const fcop::Arc::Strip& s : still.arcs()[0].strips) {
+        const fcop::Vec3 &a = s.at.front(), &b = s.at.back();
+        const float span = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z);
+        check(s.at.size() == 5 && a.x == 5 && std::abs(span - 1) < 1e-4f, "from the middle one cell out");
+    }
+    std::vector<fcop::TerrainVertex> drawn;
+    fcop::add_arc(drawn, still.arcs()[0], {5, 0, -8});
+    check(drawn.size() == 3 * 4 * 12 && drawn[0].color == 0xFF808000u, "bright in the middle");
+    int steps = 0, anew = 0;
+    for (float light = 1; !still.arcs().empty() && steps < 100; ++steps) {
+        still.step();
+        if (still.arcs().empty()) break;
+        const float now = still.arcs()[0].strips[0].light;
+        anew += now > light;
+        light = now;
+    }
+    check(steps == 18 && anew > 0, "half a second: " + std::to_string(steps) + ", anew " + std::to_string(anew));
+
+    fcop::Effects carried(data);
+    fcop::EffectEvent event;
+    event.effect = 2, event.shot = 7;
+    carried.play(event);
+    for (int i = 0; i < 60; ++i) {
+        carried.step();
+        carried.follow(7, {static_cast<float>(i), 0, 0}, {1, 0, 0});
+    }
+    check(carried.arcs().size() == 1 && carried.arcs()[0].centre.x == 59, "it lasts as long as the shot");
+    carried.step();
+    carried.step();  // the first one without the shot
+    check(carried.arcs().empty(), "and ends with it");
 }
 
 RE_TEST(effect_chain_repeats_and_waits) {
     fcop::EffectData data;
-    // 1: three times 2, every tenth of a second. 2: one point of light, sound 5, then 3 half a second later.
-    data.defs[0][1] = def(88, {{0x34, 2}, {0x36, 3}, {0x38, 3}});
+    // 1: a beam made three times, every tenth of a second, then 2: one point of light, sound 5, then 3 half a second
+    // later.
+    data.defs[0][1] = def(88, {{0x15, 2}, {0x28, 3}, {0x2a, 0x9a}, {0x2b, 1}, {0x33, 8}, {0x38, 1}, {0x3f, 1}});
     data.defs[0][2] = def(93, {{0x15, 3}, {0x16, 5}, {0x25, 0x80}, {0x49, 0x10}});
     data.defs[0][3] = def(93, {{0x16, 6}, {0x49, 0x10}});
     data.sounds = {{5, false, 50, 1}, {6, false, 60, 1}};
     check(data.defs[0][2].delay == 0.5f, "delay");
     const std::vector<int> started = waves(data, {{}, 1});
-    check(started == std::vector<int>({50, 50, 50, 60, 60, 60}), "started: " + list(started));
+    check(started == std::vector<int>({50, 60}), "started: " + list(started));
+    fcop::Effects effects(data);
+    effects.play({{}, 1});
+    int made = 0;
+    for (std::size_t step = 0, before = 0; step < 60; ++step) {
+        const std::size_t now = effects.arcs().size();
+        made += now > before;
+        before = now;
+        effects.step();
+    }
+    check(made == 3 && effects.arcs().empty(), "three beams: " + std::to_string(made));
+    fcop::EffectEvent alone;
+    alone.effect = 1, alone.alone = true;
+    check(waves(data, alone).empty(), "without its chain");
+}
+
+// The beams of GlblData: all sane, and three of them exactly.
+RE_TEST_DATA(beams_of_the_game_data_are_plausible) {
+    const Loaded m = load(game_dir);
+    int found = 0;
+    for (const auto& bank : m.data.defs)
+        for (const auto& [id, d] : bank) {
+            if (d.kind != 88) continue;
+            ++found;
+            check(d.beam.pieces >= 2 && d.beam.pieces <= 24 && d.count >= 1 && d.count <= 10 && d.from &&
+                      d.fade > 0.02f && d.fade < 0.31f && d.life >= 0 && d.life <= 5 && d.beam.range > 0.05f &&
+                      d.beam.range <= 2 && d.size > 0.02f && d.size < 1 && d.spread <= 0.5f && d.beam.drift >= -1 &&
+                      d.beam.drift < 0 && d.beam.hold < 0.2f,
+                  "beam " + std::to_string(id));
+        }
+    check(found == 15, "beams: " + std::to_string(found));
+    const fcop::EffectDef& served = m.data.defs[1].at(200);
+    check(served.beam.pieces == 12 && served.count == 5 && served.from == 0x404000 && served.beam.range == 1 &&
+              served.size == 408 / 512.0f && served.spread == 1 / 16.0f && served.follows && served.chain == 201,
+          "200, a supply station");
+    const fcop::EffectDef& hurt = m.data.defs[0].at(212);
+    check(hurt.life == 5 && hurt.count == 2 && hurt.beam.pieces == 4 && !hurt.beam.waits && hurt.beam.ends,
+          "212, a badly damaged machine");
+    const fcop::EffectDef& torpedo = m.data.defs[1].at(122);
+    check(torpedo.repeats == 20 && torpedo.beam.chains && torpedo.chain == 123 && torpedo.beam.waits,
+          "122, behind the torpedo");
 }
 
 RE_TEST(dead_actor_leaves_what_its_slots_name) {

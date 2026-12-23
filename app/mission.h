@@ -96,6 +96,8 @@ private:
     // A model of the player actor, nullptr when the mission has none in that slot.
     const fcop::Model* model(std::size_t slot) const;
     int legs_frame(const fcop::Model& legs) const;
+    std::vector<fcop::Part> walker_parts() const;
+    fcop::Vec3 cockpit_point() const;
     void scroll_map(unsigned buttons);
     // Lets the radio go on and starts the voice of a message that begins.
     void run_radio(int ticks);

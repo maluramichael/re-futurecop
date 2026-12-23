@@ -223,15 +223,25 @@ void Mission::animate() {
         view_->set_video(picture);
         fcop::add_screens(moving_, level_.scene);
     }
+    for (const fcop::Part& part : walker_parts())
+        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
+}
+
+std::vector<fcop::Part> Mission::walker_parts() const {
     const fcop::Model *legs = model(0), *cockpit = model(2);
-    if (!legs) return;
-    const int legs_shown = legs_frame(*legs);
+    if (!legs) return {};
     const int cockpit_frame = cockpit ? static_cast<int>((cockpit->frames - 1) * player_.transform) : 0;
     const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
-    for (const fcop::Part& part : fcop::walker_parts(level_.scene, actor_, place, heading, legs_shown, cockpit_frame))
-        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera());
+    return fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame(*legs), cockpit_frame);
+}
+
+// The first mount of the cockpit, where the program hangs what it shows on the player.
+fcop::Vec3 Mission::cockpit_point() const {
+    const std::vector<fcop::Part> parts = walker_parts();
+    if (parts.size() < 2) return {player_.x, player_.y + camera_.centre_up, player_.z};
+    return fcop::apply(parts[1].place, fcop::top_of(level_.scene.models.at(parts[1].model), 0, parts[1].frame));
 }
 
 // An actor with a sound of its own (class field 13) makes it as long as it is there and near.
@@ -323,6 +333,15 @@ void Mission::step(unsigned buttons, int turn) {
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
+    for (const fcop::Body& body : combat_->bodies())
+        if (body.alive && body.part < 0) effects_->follow(fcop::kCarried | body.actor, body.centre(), {});
+    for (const fcop::Station& s : supplies_->stations()) {
+        if (s.state != fcop::Station::State::Serving) continue;
+        // Effect 200 as its beams alone: its sound and the two rings it leads to are made where a station serves.
+        const fcop::Vec3 at = cockpit_point();
+        if (s.ticks == 0) effects_->play({at, 200, 1, 0, false, 0, -1, fcop::kServed, true});
+        effects_->follow(fcop::kServed, at, {});
+    }
     for (const int code : player_.sound.once) effects_->play({{player_.x, player_.y, player_.z}, 0, 0, code});
     player_.sound.once.clear();
     run_loops();
