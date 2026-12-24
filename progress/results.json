@@ -167,6 +167,7 @@
   "mortar_is_lobbed_and_splashes",
   "mouse_arrives_in_picture_coordinates_at_any_window_size",
   "no_light_row_between_two_faces_of_a_house_front",
+  "nobody_drives_to_a_node_the_map_file_blocks",
   "only_a_script_starts_a_lift_with_flag_4_and_one_without_waiting_time_needs_action",
   "only_a_torn_soldier_explodes_without_a_table",
   "only_actors_with_their_flag_are_touched",
