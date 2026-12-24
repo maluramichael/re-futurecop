@@ -17,6 +17,7 @@ constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBurnTicks = 50;
 constexpr int kHoming = 3;                   // the type of a homing shot
+constexpr int kLeadType = 2;                 // of the shot of an actor that leads its target
 constexpr int kOnce = 4;                     // flag of a weapon: once per press, and the next press sets the shot off
 constexpr float kWalkerHalf = 189 / 512.0f;  // half its height, of a scene without its model
 constexpr float kClimb = 0xa000 / 65536.0f;  // how much steeper the K-9 drone aims while it rises
@@ -59,10 +60,24 @@ bool can_touch(int kind) {
     return false;
 }
 
-// Types of an actor's shot that follow another actor. ponytail: type 2 flies straight ahead of its target in the
-// program, at the player the engine lets it follow.
+// Types of an actor's shot that follow its target.
 bool follows(int type) {
     return type == kHoming || type == 18 || type == 19 || type == kDroneType;
+}
+
+// Program (actor weapon type 2, the only one that leads): where the target will be, looked up in slices of 64 ticks
+// until the shot has caught up or is out of range, and from there back half a slice. A shot more than 16 times as fast
+// as its target looks one slice ahead only.
+Vec3 lead(const Vec3& from, Vec3 at, const Vec3& velocity, const WeaponStats& stats) {
+    constexpr float kSlice = 64 / 300.0f;
+    const Vec3 step = velocity * kSlice;
+    float reach = 0;
+    int slices = stats.speed <= 16 * length(velocity) ? 0 : 8;
+    do {
+        at = at + step;
+        reach += stats.speed * kSlice;
+    } while (length(at - from) > reach && stats.range > reach && ++slices < 9);
+    return at - step * 0.5f;
 }
 
 bool hits_at_once(int type) {
@@ -311,6 +326,9 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         jet->to = to;
         jet->stats = stats;
         jet->ticks = kBurnTicks;
+        jet->target = mark.actor;
+        const Body* shooter = body(owner);
+        jet->team = shooter ? shooter->vitals.team : -1;
         if (!effects_) return;
         const auto look = effects_->defs[0].find(stats.muzzle);
         if (look != effects_->defs[0].end()) jet->look = look->second;
@@ -344,13 +362,13 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         shot.gravity = stats.range;
         shot.fuse = stats.fuse;
     } else {
-        // vermutet: aimed at where the target will be when the shot gets there.
+        // Program: a hidden walker is not led, the shot goes straight at it.
         Vec3 ahead = to;
-        if (target >= 0 && !follows(stats.type) && stats.speed > 0)
-            for (int i = 0; i < 2; ++i) ahead = to + bodies_[target].way * (length(ahead - from) / stats.speed);
+        if (stats.type == kLeadType && stats.speed > 0 && (target >= 0 || player.stealth <= 0))
+            ahead = lead(from, to, target >= 0 ? bodies_[target].way : Vec3{player.vx * kPace, 0, player.vz * kPace},
+                         stats);
         shot.way = unit(ahead - from);
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
-        if (target < 0 && stats.type == 2) shot.target = kAtPlayer;
         if (follows(stats.type)) shot.target = target < 0 ? kAtPlayer : target;
     }
     events_.push_back({flash, stats.muzzle, 0, stats.sound});

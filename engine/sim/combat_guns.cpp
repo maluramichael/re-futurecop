@@ -23,6 +23,7 @@ constexpr float kFlameReach = 8;  // around the walker, along each axis
 constexpr float kJetSeen = 16;    // from the player, farther ones make no flames
 constexpr int kFlameFades = 10;   // steps a flame is still seen after it has burned somebody
 constexpr std::size_t kMostFlames = 48;
+constexpr int kAlwaysBurns = 25;  // class every flame burns, of whatever side (program)
 
 // The riot shield. Its size swings into place on a spring; striking something knocks it back.
 constexpr float kShieldUp = 0.5f, kKnock = 16 * kUnit, kPoweredKnock = 80 * kUnit;
@@ -113,17 +114,24 @@ bool Combat::fly(Flame& f, Player& player, World& world) {
     f.radius += f.grow * kSeconds;
     if (f.age >= f.life) return false;
     if (f.spent > 0) return true;
+    // Program: the target of the one who burns, and whoever of another side is near it. Whether shots of actors can
+    // hit them (kHitByActors) does not matter.
     const Vec3 walker{player.x, player.y, player.z};
-    if (f.owner) {
-        if (player.state == State::Dead || distance(f.at, player_box(player)) >= f.radius) return true;
+    const Vec3 home = f.owner ? f.home : walker;
+    const int team = f.owner ? f.team : team_;
+    if (f.owner && player.state != State::Dead &&
+        (!f.target || (team != team_ && within(walker - home, kFlameReach))) &&
+        distance(f.at, player_box(player)) < f.radius) {
         wound(player, f.damage, f.owner);
         f.spent = kFlameFades;
-        return true;
     }
     for (Body& b : bodies_) {
-        if (!foe(b) || b.open || (b.vitals.flags & kNoDirectDamage)) continue;
-        if (!within(b.centre() - walker, kFlameReach) || distance(f.at, b.box) >= f.radius) continue;
-        hurt(b, f.damage, world, kBurning);
+        if (!b.alive || b.open) continue;
+        const bool other =
+            b.vitals.team != team && !(b.vitals.flags & kNoDirectDamage) && (b.actor & 0xFFFF) != (f.owner & 0xFFFF);
+        const bool by = (other || b.kind == kAlwaysBurns) && within(b.centre() - home, kFlameReach);
+        if ((!by && !(f.target && b.actor == f.target)) || distance(f.at, b.box) >= f.radius) continue;
+        hurt(b, f.damage, world, kBurning, f.owner);
         f.spent = kFlameFades;
     }
     return true;
@@ -149,7 +157,7 @@ void Combat::burn(Player& player, World& world) {
         const Flame* before = last(j.owner);
         if (before && length(j.from - before->at) < look.gap) continue;
         flames_.push_back({j.from, unit(j.to - j.from) * look.speed, look.radius, look.grow, look.life, 0,
-                           j.stats.damage, j.stats.hit, 0, look.from, j.owner});
+                           j.stats.damage, j.stats.hit, 0, look.from, j.owner, j.target, j.team, j.from});
     }
     jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [](const Jet& j) { return j.ticks <= 0; }), jets_.end());
     burning_ = std::max(0, burning_ - kStepTicks);
@@ -158,7 +166,6 @@ void Combat::burn(Player& player, World& world) {
     if (!burning_ || player.state == State::Dead || flame_.life <= 0 || own >= kMostFlames) return;
     const Vec3 from = gun_point(player);
     if (const Flame* before = last(0); before && length(from - before->at) < flame_.gap) return;
-    constexpr float kPace = 1 / 2097152.0f / kSeconds;  // of the walker, in cells per second
     const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
     flames_.push_back({from, way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace, flame_.radius,
                        flame_.grow, flame_.life, 0, burns_.damage, burns_.hit, 0, flame_.from});
