@@ -85,6 +85,7 @@
   "enemy_carrier",
   "enemy_fires_by_sector",
   "enemy_grenade_is_lobbed",
+  "enemy_gun_loads_without_a_target",
   "enemy_gun_turret",
   "enemy_muzzle_effect_shows_at_the_gun",
   "enemy_path_turret_and_scripted_gun",
