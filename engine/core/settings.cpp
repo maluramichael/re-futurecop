@@ -1,5 +1,6 @@
 #include "core/settings.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cwchar>
 #include <string>
@@ -51,7 +52,9 @@ bool write_whole(const std::wstring& path, const std::wstring& content) {
 #else
     bool ok = std::fputs(utf8(content).c_str(), f) >= 0;
     ok = std::fclose(f) == 0 && ok;
-    ok = ok && std::rename(utf8(beside).c_str(), utf8(path).c_str()) == 0;
+    std::string from = utf8(beside), to = utf8(path);
+    for (std::string* const name : {&from, &to}) std::replace(name->begin(), name->end(), '\\', '/');  // as _wfopen
+    ok = ok && std::rename(from.c_str(), to.c_str()) == 0;
 #endif
     if (!ok) DeleteFileW(beside.c_str());
     return ok;
