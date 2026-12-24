@@ -24,6 +24,7 @@ enum Button : unsigned {
 };
 
 constexpr int kStepTicks = 8;         // of 1/300 s
+constexpr int kNormal = 1;            // difficulty: 0 hard, 1 normal, 2 easy, as the menu counts
 constexpr int kTurn = 4096;           // a full turn of the heading
 constexpr float kHoverHeight = 0.5f;  // cells above the ground
 // The bounding radius of the walker in the original, 4528 of 8192 position units a cell.
@@ -35,7 +36,7 @@ enum class Form { Walker, Hover };
 enum class State { Ground, Air, Windup, Duck, Landing, Dead };
 
 // Health a landing costs as a share of the whole, by the speed downwards in units of the original.
-float fall_damage(float impact);
+float fall_damage(float impact, int difficulty = kNormal);
 
 // The one sound channel of the walker, kept per player as the original does: the signals of the legs and the hover
 // share it. docs/kampf.md says which code is which.
@@ -63,13 +64,14 @@ struct Player {
     Vec3 middle{0, 189 / 512.0f, 16 / 512.0f};  // of the legs' box in this frame, model space
     bool transforming = false;
     float health = 1;
-    int anim = 0;             // animation track of the legs
-    int anim_ticks = 0;       // within it
-    int scorched = 0;         // hit points the ground takes in this step
-    int stealth = 0;          // ticks of 1/300 s it stays hidden from homing shots
-    int shield = 0;           // ticks nothing hurts it
-    bool unhurt = false;      // cheat: no damage, no round used up
-    bool super_jump = false;  // cheat: every jump a third higher
+    int anim = 0;              // animation track of the legs
+    int anim_ticks = 0;        // within it
+    int scorched = 0;          // hit points the ground takes in this step
+    int stealth = 0;           // ticks of 1/300 s it stays hidden from homing shots
+    int shield = 0;            // ticks nothing hurts it
+    bool unhurt = false;       // cheat: no damage, no round used up
+    bool super_jump = false;   // cheat: every jump a third higher
+    int difficulty = kNormal;  // 0 hard, 1 normal, 2 easy, as the menu counts; place() keeps it
     WalkerSound sound;
     std::uint32_t on = 0;  // whose floor it stood on last, 0 the ground's
 
@@ -109,6 +111,7 @@ private:
     bool leap_ = false, boost_ = false, run_jump_ = false;
     int hover_turn_ = 0, idle_ = 0;
     std::uint8_t surface_ = 0;
+    float sunk_ = 0;  // under water, drowning on hard
     Vec3 normal_{0, 1, 0};
 };
 

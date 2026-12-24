@@ -78,6 +78,7 @@ Was zu sehen und zu hören ist, meldet `Combat` als Ereignisse. `Effects` (`sim/
 | `-level <Datei>` | Entwickler: Gelände und Aktoren dieser Missionsdatei mit freier Kamera |
 | `-play` | Entwickler, mit `-level`: den Einsatz ohne Menü spielen |
 | `-weapons <Gun> <Heavy> <Special>` | Entwickler: Waffen des Spielers, je 0 bis 4 in der Reihenfolge des Menüs, geht der Wahl im Menü vor |
+| `-difficulty <0-2>` | Entwickler: Schwierigkeit, 0 schwer, 1 normal, 2 leicht, geht der Wahl im Menü vor, ohne Menü gilt sonst 1 (`kampf.md`) |
 | `-opponent <0-9>` | Entwickler, mit `-play`: Stufe von Sky Captain in Precinct Assault (`precinct-assault.md`) |
 | `-controls modern\|original` | Tastenbelegung |
 | `-model <Nummer>` | Entwickler, mit `-level`: nur dieses `Cobj` der Mission, Enter oder Leertaste zeigt das nächste |

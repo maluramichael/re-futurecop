@@ -145,12 +145,43 @@ RE_TEST(walker_jumps_ducks_and_takes_fall_damage) {
 
     check(fcop::fall_damage(0x93333) == 0, "small falls are free");
     check(near_to(fcop::fall_damage(0x93333 + 0x2CCCD * 1.0f), 0.8f), "a full unit is 80 percent on normal");
+    check(near_to(fcop::fall_damage(0x93333 + 0x2CCCD * 1.0f, 0), 1) &&
+              near_to(fcop::fall_damage(0x93333 + 0x2CCCD * 1.0f, 2), 2 / 3.0f),
+          "all of it on hard, two thirds on easy");
     p.place(4, -16, 0, w);
     p.y = 4;
     p.step(0, w);
     check(p.state == fcop::State::Air, "no ground underneath");
     hold(p, w, 0, 40);
     check(p.y == 0 && p.health < 1 && p.health > 0.1f, "a fall of four cells costs most of the health");
+}
+
+// Surface 1 is water. Program: on hard the walker drowns there, else it turns into the hover.
+RE_TEST(water_drowns_the_walker_on_hard_only) {
+    fcop::Terrain t = flat();
+    t.ground.clear();
+    add_floor(t, 0, -32, 8, 0, 0, 1);
+    add_floor(t, 8, -32, 32, 0, 0);
+    const fcop::World w(t, fcop::Scene{});
+    fcop::Player p;
+    p.place(4, -16, 0, w);
+    hold(p, w, 0, 60);
+    check(p.form == fcop::Form::Hover && p.state != fcop::State::Dead, "normal: the hover");
+
+    p = {};
+    p.difficulty = 0;
+    p.place(4, -16, 0, w);
+    hold(p, w, 0, 30);
+    check(p.form == fcop::Form::Walker && p.y < -0.5f && p.state != fcop::State::Dead, "hard: it sinks");
+    hold(p, w, 0, 60);
+    check(p.state == fcop::State::Dead && p.health == 0, "and drowns");
+
+    p = {};
+    p.difficulty = 0;
+    p.place(7.5f, -16, 0, w);
+    hold(p, w, 0, 20);
+    hold(p, w, fcop::kForward, 40);
+    check(p.x > 8 && p.y == 0 && p.state != fcop::State::Dead, "walked out in time");
 }
 
 RE_TEST(walls_and_edges_hold_the_walker) {

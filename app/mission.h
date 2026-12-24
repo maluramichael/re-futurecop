@@ -47,7 +47,7 @@ public:
     using Say = void (*)(const std::string&);
     // The level needs a player. Draws into the window until destroyed.
     Mission(fcop::Window& window, Level level, bool original_controls, Say say,
-            const fcop::Loadout& weapons = fcop::kStartLoadout, int opponent = 0);
+            const fcop::Loadout& weapons = fcop::kStartLoadout, int opponent = 0, int difficulty = fcop::kNormal);
     ~Mission();
     Mission(const Mission&) = delete;
     Mission& operator=(const Mission&) = delete;
@@ -179,6 +179,7 @@ private:
     fcop::SceneMesh still_, moving_;
     bool original_;
     fcop::Loadout weapons_;
+    int difficulty_;
     bool destroyed_ = false;  // still_ has to be built again
     bool won_ = false;
     bool thrifty_ = false;  // the autopilot saves its rounds: it fires only with a clear line to what it is locked on

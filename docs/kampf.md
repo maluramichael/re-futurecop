@@ -110,7 +110,20 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 - Flächenschaden fällt linear bis zum Radius auf null, ganzzahlig abgerundet. Der Abstand ist waagrecht gemessen, längere Achse plus halbe kürzere, die Höhe zählt nicht (Programm). Er trifft jeden, auch den Spieler selbst.
 - Ein Aktor mit dem Flag `0x80` nimmt keinen direkten Schaden, mit `0x200080` auch keinen Flächenschaden.
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.
-- Der Spieler hat die 5000 Trefferpunkte seines Aktors und auf "normal" ein Viertel mehr.
+- Der Spieler hat die 5000 Trefferpunkte seines Aktors, auf "normal" ein Viertel mehr (Schwierigkeit).
+
+## Schwierigkeit
+
+Die Stufe aus dem Menü (0 schwer, 1 normal, 2 leicht, gezählt wie dort) gilt für den ganzen Einsatz (am Programm abgelesen).
+
+| | schwer | normal | leicht | Test |
+|---|---|---|---|---|
+| Panzerung und Munition des Spielers, auch Nachschub und Verstärkung | wie in den Daten | ein Viertel mehr | die Hälfte mehr | `the_difficulty_scales_ammunition_and_armour` |
+| Sturzschaden als Anteil der Panzerung | ganz | 4/5 | 2/3 | `walker_jumps_ducks_and_takes_fall_damage` |
+| Walker im Wasser | ertrinkt | wird zum Hover | wird zum Hover | `water_drowns_the_walker_on_hard_only` |
+
+- Die Skripte lesen die Stufe in Variable 2: sie entscheidet, welche Aktoren es gibt, und stellt Trefferpunkte ein. Belegt an `M1A1`: die Stationen 104 und 293 nur auf leicht, die Gunships 82, 25 und 168 mit 1500, 1000 und 800 Trefferpunkten (`mission_5_follows_the_difficulty`).
+- Ertrinken: der Walker sinkt je Schritt um 0xC0 (1/8192 Zelle), kann noch hinauslaufen und ist 0x3800 unter der Fläche verloren, ohne Wrack. Die Engine zeigt dafür kein eigenes Bild.
 
 ## Geschosse im Bild
 

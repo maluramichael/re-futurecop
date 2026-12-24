@@ -51,6 +51,7 @@ constexpr int kLandingSteps = 17;
 constexpr int kBoostAfter = 9;  // steps into a jump
 
 constexpr std::uint8_t kWater = 1, kDeadly = 2;
+constexpr float kSink = 0xC0 / 8192.0f, kDrowned = 0x3800 / 8192.0f;  // of the drowning walker
 // Ground from here to 15 burns whoever stands on it: hit points a step for walker and hover, below 0 all of them.
 constexpr std::uint8_t kHot = 6;
 constexpr int kBurns[2][10] = {{16, 32, 16, 32, -1, -1, 8, 16, 1, 1}, {16, 32, 8, 16, 8, 16, 0, 0, 1, 1}};
@@ -99,15 +100,17 @@ int along_wall(int plane, int heading) {
 
 }  // namespace
 
-float fall_damage(float impact) {
+float fall_damage(float impact, int difficulty) {
     if (impact < 0x93334) return 0;
     const float u = (std::min(impact, 3145728.0f) - 0x93333) / 0x2CCCD;
     const float share = u <= 0.5f ? u * 0.6124f : u <= 0.75f ? std::sqrt(u) * u * 0.866f : u * u;
-    return share * 0.8f;  // the middle difficulty (1); 0 takes it all, 2 two thirds, 3 nothing
+    return share / (1 + 0.25f * difficulty);  // program: all on hard, 4/5 on normal, 2/3 on easy
 }
 
 void Player::place(float east, float north, int towards, const World& world) {
+    const int kept = difficulty;
     *this = {};
+    difficulty = kept;
     x = east;
     z = north;
     heading = towards & (kTurn - 1);
@@ -169,6 +172,7 @@ void Player::step(unsigned buttons, const World& world, int turn) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     const int before = heading;
+    y += sunk_;  // the ground is looked for from the surface
     const std::array<Vec3, 4> box = body();
 
     if (transforming) {
@@ -427,6 +431,7 @@ void Player::move_hover(unsigned buttons, int turn) {
 void Player::collide(unsigned buttons, const World& world, const std::array<Vec3, 4>& before) {
     const bool walker = form == Form::Walker;
     const float ox = x, oy = y, oz = z;
+    const float sunk = std::exchange(sunk_, 0.0f);
     if (state == State::Air)
         vy = std::max(vy - kGravity, -kFallLimit);
     else if (walker)
@@ -477,7 +482,7 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
             vy = std::max(vy, 0.0f);
             state = State::Ground;
             if (impact >= kLandingSpeed) {
-                if (!shield && !unhurt) health = std::max(0.0f, health - fall_damage(impact));
+                if (!shield && !unhurt) health = std::max(0.0f, health - fall_damage(impact, difficulty));
                 // Only the walker gathers itself: the original writes the hover's state anew every step (0x442644).
                 if (walker) {
                     state = State::Landing;
@@ -518,7 +523,17 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
         if (points < 0) health = 0;
         if (points > 0 && surface_ != 15) scorched = points;
     }
-    if (surface_ == kWater && walker && !transforming) transforming = true;
+    // Program: on hard the walker drowns, else it turns into the hover. It sinks 0xC0 a step, can still walk out and
+    // is gone 0x3800 below the surface.
+    if (surface_ == kWater && walker) {
+        if (difficulty == 0 && !unhurt) {
+            sunk_ = sunk + kSink;
+            y -= sunk_;
+            if (sunk_ > kDrowned) health = 0;
+        } else if (!transforming) {
+            transforming = true;
+        }
+    }
     if (health <= 0) state = State::Dead;
 }
 

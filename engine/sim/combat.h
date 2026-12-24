@@ -193,9 +193,10 @@ class Combat {
 public:
     // ponytail: "tough" of the route tests, nothing they fire or bump costs health. Goes when the routes survive.
     bool spares = false;
-    // Weapons and hit points at the normal difficulty.
-    // Weapons that need an effect definition (the flamethrower) take it from effects.
-    explicit Combat(const Scene& scene, const Loadout& weapons = kStartLoadout, const EffectData* effects = nullptr);
+    // Weapons that need an effect definition (the flamethrower) take it from effects. Difficulty: the player's
+    // ammunition and armour grow with it (0 hard, 1 normal, 2 easy).
+    explicit Combat(const Scene& scene, const Loadout& weapons = kStartLoadout, const EffectData* effects = nullptr,
+                    int difficulty = kNormal);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
@@ -367,6 +368,7 @@ private:
     unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;
+    int difficulty_;
     int player_contact_ = 0;
     int owed_ = 0;  // hit points the player loses in the next step
     std::uint32_t walker_hit_by_ = 0;

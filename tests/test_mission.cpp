@@ -306,6 +306,33 @@ RE_TEST_DATA(steps_hover_vehicles_and_the_supply_station_name_their_sounds) {
     check(heard("sound 33 wave 36"), "the station recharges");
 }
 
+// Mission 5: two stations stand there only on easy, and its load scripts give the three gunships of the boss (box 85
+// brings them) 1500, 1000 and 800 hit points on hard, normal and easy.
+RE_TEST_DATA(mission_5_follows_the_difficulty) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    for (const auto& [difficulty, points] : {std::pair{0, 1500}, {1, 1000}, {2, 800}}) {
+        Level level;
+        if (!load_level(game, L"M1A1", level).empty()) return check(false, "mission 5 loads");
+        said.clear();
+        Mission mission(window, std::move(level), false, say, fcop::kStartLoadout, 0, difficulty);
+        const std::string on = " on " + std::to_string(difficulty);
+        check((mission.combat().body(104) != nullptr) == (difficulty == 2) &&
+                  (mission.combat().body(293) != nullptr) == (difficulty == 2),
+              "the stations 104 and 293" + on);
+        mission.place(124, -144);
+        check(mission.command("tough") && mission.command("hold none 20"), "the box is reached" + on);
+        for (const int gunship : {82, 25, 168}) {
+            const fcop::Body* body = mission.combat().body(0x10000 + gunship);  // the spawner's copy
+            check(body && body->full == points,
+                  "gunship " + std::to_string(gunship) + " has " + std::to_string(body ? body->full : -1) + on);
+        }
+    }
+}
+
 // Zuma Beach begins on the hover, with the weapons picked in the menu: the flamethrower and the concussion beam.
 RE_TEST_DATA(mission_2_begins_as_a_hover_with_the_picked_weapons) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");

@@ -32,7 +32,7 @@ Code in `engine/sim` (Simulation) und `engine/platform/controls.cpp` (Tasten). D
 - Der Hover schwebt eine halbe Zelle über dem Boden, fährt bis 9,4 Zellen/s, dreht träge an (bis 158 Grad/s) und gleitet nach. Nach etwa 6 s ohne Richtung bremst er stärker. Die Sprungtaste bremst.
 - Am Hang zeigt der Antrieb entlang des Bodens, die Geschwindigkeit hat dann einen Anteil nach oben: hinter einer Kuppe fliegt der Hover ein Stück.
 - Die Umbautasten wirken, solange sie gehalten werden: wer sie nicht loslässt, baut gleich wieder zurück.
-- Fällt der Walker ins Wasser, wird er zum Hover. Über Wasser geht kein Rückbau.
+- Fällt der Walker ins Wasser, wird er zum Hover, auf der Stufe schwer ertrinkt er (`kampf.md`, Schwierigkeit). Über Wasser geht kein Rückbau.
 
 ## Boden und Kollision
 
@@ -182,4 +182,3 @@ Die unteren sechs Bits der Oberfläche einer Bodenkachel, Trefferpunkte je Schri
 - `controls.txt` des Spiels wird nicht gelesen.
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Förderbänder wirken nicht (kommen in `M2C` nicht vor).
-- Die Schwierigkeit aus dem Menü wirkt noch nicht: es gilt "normal". Im Original ertrinkt der Walker auf der Stufe mit vollem Schaden.

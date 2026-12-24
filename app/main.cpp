@@ -194,6 +194,7 @@ struct Options {
     bool has_weapons = false;
     int weapons[fcop::kWeapons] = {};  // as the menu counts them
     int opponent = 0;                  // the level of Sky Captain
+    int difficulty = -1;               // -1: as chosen in the menu, else normal
     int fullscreen = -1;               // -1: as in futurecop.ini
     int width = 0, height = 0;
 };
@@ -215,6 +216,9 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
             if (o.controls != L"modern" && o.controls != L"original") return false;
         } else if (arg == L"-opponent" && more) {
             if (swscanf_s(args[++i].c_str(), L"%d", &o.opponent) != 1 || o.opponent < 0 || o.opponent > 9) return false;
+        } else if (arg == L"-difficulty" && more) {
+            if (swscanf_s(args[++i].c_str(), L"%d", &o.difficulty) != 1 || o.difficulty < 0 || o.difficulty > 2)
+                return false;
         } else if (arg == L"-weapons" && args.size() - i > fcop::kWeapons) {
             for (int& w : o.weapons)
                 if (swscanf_s(args[++i].c_str(), L"%d", &w) != 1 || w < 0 || w >= fcop::kChoices) return false;
@@ -281,6 +285,11 @@ fcop::Loadout weapons(const Options& o, const fcop::Choice& choice) {
     return fcop::loadout(choice.weapon[0]);
 }
 
+// Of player 1: from the command line, else the choice of the menu.
+int difficulty(const Options& o, const fcop::Choice& choice) {
+    return o.difficulty >= 0 ? o.difficulty : choice.difficulty[0];
+}
+
 // -level -play: the mission itself, without the menu.
 int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
     Level level;
@@ -295,7 +304,8 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
-    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}), o.opponent);
+    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}), o.opponent,
+                    difficulty(o, {}));
     script.mission = &mission;
     if (!o.shot.empty()) {
         fcop::Image frame;
@@ -626,9 +636,9 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             // Counted from here, so a slow disk does not eat the time the picture is seen.
             loading_since = std::max<DWORD>(GetTickCount(), 1);
         } else if (loaded && GetTickCount() - loading_since >= kLoadingMs) {
-            mission = std::make_unique<Mission>(window, std::move(*loaded), original_controls(o, settings), say,
-                                                weapons(o, flow.menu.choice),
-                                                flow.menu.choice.opponent[flow.menu.choice.arena]);
+            mission = std::make_unique<Mission>(
+                window, std::move(*loaded), original_controls(o, settings), say, weapons(o, flow.menu.choice),
+                flow.menu.choice.opponent[flow.menu.choice.arena], difficulty(o, flow.menu.choice));
             mission->secrets(flow.menu.choice.secret);
             loaded.reset();
             script.mission = mission.get();

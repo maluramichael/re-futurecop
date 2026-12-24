@@ -235,6 +235,21 @@ RE_TEST(mini_gun_hits_at_once) {
     check(gone.size() == 1 && gone[0] == 10 && !g.combat.target(), "reported once, no target any more");
 }
 
+// Program: the data's ammunition and armour on hard, a quarter more on normal, half more on easy.
+RE_TEST(the_difficulty_scales_ammunition_and_armour) {
+    const Range r;  // the player has 5000 hit points, the gun 6000 rounds
+    const fcop::World world(r.terrain, r.scene);
+    for (const auto& [difficulty, rounds, points] :
+         {std::tuple{0, 6000, 5000}, std::tuple{1, 7500, 6250}, std::tuple{2, 9000, 7500}}) {
+        fcop::Combat combat(r.scene, fcop::kStartLoadout, nullptr, difficulty);
+        fcop::Player player;
+        player.health = 0.5f;
+        combat.give(fcop::kArmour, 100, player);
+        check(combat.weapon(0).ammo == rounds, "rounds on " + std::to_string(difficulty));
+        check(std::abs(player.health - (0.5f + 100.0f / points)) < 1e-5f, "armour on " + std::to_string(difficulty));
+    }
+}
+
 // Program: the player's shot code creates the hit effect (block+26) in bank 1, the one of the weapons. Bank 0 has
 // another definition under the same number (21: a fire picture instead of three yellow sparks).
 RE_TEST(the_players_hits_show_the_weapons_bank) {

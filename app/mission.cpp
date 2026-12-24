@@ -79,13 +79,14 @@ bool Mission::has_player(const Level& level) {
 }
 
 Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say say, const fcop::Loadout& weapons,
-                 int opponent)
+                 int opponent, int difficulty)
     : opponent_(opponent),
       window_(window),
       level_(std::move(level)),
       voices_(fcop::background_mode()),
       original_(original_controls),
       weapons_(weapons),
+      difficulty_(difficulty),
       say_(say) {
     // The first player actor is the one of a single player game; neither is drawn where the file puts it.
     std::vector<std::uint32_t> players;
@@ -135,6 +136,7 @@ Mission::~Mission() {
 // Where the mission file puts it.
 void Mission::place_walker() {
     player_ = fcop::Player{};
+    player_.difficulty = difficulty_;
     // A negative heading starts it as hover.
     const int yaw = actor_.i16(kYaw);
     player_.place(actor_.east, -actor_.south, std::abs(yaw), *world_);
@@ -156,11 +158,11 @@ void Mission::start() {
     script_ = std::make_unique<fcop::Triggers>(level_.scripts, 1);
     script_->machine().set_variable(19, opponent_);
     secrets(kept);
-    script_->load(level_.scene, weapons_);
+    script_->load(level_.scene, weapons_, difficulty_);
     // The spawners leave the scene first: their copies bring their own boxes into the world.
     enemies_ = std::make_unique<fcop::Enemies>(level_.scene);
     world_ = std::make_unique<fcop::World>(level_.terrain, level_.scene);
-    combat_ = std::make_unique<fcop::Combat>(level_.scene, weapons_, &level_.effects);
+    combat_ = std::make_unique<fcop::Combat>(level_.scene, weapons_, &level_.effects, difficulty_);
     movers_ = std::make_unique<fcop::Movers>(level_.scene, *world_, *combat_);
     fields_ = std::make_unique<fcop::ForceFields>(level_.scene);
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);

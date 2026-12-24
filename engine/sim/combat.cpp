@@ -28,9 +28,9 @@ constexpr std::uint32_t kNoSplashDamage = 0x200080, kOnlyDirectDamage = 0x200000
 // Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked.
 constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE804 / 65536.0f;
 
-// A quarter more than the data says, of everything: the normal difficulty.
-int normal_difficulty(int value) {
-    return value + value / 4;
+// Program: ammunition and armour are the data's on hard, a quarter more on normal, half more on easy.
+int scaled(int value, int difficulty) {
+    return value + value * difficulty / 4;
 }
 
 constexpr float kLosesHidden = 4;  // cells
@@ -130,7 +130,8 @@ Vec3 Body::centre() const {
     return (box.low + box.high) * 0.5f;
 }
 
-Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects) : effects_(effects) {
+Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects, int difficulty)
+    : effects_(effects), difficulty_(difficulty) {
     const auto flame = [effects](const WeaponStats& s) {
         const bool flies = lobbed(s.type) || s.type == kGrenadeType;
         if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
@@ -155,7 +156,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
                     weapons_[slot] = {w.id,
                                       w.normal,
                                       w.powered,
-                                      normal_difficulty(w.normal.ammo),
+                                      scaled(w.normal.ammo, difficulty),
                                       0,
                                       0,
                                       w.normal.burst,
@@ -166,7 +167,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         if (a.kind == kPlayerClass && team_ == 0) {
             const Vitals v = vitals(a);
             team_ = v.team;
-            player_points_ = static_cast<float>(std::max(1, normal_difficulty(v.hit_points)));
+            player_points_ = static_cast<float>(std::max(1, scaled(v.hit_points, difficulty)));
             player_contact_ = a.i16(6);
             if (!a.slots.empty() && a.slots[0].type == "Cobj")
                 walker_half_ = half(static_cast<int>(a.slots[0].number), kWalkerHalf);
@@ -257,12 +258,12 @@ void Combat::give(unsigned effects, int amount, Player& player) {
     if (effects & kArmour) player.health = amount < 0 ? 1.0f : std::min(1.0f, player.health + amount / player_points_);
     for (int slot = 0; slot < kWeapons; ++slot) {
         Weapon& w = weapons_[slot];
-        const int full = normal_difficulty(w.stats.max_ammo);
+        const int full = scaled(w.stats.max_ammo, difficulty_);
         if ((effects & (kRefillGun << slot)) && w.ammo < full)
             w.ammo = amount < 0 ? full : std::min(full, w.ammo + amount);
         if ((effects & (kPowerGun << slot)) && w.powered.max_ammo > 0) {
             if (w.power <= 0) w.burst = w.powered.burst;
-            w.power = normal_difficulty(w.powered.max_ammo);
+            w.power = scaled(w.powered.max_ammo, difficulty_);
         }
     }
 }
@@ -275,7 +276,7 @@ void Combat::max_armour(Player& player) {
 void Combat::rearm(Player& player) {
     player.health = 1;
     for (Weapon& w : weapons_) {
-        w.ammo = normal_difficulty(w.stats.max_ammo);
+        w.ammo = scaled(w.stats.max_ammo, difficulty_);
         w.power = 0;
         w.wait = 0;
         w.burst = w.stats.burst;

@@ -54,10 +54,10 @@ public:
     Triggers(const Triggers&) = delete;
     Triggers& operator=(const Triggers&) = delete;
 
-    // difficulty: 0 hard, 1 normal, 2 easy, as the menu counts. ponytail: the engine's own numbers are those of normal.
+    // difficulty: 0 hard, 1 normal, 2 easy, as the menu counts; script variable 2.
     // As the mission begins, before anything is built from the scene: the actors whose load condition fails leave it.
     // weapons: the player's, the conditions of the weapon definitions ask for them.
-    void load(Scene& scene, const Loadout& weapons = kStartLoadout, int difficulty = 1);
+    void load(Scene& scene, const Loadout& weapons = kStartLoadout, int difficulty = kNormal);
     // Once the sim stands: the load actions of the actors that stayed. All six have to outlive the triggers.
     void start(Scene& scene, Combat& combat, Enemies& enemies, Movers& movers, ForceFields& fields, Radio& radio);
     // For Enemies::step: the spawn condition and what follows a spawn.
