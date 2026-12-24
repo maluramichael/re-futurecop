@@ -260,6 +260,24 @@ struct Builder {
         box.half = {a.i16(30) / 1024.0f, a.i16(32) / 1024.0f, a.i16(28) / 1024.0f};
     }
 
+    // Fields: where to (east and south in 4096ths of a cell, height over the floor there, its floor), own floor, filter
+    // type and value (who may use it: 1 an actor class, 2 an actor number), radius, own height over the floor. The
+    // radius and the heights are 512ths of a cell. Read in the program, the destination measured in the original.
+    void teleporter(const Actor& a, const Ground& ground) {
+        const float radius = a.i16(32) / 512.0f;
+        const float level = floor_level(ground, a, a.u8(27)) + a.i16(34) / 512.0f;
+        scene.triggers.push_back({a.number,
+                                  {a.east, level, -a.south},
+                                  {radius, radius, radius},
+                                  kBoxStays | (a.spawner && a.disabled ? kBoxOff : 0),
+                                  a.i16(30),
+                                  a.u8(29) == 2 ? kByActor : kByClass});
+        TriggerBox& box = scene.triggers.back();
+        const float east = a.i32(16) / 4096.0f, north = -a.i32(20) / 4096.0f;
+        box.sends = true;
+        box.to = {east, floor_level(ground, east, north, a.u8(26)) + a.i16(24) / 512.0f, north};
+    }
+
     // Fields: yaw, roll, tilt, height over the floor, floor, flags, speed, size along x, y and z in 64ths.
     void scenery(const Actor& a, const Ground& ground) {
         std::uint32_t number = 0;
@@ -312,6 +330,7 @@ struct Builder {
     void stand_actor(const Actor& a, const Ground& ground) {
         if (a.kind == 95) return trigger(a, ground);
         if (a.kind == 14 || a.kind == 38) return contact(a, ground);
+        if (a.kind == 29) return teleporter(a, ground);
         if (a.kind == 97) return decal(a, ground);
         if (a.kind == 96) return scenery(a, ground);
         if (a.kind == 34) return screen(a, ground);

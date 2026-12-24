@@ -158,10 +158,8 @@ int Triggers::act(int op, int a, int b, int c) {
         return body ? body->vitals.hit_points : 0;
     }
     if (op == 0x3C || op == 0x3D) {
-        if (b != kSpawnerSwitch && b != kSpawnerNow) {
-            report("unknown spawner message " + std::to_string(b) + " to " + std::to_string(a));
-            return 0;
-        }
+        // Program: a spawner hears these two and nothing else (0x44f2c0). Mission 6 sends it 60 once.
+        if (b != kSpawnerSwitch && b != kSpawnerNow) return 0;
         if (!enemies_) return 0;
         const std::uint32_t who = static_cast<std::uint32_t>(a);
         const bool group = op == 0x3D;
@@ -229,11 +227,14 @@ bool Triggers::scenery(std::uint32_t number, int what, int value) {
 }
 
 bool Triggers::arrive(std::uint32_t spawner, bool on) {
-    constexpr int kLift = 10, kStation = 32;
+    constexpr int kLift = 10, kTeleporter = 29, kStation = 32;
     for (Actor& a : scene_->actors) {
-        if (a.number != spawner || !a.spawner || (a.kind != kLift && a.kind != kStation)) continue;
+        if (a.number != spawner || !a.spawner || (a.kind != kLift && a.kind != kTeleporter && a.kind != kStation))
+            continue;
         // There is one of each, once it stands it stays.
         if (on) a.disabled = false;
+        for (Box& box : boxes_)
+            if (on && box.at.sends && box.at.actor == spawner) box.on = true;
         return true;
     }
     return false;
@@ -373,6 +374,7 @@ bool Triggers::boxes(const Player& player, World& world, bool action) {
         boxes_[n].inside = toucher >= 0;
         if (toucher < 0) continue;
         if (toucher == player_ && box.hurts > 0) combat_->hurt_player(box.hurts);
+        if (toucher == player_ && box.sends) sent_to_ = box.to, sent_ = true;
         if (entered)
             log_.push_back((box.match ? "contact trigger " : "trigger box ") + std::to_string(box.actor) +
                            " entered by " + std::to_string(toucher));

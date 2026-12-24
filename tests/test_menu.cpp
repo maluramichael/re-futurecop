@@ -461,3 +461,19 @@ RE_TEST(missing_film_is_refused) {
     check(fcop::Film::open(fcop::test::exe_folder() + L"\\no-such.mpg", false) == nullptr, "no film");
     CoUninitialize();
 }
+
+RE_TEST_DATA(winning_mission_6_plays_its_film_and_opens_zone_7) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 5;
+    click(flow.menu, fcop::kZone + 5);
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"Un") == 0, "zone 6 is Un");
+    const auto film = fcop::mission_files(flow.menu.choice).film;
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == film, "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 6, "then the menu, six zones done");
+    click(flow.menu, fcop::kZone + 6);
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"LAX1") == 0, "zone 7 is open");
+}

@@ -23,9 +23,7 @@ namespace fcop {
 
 // Flags of a trigger box.
 constexpr int kBoxTakes = 0x01;   // takes out who steps in, unless it is the player
-constexpr int kBoxStays = 0x02;   // fires every step while somebody is in, else only once
 constexpr int kBoxAction = 0x04;  // only in the step the action key goes down
-constexpr int kBoxOff = 0x10;     // until a script switches it on
 constexpr int kBoxCamera = 0x40;  // the zone cameras hold while the player stands in it
 // Only a contact trigger: runs its use script when a message switches it on.
 constexpr int kContactRunsOnSwitch = 0x20;
@@ -84,6 +82,11 @@ public:
     std::map<std::uint32_t, int> take_sounds() { return std::exchange(sounds_, {}); }
     // A camera box that is still there holds the player, switched on or not. Height does not count.
     bool camera_zone(const Player& player) const;
+    // Where a teleporter has sent the player since the last call, false nowhere.
+    bool take_sent(Vec3& to) {
+        to = sent_to_;
+        return std::exchange(sent_, false);
+    }
     // The camera view a script has asked for since the last call, -1 none.
     int take_view() { return std::exchange(view_, -1); }
     // The effects that hang on actors, as actor and effect.
@@ -137,6 +140,8 @@ private:
     Movers* movers_ = nullptr;
     ForceFields* fields_ = nullptr;
     Radio* radio_ = nullptr;
+    Vec3 sent_to_;
+    bool sent_ = false;
     std::vector<Box> boxes_;
     std::vector<ScriptTimer> timers_;
     std::vector<int> countdown_;

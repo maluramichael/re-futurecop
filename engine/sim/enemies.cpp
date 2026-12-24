@@ -25,6 +25,7 @@ constexpr int kWeakens = 0x1000;        // the splash of its shots gets weaker w
 constexpr int kLooksAgain = 0x4000;     // before each shot, though it has a target
 constexpr int kInTurn = 0x20;           // the shots leave the two mounts of the model in turn
 constexpr int kBolt = 11;               // weapon type of the electric fences
+constexpr int kStraight = 7;            // of a shot that flies the way the gun faces, whatever it aims at
 constexpr float kFenceSeen = 24;        // cells from the player: the beams of fences farther away are left out
 
 // Class 27 turns 8 of 4096 a tick (program). Its field 32: 1 changes only when a script says so, 2 takes no hit while
@@ -307,7 +308,11 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         // names the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's
         // further guns are like that.
         const bool fence = w.block.target_type == 2 && found->second.type == kBolt;
-        if (fence || (w.block.target_type == 0 && w.block.target != player_)) {
+        // Program: a gun with look mode 0 fires without looking for a target, and type 7 along the way it faces
+        // (0x44d960): the posts around the castle switches of mission 6, which name an actor that is not there.
+        w.ahead = w.block.mode == 0 && w.block.target_type == 0 && w.block.target != player_ &&
+                  found->second.type == kStraight;
+        if (fence || (!w.ahead && w.block.target_type == 0 && w.block.target != player_)) {
             if (!fence && found->second.type != combat_math::kFlamethrower) return;
             w.at_actor = w.block.target;
         }
@@ -830,6 +835,17 @@ void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
 
 void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
     for (EnemyWeapon& w : e.weapons) {
+        if (w.ahead) {
+            Sight s;
+            s.clear = true;
+            s.bearing = e.aim;
+            if (w.off || !ready(e, w, s)) continue;
+            w.timer -= w.stats.delay;
+            --w.burst;
+            const Vec3 from = combat.body(e.actor)->centre();
+            const Vec3 to = plus(from, {w.stats.range * std::sin(e.aim), 0, w.stats.range * std::cos(e.aim)});
+            combat.shoot(e.actor, w.stats, from, player, world, {0, false, &to});
+        }
         if (w.at_actor < 0) continue;
         const bool fence = w.stats.type == kBolt;
         if (fence && (w.off || flat(e.at, {player.x, 0, player.z}) > kFenceSeen)) continue;
@@ -872,7 +888,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     bool looks = false;
 
     for (EnemyWeapon& w : e.weapons) {
-        if (w.at_actor >= 0) continue;
+        if (w.at_actor >= 0 || w.ahead) continue;
         if (w.seen) {
             const Body* body = combat.body(w.target);
             const bool there = w.target ? body->alive && wants(w.block, *body) : player.state != State::Dead;

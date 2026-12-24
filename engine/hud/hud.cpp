@@ -265,6 +265,11 @@ void text(Overlay& out, const Art& art, const std::string& line, float x, float 
 
 void draw(Overlay& out, const Art& art, const State& state, int width, int height) {
     const Frame f(width, height);
+    if (state.flash > 0) {
+        const std::uint32_t c = 0xFF000000u | static_cast<std::uint32_t>(std::min(state.flash, 255)) * 0x010101u;
+        const float w = static_cast<float>(width), h = static_cast<float>(height);
+        out.quad(0, {{0, 0, c, 0, 0}, {w, 0, c, 0, 0}, {w, h, c, 0, 0}, {0, h, c, 0, 0}}, true);
+    }
     if (state.target) reticle(out, state, f);
     radar(out, art, state, f);
     armour(out, state.armour, state.ticks, f, false);

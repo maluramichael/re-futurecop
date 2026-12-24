@@ -198,6 +198,7 @@ private:
     int map_ticks_ = 0;  // the blinking goes on while the mission stands still
     unsigned held_ = 0;  // the buttons of the step before
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
+    int flash_ = 0;  // of a teleporter, fading
     int drag_from_ = 0, drag_ = 0;
     bool dragging_ = false;
     int restarts_ = 0;

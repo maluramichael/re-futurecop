@@ -926,3 +926,48 @@ RE_TEST_DATA(aircraft_with_a_place_of_its_own_starts_there) {
     const fcop::Vec3 body = sim.combat.body(e->actor)->centre();
     check(std::hypot(body.x - e->at.x, body.z - e->at.z) < 0.5f, "its hit box with it");
 }
+
+// Mission 6, Studio City (Un).
+
+RE_TEST_DATA(every_message_of_mission_6_has_an_effect) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"Un"));
+    const std::set<int> handled{19, 30, 46, 56, 58, 60, 61, 62, 70, 75, 80, 82, 83, 105, 126};
+    for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
+    check(sent.count(60) && sent.count(80) && sent.count(83), "the lifts and the barriers are among them");
+}
+
+RE_TEST_DATA(a_teleporter_of_mission_6_sends_the_walker_across_the_lava) {
+    const Mission1 m(game_dir, L"Un");
+    Sim s(m);
+    fcop::Vec3 to;
+    press(s, 31);
+    check(s.triggers.take_sent(to) && std::abs(to.x - 86.9f) < 0.2f && std::abs(to.z + 135) < 0.2f,
+          "to the tower of switch 78, at " + std::to_string(to.x) + " " + std::to_string(to.z));
+    check(!s.triggers.take_sent(to), "once");
+    // The main teleporter is one a script sets off.
+    press(s, 58);
+    check(!s.triggers.take_sent(to), "not there yet");
+    s.triggers.post(0x3C, 58, 70, 1);
+    press(s, 58);
+    check(s.triggers.take_sent(to) && std::abs(to.x - 119.1f) < 0.2f && std::abs(to.z + 104.1f) < 0.2f,
+          "into the room of the four switches, at " + std::to_string(to.x) + " " + std::to_string(to.z));
+}
+
+RE_TEST_DATA(the_posts_at_the_castle_switches_of_mission_6_fire_straight_ahead) {
+    const Mission1 m(game_dir, L"Un");
+    Sim s(m);
+    int posts = 0;
+    for (const fcop::Enemy& e : s.enemies.all())
+        for (const fcop::EnemyWeapon& w : e.weapons) posts += w.ahead;
+    check(posts == 6, "two at each switch: " + std::to_string(posts));
+    // The box before the castle switches them on. They shoot north, a lane on each side of the switch: here the
+    // walker stands in the western one of the switch farthest from the gate.
+    press(s, 162);
+    s.player.x = 159.56f, s.player.y = 0, s.player.z = -139.0f;
+    for (int i = 0; i < 300 && s.player.health == 1; ++i) {
+        s.step();
+        s.enemies.step(s.scene, s.combat, s.player, s.world);
+        s.combat.step(0, s.player, s.world);
+    }
+    check(s.player.health < 1, "their shots hit the walker");
+}

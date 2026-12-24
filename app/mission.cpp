@@ -17,6 +17,8 @@ constexpr int kPlayerClass = 1;
 constexpr std::size_t kYaw = 16;   // field of the player actor
 constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
 constexpr int kRespawnSteps = 75;  // two seconds
+// The white flash of a teleporter and what a step takes from it (program, and seen so in the original).
+constexpr int kFlash = 300, kFlashFade = 12;
 // Program: in Precinct Assault the walker comes back 1200 ticks after its death.
 constexpr int kWalkerBackSteps = 150;
 constexpr int kWalkerLost = 0x41;  // program: the sound of a walker lost in Precinct Assault
@@ -179,6 +181,7 @@ void Mission::start() {
     place_walker();
     destroyed_ = true;
     dead_ = 0;
+    flash_ = 0;
     ticks_ = 0;
     won_ = false;
     precinct_ = fcop::precinct_assault(fresh_.actors);
@@ -544,6 +547,16 @@ void Mission::step(unsigned buttons, int turn) {
         read_radar();
     }
     say_script();
+    flash_ = std::max(0, flash_ - kFlashFade);
+    if (fcop::Vec3 to; script_->take_sent(to)) {
+        // The program moves the walker and leaves its speed; it falls from there to the floor.
+        player_.x = to.x;
+        player_.y = to.y;
+        player_.z = to.z;
+        player_.on = 0;
+        flash_ = kFlash;
+        say_("teleported");
+    }
     camera_.in_zone = script_->camera_zone(player_);
     camera_.recharging = supplies_->serving();
     camera_.step(player_, *world_, buttons);
@@ -658,6 +671,7 @@ const std::uint32_t* Mission::radio_picture() const {
 fcop::hud::State Mission::hud_state() const {
     fcop::hud::State s;
     s.ticks = ticks_ + map_ticks_;
+    s.flash = flash_;
     s.armour = player_.health;
     for (int i = 0; i < fcop::kWeapons; ++i) s.weapons[i] = {combat_->weapon(i).ammo, combat_->weapon(i).power};
     s.east = player_.x;

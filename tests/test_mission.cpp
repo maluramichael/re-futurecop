@@ -54,6 +54,7 @@ constexpr const char* kRoute2 = "02_zuma_beach.route";
 constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
 constexpr const char* kRoute4 = "04_venice_beach.route";
 constexpr const char* kRoute5 = "05_hells_gate_prison.route";
+constexpr const char* kRoute6 = "06_studio_city.route";
 
 // A route only does what a player can do (no place, die or radio), except "tough".
 void only_a_players_commands(const char* name) {
@@ -412,6 +413,7 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute3);
     only_a_players_commands(kRoute4);
     only_a_players_commands(kRoute5);
+    only_a_players_commands(kRoute6);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -448,6 +450,13 @@ RE_TEST_DATA(the_autopilot_wins_mission_5) {
     for (const char* line : {"contact trigger 297 entered by 65819", "message 83 value 1 to 237"})
         check(heard(line), line);
     said.erase(std::remove(said.begin(), said.end(), "unhandled message 91 value 1 to 283"), said.end());
+    nothing_unknown();
+}
+// Teleporters over the lava, the two golems and the giant that wades; messages 30 to the posts at the castle.
+RE_TEST_DATA(the_autopilot_wins_mission_6) {
+    plays_to_the_victory(game_dir, L"Un", kRoute6);
+    for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"})
+        check(heard(line), line);
     nothing_unknown();
 }
 // Sky Captain (class 37) in the mission.

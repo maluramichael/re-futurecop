@@ -28,6 +28,7 @@ struct EnemyWeapon {
     bool off = false;          // until a script turns it on
     int part = -1;             // of a carrier: gone when that one is shot off
     int at_actor = -1;         // a flamethrower that burns towards another actor, not at the player
+    bool ahead = false;        // a gun that never looks for a target: it fires straight ahead
     bool other = false;        // of a gun with flag 0x20: the next shot leaves the second mount
     float arc = -1;            // of Sky Captain: it fires this far off its nose, below 0 as the flags say
 };

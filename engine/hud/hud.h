@@ -75,6 +75,7 @@ struct State {
     // The picture of the radio message on show, kVideoWidth x kVideoHeight, or nullptr.
     const std::uint32_t* video = nullptr;
     std::optional<Score> score;  // Precinct Assault only
+    int flash = 0;               // of a teleporter: white added under the displays, 255 and more full
 };
 
 void draw(Overlay& out, const Art& art, const State& state, int width, int height);

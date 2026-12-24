@@ -1,0 +1,28 @@
+# Mission 6 (Un), Studio City: a teleporter and a switch, both with their white flash (docs/kampf.md). Positions are x
+# south, z east in original units; trace.csv shows where teleporter 31 puts the walker.
+wait 9000
+mission 6
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+# onto teleporter 31 (86.52, -137.61): the walker is sent to (86.9, -135.0)
+place 1127301 708772 0
+shot before
+run 1
+shot flash
+run 8
+shot fading
+run 60
+shot after
+# switch 81 (94.42, -111.53) with the action key: it quenches teleporter 79 and flashes too
+place 913654 773489 0
+run 30
+shot switch
+run 1 98
+shot pressed
+run 3
+shot pressed2
+run 60
+actors done

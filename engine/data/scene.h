@@ -78,6 +78,9 @@ struct PathNode {
 
 // How a contact trigger knows whom it waits for; a box has none of these.
 constexpr int kByClass = 1, kByActor = 2;
+// Flags of a trigger box, the others are in sim/triggers.h.
+constexpr int kBoxStays = 0x02;  // fires every step while somebody is in, else only once
+constexpr int kBoxOff = 0x10;    // until a script switches it on
 
 // The box of a trigger: whoever it waits for runs its script on stepping in (class 95) or on touching it (class 14).
 struct TriggerBox {
@@ -91,6 +94,8 @@ struct TriggerBox {
     std::uint32_t rides = 0;
     int part = -1;
     int hurts = 0;  // hit points it takes from the player in every step of the touch
+    bool sends = false;  // a teleporter (class 29): the player who touches it is set down at `to`
+    Vec3 to;
 };
 
 struct Scene {
