@@ -23,6 +23,9 @@
 # macOS: steps 4 and 5 need pwsh and Visual Studio. tools/check.sh runs instead of check.ps1 (format, lint of the changed
 # files, tests with AddressSanitizer), then tools/build-mac.sh -t (native build and its tests with game data,
 # docs/macos.md). RE_CHECK_SKIP=1 skips both.
+# On Windows check.ps1 runs only format and the lint of the changed files here. The builds and the tests with
+# AddressSanitizer run on GitHub after the push (build.yml: check.ps1 -Full), a release is built only after them.
+# The whole check by hand: pwsh -File tools/check.ps1
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
 if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt (aus re-playbook/templates/.githooks/ kopieren)" >&2; exit 1; fi
 refs=$(cat)
@@ -72,7 +75,7 @@ if { [ $windows = 0 ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0}" !=
         tail -2 .local/pre-push-mac.log >&2
       fi
     else
-      pwsh -NoProfile -File tools/check.ps1 < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+      pwsh -NoProfile -File tools/check.ps1 -Only format,tidy < /dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
       fi
