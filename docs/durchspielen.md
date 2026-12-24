@@ -59,7 +59,7 @@ Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
-Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route lädt an den Stationen 421 und 104 nach (die 721 steht auf dem Dach), am Ende bleiben nur Schüsse der Mini-Gun.
+Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route lädt an den Stationen 421, 743 (Mörser, nur einmal) und 104 nach (die 721 steht auf dem Dach), am Ende bleiben nur Schüsse der Mini-Gun.
 
 Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
 

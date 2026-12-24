@@ -224,7 +224,10 @@ private:
     // Looks for the target of a gun. false when there is none.
     bool look(const Enemy& enemy, EnemyWeapon& weapon, const Combat& combat, const Player& player,
               const World& world) const;
-    // Runs the reload of a gun by one step: true when a shot may go now.
+    // Runs reload and delay of a gun by one step: true when it is loaded. aimed: whether the loaded shot may go.
+    // ready does both.
+    static bool load(EnemyWeapon& weapon);
+    static bool aimed(const Enemy& enemy, const EnemyWeapon& weapon, const Sight& sight);
     static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
                      World& world);

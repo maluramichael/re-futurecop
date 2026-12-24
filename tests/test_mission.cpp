@@ -493,7 +493,7 @@ RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent) {
     if (!mission) return check(false, "the map loads");
     bool alive = true, died = false, came_back = false;
     int points = 0;
-    for (int i = 0; i < 40000 && !mission->result(); i += 25) {
+    for (int i = 0; i < 120000 && !mission->result(); i += 25) {
         mission->hold(0, 25);
         const fcop::Body* lead = sky_captain(*mission);
         if (!lead) continue;
@@ -542,10 +542,10 @@ struct OpenMap {
     bool lure_drives = false;  // there is no way on foot
 };
 constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
-                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f},
+                                {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 90.0f, -110.0f, true},
                                 {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
                                 {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 133.4f, -113.0f},
-                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 88.0f, -100.0f, true}};
+                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 96.0f, -106.0f, true}};
 
 bool announced() {
     return std::any_of(said.begin(), said.end(), [](const std::string& line) { return line.rfind("radio ", 0) == 0; });

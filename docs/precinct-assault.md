@@ -59,7 +59,22 @@ The load action of the opponent sets 40 to 43 to 1 to 4 in some order, which wou
 - A generator works while the walker is in its box and the action key goes down: one press, one unit.
 - Vehicles do not wait for the walker, they drive into it and push it aside (`kampf.md`).
 - **Tested** on `ConFt` without an opponent: `precinct_bought_units_and_an_outpost_win_confluence` buys a chopper and tanks, claims an outpost, buys the dreadnought and the fortress and wins. The test hands over the points for outpost and big units, everything is bought with inputs. `precinct_blue_tanks_in_the_red_base_lose_confluence` orders blue tanks through flag 12 and loses.
-- The eight turrets before a base stop a lone line of tanks. Without an opponent it took the dreadnought to get through (assumed: the engine's numbers for tank and turret fire are not compared with the original).
+- The eight turrets before a base stop a lone line of tanks, in the original too (below). Without an opponent it took the dreadnought to get through.
+
+## Tanks against the base turrets (measured in the original, FUT-6103)
+
+Two runs of the original in the oracle (`tools/oracle/scenarios/tanks.txt`, level 1 on `ConFt`): eight tanks bought at the own base, everybody but the tanks and the class 8 turrets silenced. The engine was run the same way without an opponent.
+
+| | Original | Engine |
+|---|---|---|
+| Hit points tank, base turret | 150, 500 (destroyed below zero) | the same |
+| Damage a shot | turret 100, tank 50 | the same |
+| Steps between two shots | turret 76 (2 s), tank 38 (1 s) | the same |
+| Who the turrets shoot | the tanks, from within 12 cells | the same |
+| Where the line of tanks stands | east 103.6, north -158 | east 103.9, north -158 |
+| Result | all eight tanks destroyed, each by two hits, one turret destroyed (both runs) | all eight destroyed, two turrets destroyed |
+
+The one more turret of the engine is no difference in the fire: in the original the silenced opponent's choppers and the neutral turrets it had taken stood there too and drew 48 of the tanks' 60 shots in one run and 47 of 64 in the other. The turrets fired 37 and 33 shots, the tanks took 16 hits in both.
 
 ## Timings
 
@@ -138,7 +153,7 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 - Free, it buys a dreadnought from 50 points while it has none, then tanks in groups at outposts 1 and 2 and from the base. The groups grow with the level.
 - At attack it sends tanks and choppers from outposts 1 and 2.
 
-It has no income of its own: points come from turrets it takes and from what it destroys. Against a player who does nothing it wins on `ConFt` at level 0 (tested) and on `HK`; on `JOKE`, `OVMP` and `Slim` it can run out of points after taking every neutral turret and then waits half way. Whether the original does the same is not compared (assumed).
+It has no income of its own: points come from turrets it takes and from what it destroys. Against a player who does nothing it wins on `ConFt` at level 0 and on `Mp` (tested); on `HK`, `JOKE`, `OVMP` and `Slim` it can run out of points after taking every neutral turret and then waits half way (`HK` since the guns load without a target, FUT-6103). Whether the original does the same is not compared (assumed).
 
 Bug Hunt (`JOKE`) opens in the menu once all five other maps are beaten at level 10 (program 0x409630, FUT-5542); the save keeps it.
 

@@ -50,6 +50,8 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
 | `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
 | `actors <name>` | writes `<name>.csv`: every actor of the active list with class, health, flags, radar byte and position |
+| `combat` | from the next step on, hit points of vehicles, turrets and aircraft to `combat.csv` (vehicles also their place every 25 steps) and every shot of an actor to `shots.csv` |
+| `mute <class> <team>` | after `combat`: actors of this class and team no longer fire |
 | `peek <actor> <offset> <count>` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log` |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
@@ -64,6 +66,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
+| `tanks.txt` | Precinct Assault on `ConFt`: eight bought tanks against the turrets of the blue base |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
 | `hell.txt` | mission 5: pictures of three spots, then the walker shoots in the warden's yard |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
@@ -79,6 +82,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 | `trace.csv` | one row per step: walker position, heading, speed, jump and animation state, camera position and angles, model centre, camera preset and mode |
 | `soldiers.csv` | one row per step and foot soldier (classes 26 and 27): object address, actor number, health, position, flags, mode, animation track and frame |
 | `boxes.txt` | the trigger boxes of the loaded mission |
+| `combat.csv`, `shots.csv` | the step `combat`; a turret is two actors, its gun and its base |
 | `actors.csv`, `brakes.csv` | the actors of `watch`, step by step, and their braking |
 | `oracle.log` | what the DLL did, files the game opened, crashes |
 

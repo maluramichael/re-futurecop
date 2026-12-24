@@ -4,7 +4,7 @@
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
 //   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, ahead,
-//                 set, watch, peek, actors, corners), the process ends after the last one
+//                 set, watch, combat, mute, peek, actors, corners), the process ends after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
 
@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -146,6 +147,18 @@ void jump(BYTE* at_, const void* to) {
     std::memcpy(at_ + 1, &rel, 4);
 }
 
+void hook_at(DWORD address, const void* to, void** original) {
+    BYTE* from = reinterpret_cast<BYTE*>(address);  // the first instructions there are 6 bytes long
+    BYTE* back = static_cast<BYTE*>(VirtualAlloc(nullptr, 16, MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    std::memcpy(back, from, 6);
+    jump(back + 6, from + 6);
+    *original = back;
+    DWORD old = 0;
+    VirtualProtect(from, 6, PAGE_EXECUTE_READWRITE, &old);
+    jump(from, to);
+    from[5] = 0x90;
+}
+
 void watch_braking() {
     g_actors = std::fopen((g_out + "\\actors.csv").c_str(), "w");
     g_brakes = std::fopen((g_out + "\\brakes.csv").c_str(), "w");
@@ -153,15 +166,60 @@ void watch_braking() {
                "last,along,length,dirx,diry,dirz\n", g_actors);
     std::fputs("step,number,object,obstacle,other,gap,target_before,target,timer_before,timer,other_timer_before,"
                "other_timer\n", g_brakes);
-    BYTE* from = reinterpret_cast<BYTE*>(0x4248F0);  // push ebp; mov ebp,esp; sub esp,0x14
-    BYTE* back = static_cast<BYTE*>(VirtualAlloc(nullptr, 16, MEM_COMMIT, PAGE_EXECUTE_READWRITE));
-    std::memcpy(back, from, 6);
-    jump(back + 6, from + 6);
-    g_brake = reinterpret_cast<Brake>(back);
-    DWORD old = 0;
-    VirtualProtect(from, 6, PAGE_EXECUTE_READWRITE, &old);
-    jump(from, reinterpret_cast<const void*>(watched_brake));
-    from[5] = 0x90;
+    // push ebp; mov ebp,esp; sub esp,0x14
+    hook_at(0x4248F0, reinterpret_cast<const void*>(watched_brake), reinterpret_cast<void**>(&g_brake));
+}
+
+// The combat step: every hit points change of the vehicles, turrets and aircraft (+0x1c), every 25 steps where the
+// vehicles are, and every shot of an actor. A turret is two actors in the list, the gun and its base.
+FILE* g_combat = nullptr;
+FILE* g_shots = nullptr;
+
+bool fights(int kind) { return kind == 5 || kind == 8 || kind == 9 || kind == 28 || kind == 36 || kind == 37; }
+
+void record_combat() {
+    if (!g_combat) return;
+    static std::map<DWORD, int> before;
+    std::map<DWORD, int> now;
+    for (DWORD a = at<DWORD>(0x50e400), n = 0; a && n < 2000; a = at<DWORD>(a), ++n) {
+        const int kind = at<BYTE>(a + 0x16), health = at<short>(a + 0x1c);
+        if (!fights(kind)) continue;
+        now[a] = health;
+        const auto old = before.find(a);
+        if (old != before.end() && old->second == health && ((kind != 5 && kind != 28) || g_step % 25)) continue;
+        std::fprintf(g_combat, "%d,%08lx,%d,%d,%d,%d,%d,%d,%08lx\n", g_step, a, at<WORD>(a + 0x14), kind,
+                     at<BYTE>(a + 0x18), health, at<int>(a + 0x50), at<int>(a + 0x58), at<DWORD>(a + 0x24));
+    }
+    for (const auto& entry : before)
+        if (!now.count(entry.first)) std::fprintf(g_combat, "%d,%08lx,0,0,0,gone,0,0,0\n", g_step, entry.first);
+    before = now;
+    std::fflush(g_combat);
+    std::fflush(g_shots);
+}
+
+// FireEnemyWeapon (0x44d960): a gun block (+0x18 its target) of an actor lets a shot go, the low byte tells whether.
+// The mute step: actors of these (class, team) pairs no longer fire, so that one fight can be watched alone.
+std::vector<std::pair<int, int>> g_mute;
+using Fire = int(__cdecl*)(DWORD, DWORD, DWORD, char);
+Fire g_fire = nullptr;
+int __cdecl watched_fire(DWORD block, DWORD a, DWORD other, char may) {
+    for (const auto& muted : g_mute)
+        if (at<BYTE>(a + 0x16) == muted.first && at<BYTE>(a + 0x18) == muted.second) return 0;
+    const DWORD target = at<DWORD>(block + 0x18);
+    const int result = g_fire(block, a, other, may);
+    if (may)
+        std::fprintf(g_shots, "%d,%d,%08lx,%d,%d,%08lx,%d\n", g_step, at<WORD>(a + 0x14), a, at<BYTE>(a + 0x16),
+                     target ? at<WORD>(target + 0x14) : -1, target, result & 0xff);
+    return result;
+}
+
+void watch_combat() {
+    g_combat = std::fopen((g_out + "\\combat.csv").c_str(), "w");
+    g_shots = std::fopen((g_out + "\\shots.csv").c_str(), "w");
+    std::fputs("step,object,number,class,team,health,x,z,flags\n", g_combat);
+    std::fputs("step,number,object,class,target,target_object,fired\n", g_shots);
+    // sub esp,0x88
+    hook_at(0x44D960, reinterpret_cast<const void*>(watched_fire), reinterpret_cast<void**>(&g_fire));
 }
 
 void record() {
@@ -184,6 +242,7 @@ void record() {
     std::fflush(g_trace);
     record_soldiers();
     record_watched();
+    record_combat();
     static bool boxed = false;
     if (boxed) return;
     boxed = true;
@@ -629,6 +688,13 @@ DWORD WINAPI drive(void*) {
             } else {
                 say("onto %d: no such actor", x);
             }
+        } else if (step == "combat") {
+            if (!g_combat) watch_combat();
+            say("combat");
+        } else if (std::sscanf(step.c_str(), "mute %d %d", &x, &y) == 2) {
+            // mute <class> <team>: after combat
+            g_mute.push_back({x, y});
+            say("mute %d %d", x, y);
         } else if (step.compare(0, 6, "watch ") == 0) {
             // watch <actor number> ...: these actors to actors.csv and every braking to brakes.csv, step by step
             const char* rest = step.c_str() + 6;

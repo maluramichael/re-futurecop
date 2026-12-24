@@ -182,6 +182,26 @@ RE_TEST_DATA(enemy_turret) {
     behaves(Records(game_dir), {44, 6, 30, 12, 100, 94, 188});
 }
 
+// Program (UpdateEnemyWeapons 0x44e5e0): reload and delay run whether or not the gun has a target, so whoever comes
+// back after that time is shot at once. act44 reloads for 751 ticks.
+RE_TEST_DATA(enemy_gun_loads_without_a_target) {
+    Range r;
+    check(Records(game_dir).range(44, r), "act44 is in M2C");
+    Game g(r, 5);
+    const auto next_hit = [&] {
+        const int from = g.steps, before = g.lost();
+        while (g.lost() == before && g.steps - from < 300) g.step();
+        return g.steps - from;
+    };
+    const int loaded = next_hit();
+    check(loaded < 60, "the first shot: " + std::to_string(loaded));
+    g.player.place(20 + 14, -32, 0, g.world);  // out of its 12 cells
+    g.run(200);
+    g.player.place(20 + 5, -32, 0, g.world);
+    const int again = next_hit();
+    check(again <= loaded + 3, "loaded again: " + std::to_string(again) + ", at first " + std::to_string(loaded));
+}
+
 // Which way a gun lets a shot go (program, FireEnemyWeapon 0x44d960): it takes the cosine of the angle off the nose
 // against 0xec83 / 65536, about 22.5 degrees. Flag 1 of the gun block holds the shot back when the target is within
 // that ahead, 2 when it is within that behind, 4 when it is in neither. With 0x800 the cosine has to reach

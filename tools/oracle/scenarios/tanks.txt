@@ -1,0 +1,62 @@
+# Precinct Assault, level 1 on ConFt: eight tanks bought at the own base drive against the eight turrets of the blue
+# one (docs/precinct-assault.md), see combat.csv and shots.csv. Everybody else is silenced: the opponent, whose actor
+# is 287 at this level and gets no team, so that the tanks leave it alone, its choppers and the turrets it has taken.
+wait 9000
+click 505 46
+wait 1500
+click 484 303
+wait 20000
+lock
+combat
+mute 37 0
+mute 36 2
+mute 5 2
+mute 9 2
+run 100
+set 287 18 1 0
+place 570163 897024 0
+run 10
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 4 98
+run 4
+run 10
+place 581632 739062 0
+run 20
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200
+run 200

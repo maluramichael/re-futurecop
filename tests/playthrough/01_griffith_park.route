@@ -34,6 +34,11 @@ hold none 600
 kill 117
 hold none 600
 blast 462
+# The station right of it fills the mortar (once): the towers further on need it.
+goto 127.9 -110.4
+hold none 60
+hold action 8
+hold none 300
 hold none 1200
 
 # Through the gate into the yard, repair there.

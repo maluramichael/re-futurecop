@@ -616,7 +616,7 @@ Enemies::Sight Enemies::sight(const Enemy& e, std::uint32_t target, const Combat
     return s;
 }
 
-bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
+bool Enemies::load(EnemyWeapon& w) {
     if (w.burst <= 0) {
         w.timer += kStepTicks;
         if (w.timer < w.stats.reload) return false;
@@ -625,10 +625,18 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
         return false;
     }
     w.timer = std::min(w.timer + kStepTicks, w.stats.delay + kStepTicks);
-    // A blocked or not yet aimed shot waits.
-    if (w.timer < w.stats.delay || !s.clear) return false;
+    return w.timer >= w.stats.delay;
+}
+
+// A blocked or not yet aimed shot waits.
+bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
+    if (!s.clear) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
     return lets_go(w.block.flags, wrap(s.bearing - e.aim));
+}
+
+bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
+    return load(w) && aimed(e, w, s);
 }
 
 void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
@@ -896,7 +904,10 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
 
     for (EnemyWeapon& w : e.weapons) {
-        if (!w.seen || !ready(e, w, see(w))) continue;
+        // Program (UpdateEnemyWeapons 0x44e5e0): a gun loads with or without a target, that of a pop-up only while
+        // it is asked. A fence loads in flare().
+        if (w.at_actor >= 0 || w.off || (e.popup.on && !w.seen)) continue;
+        if (!load(w) || !w.seen || !aimed(e, w, see(w))) continue;
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
             const Sight s = see(w);
