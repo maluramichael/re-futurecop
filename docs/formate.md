@@ -251,7 +251,7 @@ Waffen: Klasse 98 ist ein Block von 32 Byte, Klasse 99 hat 68 Byte: `u8` Nummer,
 
 | Offset im Block | Typ | Inhalt | Stand |
 |---|---|---|---|
-| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 Bogen, 20 Bogen mit Teilung am höchsten Punkt, 5 Mine, 9 Granate, 15 Druckwelle, 17 Strahl, 21 Drohne, 3 folgt dem Ziel, 2 ebenso, wenn es eines gibt, sonst geradeaus (`kampf.md`) | Programm |
+| 0 | `u8` | Art: 10 bis 12 sofort, 13 Schild, 14 Flammen, 4 Bogen, 20 Bogen mit Teilung am höchsten Punkt, 5 Mine, 9 Granate, 15 Druckwelle, 17 Strahl, 21 Drohne, 3 folgt dem Ziel, 2 hält vor und folgt beim Spieler dem erfassten Ziel, bei Aktoren fliegt es geradeaus (`kampf.md`) | Programm |
 | 1 | `u8` | Flags (2: Flächenschaden sinkt mit dem Weg, 4: Spezialwaffe nur je Tastendruck, der nächste zündet den Schuss, 8: das Geschoss dreht sich) | Programm |
 | 2, 4 | `i16` | Munition zu Beginn und höchstens | Programm |
 | 6 | `u8` | Schüsse bis zum Nachladen | Programm |

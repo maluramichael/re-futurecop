@@ -837,7 +837,7 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             at = plus(at, {half * std::sin(round) * std::cos(up), half * std::cos(round) * std::cos(up),
                            half * std::sin(up)});
         }
-        combat.shoot(e.actor, w.stats, s.muzzle, player, world, {0, false, &at});
+        combat.shoot(e.actor, w.stats, s.muzzle, player, world, {goal->actor, false, &at});
     }
 }
 

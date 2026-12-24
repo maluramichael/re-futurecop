@@ -9,6 +9,7 @@
 namespace fcop::combat_math {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
+constexpr float kPace = 1 / 2097152.0f / kSeconds;  // the walker's vx, vy, vz in cells per second
 // Kinds of damage besides those the weapons name: caught in a blast, run over, struck by a shot that flies, flames,
 // electric gun and shield. Program: the second and the third make the actor forget the kinds it took before.
 constexpr int kBlast = -1, kRunOver = -2, kStruck = -3, kBurning = 2, kShock = 8;

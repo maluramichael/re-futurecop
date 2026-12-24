@@ -103,7 +103,11 @@ struct Flame {
     int damage = 0, hit = 0;
     int spent = 0;  // steps it is still seen after it has burned somebody
     std::uint32_t color = 0;
-    std::uint32_t owner = 0;  // 0 the player, else the enemy whose flame it is: it burns only the player
+    std::uint32_t owner = 0;  // 0 the player, else the actor whose flame it is
+    // Of an actor's flame: whom it aims at (0 the player), its side and where it stands.
+    std::uint32_t target = 0;
+    int team = 0;
+    Vec3 home;
 };
 
 // The flamethrower of an enemy: it goes on for a while after each shot.
@@ -113,6 +117,8 @@ struct Jet {
     WeaponStats stats;
     EffectDef look;
     int ticks = 0;
+    std::uint32_t target = 0;  // 0 the player
+    int team = 0;
 };
 
 // The concussion beam. It stays where it was fired, goes through everybody and ends at the ground or a wall.

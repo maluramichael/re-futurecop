@@ -256,6 +256,78 @@ RE_TEST(shots_of_an_actor_hit_who_the_flags_allow) {
     check(blast[0] < 60 && blast[1] < 100 && blast[2] < 500, "a splash hurts all around, friends and the shooter too");
 }
 
+// The target of 28,-30 moves north with 3.75 cells a second. A shot of 16 cells a second takes three slices of
+// 64 ticks to catch up and aims half a slice back: 2.1 cells north of where the middle of the target is.
+RE_TEST(only_weapon_type_2_leads_and_flies_straight) {
+    fcop::WeaponStats stats;
+    stats.damage = 40;
+    stats.range = 20;
+    // How far the shot goes north for each cell it goes east.
+    const auto north = [&](int type, float speed, std::uint32_t target, int stealth = 0) {
+        Field f;
+        f.turret(20, kRed, 20, -30);
+        f.tank(30, kBlue, 28, -30);
+        Fight g(f, 28, -30);
+        const float step = 3.75f * fcop::kStepTicks / 300;
+        g.combat.move(30, {0, 0, -step});
+        g.player.vz = static_cast<decltype(g.player.vz)>(-step * 2097152);
+        g.player.stealth = stealth;
+        stats.type = type;
+        stats.speed = speed;
+        g.combat.shoot(20, stats, {20, 0.5f, -30}, g.player, g.world, {target});
+        const fcop::Shot& shot = g.combat.shots().back();
+        check(shot.target == -1, "it flies straight");
+        return -shot.way.z / shot.way.x;
+    };
+    const auto is = [](float a, float b) { return std::abs(a - b) < 0.005f; };
+    check(is(north(2, 16, 30), 2.1f / 8), "ahead of a moving actor: " + std::to_string(north(2, 16, 30)));
+    check(is(north(2, 100, 30), 0.5f / 8), "a shot that fast looks half a slice ahead");
+    check(is(north(1, 16, 30), 0.1f / 8), "another type aims where it is");
+    check(is(north(2, 16, 0), 2.0f / 8), "ahead of the walker: " + std::to_string(north(2, 16, 0)));
+    check(is(north(2, 16, 0, 100), 0), "straight at a hidden one");
+}
+
+// A flame burns its target and whoever of another side is within eight cells of the shooter. The flags that let shots
+// of actors hit do not matter.
+RE_TEST(flames_of_an_actor_burn_other_actors) {
+    fcop::EffectData effects;
+    fcop::EffectDef look;
+    look.kind = 87;
+    look.speed = 8;
+    look.life = 2;
+    look.gap = 0.25f;
+    look.radius = 0.25f;
+    effects.defs[0].emplace(40, look);
+    fcop::WeaponStats stats;
+    stats.type = 14;
+    stats.damage = 6;
+    stats.muzzle = 40;
+    // Whether the one at x is burnt by the blue shooter at 20, and the player at px.
+    const auto burns = [&](int team, float x, bool aimed, int flags = 0x40, float px = 20) {
+        Field f;
+        f.turret(20, kBlue, 20, -30);
+        f.actor(30, 5, team, 100, flags);
+        f.stand(30, x, -30);
+        f.tank(31, kRed, 20, -50);
+        fcop::World world(f.terrain, f.scene);
+        fcop::Combat combat(f.scene, fcop::kStartLoadout, &effects);
+        fcop::Player player;
+        player.place(px, px == 20 ? -40.0f : -30.0f, 0, world);
+        combat.shoot(20, stats, {20, 0.5f, -30}, player, world, {aimed ? 30u : 31u});
+        // Towards the one at x, whoever it aims at.
+        if (!aimed) combat.move(31, {x - 20, 0, 20});
+        if (!aimed) combat.shoot(20, stats, {20, 0.5f, -30}, player, world, {31});
+        for (int i = 0; i < 90; ++i) combat.step(0, player, world);
+        return std::pair{combat.body(30)->vitals.hit_points < 100, player.health < 1};
+    };
+    check(burns(kRed, 24, false).first, "one of the other side in the way");
+    check(!burns(kBlue, 24, false).first, "nobody of the own side");
+    check(burns(kBlue, 24, true).first, "but the target, whatever its side");
+    check(!burns(kRed, 29.5f, false).first && burns(kRed, 29.5f, true).first, "beyond eight cells only the target");
+    check(!burns(kRed, 24, false, 0xC0).first, "not one that takes no damage");
+    check(burns(kBlue, 30, false, 0x40, 24).second, "the player of the other side in the way");
+}
+
 RE_TEST(the_player_takes_a_neutral_turret_with_the_action_key) {
     Field f;
     f.neutral(50, 20, -30);
