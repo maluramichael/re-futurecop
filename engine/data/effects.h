@@ -62,14 +62,17 @@ struct EffectDef {
     // Class 88, a beam: jagged lines from a middle to points around it. life 0: as long as what it was made at. fade is
     // the time until a line is black.
     struct Beam {
-        int pieces = 0;        // of a line
-        float range = 0;       // to the far ends
-        float drift = 0;       // the way of the points, below 0 back to the straight line
-        float hold = 0;        // seconds after which half of the lines strike anew, 0 in every step
-        bool waits = false;    // but only those that are black
-        bool pointed = false;  // thin at the far end
-        bool ends = false;     // with what it was made at, whatever is left of its life
-        bool chains = false;   // its chain follows the last repeat instead of the delay
+        int pieces = 0;         // of a line
+        float range = 0;        // to the far ends, below 0 that many times half the height of the owner
+        float drift = 0;        // the way of the points, below 0 back to the straight line
+        float hold = 0;         // seconds after which half of the lines strike anew, 0 in every step
+        bool waits = false;     // but only those that are black
+        bool pointed = false;   // thin at the far end
+        bool ends = false;      // with what it was made at, whatever is left of its life
+        bool chains = false;    // its chain follows the last repeat instead of the delay
+        bool rooted = false;    // a line starts at a random vertex of the owner
+        bool grounded = false;  // and ends on the floor below its start
+        bool seeks = false;     // half of the lines strike a player nearby
     } beam;
     // Class 92 as a flat ring: angle[0] turns its plane about the vertical, angle[1] tips it (1024 level, 0 upright),
     // below 0 any up to that (4096 a turn); turn is what they gain per tick, in 256ths.

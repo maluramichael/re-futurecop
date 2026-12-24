@@ -134,13 +134,12 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.lift = lift(word(0x52));
             d.lasts = a.i32(0x20 - kActorHeader) / 65536.0f;
             break;
-        case 88: {                         // a beam
-            constexpr float kBody = 0.5f;  // half the height of what has no model, the program's own value
+        case 88: {  // a beam
             const int range = word(0x34), look = word(0x4a), flags = word(0x32);
             d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
             d.repeats = (byte(0x28) ^ 0x80) - 0x80;  // below 0: once
             d.every = seconds(word(0x2a));
-            d.beam.range = range > 0 ? cells(range) : range < 0 ? -range / 4096.0f * kBody : kBody;
+            d.beam.range = range > 0 ? cells(range) : range < 0 ? range / 4096.0f : -1;
             d.beam.pieces = std::clamp(word(0x36), 1, 32);
             d.count = std::clamp(word(0x38), 0, 16);
             d.from = rgb(0x3b);
@@ -151,6 +150,11 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.size = cells(word(0x48)) * 2;
             d.beam.waits = (look & 2) != 0;
             d.beam.pointed = (look & 8) != 0;
+            // ponytail: look flag 1 without 0x20 (a point on the floor within the range) and the damage of the ends
+            // (field 26) are left out, no definition has either.
+            d.beam.grounded = (look & 0x20) != 0;
+            d.beam.seeks = (look & 4) != 0;
+            d.beam.rooted = (flags & 0x80) != 0;
             d.follows = (flags & 0x100) != 0;
             d.beam.ends = (flags & 0x1040) != 0;
             d.beam.chains = (flags & 0x800) != 0;

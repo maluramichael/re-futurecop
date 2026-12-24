@@ -15,7 +15,7 @@ constexpr int kPlayerClass = 1, kNeutralClass = 36, kWeaponClass = 99;
 // Read from the program, where it turns the choice of the menu into a weapon.
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
-constexpr int kBoltTicks = 15, kBurnTicks = 50;
+constexpr int kBurnTicks = 50;
 constexpr int kHoming = 3;                   // the type of a homing shot
 constexpr int kOnce = 4;                     // flag of a weapon: once per press, and the next press sets the shot off
 constexpr float kWalkerHalf = 189 / 512.0f;  // half its height, of a scene without its model
@@ -558,13 +558,13 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         if (!stopped) at = end;
         events_.push_back({at, stats.hit});
         if (stats.type == kLaser) trace(from, at, powered);
-        if (stats.type == kElectric) beams_.push_back({from, at, kBoltTicks});
+        if (stats.type == kElectric) bolt(bolt_look(stats), from, at);
         if (stopped) return;
         // Only the locked target is hurt, or what stands around the end of the shot.
         if (stats.radius > 0) burst(end, stats, 0, player, world);
         if (locked && locked->alive && (stats.radius <= 0 || (locked->vitals.flags & kOnlyDirectDamage)))
             hurt(bodies_[target_], stats.damage, world, stats.kind);
-        if (locked && stats.type == kElectric && powered) chain(end, stats.damage, world);
+        if (locked && stats.type == kElectric && powered) chain(end, stats, world);
         return;
     }
     Shot shot;

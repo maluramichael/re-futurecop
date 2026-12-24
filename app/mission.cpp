@@ -8,6 +8,7 @@
 #include "core/background.h"
 #include "data/mission_file.h"
 #include "platform/controls.h"
+#include "sim/combat_math.h"
 #include "sim/gun_view.h"
 
 namespace {
@@ -170,6 +171,7 @@ void Mission::start() {
     for (const fcop::Actor& a : level_.scene.actors)
         if (a.u8(13) && !(a.kind == 27 && (a.u8(32) & 0x40))) own_sounds_[a.number] = a.u8(13);
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
+    ground_ = std::make_unique<fcop::Ground>(level_.terrain);
     met_.clear();
     hung_.clear();
     place_walker();
@@ -294,7 +296,7 @@ void Mission::animate() {
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
     fcop::add_shots(moving_, level_.scene, *combat_, time, camera_.camera());
-    fcop::add_guns(moving_, *combat_, ticks_, camera_.camera());
+    fcop::add_guns(moving_, *combat_, camera_.camera());
     for (const fcop::Station& s : supplies_->stations())
         if (s.state == fcop::Station::State::Serving)
             fcop::add_recharge(moving_, level_.effects, {player_.x, player_.y + camera_.centre_up, player_.z},
@@ -374,7 +376,17 @@ void Mission::hang_effects() {
     for (const auto& one : wanted) {
         if (!met_.count(one.first) || !hung_.insert(one).second) continue;
         const fcop::Body& body = *combat_->body(one.first);
-        effects_->hang(one.first, one.second, body.centre(), (body.box.high.y - body.box.low.y) / 2);
+        const fcop::Vec3 centre = body.centre();
+        auto shape = std::make_shared<std::vector<fcop::Vec3>>();  // for the beams that start at a vertex
+        for (const fcop::Instance& i : level_.scene.instances) {
+            if (i.actor != one.first || i.hidden) continue;
+            const fcop::Model& model = level_.scene.models.at(i.model);
+            for (const fcop::Vec3& v : fcop::pose(model, fcop::shown_frame(i, model, ticks_ / 300.0f))) {
+                const fcop::Vec3 at = fcop::apply(i.place, v);
+                shape->push_back({at.x - centre.x, at.y - centre.y, at.z - centre.z});
+            }
+        }
+        effects_->hang(one.first, one.second, centre, (body.box.high.y - body.box.low.y) / 2, shape);
     }
 }
 
@@ -480,6 +492,10 @@ void Mission::step(unsigned buttons, int turn) {
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->step(held, player_, *world_);
+    const fcop::Bounds walker = fcop::combat_math::player_box(player_);
+    using fcop::combat_math::operator+, fcop::combat_math::operator*;
+    effects_->surroundings({ground_.get(), player_.state != fcop::State::Dead, (walker.low + walker.high) * 0.5f,
+                            (walker.high.y - walker.low.y) / 2});
     hang_effects();
     effects_->step();
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);

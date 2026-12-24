@@ -398,12 +398,16 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 
 **Strahl (88)**, am Programm abgelesen, die Felder an allen 15 Strahlen aus `GlblData` im Test:
 
-- Jede Linie läuft von der Mitte zu einem zufälligen Punkt auf einer Kugel mit der Reichweite als Radius. Negativ: Wert / 4096 mal die halbe Höhe des Besitzers, 0: diese Höhe. Die Punkte dazwischen irren je Stück um bis zu die Streuung zur Seite, zum fernen Ende hin immer weniger.
+- Jede Linie läuft von der Mitte zu einem zufälligen Punkt auf einer Kugel mit der Reichweite als Radius. Negativ: Wert / 4096 mal die halbe Höhe des Besitzers, 0: diese Höhe, ohne Besitzer 0,5 Zellen. Die Punkte dazwischen irren je Stück um bis zu die Streuung zur Seite, zum fernen Ende hin immer weniger.
 - Drift: Wert / 4096 mal ein Sechzehntel der Abweichung je Schritt, bei -4096 zieht sich die Linie also gerade.
 - Ist die Zeit bis zum nächsten Einschlag um (0: in jedem Schritt), schlägt jede Linie mit der halben Wahrscheinlichkeit neu ein, wieder in voller Farbe.
 - Flags in Feld 54: 2 erst neu, wenn die Linie schwarz ist, 8 am fernen Ende spitz. Flags in Feld 30: `0x100` hängt am Besitzer, `0x1000` endet mit ihm, `0x800` der Folgeeffekt kommt erst nach der letzten Wiederholung.
 - Breite: in der Mitte hell, an beiden Rändern schwarz, nie schmaler als 3/4 Bildpunkt bei 640.
-- Die Engine setzt nicht um: Flag 4 in Feld 54 (die Hälfte der Linien trifft einen nahen Spieler, Feld 26 ist der Schaden), 1 und `0x20` (das ferne Ende liegt auf dem Boden) und `0x80` in Feld 30 (Anfang an einem zufälligen Punkt des Modells). Als halbe Höhe des Besitzers nimmt sie immer 0,5 Zellen, das ist der Wert des Programms ohne Besitzer.
+- Feld 30 `0x80`: jede Linie beginnt beim Einschlag an einem zufälligen Vertex des Besitzers (`LAX1` 251, `Un` 235 und 236).
+- Flag `0x20` in Feld 54: das ferne Ende liegt senkrecht unter dem Anfang auf dem obersten oder dem untersten Boden der Karte, ohne Boden auf Höhe 0 (`Un` 235 und 236).
+- Flag 4 in Feld 54: jede zweite Linie geht zum Spieler, wenn er näher ist als zweimal Reichweite plus seine halbe Höhe (`GlblData` 211, `LAX1` 251). Mit Flag `0x40` ohne das Zweimal, keine Definition hat es. Test für diese drei Flags: `beams_start_at_the_owner_and_end_on_the_floor_or_at_the_player`.
+- Keine Definition nutzt, die Engine lässt es weg: Flag 1 ohne `0x20` (ein Punkt auf dem Boden innerhalb der Reichweite) und den Schaden in Feld 26, der in allen Strahlen 0 ist.
+- Vermutet: die Länge, die beim Spieler zählt (im Programm sein Wert bei `0x6e`), ist die halbe Höhe des Walkers, und die Linie zielt auf seine Mitte. Der Vertex bewegt sich mit dem Ort des Besitzers, nicht mit dessen Drehung oder Animation.
 
 **Schatten** (Aktorflag `0x80000`: Walker, Fahrzeuge, Türme, Palmen), am Programm abgelesen und am Original gemessen: ein Achteck auf dem Boden unter dem Aktor, um die Mitte des `3DBB`-Kastens, 1,25 mal dessen halbe Breiten. Es zieht in der Mitte `0x60` je Farbe ab, am Rand nichts, und verblasst bis acht Zellen Höhe.
 

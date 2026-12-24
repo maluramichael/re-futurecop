@@ -14,7 +14,7 @@ namespace {
 using List = std::vector<TerrainVertex>;
 
 constexpr float kCircle = 2 * 3.14159265f;
-constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808, kLightning = 0x7F7FFF;
+constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808;
 constexpr std::uint32_t kShieldColor = 0x404040, kShieldStruck = 0x603000;
 constexpr std::uint32_t kPoweredColor = 0x404060, kPoweredStruck = 0x7F6000;
 
@@ -33,7 +33,7 @@ TerrainVertex vertex(const Vec3& at, std::uint32_t color) {
     return {at.x, at.y, at.z, color, 0, 0};
 }
 
-// A line of light with a bright middle, pointed: at both ends for a bolt, nowhere for a piece of lightning.
+// A line of light with a bright middle, pointed: at both ends for a bolt, nowhere for a piece of a ray.
 void ribbon(List& list, const Vec3& from, const Vec3& to, float half, std::uint32_t color, bool bolt, const Vec3& eye) {
     const Vec3 middle = (from + to) * 0.5f;
     const Vec3 side = unit(cross(to - from, eye - middle)) * half;
@@ -44,26 +44,6 @@ void ribbon(List& list, const Vec3& from, const Vec3& to, float half, std::uint3
           vertex(b + side, black), vertex(to, color), vertex(from, color), vertex(to, color), vertex(b - side, black),
           vertex(from, color), vertex(b - side, black), vertex(a - side, black)})
         list.push_back(v);
-}
-
-// Lightning: a jagged line that looks different every few steps.
-void lightning(List& list, const Beam& beam, unsigned seed, const Vec3& eye, const Vec3& right, const Vec3& up) {
-    const auto chance = [&seed] {
-        seed = seed * 1103515245u + 12345u;
-        return ((seed >> 16) & 0x7FFF) / 16383.5f - 1;
-    };
-    const float span = length(beam.to - beam.from);
-    const int pieces = std::clamp(static_cast<int>(span * 2.5f), 3, 24);
-    Vec3 last = beam.from;
-    for (int n = 1; n <= pieces; ++n) {
-        Vec3 next = beam.from + (beam.to - beam.from) * (static_cast<float>(n) / pieces);
-        if (n < pieces) next = next + Vec3{chance(), chance(), chance()} * 0.15f;
-        ribbon(list, last, next, 0.08f, dim(kLightning, 1), false, eye);
-        ribbon(list, last, next, 0.025f, 0xFFFFFFFFu, false, eye);
-        // Closes the gap where two pieces meet at an angle.
-        if (n < pieces) add_glow(list, next, 0.06f, 0.3f, dim(kLightning, 0.7f), right, up);
-        last = next;
-    }
 }
 
 void shield(List& list, const Shield& s, const Vec3& eye) {
@@ -143,7 +123,7 @@ void add_recharge(SceneMesh& out, const EffectData& data, const Vec3& centre, in
     }
 }
 
-void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye) {
+void add_guns(SceneMesh& out, const Combat& combat, const Camera& eye) {
     List& list = out.add[kModelPages - 1];
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
     const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
@@ -155,8 +135,6 @@ void add_guns(SceneMesh& out, const Combat& combat, int ticks, const Camera& eye
     for (const Tracer& t : combat.tracers())
         ribbon(list, t.at, t.at + unit(t.way) * t.length, 0.09f, dim(t.powered ? kRedBolt : kGreenBolt, 1), true, from);
     for (const Ray& r : combat.rays()) ray(list, r, from);
-    unsigned seed = static_cast<unsigned>(ticks);
-    for (const Beam& b : combat.beams()) lightning(list, b, ++seed * 7919u, from, right, up);
     for (const Ring& r : combat.rings()) ring(list, r, from);
     for (const Shot& s : combat.shots())
         if (s.light.kind) add_glow(list, s.at, kShotGlow, 0.3f, dim(s.light.from, 2), right, up);

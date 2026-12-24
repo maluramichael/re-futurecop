@@ -164,6 +164,7 @@ private:
     std::unique_ptr<fcop::Movers> movers_;
     std::unique_ptr<fcop::ForceFields> fields_;
     std::unique_ptr<fcop::Effects> effects_;
+    std::unique_ptr<fcop::Ground> ground_;          // the floors of the map, for the beams that end on them
     std::set<std::uint32_t> met_;                   // actors that are there, their first effects hang
     std::set<std::pair<std::uint32_t, int>> hung_;  // actor and effect
     fcop::Voices voices_;

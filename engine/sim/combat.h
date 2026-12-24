@@ -115,12 +115,6 @@ struct Jet {
     int ticks = 0;
 };
 
-// The bolt of the electric gun.
-struct Beam {
-    Vec3 from, to;
-    int ticks = 0;  // it is still seen
-};
-
 // The concussion beam. It stays where it was fired, goes through everybody and ends at the ground or a wall.
 struct Ray {
     Vec3 at, way;
@@ -251,7 +245,6 @@ public:
     }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Flame>& flames() const { return flames_; }
-    const std::vector<Beam>& beams() const { return beams_; }
     const std::vector<Tracer>& tracers() const { return tracers_; }
     const std::vector<Ray>& rays() const { return rays_; }
     const std::vector<Ring>& rings() const { return rings_; }
@@ -298,7 +291,13 @@ private:
     void trace(const Vec3& from, const Vec3& to, bool powered);
     // The beam of an electric gun of others: the lines its effect asks for.
     void strike(const WeaponStats& stats, const Vec3& from, const Vec3& to);
-    void chain(const Vec3& at, int damage, World& world);
+    // The beam definition of that number, or null.
+    const EffectDef* beam_of(int bank, int effect) const;
+    // As many lines from one place to another as the look asks for.
+    void bolt(const EffectDef& look, const Vec3& from, const Vec3& to);
+    // The bolt of the player's electric gun.
+    const EffectDef& bolt_look(const WeaponStats& stats) const;
+    void chain(const Vec3& at, const WeaponStats& stats, World& world);
     bool fly(Flame& flame, Player& player, World& world);
     void burn(Player& player, World& world);
     void hold_shield(Weapon& weapon, bool held);
@@ -337,7 +336,6 @@ private:
     std::vector<Shot> shots_;
     std::vector<Flame> flames_;
     std::vector<Jet> jets_;
-    std::vector<Beam> beams_;
     std::vector<Tracer> tracers_;
     std::vector<Arc> flashes_;
     std::vector<Ray> rays_;
@@ -359,7 +357,7 @@ private:
     std::vector<std::pair<std::uint32_t, int>> lost_;
     const EffectData* effects_;
     int target_ = -1;
-    unsigned sparks_ = 1;  // chance of the beams of others, so that they do not change what the player's shots do
+    unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;
     int player_contact_ = 0;

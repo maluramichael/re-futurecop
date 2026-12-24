@@ -106,7 +106,10 @@ public:
     void follow(std::uint32_t shot, const Vec3& at, const Vec3& way);
     // Hangs an effect on an actor, half its height given: it goes along, repeats as its definition says and ends with
     // the actor (not followed any more) or with take_down().
-    void hang(std::uint32_t actor, int effect, const Vec3& at, float half);
+    // The shape is the actor's vertices around at, for the beams that start at one.
+    void hang(std::uint32_t actor, int effect, const Vec3& at, float half, Shape shape = {});
+    // The floors and the player, for the beams that go for them.
+    void surroundings(const Around& around) { around_ = around; }
     void take_down(std::uint32_t actor, int effect);
     // One step of 8 ticks of 1/300 s.
     void step();
@@ -129,6 +132,7 @@ private:
         int hung = 0;  // the effect that hangs on the actor and led to this one, 0 none
         float half = 0;
         Vec3 way{};
+        Shape shape{};
     };
     // A chain that waits, or the repeats of a beam or of an effect that hangs on an actor.
     struct Later {
@@ -150,6 +154,7 @@ private:
     float random();  // 0 to 1
 
     const EffectData& data_;
+    Around around_;
     std::vector<Particle> particles_;
     std::vector<Trail> trails_;
     std::vector<Arc> arcs_;

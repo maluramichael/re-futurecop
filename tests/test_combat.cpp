@@ -389,16 +389,45 @@ RE_TEST(electric_gun_jumps_on_when_powered) {
     };
     check(g.ammo(0) == 3750, "3750 shots");
     g.hold(fcop::kGun, 1);
-    check(g.points(10) == 47 && g.ammo(0) == 3749 && g.combat.beams().size() == 1, "three points and one bolt");
+    check(g.points(10) == 47 && g.ammo(0) == 3749 && g.combat.flashes().size() == 1, "three points and one bolt");
     g.hold(fcop::kGun, 6);
     check(g.points(10) == 41 && g.ammo(0) == 3747 && lost() == 0, "every third step, the target only");
     g.hold(0, 5);
-    check(g.combat.beams().empty(), "the bolt goes out");
+    check(g.combat.flashes().empty(), "the bolt goes out");
     g.boost();
     check(g.power() == 625, "625 boosted shots");
     g.hold(fcop::kGun, 1);
-    check(g.points(10) == 35 && g.combat.beams().size() == 3, "six points and three bolts");
+    check(g.points(10) == 35 && g.combat.flashes().size() == 3, "six points and three bolts");
     check(lost() == 12 && g.points(20) == 50, "two of the three beside it, six points each: " + std::to_string(lost()));
+}
+
+// The bolt takes its look from the beam the gun names, effect 50 of the weapons' bank: one grey line of 15 pieces.
+RE_TEST_DATA(electric_gun_draws_the_bolt_of_effect_50) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::MissionFile global = fcop::load_mission(missions + L"GlblData");
+    const fcop::MissionFile mission = fcop::load_mission(missions + L"M2C");
+    const fcop::EffectData effects = fcop::load_effects(global, mission);
+    int named = 0;
+    for (const fcop::Actor& a : fcop::load_actors(mission).actors) {
+        fcop::PlayerWeapon w;
+        if (a.kind == 99 && fcop::player_weapon(a, w) && w.normal.type == 11)
+            named = w.normal.muzzle == 50 && w.powered.muzzle == 50;
+    }
+    check(named == 1, "the electric gun names 50, powered too");
+    const fcop::EffectDef& look = effects.defs[1].at(50);
+    check(look.kind == 88 && look.count == 1 && look.beam.pieces == 15 && look.from == 0x606060 &&
+              look.fade == 408 / 4800.0f && look.size == 39 / 256.0f && look.beam.waits && !look.beam.pointed,
+          "effect 50");
+    Range r;
+    fcop::Actor gun = weapon(5, kElectric);
+    gun.fields[4 + 27] = gun.fields[36 + 27] = 50;
+    r.scene.actors.push_back(gun);
+    r.turret(10, 6, 0, 50);
+    Game g(r, kElectric, &effects);
+    g.hold(fcop::kGun, 1);
+    check(g.combat.flashes().size() == 1 && g.combat.flashes()[0].look == &look &&
+              g.combat.flashes()[0].strips[0].at.size() == 16,
+          "its bolt");
 }
 
 // Damage 6 (block+12) for whoever a flame touches, once per flame. The flames of effect 40: 2048 / 512 = 4 cells a

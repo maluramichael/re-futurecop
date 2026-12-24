@@ -116,8 +116,8 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     }
 }
 
-void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float half) {
-    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, half});
+void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float half, Shape shape) {
+    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, half, {}, std::move(shape)});
 }
 
 void Effects::take_down(std::uint32_t actor, int effect) {
@@ -161,7 +161,7 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, half, way] = from;
+    const auto [shot, alone, hung, half, way, shape] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
@@ -180,9 +180,10 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             trails_.push_back(t);
         }
     } else if (d.kind == 88) {
-        if (arcs_.size() < kMostArcs) arcs_.push_back(strike(d, at, shot, [this] { return random(); }));
+        if (arcs_.size() < kMostArcs)
+            arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, half, shape));
         if (!alone && !hung && d.repeats > 1 && d.every > 0)
-            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0, way}, d.beam.ends});
+            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, half, way, shape}, d.beam.ends});
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos)
             halos_.push_back({&d, shot, at, d.start < 0 ? -d.start * half : d.start, 0, true});
@@ -266,13 +267,14 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             delay = times * d.pause;
         else if (chains && delay > 0)  // the chain takes its place
             times = std::min(times, static_cast<int>(std::ceil(delay / std::max(d.pause, kSeconds))));
-        if (times > 1) later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half, way}, true});
+        if (times > 1)
+            later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half, way, shape}, true});
     }
     if (!chains) return;
     if (delay > 0)
-        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half, way}, hung || d.beam.ends});
+        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half, way, shape}, hung || d.beam.ends});
     else
-        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half, way});
+        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half, way, shape});
 }
 
 void Effects::step() {
@@ -318,7 +320,7 @@ void Effects::step() {
                                  [](const Trail& t) { return !t.shot && t.points.empty() && t.age >= t.lasts; }),
                   trails_.end());
     const Chance chance = [this] { return random(); };
-    arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
+    arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&](Arc& a) { return !step_arc(a, chance, around_); }),
                 arcs_.end());
     halos_.erase(std::remove_if(halos_.begin(), halos_.end(), [](const Halo& h) { return !h.fed; }), halos_.end());
     for (Halo& h : halos_) h.ticks += kStepTicks, h.fed = false;

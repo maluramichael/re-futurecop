@@ -17,6 +17,7 @@ constexpr float kCircle = 2 * 3.14159265f;
 // each side: that much of the distance.
 constexpr float kNearer = 0.5f, kThinnest = 3 / 4096.0f;
 constexpr float kDriftStep = 1 / 16.0f;  // of how far a point is off the line, times the drift, in one step
+constexpr float kBody = 0.5f;            // half the height of what has no model, the program's own value
 
 // One of n, each as likely.
 int pick(const Chance& chance, int n) {
@@ -45,18 +46,37 @@ void lay(Arc::Strip& s, const EffectDef& d, const Vec3& from, const Vec3& way, f
     }
 }
 
-// Lays a strip anew, from the middle to a point around it.
-void lay(Arc::Strip& s, const Arc& arc, const Chance& chance) {
+// Lays a strip anew. Program: it starts in the middle or at a vertex of the owner, and it ends at the player, on the
+// floor below its start or at a point around the middle.
+void lay(Arc::Strip& s, const Arc& arc, const Around& around, const Chance& chance) {
     const EffectDef& d = *arc.look;
-    const float up = chance() * kCircle, round = chance() * kCircle;
-    const Vec3 way{std::sin(round) * std::cos(up), -std::sin(up), std::cos(round) * std::cos(up)};
-    lay(s, d, d.follows ? Vec3{} : arc.centre, way, d.beam.range, chance);
+    const Vec3 base = d.follows ? arc.centre : Vec3{};  // the strips are kept around it then
+    Vec3 from = arc.centre, to;
+    if (arc.shape && !arc.shape->empty()) from = from + (*arc.shape)[pick(chance, static_cast<int>(arc.shape->size()))];
+    // Half of the lines go for a player who is within twice the range and half its height. The program would halve
+    // that with look flag 0x40, which no definition has.
+    if (d.beam.seeks && around.player && chance() < 0.5f &&
+        length(around.at - arc.centre) < 2 * (arc.range + around.half)) {
+        to = around.at;
+    } else if (d.beam.grounded && around.ground) {
+        // The highest or the lowest floor there, either as likely, and height 0 without one.
+        const std::vector<float> floors = around.ground->heights(from.x, from.z);
+        to = {from.x, floors.empty() ? 0 : chance() < 0.5f ? floors.front() : floors.back(), from.z};
+    } else {
+        const float up = chance() * kCircle, round = chance() * kCircle;
+        to = arc.centre +
+             Vec3{std::sin(round) * std::cos(up), -std::sin(up), std::cos(round) * std::cos(up)} * arc.range;
+    }
+    lay(s, d, from - base, unit(to - from), length(to - from), chance);
 }
 
 }  // namespace
 
-Arc strike(const EffectDef& look, const Vec3& at, std::uint32_t with, const Chance& chance) {
+Arc strike(const EffectDef& look, const Vec3& at, std::uint32_t with, const Chance& chance, const Around& around,
+           float half, Shape shape) {
     Arc arc;
+    arc.range = look.beam.range > 0 ? look.beam.range : -look.beam.range * (half > 0 ? half : kBody);
+    if (look.beam.rooted) arc.shape = std::move(shape);
     arc.look = &look;
     arc.with = with;
     arc.centre = at;
@@ -64,7 +84,7 @@ Arc strike(const EffectDef& look, const Vec3& at, std::uint32_t with, const Chan
     arc.left = look.life > 0 ? look.life : with ? -1 : look.fade;
     arc.hold = look.beam.hold;
     arc.strips.resize(look.count);
-    for (Arc::Strip& s : arc.strips) lay(s, arc, chance);
+    for (Arc::Strip& s : arc.strips) lay(s, arc, around, chance);
     return arc;
 }
 
@@ -78,7 +98,7 @@ Arc flash(const EffectDef& look, const Vec3& from, const Vec3& to, const Chance&
     return arc;
 }
 
-bool step_arc(Arc& arc, const Chance& chance) {
+bool step_arc(Arc& arc, const Chance& chance, const Around& around) {
     const EffectDef& d = *arc.look;
     if (arc.with && !arc.fed) {
         if (d.beam.ends || arc.left < 0) return false;
@@ -98,7 +118,7 @@ bool step_arc(Arc& arc, const Chance& chance) {
     if (due) arc.hold = d.beam.hold;
     for (Arc::Strip& s : arc.strips) {
         if (d.fade > 0) s.light = std::max(0.0f, s.light - kSeconds / d.fade);
-        if (due && chance() < 0.5f && !(d.beam.waits && s.light > 0)) lay(s, arc, chance);
+        if (due && chance() < 0.5f && !(d.beam.waits && s.light > 0)) lay(s, arc, around, chance);
         for (std::size_t n = 0; n < s.at.size(); ++n) s.at[n] = s.at[n] + s.way[n];
     }
     return true;

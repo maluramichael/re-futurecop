@@ -47,6 +47,7 @@ EffectDef flash_look(std::uint32_t color, int pieces, float half, float fade, fl
     d.beam.pieces = pieces;
     d.beam.drift = drift;
     d.beam.waits = true;
+    d.count = 1;
     return d;
 }
 const EffectDef kArcLook = flash_look(0x303040, 8, 16, 512, 0), kStrikeLook = flash_look(0x7F7FFF, 32, 24, 682, -3);
@@ -71,22 +72,19 @@ void Combat::trace(const Vec3& from, const Vec3& to, bool powered) {
 }
 
 // From the struck target on to others near it.
-void Combat::chain(const Vec3& at, int damage, World& world) {
+void Combat::chain(const Vec3& at, const WeaponStats& stats, World& world) {
     const int count = static_cast<int>(bodies_.size()), first = random() % count;
     for (int i = 0, jumps = 0; i < count && jumps < kJumps; ++i) {
         const int n = (first + i) % count;
         Body& b = bodies_[n];
         if (n == target_ || !foe(b) || (b.vitals.flags & kNoJump) || !within(b.centre() - at, kJumpReach)) continue;
-        beams_.push_back({at, b.centre(), beams_.back().ticks});
-        hurt(b, damage, world, kShock);
+        bolt(bolt_look(stats), at, b.centre());
+        hurt(b, stats.damage, world, kShock);
         ++jumps;
     }
 }
 
 void Combat::fade() {
-    for (Beam& b : beams_) b.ticks -= kStepTicks;
-    beams_.erase(std::remove_if(beams_.begin(), beams_.end(), [](const Beam& b) { return b.ticks <= 0; }),
-                 beams_.end());
     const auto chance = [this] { return random() / 32768.0f; };
     flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [&chance](Arc& a) { return !step_arc(a, chance); }),
                    flashes_.end());
@@ -212,18 +210,31 @@ void Combat::wander() {
     }
 }
 
+const EffectDef* Combat::beam_of(int bank, int effect) const {
+    if (!effects_) return nullptr;
+    const auto found = effects_->defs[bank].find(effect);
+    return found != effects_->defs[bank].end() && found->second.kind == 88 ? &found->second : nullptr;
+}
+
+void Combat::bolt(const EffectDef& look, const Vec3& from, const Vec3& to) {
+    const auto chance = [this] {
+        sparks_ = sparks_ * 1103515245u + 12345u;
+        return (sparks_ >> 16 & 32767) / 32768.0f;
+    };
+    for (int n = 0; n < look.count; ++n) flashes_.push_back(flash(look, from, to, chance));
+}
+
+// Program: the look of the beam effect the gun names, in the bank of the weapons, else one of its own.
+const EffectDef& Combat::bolt_look(const WeaponStats& stats) const {
+    const EffectDef* const look = beam_of(1, stats.muzzle);
+    return look ? *look : kStrikeLook;
+}
+
 void Combat::strike(const WeaponStats& stats, const Vec3& from, const Vec3& to) {
     int muzzle = stats.muzzle;
-    if (effects_) {
-        const auto look = effects_->defs[0].find(muzzle);
-        if (look != effects_->defs[0].end() && look->second.kind == 88) {
-            const auto chance = [this] {
-                sparks_ = sparks_ * 1103515245u + 12345u;
-                return (sparks_ >> 16 & 32767) / 32768.0f;
-            };
-            for (int n = 0; n < look->second.count; ++n) flashes_.push_back(flash(look->second, from, to, chance));
-            muzzle = look->second.chain;  // the beam is the effect, what it chains flashes at the muzzle
-        }
+    if (const EffectDef* const look = beam_of(0, muzzle)) {
+        bolt(*look, from, to);
+        muzzle = look->chain;  // the beam is the effect, what it chains flashes at the muzzle
     }
     events_.push_back({from, muzzle, 0, stats.sound});
 }

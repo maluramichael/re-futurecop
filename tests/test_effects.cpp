@@ -297,9 +297,9 @@ RE_TEST_DATA(beams_of_the_game_data_are_plausible) {
             if (d.kind != 88) continue;
             ++found;
             check(d.beam.pieces >= 2 && d.beam.pieces <= 24 && d.count >= 1 && d.count <= 10 && d.from &&
-                      d.fade > 0.02f && d.fade < 0.31f && d.life >= 0 && d.life <= 5 && d.beam.range > 0.05f &&
-                      d.beam.range <= 2 && d.size > 0.02f && d.size < 1 && d.spread <= 0.5f && d.beam.drift >= -1 &&
-                      d.beam.drift < 0 && d.beam.hold < 0.2f,
+                      d.fade > 0.02f && d.fade < 0.31f && d.life >= 0 && d.life <= 5 &&
+                      std::abs(d.beam.range) > 0.05f && std::abs(d.beam.range) <= 2 && d.size > 0.02f && d.size < 1 &&
+                      d.spread <= 0.5f && d.beam.drift >= -1 && d.beam.drift < 0 && d.beam.hold < 0.2f,
                   "beam " + std::to_string(id));
         }
     check(found == 15, "beams: " + std::to_string(found));
@@ -313,6 +313,86 @@ RE_TEST_DATA(beams_of_the_game_data_are_plausible) {
     const fcop::EffectDef& torpedo = m.data.defs[1].at(122);
     check(torpedo.repeats == 20 && torpedo.beam.chains && torpedo.chain == 123 && torpedo.beam.waits,
           "122, behind the torpedo");
+}
+
+// The flags no weapon has, with the beams of the data that have them: LAX1's 251 starts at a vertex of its actor and
+// goes for the player nearby, Un's 235 starts at a vertex and ends on the floor below it, OV's 230 reaches as far as a
+// tenth of its owner's half height.
+RE_TEST_DATA(beams_start_at_the_owner_and_end_on_the_floor_or_at_the_player) {
+    const Loaded lax = load(game_dir, L"LAX1"), un = load(game_dir, L"Un"), ov = load(game_dir, L"OV");
+    const fcop::EffectDef &seeker = lax.data.defs[0].at(251), &drip = un.data.defs[0].at(235);
+    check(seeker.beam.rooted && seeker.beam.seeks && !seeker.beam.grounded && seeker.beam.range == -0.5f, "251");
+    check(drip.beam.rooted && drip.beam.grounded && !drip.beam.seeks && drip.beam.range == 408 / 512.0f, "235");
+    check(un.data.defs[0].at(236).beam.grounded, "236, its chain");
+
+    unsigned seed = 1;
+    const fcop::Chance chance = [&seed] {
+        seed = seed * 1103515245u + 12345u;
+        return (seed >> 16 & 32767) / 32768.0f;
+    };
+    const fcop::Vec3 centre{10.5f, 0, 10.5f};
+    const auto shape =
+        std::make_shared<const std::vector<fcop::Vec3>>(std::vector<fcop::Vec3>{{0.2f, 0.5f, 0}, {0, 1, 0.2f}});
+    const auto near_to = [](const fcop::Vec3& a, const fcop::Vec3& b) {
+        return std::abs(a.x - b.x) < 1e-4f && std::abs(a.y - b.y) < 1e-4f && std::abs(a.z - b.z) < 1e-4f;
+    };
+    const auto at_a_vertex = [&](const fcop::Vec3& p) {
+        return near_to(p, {10.7f, 0.5f, 10.5f}) || near_to(p, {10.5f, 1, 10.7f});
+    };
+    const auto away = [&centre](const fcop::Vec3& p) {
+        return std::hypot(p.x - centre.x, p.y - centre.y, p.z - centre.z);
+    };
+
+    // Half height 1: the range is 0.5 cells, the player is struck from within 2 * (0.5 + 0.4).
+    fcop::Around near_player;
+    near_player.player = true, near_player.at = {10.5f, 0, 12}, near_player.half = 0.4f;
+    fcop::Around far_player = near_player;
+    far_player.at.z = 12.5f;
+    for (const bool close : {true, false}) {
+        int struck = 0, missed = 0;
+        for (int n = 0; n < 20; ++n) {
+            const fcop::Arc arc = fcop::strike(seeker, centre, 0, chance, close ? near_player : far_player, 1, shape);
+            check(arc.range == 0.5f, "half of the owner's half height");
+            for (const fcop::Arc::Strip& s : arc.strips) {
+                check(at_a_vertex(s.at.front()), "from a vertex");
+                if (near_to(s.at.back(), close ? near_player.at : far_player.at))
+                    ++struck;
+                else
+                    missed += std::abs(away(s.at.back()) - 0.5f) < 1e-4f;
+            }
+        }
+        check(struck + missed == 100 && (close ? struck > 30 && missed > 30 : struck == 0),
+              "half of the lines: " + std::to_string(struck));
+    }
+    check(at_a_vertex(centre) == false, "the middle is no vertex");
+    const fcop::Arc bare = fcop::strike(seeker, centre, 0, chance);
+    check(near_to(bare.strips[0].at.front(), centre) && bare.range == 0.25f, "without an owner: from the middle");
+    check(fcop::strike(ov.data.defs[0].at(230), centre, 0, chance, {}, 2).range == 410 / 4096.0f * 2, "230");
+
+    // Two floors under the whole cell, the far end is on the one or the other.
+    fcop::Terrain terrain;
+    for (const float y : {-1.0f, -3.0f})
+        for (const auto& [x, z] : {std::pair{10.0f, 10.0f}, std::pair{12.0f, 10.0f}, std::pair{10.0f, 12.0f}})
+            terrain.meshes[0].solid.push_back({x, y, z, 0, 0, 0});
+    const fcop::Ground ground(terrain);
+    fcop::Around floors;
+    floors.ground = &ground;
+    int high = 0, low = 0;
+    for (int n = 0; n < 20; ++n)
+        for (const fcop::Arc::Strip& s : fcop::strike(drip, centre, 0, chance, floors, 0, shape).strips) {
+            const fcop::Vec3 &a = s.at.front(), &b = s.at.back();
+            check(at_a_vertex(a) && std::abs(b.x - a.x) < 1e-4f && std::abs(b.z - a.z) < 1e-4f, "straight down");
+            high += std::abs(b.y + 1) < 1e-4f;
+            low += std::abs(b.y + 3) < 1e-4f;
+        }
+    check(high + low == 60 && high > 10 && low > 10, "either floor: " + std::to_string(high));
+
+    // Hung on an actor the shape and the floors reach the beam, and its chain.
+    fcop::Effects effects(un.data);
+    effects.surroundings(floors);
+    effects.hang(5, 235, centre, 1, shape);
+    check(!effects.arcs().empty() && at_a_vertex(effects.arcs()[0].strips[0].at.front()), "hung");
+    check(effects.arcs()[0].strips[0].at.back().y < -0.9f, "down to the floor");
 }
 
 RE_TEST(dead_actor_leaves_what_its_slots_name) {
