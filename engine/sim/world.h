@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include "data/scene.h"
@@ -32,6 +33,11 @@ public:
     void add_platform(std::uint32_t actor, const Model& model, const Transform& place);
     // The same for one that has moved or turned: its floors lie where the model is now.
     void lay(std::uint32_t actor, const Model& model, const Transform& place);
+    // Whether one can stand on this actor: a path mover (classes 5, 20, 26, 28) with 0x4000 in its path flags, a
+    // turret (6, 8, 30, 33, 36) with 0x10 in its own.
+    static bool is_deck(const Actor& actor);
+    // Its floors, the tops of its model's boxes, where the model is now.
+    void deck(std::uint32_t actor, const Model& model, const Transform& place);
     // The highest floor at (x, z) that is not above top. false when there is none.
     bool floor(float x, float z, float top, Floor& out) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
@@ -82,6 +88,8 @@ private:
         std::uint32_t actor;
     };
     static std::vector<Triangle> floors_of(std::uint32_t actor, const Model& model, const Transform& place);
+    // The floors of this actor are these now.
+    void set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh);
     struct Wall {
         float ax, az, bx, bz, a_low, a_high, b_low, b_high;
         int plane;
@@ -110,6 +118,7 @@ private:
     int width_ = 0, depth_ = 0, border_ = 0;
     std::vector<Cell> cells_;  // row 0 holds z -1 to 0
     std::vector<Triangle> floors_;
+    std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> of_actor_;  // where in floors_ an actor's lie
     std::vector<Wall> walls_;
     std::vector<Solid> solids_;
 };

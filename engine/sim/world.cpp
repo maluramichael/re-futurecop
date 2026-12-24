@@ -17,6 +17,7 @@ bool has_body(int kind) {
 }
 
 constexpr float kNowhere = -1e9f;  // the height of a floor that is gone
+constexpr float kOverDeck = 0.5f;
 
 bool is_platform(int kind) {
     return kind == 10 || kind == 12;
@@ -127,12 +128,14 @@ World::World(const Terrain& terrain, const Scene& scene)
         break;
     }
     std::uint32_t solid = 0;  // the actor whose body was added last
+    std::uint32_t decked = 0;
     for (const Instance& i : scene.instances) {
         const auto found =
             std::lower_bound(actors.begin(), actors.end(), std::make_pair(i.actor, static_cast<const Actor*>(nullptr)));
         if (found == actors.end() || found->first != i.actor) continue;
         const Actor& owner = *found->second;
         const Model& model = scene.models.at(i.model);
+        if (is_deck(owner) && std::exchange(decked, i.actor) != i.actor) deck(i.actor, model, i.place);
         if (is_platform(owner.kind)) {
             add_platform(i.actor, model, i.place);
         } else if (stands_in_the_way(owner) && std::exchange(solid, i.actor) != i.actor) {
@@ -159,23 +162,53 @@ void World::add_platform(std::uint32_t actor, const Model& model, const Transfor
 }
 
 void World::lay(std::uint32_t actor, const Model& model, const Transform& place) {
-    const std::vector<Triangle> fresh = floors_of(actor, model, place);
-    std::size_t next = 0;
-    for (std::size_t n = 0; n < floors_.size(); ++n) {
-        Triangle& t = floors_[n];
-        if (t.actor != actor) continue;
-        if (next == fresh.size()) {
-            t.a.y = t.b.y = t.c.y = kNowhere;  // too steep to stand on by now
-            continue;
-        }
-        t = fresh[next++];
-        const std::uint32_t index = static_cast<std::uint32_t>(n);
-        over(std::min({t.a.x, t.b.x, t.c.x}), std::min({t.a.z, t.b.z, t.c.z}), std::max({t.a.x, t.b.x, t.c.x}),
-             std::max({t.a.z, t.b.z, t.c.z}), [index](Cell& cell) {
-                 if (std::find(cell.floors.begin(), cell.floors.end(), index) == cell.floors.end())
-                     cell.floors.push_back(index);
-             });
+    set_floors(actor, floors_of(actor, model, place));
+}
+
+bool World::is_deck(const Actor& a) {
+    if (a.kind == 5 || a.kind == 20 || a.kind == 26 || a.kind == 28) return (a.i16(32) & 0x4000) != 0;
+    if (a.kind == 6 || a.kind == 8 || a.kind == 30 || a.kind == 33 || a.kind == 36) return (a.u8(44) & 0x10) != 0;
+    return false;
+}
+
+// The program scans the boxes of an actor on its floor list and stands the player on the top of the one he is in, of a
+// model with several boxes without the first, which holds them all. Where it stands him is half a cell above that top:
+// measured in the running original on the submarine, a lift and a drawbridge of mission 4 (docs/kampf.md).
+void World::deck(std::uint32_t actor, const Model& model, const Transform& place) {
+    const std::size_t count = static_cast<std::size_t>(std::max(model.boxes, 1)), layer = model.bounds.size() / count;
+    if (layer == 0) return;
+    std::vector<Triangle> out;
+    for (std::size_t k = count > 1 ? 1 : 0; k < count; ++k) {
+        // ponytail: the boxes of the first frame, that of the shown one if a deck ever animates.
+        const FrameBound& b = model.bounds[k * layer];
+        const float y = b.centre.y + b.half.y + kOverDeck;
+        const auto corner = [&](float x, float z) {
+            return apply(place, {b.centre.x + x * b.half.x, y, b.centre.z + z * b.half.z});
+        };
+        const Vec3 a = corner(-1, -1), c = corner(1, 1);
+        out.push_back({a, corner(1, -1), c, 0, actor});
+        out.push_back({a, c, corner(-1, 1), 0, actor});
     }
+    set_floors(actor, out);
+}
+
+void World::set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh) {
+    std::size_t next = 0;
+    // A deck moves every step: only its own floors are walked, not the map's.
+    if (const auto own = of_actor_.find(actor); own != of_actor_.end())
+        for (const std::uint32_t index : own->second) {
+            Triangle& t = floors_[index];
+            if (next == fresh.size()) {
+                t.a.y = t.b.y = t.c.y = kNowhere;  // too steep to stand on by now
+                continue;
+            }
+            t = fresh[next++];
+            over(std::min({t.a.x, t.b.x, t.c.x}), std::min({t.a.z, t.b.z, t.c.z}), std::max({t.a.x, t.b.x, t.c.x}),
+                 std::max({t.a.z, t.b.z, t.c.z}), [index](Cell& cell) {
+                     if (std::find(cell.floors.begin(), cell.floors.end(), index) == cell.floors.end())
+                         cell.floors.push_back(index);
+                 });
+        }
     for (; next < fresh.size(); ++next) add_floor(fresh[next].a, fresh[next].b, fresh[next].c, 0, actor);
 }
 
@@ -199,6 +232,7 @@ void World::over(float west, float south, float east, float north, Fn fn) {
 void World::add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor) {
     const std::uint32_t index = static_cast<std::uint32_t>(floors_.size());
     floors_.push_back({a, b, c, surface, actor});
+    if (actor) of_actor_[actor].push_back(index);
     over(std::min({a.x, b.x, c.x}), std::min({a.z, b.z, c.z}), std::max({a.x, b.x, c.x}) - 0.001f,
          std::max({a.z, b.z, c.z}) - 0.001f, [index](Cell& cell) { cell.floors.push_back(index); });
 }

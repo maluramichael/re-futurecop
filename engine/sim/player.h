@@ -71,9 +71,12 @@ struct Player {
     bool unhurt = false;      // cheat: no damage, no round used up
     bool super_jump = false;  // cheat: every jump a third higher
     WalkerSound sound;
+    std::uint32_t on = 0;  // whose floor it stood on last, 0 the ground's
 
     // Standing on the highest floor at (x, z).
     void place(float east, float north, int towards, const World& world);
+    // The actor it stands on has gone from from to to and turned by turned radians: it goes and turns with it.
+    void ride(const Vec3& from, const Vec3& to, float turned);
     // As if it had transformed already.
     void start_as_hover();
     // One step. turn: extra heading change asked for by the mouse or a stick.

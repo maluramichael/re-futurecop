@@ -113,6 +113,8 @@ struct Enemy {
     float turn = 0;                   // radians per second the guns turn
     std::uint32_t gun = 0;            // the model that turns with the aim, 0 none
     float turned = 0;                 // the aim its boxes in the World have
+    bool deck = false;                // the player can stand on it (World::is_deck)
+    Instance hull;                    // of a deck: the part whose boxes are the floor
     bool limited = false;             // the guns stay near where they started
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;
@@ -204,6 +206,7 @@ private:
     void brake(const Combat& combat, const Player& player);
     void brake_for(Enemy& enemy, const Obstacle& ahead);
     // How the parts of an actor move, as Instance::moves.
+    static Transform place_of(const Enemy& e, const Instance& part);  // one of its parts, where it is now
     static int moves(const Enemy& enemy, const Actor& actor, const Instance& part);
     // Where a gun shoots from, the way to its target from there and whether nothing is between.
     struct Sight {
