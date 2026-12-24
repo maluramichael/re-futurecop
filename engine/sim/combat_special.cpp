@@ -63,7 +63,7 @@ void Combat::split(const Shot& shot) {
 }
 
 void Combat::explode(const Shot& shot, Player& player, World& world) {
-    events_.push_back({shot.at, shot.stats.hit, 1});
+    events_.push_back({shot.at, shot.stats.hit, shot.owner ? 0 : 1});
     burst(shot.at, shot.stats, shot.owner, player, world);
 }
 

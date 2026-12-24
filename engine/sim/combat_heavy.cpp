@@ -79,7 +79,7 @@ void Combat::keep_up(Shot& shot, Vec3& next, const World& world) const {
 bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
     // vermutet: it pays with the hit points before the bite. The original asks in the order of its lists.
     shot.strength -= std::max({kLeastCost, body.vitals.hit_points, body.contact});
-    events_.push_back({shot.at, shot.stats.hit});
+    events_.push_back({shot.at, shot.stats.hit, 1});
     hurt(body, shot.stats.damage, world, kStruck);
     if (shot.strength < 0) return false;
     // The nearest one of another side before the walker, not before the drone.

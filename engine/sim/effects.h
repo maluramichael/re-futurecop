@@ -42,8 +42,12 @@ struct Particle {
     int sprite = -1;
     float fade = 0;  // from -> to within so long
     float lift = 0, grow = 0, angle = 0, spin = 0;
-    float floor = -1e9f;  // it comes to rest there
+    float floor = -1e9f;  // it comes to rest there, a point of a shower ends there
     bool dark = false;
+    float drag = 0, drift = 0;  // of a point of a shower, as its definition
+    int dots = 0;               // above 0: a point of a shower so many pixels of 480 lines across
+    int colours = 0;            // of such a point: shape of its definition
+    bool glows = false;         // and whether it adds its colour
 };
 
 // The ribbon a glow (class 87) draws behind the shot it goes with: a point every gap, each fading on its own.

@@ -10,7 +10,7 @@ namespace fcop {
 namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
-constexpr std::size_t kMostParticles = 600, kMostLater = 200;
+constexpr std::size_t kMostParticles = 700, kMostLater = 200;  // program: 700 points of showers
 constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
 // A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
 constexpr float kSlowestRipple = 4096 / 512.0f * 300 / 256;
@@ -219,6 +219,16 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
         }
         if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped});
     } else {
+        // The points of a shower end on the floor under it.
+        // ponytail: one floor for the whole burst, the program asks under every point.
+        float ground = place.y - (below > 0 ? below : size > 0 ? size : kHalfBody);
+        if (d.kind == 94 && around_.ground) {
+            const std::vector<float> floors = around_.ground->heights(at.x, at.z);
+            float best = -1e9f;
+            for (const float f : floors)
+                if (f <= at.y) best = std::max(best, f);
+            if (best > -1e9f) ground = best;
+        }
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
             p.at = at;
@@ -246,10 +256,24 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                 // vermutet: debris rests on the level what broke stood on.
                 p.floor = place.y - (below > 0 ? below : size > 0 ? size : kHalfBody);
             } else {
-                const float high = random(), speed = d.speed * (0.3f + random());
-                out = speed * (1 - high);
-                up = speed * high;
-                p.fall = kFall;
+                const float steep = (d.angle[0] + random() * (d.angle[1] - d.angle[0])) * kTurnAround / 4096;
+                const float speed = d.speed + random() * (d.rise - d.speed);
+                const Vec3 way_out{std::cos(around) * std::cos(steep), std::sin(steep),
+                                   std::sin(around) * std::cos(steep)};
+                const float start = d.radius < 0 ? -d.radius * random() : d.radius;
+                const auto shaken = [this](float most) { return (random() * 2 - 1) * most; };
+                p.at = {at.x + way_out.x * start + shaken(d.jitter[1]), at.y + way_out.y * start + shaken(d.jitter[1]),
+                        at.z + way_out.z * start + shaken(d.jitter[1])};
+                out = speed * std::cos(steep) + shaken(d.jitter[0]);
+                up = speed * std::sin(steep) + shaken(d.jitter[0]);
+                p.lift = d.lift;
+                p.drag = d.drag;
+                p.drift = d.drift;
+                p.fade = d.fade;
+                p.colours = d.shape;
+                p.glows = d.glows;
+                p.dots = d.dots > 0 ? d.dots : 1 + static_cast<int>(random() * (-d.dots - 0.01f));
+                p.floor = ground;
             }
             p.way = {std::cos(around) * out, up, std::sin(around) * out};
             particles_.push_back(p);
@@ -303,11 +327,19 @@ void Effects::step() {
     };
     for (Particle& p : particles_) {
         p.age += kSeconds;
+        if (p.drag > 0) {
+            const float part = std::min(p.drag * kSeconds, 1.0f);
+            p.way = {p.way.x * (1 - part), p.way.y + (p.drift - p.way.y) * part, p.way.z * (1 - part)};
+        }
         p.way.y += (p.lift - p.fall) * kSeconds;
         p.size += p.grow * kSeconds;
         p.angle += p.spin * kSeconds;
         p.at = moved(p.at, p.way);
-        if (p.at.y < p.floor) p.at.y = p.floor, p.way = {}, p.fall = 0;
+        if (p.at.y >= p.floor) continue;
+        if (p.dots && p.way.y < 0)
+            p.age = p.life;
+        else if (!p.dots)
+            p.at.y = p.floor, p.way = {}, p.fall = 0;
     }
     particles_.erase(
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
@@ -408,6 +440,23 @@ std::uint32_t twice(std::uint32_t c) {  // the program shows a colour twice as b
     std::uint32_t out = 0xFF000000u;
     for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
     return out;
+}
+
+// The colour of a point of a shower at its age.
+std::uint32_t dot_color(const Particle& p) {
+    float t = p.fade > 0 ? p.age / p.fade : 0;
+    if (p.colours == 1) {
+        int gone = static_cast<int>(((p.from >> 16 & 255) + (p.from >> 8 & 255) + (p.from & 255)) * t);
+        std::uint32_t out = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8) {
+            const int here = static_cast<int>(p.from >> shift & 255);
+            out |= static_cast<std::uint32_t>(std::max(here - gone, 0)) << shift;
+            gone = std::max(gone - here, 0);
+        }
+        return twice(out);
+    }
+    if (p.colours == 2) t = std::fmod(t, 2.0f), t = t > 1 ? 2 - t : t;
+    return twice(mix(p.from, p.to, std::min(t, 1.0f)));
 }
 
 // A colour of a disc: there after `over` seconds, and back and forth if it swings. A shorter time does not change it.
@@ -641,7 +690,17 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     for (int pass = 0; pass < 2; ++pass)
         out.add[kModelPages - 1].insert(out.add[kModelPages - 1].end(), discs.begin(), discs.end());
     for (const Ripple& w : effects.ripples()) add_ripple(out.add[kModelPages - 1], w, {eye.x, eye.y, eye.z});
+    const float tall = std::tan(eye.fov * kDegrees / 2) / 480;
     for (const Particle& p : effects.particles()) {
+        if (p.dots) {
+            // Seen at the running original: a square of so many pixels, its colour twice as bright, over what is there.
+            const float far = std::sqrt((p.at.x - eye.x) * (p.at.x - eye.x) + (p.at.y - eye.y) * (p.at.y - eye.y) +
+                                        (p.at.z - eye.z) * (p.at.z - eye.z));
+            const float half = eye.ortho > 0 ? p.dots / eye.ortho / 2 : p.dots * far * tall;
+            add_picture(p.glows ? out.add[kModelPages - 1] : out.pages[kModelPages - 1].solid, p.at, half, 0,
+                        dot_color(p), nullptr, right, up);
+            continue;
+        }
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();
         const std::uint32_t color = mix(p.from, p.to, std::min(p.age / p.fade, 1.0f));

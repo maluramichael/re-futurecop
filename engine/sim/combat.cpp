@@ -576,7 +576,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         Vec3 at;
         const bool stopped = world.blocked(from, end, at);
         if (!stopped) at = end;
-        events_.push_back({at, stats.hit});
+        events_.push_back({at, stats.hit, 1});
         if (stats.type == kLaser) trace(from, at, powered);
         if (stats.type == kElectric) bolt(bolt_look(stats), from, at);
         if (stopped) return;
@@ -698,7 +698,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         explode(shot, player, world);
         return false;
     }
-    events_.push_back({shot.at, stats.hit});
+    events_.push_back({shot.at, stats.hit, shot.owner ? 0 : 1});  // program: bank 1 is the walker's
     if ((shot.owner ? struck != nullptr : stats.type == kHoming) && stats.radius > 0) {
         // Whom it strikes takes the whole damage and then its share of the splash, which wears off along the way.
         WeaponStats splash = stats;

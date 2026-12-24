@@ -231,14 +231,29 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.dark = (word(0x56) & 0x30) == 0x20;
             break;
         }
-        case 94:  // a burst of points
-            d.count = std::clamp(word(0x34), 0, 40);
+        case 94: {  // a shower of points
+            d.count = std::clamp(word(0x34), 0, 200);
             d.speed = cells(word(0x38));
+            d.rise = word(0x3a) == -1 ? d.speed : cells(word(0x3a));
+            d.lift = -word(0x3c) * 0.08f;  // program: word * 4096 / 100 in 512ths of a cell
+            // vermutet: the sideways part of the drift; every definition of the CD drifts straight up (1024).
+            d.drift = cells(word(0x42)) * std::sin(word(0x40) * 6.2831853f / 4096);
+            d.drag = word(0x46) > 0 ? std::max(0.0f, static_cast<float>(word(0x44)) / word(0x46)) : 0;
             d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
+            d.angle[0] = word(0x4c);
+            d.angle[1] = word(0x4e);
+            d.dots = (byte(0x50) ^ 0x80) - 0x80;
+            if (!d.dots) d.dots = 1;
             d.from = rgb(0x51);
             d.to = rgb(0x54);
-            d.size = 0.08f;
+            const int over = std::abs(static_cast<int>(word(0x58)));
+            d.fade = over < 16 ? 0 : over / 4096.0f;
+            d.shape = byte(0x5a) & 1 ? 1 : byte(0x5a) & 2;
+            d.glows = (byte(0x5b) & 0x30) != 0;  // vermutet: the other two ways of mixing add
+            d.radius = cells(word(0x5c));
+            for (int i = 0; i < 2; ++i) d.jitter[i] = byte(0x5e + i) & 0xF ? cells(1 << ((byte(0x5e + i) & 0xF) - 1)) : 0;
             break;
+        }
         default:
             return false;
     }

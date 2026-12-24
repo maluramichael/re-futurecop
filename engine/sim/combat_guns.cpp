@@ -106,7 +106,7 @@ bool Combat::fly(Flame& f, Player& player, World& world) {
     const Vec3 next = f.at + f.way * kSeconds;
     Vec3 wall;
     if (world.blocked(f.at, next, wall)) {
-        events_.push_back({wall, f.hit, 1});
+        events_.push_back({wall, f.hit, f.owner ? 0 : 1});
         return false;
     }
     f.at = next;

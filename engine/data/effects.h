@@ -54,6 +54,15 @@ struct EffectDef {
     // ball, 0x80 its upper half only, 0x200 dashed.
     std::uint32_t rim_from = 0, rim_to = 0;
     int shape = 0, sides = 0, spike = 0;
+    // Class 94, a shower of points: they leave at speed to rise cells a second, angle[0] to angle[1] above the level,
+    // start radius from the middle (below 0 anywhere up to that), fall by lift and near drift (upward) by drag of the
+    // difference each second. jitter adds up to that much to the way and to the place. dots: their size in pixels of
+    // 480 lines, below 0 any from 1 up to that. from -> to within fade; shape 1: the sum of the colour runs out, blue
+    // first, shape 2: there and back. glows: added to what is behind instead of covering it.
+    float drag = 0, drift = 0;
+    float jitter[2] = {};
+    int dots = 0;
+    bool glows = false;
     int turned = 0;      // class 89: the first corner, 4096 a turn, below 0 any
     float accel = 0;     // class 92: cells per second the growth loses each second
     bool ends = false;   // classes 89 and 92: with what it was made at

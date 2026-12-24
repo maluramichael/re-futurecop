@@ -235,6 +235,26 @@ RE_TEST(mini_gun_hits_at_once) {
     check(gone.size() == 1 && gone[0] == 10 && !g.combat.target(), "reported once, no target any more");
 }
 
+// Program: the player's shot code creates the hit effect (block+26) in bank 1, the one of the weapons. Bank 0 has
+// another definition under the same number (21: a fire picture instead of three yellow sparks).
+RE_TEST(the_players_hits_show_the_weapons_bank) {
+    Range r;
+    for (fcop::Actor& a : r.scene.actors)
+        if (a.kind == 99) a.fields[4 + 26] = static_cast<std::uint8_t>(a.number + 19);  // 21, 22 and 23
+    r.turret(10, 8, 0, 5000);
+    Game g(r);
+    for (const auto& [button, hit] : {std::pair{fcop::kGun, 21}, {fcop::kHeavy, 22}, {fcop::kSpecial, 23}}) {
+        g.combat.take_events();
+        int seen = 0;
+        for (int i = 0; i < 100; ++i) {
+            g.hold(i ? 0 : button, 1);
+            for (const fcop::EffectEvent& e : g.combat.take_events())
+                if (e.effect == hit) check(e.bank == 1, "effect " + std::to_string(hit) + " in bank 1"), ++seen;
+        }
+        check(seen > 0, "effect " + std::to_string(hit) + " is shown");
+    }
+}
+
 // Damage 25 (block+12), 145 rockets (block+2) and a quarter more, reload 8 (block+8) * 4096 / 218 = 150 ticks of
 // 1/300 s (program): every 19th step of 8 ticks.
 RE_TEST(hellfire_flies_and_reloads) {

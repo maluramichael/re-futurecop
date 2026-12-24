@@ -64,6 +64,31 @@ Loaded load(const std::string& game_dir, const wchar_t* map = L"M2C") {
     return out;
 }
 
+// Effect 97 of the world is the soldiers' blood, effect 21 of the weapons the sparks of a mini-gun hit. Offsets as in
+// docs/formate.md, the values are the files'.
+RE_TEST_DATA(showers_fly_and_fade_as_their_definition_says) {
+    const Loaded m = load(game_dir, L"M1A1");
+    const fcop::EffectDef &blood = m.data.defs[0].at(97), &sparks = m.data.defs[1].at(21);
+    check(blood.kind == 94 && blood.count == 80 && blood.dots == -2 && blood.shape == 0 && !blood.glows, "blood");
+    check(blood.speed == 204 / 512.0f && blood.rise == 818 / 512.0f && blood.angle[0] == 0 && blood.angle[1] == 1024,
+          "leaves between level and straight up");
+    check(blood.lift == -4 && blood.drag == 0 && blood.fade == 3 && blood.life == 45869 / 65536.0f, "falls and fades");
+    check(blood.from == 0x640000 && blood.to == 0, "dark red to black");
+    check(sparks.kind == 94 && sparks.count == 3 && sparks.dots == 1 && sparks.from == 0x7F7F00 && sparks.drag == 1.5f,
+          "three yellow sparks");
+
+    // On a floor a cell below nothing sinks through: a point that reaches it is gone.
+    fcop::Effects effects(m.data);
+    effects.play({{1, 1, 1}, 97});
+    check(effects.particles().size() == 80, "eighty points");
+    for (int n = 0; n < 37; ++n) {
+        effects.step();
+        for (const fcop::Particle& p : effects.particles())
+            check(p.at.y >= 0.4f, "a point under the floor: " + std::to_string(p.at.y));
+    }
+    check(effects.particles().empty(), "gone after its 0.7 s");
+}
+
 // The waves an event starts within three seconds, in order.
 std::vector<int> waves(const fcop::EffectData& data, const fcop::EffectEvent& event) {
     fcop::Effects effects(data);
