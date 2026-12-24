@@ -168,7 +168,7 @@ void Launcher::declare() {
         .as_flag({"-play"})
         .disabled_when([level](const Model& m) { return level(m) ? "Choose a mission first." : ""; });
     Control& difficulty = model.add("workshop", Kind::Choice, "-difficulty", "Difficulty");
-    difficulty.choices = {{"", "As chosen in the menu"}, {"0", "Hard"}, {"1", "Normal"}, {"2", "Easy"}};
+    difficulty.choices = {{"", "From the menu"}, {"0", "Hard"}, {"1", "Normal"}, {"2", "Easy"}};
     difficulty.in_group(once).with_help("Without the menu it is normal.").as_switch("-difficulty");
     model.add("workshop", Kind::Number, "-opponent", "Precinct Assault opponent")
         .in_group(once)
