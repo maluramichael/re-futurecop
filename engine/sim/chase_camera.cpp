@@ -1,4 +1,5 @@
 #include "sim/chase_camera.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -68,20 +69,21 @@ ChaseCamera::Aim ChaseCamera::aim(const Player& player, int level) const {
 Vec3 ChaseCamera::eye(const Player& player, const Aim& a) const {
     const float scale = (256 - zoom_ / 2) / 256;
     const float h = (north() ? kNorth : player.heading) * kRadian, y = a.yaw * kRadian, p = a.pitch * kRadian;
-    const Vec3 target{player.x + std::cos(h) * a.ahead * scale,
+    const Vec3 target{player.x + sim_math::cos(h) * a.ahead * scale,
                       a.height * scale + height_ - player.transform * kHoverLower,
-                      player.z - std::sin(h) * a.ahead * scale};
+                      player.z - sim_math::sin(h) * a.ahead * scale};
     const float up = rise(a.pitch) + height_ / 2;
-    const float back = std::abs(std::cos(p) / std::sin(p) * (up - target.y));
+    const float back = std::abs(sim_math::cos(p) / sim_math::sin(p) * (up - target.y));
     // The near views move on along the line of sight, up to 4 cells.
     const float in = zoom_ / 64;
-    return {target.x - std::cos(y) * (back - in * std::cos(p)), up - in * std::sin(p),
-            target.z + std::sin(y) * (back - in * std::cos(p))};
+    return {target.x - sim_math::cos(y) * (back - in * sim_math::cos(p)), up - in * sim_math::sin(p),
+            target.z + sim_math::sin(y) * (back - in * sim_math::cos(p))};
 }
 
 Vec3 ChaseCamera::centre(const Player& player) const {
     const float h = player.heading * kRadian;
-    return {player.x + std::cos(h) * centre_ahead, player.y + centre_up, player.z - std::sin(h) * centre_ahead};
+    return {player.x + sim_math::cos(h) * centre_ahead, player.y + centre_up,
+            player.z - sim_math::sin(h) * centre_ahead};
 }
 
 // Placed from the middle of the model, and straight from its height instead of the followed one.
@@ -90,8 +92,8 @@ Vec3 ChaseCamera::shot_eye(const Player& player, int number) const {
     const Vec3 c = centre(player);
     const float y = (player.heading + s.yaw) * kRadian, p = s.pitch * kRadian;
     const float up = s.height + c.y / 2;
-    const float back = std::abs(std::cos(p) / std::sin(p) * (up - (c.y - player.transform * kHoverLower)));
-    return {c.x - std::cos(y) * back, up, c.z + std::sin(y) * back};
+    const float back = std::abs(sim_math::cos(p) / sim_math::sin(p) * (up - (c.y - player.transform * kHoverLower)));
+    return {c.x - sim_math::cos(y) * back, up, c.z + sim_math::sin(y) * back};
 }
 
 void ChaseCamera::select(int number) {
@@ -181,7 +183,7 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
     now_.pitch = ease(now_.pitch, target.pitch, 2 * kStepTicks);
     // The place looked at moves straight to the new one at a fixed speed.
     const float up = target.height - now_.height, on = target.ahead - now_.ahead;
-    const float part = std::min(1.0f, 5 / 64.0f / std::hypot(up, on));
+    const float part = std::min(1.0f, 5 / 64.0f / sim_math::hypot(up, on));
     now_.height += up * part;
     now_.ahead += on * part;
     at_ = eye(player, now_);

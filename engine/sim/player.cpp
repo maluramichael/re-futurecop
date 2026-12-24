@@ -1,4 +1,5 @@
 #include "sim/player.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -123,7 +124,7 @@ void Player::place(float east, float north, int towards, const World& world) {
 
 // As the program carries the walker on its reference actor: by the actor's way, and around it by its turn.
 void Player::ride(const Vec3& from, const Vec3& to, float turned) {
-    const float s = std::sin(turned), c = std::cos(turned), dx = x - from.x, dz = z - from.z;
+    const float s = sim_math::sin(turned), c = sim_math::cos(turned), dx = x - from.x, dz = z - from.z;
     x = to.x + c * dx + s * dz;
     z = to.z - s * dx + c * dz;
     heading += static_cast<int>(std::lround(turned * kTurn / 6.2831853f));
@@ -244,7 +245,7 @@ std::array<Vec3, 4> Player::body() const {
     const auto at = [this](float walker, float hover) { return walker + (hover - walker) * transform; };
     const float side = at(kWalkerBody.side, kHoverBody.side), front = at(kWalkerBody.front, kHoverBody.front),
                 back = at(kWalkerBody.back, kHoverBody.back), up = y + at(kWalkerBody.up, kHoverBody.up);
-    const float c = std::cos(heading * kRadian), s = std::sin(heading * kRadian);
+    const float c = sim_math::cos(heading * kRadian), s = sim_math::sin(heading * kRadian);
     const auto corner = [&](float ahead, float right) {
         return Vec3{x + c * ahead - s * right, up, z - s * ahead - c * right};
     };
@@ -283,7 +284,7 @@ void Player::strike() {
         px /= 2;
         pz /= 2;
     }
-    const float length = std::hypot(px, pz);
+    const float length = sim_math::hypot(px, pz);
     const float nx = px / length, nz = pz / length, into = vx * nx + vz * nz;
     vx = (vx - into * nx) * 7 / 8 + px;
     vz = (vz - into * nz) * 7 / 8 + pz;
@@ -301,7 +302,7 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
 
     // Turning, on the ground only; faster runs turn a little slower.
     if (grounded) {
-        const int speed = static_cast<int>(std::hypot(vx, vz)) >> 11;
+        const int speed = static_cast<int>(sim_math::hypot(vx, vz)) >> 11;
         const int most = 32 - ((speed * 32) >> 9);
         heading += axis(buttons, kRight, kLeft) * most + std::clamp(turn, -most, most);
     }
@@ -318,7 +319,7 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
             } else {
                 // Onto something higher a cell ahead: straight up and then forward, else a leap forward.
                 World::Floor f;
-                const float px = x + std::cos(heading * kRadian), pz = z - std::sin(heading * kRadian);
+                const float px = x + sim_math::cos(heading * kRadian), pz = z - sim_math::sin(heading * kRadian);
                 const float rise = world.floor(px, pz, y + 8, f) ? f.height - y : 0;
                 leap_ = rise < 0xAE2 / 8192.0f;
                 boost_ = !leap_ && rise <= 0x2333 / 8192.0f;
@@ -354,7 +355,7 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
             right = static_cast<float>(side) * (action ? kWalk : kRun) * kDiagonal;
         }
     }
-    const float c = std::cos(heading * kRadian), s = std::sin(heading * kRadian);
+    const float c = sim_math::cos(heading * kRadian), s = sim_math::sin(heading * kRadian);
     float ax = c * forward - s * right;
     float az = -s * forward - c * right;
 
@@ -366,15 +367,15 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
         grip = kGrip * (4 - level) / 32;
     }
     // Downhill on slopes steeper than 0.3 (the horizontal part of the normal).
-    const float lean = std::hypot(normal_.x, normal_.z);
+    const float lean = sim_math::hypot(normal_.x, normal_.z);
     if (grounded && lean > 0.3f) {
-        const float force = std::pow(lean - 0.3f, 3.0f) * 40 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
+        const float force = sim_math::pow(lean - 0.3f, 3.0f) * 40 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
         ax += normal_.x * force;
         az += normal_.z * force;
     }
     vx += ax - ux * grip;
     vz += az - uz * grip;
-    if (grounded && !contact_.any() && ax == 0 && az == 0 && std::hypot(vx, vz) < kStopped) vx = vz = 0;
+    if (grounded && !contact_.any() && ax == 0 && az == 0 && sim_math::hypot(vx, vz) < kStopped) vx = vz = 0;
 }
 
 void Player::move_hover(unsigned buttons, int turn) {
@@ -393,7 +394,7 @@ void Player::move_hover(unsigned buttons, int turn) {
         forward *= kDiagonal;
         right = static_cast<float>(side) * (action ? kHoverSlowAccel : kHoverAccel) * kDiagonal;
     }
-    const float c = std::cos(heading * kRadian), s = std::sin(heading * kRadian);
+    const float c = sim_math::cos(heading * kRadian), s = sim_math::sin(heading * kRadian);
     float ax = c * forward - s * right;
     float az = -s * forward - c * right;
 
@@ -412,16 +413,16 @@ void Player::move_hover(unsigned buttons, int turn) {
     if (idle_ > 0x700) grip += (idle_ - 0x700) * (0x5334 / 256.0f) / 65536.0f;
     if (buttons & kJump) grip = std::max(grip, kHoverBrake);
     if (contact_.any()) grip = kHoverWallGrip;
-    const float lean = std::hypot(normal_.x, normal_.z);
+    const float lean = sim_math::hypot(normal_.x, normal_.z);
     if (state != State::Air && lean > 0.25f) {
-        const float force = std::pow(lean - 0.25f, 3.0f) * 32 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
+        const float force = sim_math::pow(lean - 0.25f, 3.0f) * 32 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
         ax += normal_.x * force;
         az += normal_.z * force;
     }
     vx += ax - ux * grip;
     vz += az - uz * grip;
     if (state != State::Air) vy += ay - uy * grip;
-    const float speed = std::hypot(vx, vz);
+    const float speed = sim_math::hypot(vx, vz);
     if (speed > kHoverLimit) {
         vx *= kHoverLimit / speed;
         vz *= kHoverLimit / speed;

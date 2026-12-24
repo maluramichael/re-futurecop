@@ -5,6 +5,7 @@
 #include <tuple>
 
 #include "sim/combat_math.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 namespace {
@@ -98,11 +99,11 @@ Extent extent(const Scene& scene, std::uint32_t model) {
 }
 
 float flat(const Vec3& a, const Vec3& b) {
-    return std::hypot(b.x - a.x, b.z - a.z);
+    return sim_math::hypot(b.x - a.x, b.z - a.z);
 }
 
 float towards(const Vec3& from, const Vec3& to) {
-    return std::atan2(to.x - from.x, to.z - from.z);
+    return sim_math::atan2(to.x - from.x, to.z - from.z);
 }
 
 // What the frame a track has just reached tells.
@@ -191,7 +192,7 @@ void show(const Scene& scene, Instance& i, const PopUp& p, int now) {
 // ponytail: flat angle. The program takes the height along, pitched by the gun of a turret that tilts.
 bool lets_go(int flags, float off) {
     constexpr float kSector = 0xec83 / 65536.0f, kNarrow = 62000 / 65536.0f;
-    const float c = std::cos(off);
+    const float c = sim_math::cos(off);
     if (flags & kNarrowAhead) return c >= kNarrow;
     return !(flags & (c >= kSector ? 1 : c <= -kSector ? 2 : 4));
 }
@@ -287,7 +288,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     // The gun stands last: its heading is where a turret looks.
     const Transform& place = parts.back().place;
     e.at = e.start = parts.front().place.t;
-    e.heading = e.heading0 = e.aim = e.aim0 = std::atan2(place.m[0][2], place.m[2][2]);
+    e.heading = e.heading0 = e.aim = e.aim0 = sim_math::atan2(place.m[0][2], place.m[2][2]);
 
     if (a.kind == 27) {
         e.popup = pop_up(a, scene.models.at(parts.front().model), e.at);
@@ -705,7 +706,7 @@ bool Enemies::look(const Enemy& e, EnemyWeapon& w, const Combat& combat, const P
     const bool by_rank = (w.block.flags & kByRank) != 0;
     const auto consider = [&](std::uint32_t actor, const Vec3& at, int rank) {
         const float away = flat(muzzle, at);
-        if (away < w.block.range && std::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.cone - 1e-4f)
+        if (away < w.block.range && sim_math::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.cone - 1e-4f)
             found.push_back({by_rank ? rank : 0, away, actor});
     };
     if (player.state != State::Dead && wants_player(e, w.block, combat))
@@ -852,8 +853,8 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             };
             const float half = std::max(goal->box.high.x - goal->box.low.x, goal->box.high.z - goal->box.low.z) / 4;
             const float round = turn(), up = turn();
-            at = plus(at, {half * std::sin(round) * std::cos(up), half * std::cos(round) * std::cos(up),
-                           half * std::sin(up)});
+            at = plus(at, {half * sim_math::sin(round) * sim_math::cos(up),
+                           half * sim_math::cos(round) * sim_math::cos(up), half * sim_math::sin(up)});
         }
         combat.shoot(e.actor, w.stats, s.muzzle, player, world, {goal->actor, false, &at});
     }
@@ -877,7 +878,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
             const bool there = w.target ? body->alive && wants(w.block, *body) : player.state != State::Dead;
             const Vec3 at = place_of(w);
             w.seen = !w.off && there && flat(muzzle, at) < w.block.range &&
-                     std::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.keep - 1e-4f;
+                     sim_math::cos(wrap(towards(muzzle, at) - e.aim)) >= w.block.keep - 1e-4f;
         }
         w.search -= kStepTicks;
         if (!w.off && w.search <= 0 && !w.seen) {

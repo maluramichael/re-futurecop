@@ -1,4 +1,5 @@
 #include "sim/world.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -243,7 +244,7 @@ void World::add_wall(const GroundFace& f) {
     float far = 0;
     for (int i = 0; i < f.corners; ++i)
         for (int k = i + 1; k < f.corners; ++k) {
-            const float d = std::hypot(f.v[i].x - f.v[k].x, f.v[i].z - f.v[k].z);
+            const float d = sim_math::hypot(f.v[i].x - f.v[k].x, f.v[i].z - f.v[k].z);
             if (d > far) {
                 far = d;
                 from = i;
@@ -254,7 +255,7 @@ void World::add_wall(const GroundFace& f) {
     Wall w{f.v[from].x, f.v[from].z, f.v[to].x, f.v[to].z, 1e9f, -1e9f, 1e9f, -1e9f, f.plane};
     for (int i = 0; i < f.corners; ++i) {
         const bool near_a =
-            std::hypot(f.v[i].x - w.ax, f.v[i].z - w.az) <= std::hypot(f.v[i].x - w.bx, f.v[i].z - w.bz);
+            sim_math::hypot(f.v[i].x - w.ax, f.v[i].z - w.az) <= sim_math::hypot(f.v[i].x - w.bx, f.v[i].z - w.bz);
         float &low = near_a ? w.a_low : w.b_low, &high = near_a ? w.a_high : w.b_high;
         low = std::min(low, f.v[i].y);
         high = std::max(high, f.v[i].y);
@@ -294,13 +295,13 @@ bool World::touches(float x, float z, float y, float radius, float step, float t
         const float t = std::clamp(((x - w.ax) * dx + (z - w.az) * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
         const float low = w.a_low + (w.b_low - w.a_low) * t, high = w.a_high + (w.b_high - w.a_high) * t;
         if (high <= y + step || low >= y + tall) continue;
-        if (std::hypot(x - (w.ax + dx * t), z - (w.az + dz * t)) < radius) return true;
+        if (sim_math::hypot(x - (w.ax + dx * t), z - (w.az + dz * t)) < radius) return true;
     }
     for (const Solid& s : solids_) {
         const Vec3 mid = apply(s.place, s.boxes[0].centre), half = spread(s.place.m, s.boxes[0].half);
         if (mid.y + half.y <= y + step || mid.y - half.y >= y + tall) continue;
-        if (std::hypot(x - std::clamp(x, mid.x - half.x, mid.x + half.x),
-                       z - std::clamp(z, mid.z - half.z, mid.z + half.z)) < radius)
+        if (sim_math::hypot(x - std::clamp(x, mid.x - half.x, mid.x + half.x),
+                            z - std::clamp(z, mid.z - half.z, mid.z + half.z)) < radius)
             return true;
     }
     return false;
@@ -432,7 +433,7 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
         if (floor(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, 1e9f, f) && f.height > y) return true;
     }
     // Walls hide too.
-    const float length = std::hypot(to.x - from.x, to.z - from.z);
+    const float length = sim_math::hypot(to.x - from.x, to.z - from.z);
     const int pieces = static_cast<int>(length / 0.1f) + 1;
     Vec3 last = from;
     for (int i = 1; i <= pieces; ++i) {
@@ -446,7 +447,7 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
 }
 
 bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
-    const float length = std::hypot(to.x - from.x, to.z - from.z);
+    const float length = sim_math::hypot(to.x - from.x, to.z - from.z);
     const int pieces = static_cast<int>(length / 0.1f) + 1;
     Vec3 last = from;
     for (int i = 1; i <= pieces; ++i) {

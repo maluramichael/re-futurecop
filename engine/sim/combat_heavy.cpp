@@ -5,6 +5,7 @@
 
 #include "sim/combat.h"
 #include "sim/combat_math.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 
@@ -68,7 +69,7 @@ void Combat::keep_up(Shot& shot, Vec3& next, const World& world) const {
     if (shot.target < 0 || !bodies_[shot.target].alive) return;
     const Vec3 to = bodies_[shot.target].centre() - next;
     World::Floor ground;
-    if (std::hypot(to.x, to.z) <= kThere || !world.floor(next.x, next.z, next.y + kLow, ground)) return;
+    if (sim_math::hypot(to.x, to.z) <= kThere || !world.floor(next.x, next.z, next.y + kLow, ground)) return;
     if (next.y - ground.height >= kLow) return;
     next.y += kRise;
     shot.speed /= 2;
@@ -91,7 +92,7 @@ bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
         const Body& b = bodies_[i];
         if (&b == &body || !foe(b) || (b.vitals.flags & kNoTarget)) continue;
         const Vec3 d = b.centre() - Vec3{player.x, player.y, player.z};
-        const float away = std::hypot(d.x, d.z);
+        const float away = sim_math::hypot(d.x, d.z);
         if (away >= best || d.x * ahead.x + d.z * ahead.z < 0) continue;
         best = away;
         shot.target = i;

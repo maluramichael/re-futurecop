@@ -4,6 +4,7 @@
 
 #include "data/scene.h"
 #include "sim/player.h"
+#include "sim/sim_math.h"
 
 // Vectors for the combat's own files.
 namespace fcop::combat_math {
@@ -69,7 +70,7 @@ float enters(const Vec3& from, const Vec3& to, const Bounds& box);
 Bounds player_box(const Player& player);
 inline Vec3 forward_of(const Player& p) {
     const float a = p.heading * (2 * 3.14159265f / kTurn);
-    return {std::cos(a), 0, -std::sin(a)};
+    return {sim_math::cos(a), 0, -sim_math::sin(a)};
 }
 
 }  // namespace fcop::combat_math

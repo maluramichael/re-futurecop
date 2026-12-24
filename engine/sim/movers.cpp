@@ -1,4 +1,5 @@
 #include "sim/movers.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,7 @@ float per_step(int positions_per_second_of_300) {
 
 // A turn around one of a model's own axes, as the program builds it.
 Transform lean(int kind, float angle) {
-    const float s = std::sin(angle), c = std::cos(angle);
+    const float s = sim_math::sin(angle), c = sim_math::cos(angle);
     Transform t;
     const float pitch[3][3] = {{1, 0, 0}, {0, c, -s}, {0, s, c}}, roll[3][3] = {{c, -s, 0}, {s, c, 0}, {0, 0, 1}};
     const auto& m = kind == 4 ? pitch : roll;
@@ -84,8 +85,8 @@ Movers::Movers(Scene& scene, World& world, Combat& combat) {
             if (type) s.leans = type;
         }
         s.way = type == 3   ? Vec3{0, 1, 0}
-                : type == 1 ? Vec3{-std::sin(yaw), 0, -std::cos(yaw)}
-                            : Vec3{std::cos(yaw), 0, -std::sin(yaw)};
+                : type == 1 ? Vec3{-sim_math::sin(yaw), 0, -sim_math::cos(yaw)}
+                            : Vec3{sim_math::cos(yaw), 0, -sim_math::sin(yaw)};
         if (far < 0) s.way = {-s.way.x, -s.way.y, -s.way.z};
         s.length = std::abs(far);
         const int turn = std::max(a.i32(28), 0) / 300;  // whole units per tick, as in the original

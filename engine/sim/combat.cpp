@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "sim/combat_math.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 
@@ -87,7 +88,7 @@ bool hits_at_once(int type) {
 // The velocity that lobs a shot from from onto to in the high arc, or as far as it goes.
 Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
     const Vec3 d = to - from;
-    const float far = std::max(std::hypot(d.x, d.z), 0.1f);
+    const float far = std::max(sim_math::hypot(d.x, d.z), 0.1f);
     const float v2 = speed * speed;
     const float disc = v2 * v2 - gravity * (gravity * far * far + 2 * d.y * v2);
     const float slope = (v2 + std::sqrt(std::max(disc, 0.0f))) / (gravity * far);
@@ -462,7 +463,7 @@ void Combat::aim(unsigned pressed, const Player& player) {
     const Vec3 ahead = forward_of(player);
     const auto distance = [&](const Body& b, float cone) {
         const Vec3 d = b.centre() - Vec3{player.x, player.y, player.z};
-        const float far = std::hypot(d.x, d.z);
+        const float far = sim_math::hypot(d.x, d.z);
         return far < kLockRange && d.x * ahead.x + d.z * ahead.z >= cone * far ? far : kLockRange;
     };
     const int before = target_;

@@ -5,6 +5,7 @@
 
 #include "sim/combat_math.h"
 #include "sim/enemies.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 namespace {
@@ -16,7 +17,7 @@ constexpr float kArrived = 1;
 constexpr float kHighest = 1e4f;  // the floor below it is the highest one
 
 float flat(const Vec3& a, const Vec3& b) {
-    return std::hypot(b.x - a.x, b.z - a.z);
+    return sim_math::hypot(b.x - a.x, b.z - a.z);
 }
 
 }  // namespace
@@ -141,10 +142,11 @@ void Enemies::steer(Enemy& e, const Vec3& goal, const World& world) {
     if (length > 0) {
         int power = 0;
         const float add = 2 * f.turn * kSeconds * std::frexp(length, &power) / length;
-        e.heading = e.aim = std::atan2(std::sin(e.heading) * ahead + dx * add, std::cos(e.heading) * ahead + dz * add);
+        e.heading = e.aim =
+            sim_math::atan2(sim_math::sin(e.heading) * ahead + dx * add, sim_math::cos(e.heading) * ahead + dz * add);
     }
-    e.at.x += std::sin(e.heading) * ahead * f.speed * kSeconds;
-    e.at.z += std::cos(e.heading) * ahead * f.speed * kSeconds;
+    e.at.x += sim_math::sin(e.heading) * ahead * f.speed * kSeconds;
+    e.at.z += sim_math::cos(e.heading) * ahead * f.speed * kSeconds;
 
     if (!over) return;
     const float span = above < f.height ? f.height - f.low : f.high - f.height;

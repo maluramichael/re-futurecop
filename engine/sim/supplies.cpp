@@ -1,4 +1,5 @@
 #include "sim/supplies.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,7 +47,7 @@ Supplies::Supplies(Scene& scene) {
                 s.has_item = true;
             }
             for (const Vec3& v : pose(scene.models.at(s.body.model), 0))
-                s.radius = std::max(s.radius, std::hypot(v.x, v.z));
+                s.radius = std::max(s.radius, sim_math::hypot(v.x, v.z));
             stations_.push_back(s);
         } else {
             items_.push_back({a.number, item, parts.front(), a.spawn_every});
@@ -148,13 +149,14 @@ void Supplies::draw(SceneMesh& out, const Scene& scene, float time, const Camera
         if (!s.has_item || (s.state != S::Open && s.state != S::Serving)) continue;
         // What is inside turns slowly, a boost fast and the other way round.
         const bool boost = (s.def.effects & (kPowerGun | kPowerHeavy | kPowerSpecial)) != 0;
-        const float turned = std::atan2(s.body.place.m[0][2], s.body.place.m[0][0]) + ticks_ * (boost ? -16 : 4) * kBam;
+        const float turned =
+            sim_math::atan2(s.body.place.m[0][2], s.body.place.m[0][0]) + ticks_ * (boost ? -16 : 4) * kBam;
         const Transform on_top = stand(apply(s.body.place, top_of(model, 0, frame)), turned);
         add_model(out, scene.models.at(s.item), on_top, time, eye);
     }
     for (const Item& t : items_) {
         if (t.gone >= 0) continue;
-        const float turned = std::atan2(t.body.place.m[0][2], t.body.place.m[0][0]) + ticks_ * t.def.spin * kBam;
+        const float turned = sim_math::atan2(t.body.place.m[0][2], t.body.place.m[0][0]) + ticks_ * t.def.spin * kBam;
         add_model(out, scene.models.at(t.body.model), stand(t.body.place.t, turned), time, eye);
     }
 }

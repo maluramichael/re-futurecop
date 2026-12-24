@@ -5,6 +5,7 @@
 
 #include "sim/combat_math.h"
 #include "sim/effects.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 
@@ -64,8 +65,9 @@ void lay(Arc::Strip& s, const Arc& arc, const Around& around, const Chance& chan
         to = {from.x, floors.empty() ? 0 : chance() < 0.5f ? floors.front() : floors.back(), from.z};
     } else {
         const float up = chance() * kCircle, round = chance() * kCircle;
-        to = arc.centre +
-             Vec3{std::sin(round) * std::cos(up), -std::sin(up), std::cos(round) * std::cos(up)} * arc.range;
+        to = arc.centre + Vec3{sim_math::sin(round) * sim_math::cos(up), -sim_math::sin(up),
+                               sim_math::cos(round) * sim_math::cos(up)} *
+                              arc.range;
     }
     lay(s, d, from - base, unit(to - from), length(to - from), chance);
 }

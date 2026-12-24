@@ -2,6 +2,7 @@
 // rules are read from the original program, docs/kampf.md says which parts are the engine's own.
 #include "sim/combat.h"
 #include "sim/combat_math.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 
@@ -210,8 +211,8 @@ void Combat::wander() {
         spot.yaw += (chance() * 2 - 1) * kSpotStep;
         spot.pitch = back_from(spot.pitch + (chance() * 2 - 1) * kSpotStep, kLevel);
         if (!s.powered) spot.yaw = back_from(spot.yaw, kFront);
-        spot.way = {std::cos(spot.pitch) * std::cos(spot.yaw), -std::sin(spot.pitch),
-                    std::cos(spot.pitch) * std::sin(spot.yaw)};
+        spot.way = {sim_math::cos(spot.pitch) * sim_math::cos(spot.yaw), -sim_math::sin(spot.pitch),
+                    sim_math::cos(spot.pitch) * sim_math::sin(spot.yaw)};
         flashes_.push_back(flash(kArcLook, from, s.place(spot), chance));
         if (random() % kChargedOneIn == 0) spot.charged = true;
     }

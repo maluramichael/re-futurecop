@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "sim/combat_math.h"
+#include "sim/sim_math.h"
 
 namespace fcop {
 namespace {
@@ -163,7 +164,7 @@ Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std:
     };
     const auto attack = [&](const Seen& s) {
         if (o.chase == s.actor && gun == s.actor) return;
-        if (gun != s.actor && std::hypot(s.at.x - self.x, s.at.z - self.z) < o.range) out.gun = gun = s.actor;
+        if (gun != s.actor && sim_math::hypot(s.at.x - self.x, s.at.z - self.z) < o.range) out.gun = gun = s.actor;
         go(s.actor);
     };
 
@@ -228,7 +229,7 @@ Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std:
         if (player.who && gun != player.who->actor &&
             (gun == kNobody ||
              (!(dreadnought.who && gun == dreadnought.who->actor) && !(tank.who && gun == tank.who->actor))) &&
-            std::hypot(player.who->at.x - self.x, player.who->at.z - self.z) < o.range) {
+            sim_math::hypot(player.who->at.x - self.x, player.who->at.z - self.z) < o.range) {
             out.gun = player.who->actor;
             v.set_variable(kComment, kAttacks);
         }

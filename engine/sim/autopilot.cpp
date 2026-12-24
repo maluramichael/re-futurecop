@@ -1,4 +1,5 @@
 #include "sim/autopilot.h"
+#include "sim/sim_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,7 @@ int turn_to(int heading, int wanted) {
 }
 
 int heading_to(const Player& player, float x, float z) {
-    const float angle = std::atan2(player.z - z, x - player.x);
+    const float angle = sim_math::atan2(player.z - z, x - player.x);
     return static_cast<int>(std::lround(angle * kTurn / (2 * 3.14159265f))) & (kTurn - 1);
 }
 
@@ -41,7 +42,7 @@ void perform(const Move& move, const Player& player, const Stepper& step) {
         const bool airborne = player.state == State::Air || player.state == State::Windup;
         unsigned buttons = 0;
         if (move.kind == kShortWalk || move.kind == kWalk) {
-            released = released || std::hypot(player.x - x, player.z - z) >= (move.kind == kWalk ? kLong : kShort);
+            released = released || sim_math::hypot(player.x - x, player.z - z) >= (move.kind == kWalk ? kLong : kShort);
             if (!released) buttons = kForward;
         } else if (move.kind == kJumpStanding) {
             if (i == 0)
@@ -80,7 +81,7 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
     while (!open.empty() && places.size() < kMostTried) {
         const int at = -open.top().second;
         open.pop();
-        if (std::hypot(places[at].player.x - x, places[at].player.z - z) < reach) {
+        if (sim_math::hypot(places[at].player.x - x, places[at].player.z - z) < reach) {
             for (int i = at; places[i].before >= 0; i = places[i].before) way.push_back(places[i].move);
             std::reverse(way.begin(), way.end());
             break;
@@ -105,12 +106,13 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
                 if (p.state != State::Ground || p.form != Form::Walker || p.transforming || p.health < from.health ||
                     (burnt && !from.scorched))
                     continue;
-                if (kind == kWalk && std::hypot(p.x - places[at].player.x, p.z - places[at].player.z) > kLong - 0.1f)
+                if (kind == kWalk &&
+                    sim_math::hypot(p.x - places[at].player.x, p.z - places[at].player.z) > kLong - 0.1f)
                     clear[direction] = true;
                 if (!seen.insert(key(p)).second) continue;
                 move.end = {p.x, p.y, p.z};
                 const int cost = places[at].cost + steps + (kind >= kJumpStanding ? kJumpCost : 0);
-                const float total = cost + kPerCellLeft * std::hypot(p.x - x, p.z - z);
+                const float total = cost + kPerCellLeft * sim_math::hypot(p.x - x, p.z - z);
                 open.push({-total, -static_cast<int>(places.size())});
                 places.push_back({p, move, at, cost});
             }
