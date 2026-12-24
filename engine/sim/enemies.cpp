@@ -216,7 +216,6 @@ bool Enemy::sees_player() const {
 }
 
 Enemies::Enemies(Scene& scene) {
-    precinct_ = precinct_assault(scene.actors);
     for (const Actor& a : scene.actors) {
         int id = 0;
         WeaponStats stats;
@@ -374,8 +373,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     } else {
         e.turn = kUnknownTurn;
     }
-    // ponytail: the aircraft of the campaign still stand, turned on with a follow-up card.
-    if ((a.kind == kAircraftClass || a.kind == kOpponentClass) && precinct_) take_off(e, a);
+    if (a.kind == kAircraftClass || a.kind == kOpponentClass) take_off(e, a);
     e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
     if (!follows_path(a.kind)) return e;
