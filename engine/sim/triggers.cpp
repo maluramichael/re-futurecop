@@ -64,9 +64,9 @@ std::vector<std::string> Triggers::take_log() {
 void Triggers::load(Scene& scene, const Loadout& weapons, int difficulty) {
     constexpr int kDifficulty = 2, kFirstWeapon = 10;  // variables 10 to 12
     machine_.set_variable(kDifficulty, difficulty);
-    // One player: Precinct Assault has its opponent only then. The program sets it for the campaign too, but there the
-    // scripts then take other ways (mission 3, FUT-5838), which is not followed up yet.
-    if (precinct_assault(scene.actors)) machine_.set_variable(3, 1);
+    // One player, as the program sets it in every mission: Precinct Assault has its opponent only then, and the zones
+    // of mission 3 wait for one walker instead of two (docs/formate.md).
+    machine_.set_variable(3, 1);
     for (int slot = 0; slot < kWeapons; ++slot) machine_.set_variable(kFirstWeapon + slot, weapons[slot]);
     std::set<std::uint32_t> left;
     for (const Actor& a : scene.actors) {
@@ -94,8 +94,7 @@ void Triggers::start(Scene& scene, Combat& combat, Enemies& enemies, Movers& mov
     for (const TriggerBox& b : scene.triggers) boxes_.push_back({b, !(b.flags & kBoxOff)});
     for (const Actor& a : scene.actors) {
         const int kind = a.u8(kUnitKind), team = vitals(a).team;
-        if (a.spawner && kind >= 1 && kind <= 4 && (team == 1 || team == 2) && machine_.variable(3) == 1 &&
-            precinct_assault(scene.actors))
+        if (a.spawner && kind >= 1 && kind <= 4 && (team == 1 || team == 2) && precinct_assault(scene.actors))
             units_[a.number] = {team - 1, kind - 1};
         if (a.kind == kPlayerClass && player_ < 0) player_ = static_cast<int>(a.number);
         about_.emplace(a.number, std::pair<int, int>{a.kind, static_cast<int>(vitals(a).flags)});

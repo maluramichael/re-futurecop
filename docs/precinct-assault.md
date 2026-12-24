@@ -27,7 +27,7 @@ Points, prices, limits, outposts, announcer and the end are script code in the m
 
 | Variable | Content | Source |
 |---|---|---|
-| 3 | number of players, the engine sets it in this mode only | proven by the load conditions |
+| 3 | number of players, 1 in every mission (`formate.md`) | proven by the load conditions |
 | 16, 17 | reached, goal: against the opponent unequal means the player won, see "End" | proven, the reading read from the program |
 | 19 | level of the opponent, 0 to 9 | proven by the load conditions |
 | 25, 26 | points | proven |

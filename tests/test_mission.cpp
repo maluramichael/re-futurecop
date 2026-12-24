@@ -802,6 +802,29 @@ RE_TEST_DATA(every_weapon_of_the_walker_fires) {
 #endif
 
 #ifndef _DEBUG
+// M3B: the zone on the shore at 126.5 -139 counts the walkers that pass. One is enough with one player, and 5 s later
+// the shore's enemies are taken away, among them actor 138 (FUT-6116).
+RE_TEST_DATA(the_shore_of_mission_3_empties_behind_one_walker) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M3B", level).empty()) return check(false, "mission 3 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    Mission mission(window, std::move(level), false, say);
+    check(mission.scripts().variable(3) == 1, "one player");
+    const auto there = [&] {
+        const fcop::Body* body = mission.combat().body(138);
+        return body && body->alive;
+    };
+    mission.command("tough");
+    check(there(), "actor 138 stands behind the zone");
+    mission.place(126.5f, -139);
+    mission.hold(0, 250);
+    check(!there(), "gone behind the walker: " + mission.where());
+}
+
 // M3B: idol act346 names effect 232 (rings) in byte 4 of its damage table. It shows from the start, and nothing hangs
 // on an actor whose table names none.
 RE_TEST_DATA(effects_from_the_start_show_on_the_actors_whose_table_names_one) {

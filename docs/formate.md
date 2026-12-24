@@ -488,6 +488,8 @@ Die Vergleiche und Rechnungen lesen in Schreibreihenfolge. In den Dateien kommen
 
 **Speicher:** 57 Variablen, 4 Zeigervariablen (im Original Zeiger auf Werte des Spiels), 100 Flags, 32 Timer. Ein neues Spiel setzt `var 0` = 3, `var 4` = 4, `var 6` bis `9` zufällig unter 1000, `var 11`, `12`, `14`, `15` = 16, 32, 16, 32 (die gewählten Spielerwaffen). Alles andere ist 0, die Timer -10. Ein positiver Timer läuft in 1/300 s ab und bleibt bei 0.
 
+**`var 3`, die Zahl der Spieler**, setzt die Engine in jeder Mission auf 1. In jeder Kampagnenmission lädt der zweite Läufer (Klasse 1) nur bei 2. In LAX1 und LAX2 gehen manche Meldungen nur bei 2 auch an ihn. In Mission 3 (M3B) zählen zwei Zonenpaare (Flags 16 und 17), wer durch ist: bei 1 reicht die erste Zone allein, dann verschwinden nach höchstens 5 s die Gegner am Ufer (Gruppen 5, 11, 15, 19, 20, mit Entfernungsskript) und die Zone auf dem Steg nimmt nach höchstens 25 s die Gruppe 91 im Westen und Norden weg (ohne Entfernungsskript). Eine dritte Zone spielt nur bei 1 die Funkmeldung 4. Belegt an den Skripten aller Missionsdateien, die Ufer-Zone im Test.
+
 ### Wann ein Skript läuft
 
 Am Programm abgelesen.

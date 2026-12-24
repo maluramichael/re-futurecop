@@ -162,6 +162,13 @@ struct Run {
 
 }  // namespace
 
+// A mission without Precinct Assault's definitions: the scripts still see one player.
+RE_TEST(every_mission_has_one_player) {
+    Ground g;
+    Run r(g);
+    check(r.triggers.machine().variable(3) == 1, "variable 3");
+}
+
 RE_TEST(a_trigger_box_fires_on_stepping_in) {
     Ground g;
     // var[20] += 1, then message 102 (value 1, which the engine does not know) to the player and 61 to nobody
