@@ -9,11 +9,11 @@
 namespace fcop {
 namespace {
 
-constexpr float kPi = 3.14159265f;
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kChases = 0, kRoams = 1, kTakesOff = 4;
-constexpr float kFromAbove = 16, kTakeOffClimb = 2;  // cells, cells per second
+constexpr float kFromAbove = 16;  // cells
 constexpr float kArrived = 1;
+constexpr float kHighest = 1e4f;  // the floor below it is the highest one
 
 float flat(const Vec3& a, const Vec3& b) {
     return std::hypot(b.x - a.x, b.z - a.z);
@@ -43,16 +43,16 @@ void Enemies::take_off(Enemy& e, const Actor& a) {
     f.away = a.i16(58) * 300 / 256;
     f.timer = f.state == kChases ? f.chase : f.away;
     e.turn = 0;  // its guns look where it flies
+    // Its own place, fields 60 east and 62 south in 1/16 cell, instead of the one of the spawner.
+    f.home = f.flags & 8 ? Vec3{a.i16(60) / 16.0f, e.start.y, -a.i16(62) / 16.0f} : e.start;
     roam(e);
-    if (f.flags & 1) e.at = f.point;
-    if (f.flags & 2) e.at.y += kFromAbove;
     if (f.flags & 4) f.state = kTakesOff;
 }
 
 // A new point to fly to, somewhere around home.
 void Enemies::roam(Enemy& e) {
     const auto side = [this](float most) { return most * (((random() >> 16) % 2001) / 1000.0f - 1); };
-    e.flight.point = e.start;
+    e.flight.point = e.flight.home;
     e.flight.point.x += side(e.flight.roam_east);
     e.flight.point.z += side(e.flight.roam_south);
 }
@@ -61,10 +61,20 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
     Flight& f = e.flight;
     const auto some = [this](int most) { return most > 0 ? static_cast<int>((random() >> 16) % most) : 0; };
     World::Floor floor;
+    if (!f.placed) {
+        // Where it starts, at once at its height over the ground, one that takes off with its underside on it. Here
+        // and not in take_off(), so that its boxes go along.
+        f.placed = true;
+        const Vec3& from = f.flags & 1 ? f.point : f.home;
+        e.at.x = from.x;
+        e.at.z = from.z;
+        if (world.floor(e.at.x, e.at.z, kHighest, floor))
+            e.at.y = floor.height + (f.state == kTakesOff ? e.extent.half : f.height + (f.flags & 2 ? kFromAbove : 0));
+    }
     const bool over = world.floor(e.at.x, e.at.z, e.at.y + 1, floor);
     const float above = e.at.y - e.extent.half - floor.height;
     if (f.state == kTakesOff) {
-        e.at.y += kTakeOffClimb * kSeconds;
+        e.at.y += f.speed / 2 * kSeconds;
         if (!over || above >= f.height) f.state = kChases;
         return;
     }
@@ -104,7 +114,7 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
     Vec3 goal = f.point;
     if (f.state == kChases && eyes.seen) {
         goal = body ? body->centre() : Vec3{player.x, player.y, player.z};
-        if (std::abs(e.at.x - e.start.x) > 2 * f.roam_east || std::abs(e.at.z - e.start.z) > 2 * f.roam_south) {
+        if (std::abs(e.at.x - f.home.x) > 2 * f.roam_east || std::abs(e.at.z - f.home.z) > 2 * f.roam_south) {
             go(kRoams, 1200 + some(2048));
         } else if (flat(e.at, goal) < f.keep) {
             go(kRoams, 150 + some(128));
@@ -122,18 +132,25 @@ void Enemies::steer(Enemy& e, const Vec3& goal, const World& world) {
     World::Floor floor;
     const bool over = world.floor(e.at.x, e.at.z, e.at.y + 1, floor);
     const float above = e.at.y - e.extent.half - floor.height;
-    // It turns as fast as it can and flies where it looks.
-    const float bearing = std::atan2(goal.x - e.at.x, goal.z - e.at.z);
-    float off = std::remainder(bearing - e.heading, 2 * kPi);
-    off = std::clamp(off, -f.turn * kSeconds, f.turn * kSeconds);
-    e.heading = e.aim = std::remainder(e.heading + off, 2 * kPi);
-    e.at.x += std::sin(e.heading) * f.speed * kSeconds;
-    e.at.z += std::cos(e.heading) * f.speed * kSeconds;
+    // It flies where it looks, the part upwards takes from the way ahead.
+    const float ahead = std::sqrt(1 - f.climb * f.climb);
+    // Program: the way to the goal, its length brought between a half and one by a power of two, is added to where it
+    // looks, f.turn * 2 times that length a second. So it turns less the nearer it already points there.
+    const float dx = goal.x - e.at.x, dz = goal.z - e.at.z;
+    const float length = std::max(std::abs(dx), std::abs(dz)) + std::min(std::abs(dx), std::abs(dz)) / 4;
+    if (length > 0) {
+        int power = 0;
+        const float add = 2 * f.turn * kSeconds * std::frexp(length, &power) / length;
+        e.heading = e.aim = std::atan2(std::sin(e.heading) * ahead + dx * add, std::cos(e.heading) * ahead + dz * add);
+    }
+    e.at.x += std::sin(e.heading) * ahead * f.speed * kSeconds;
+    e.at.z += std::cos(e.heading) * ahead * f.speed * kSeconds;
 
     if (!over) return;
     const float span = above < f.height ? f.height - f.low : f.high - f.height;
-    const float pull = std::clamp(span > 0 ? (f.height - above) / span : 0.0f, -1.0f, 1.0f);
-    f.climb = std::clamp((f.climb + pull * 0x1800 / 65536.0f) * 7 / 8, -0.5f, 0.5f);
+    float pull = std::clamp(span > 0 ? (f.height - above) / span : 0.0f, -1.0f, 1.0f) * 0x1800;
+    if (std::abs(pull) <= 0x200) pull = 0;
+    f.climb = std::clamp((f.climb + pull / 65536.0f) * 7 / 8, -0.5f, 0.5f);
     e.at.y = std::max(e.at.y + f.climb * f.speed * kSeconds, floor.height + e.extent.half);
 }
 

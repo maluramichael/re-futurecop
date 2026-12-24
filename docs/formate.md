@@ -293,7 +293,7 @@ Von "was es gibt" sind `0x40000` die Tarnung (13500 Takte) und `0x80000` der Sch
 | 16 | Waffenblock | die Waffe, schießt nur im Verfolgen |
 | 32, 33, 34 | `u8`, `u8`, `i16` | Suchmodus, Zielart und Wert wie im Waffenblock: wen es verfolgt |
 | 36 | `u8` | Anfangszustand: 0 verfolgen, sonst umherfliegen |
-| 37 | `u8` | 1 beginnt an einem Zufallspunkt, 2 beginnt 16 Zellen höher, 4 startet vom Boden, 8 Lage aus 60 und 62 (nicht gebaut) |
+| 37 | `u8` | 1 beginnt an einem Zufallspunkt, 2 beginnt 16 Zellen höher, 4 startet vom Boden, 8 Lage aus 60 (Osten) und 62 (Süden), je v / 16 Zellen |
 | 38 | `i16` | Suchweite, × 16 / 8192 Zellen |
 | 40 | `i16` | näher als v / 512 Zellen weicht es aus |
 | 42, 44, 46 | `i16` | Höhe über Grund: mindestens, gewünscht, höchstens (v / 512 Zellen) |

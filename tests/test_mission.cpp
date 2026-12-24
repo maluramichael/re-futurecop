@@ -426,11 +426,12 @@ RE_TEST_DATA(precinct_the_opponent_starts_with_the_values_of_its_level) {
     }
 }
 
-RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent_confluence) {
+RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
-    const auto mission = precinct(game_dir, window, L"ConFt", true);
+    // Mp: there the opponent is shot down on its way to the win.
+    const auto mission = precinct(game_dir, window, L"Mp", true);
     if (!mission) return check(false, "the map loads");
     bool alive = true, died = false, came_back = false;
     int points = 0;

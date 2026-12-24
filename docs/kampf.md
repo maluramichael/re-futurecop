@@ -194,7 +194,12 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
   - **Der Walker** ist nur dort ein Hindernis, wo sein Aktor das Flag trägt: in `M1A1`, `M3A`, `M4A1` und den Precinct-Assault-Karten `ConFt`, `HK`, `JOKE`, `Mp`, `Slim`, nicht in `M2C`, `M3B`, `LAX1`, `LAX2`, `OV` und `Un` (in den Dateien nachgesehen, Test `which_walkers_vehicles_brake_for` an sieben Karten). Aufgezeichnet: in `M3A` wird ein Fahrzeug hinter ihm von 109 auf 54 langsamer, in `M2C` nicht. Zum Stehen bringt er es dort nicht, weil seine Mitte über der des Fahrzeugs liegt.
 - **Erzeuger:** ein `Csac` setzt alle `Intervall * 5` Takte eine Kopie an seinen Platz, bis "gleichzeitig" leben, insgesamt höchstens "gesamt". Er kann auf ein Skript warten und lässt sich von einem Skript ein- und ausschalten (`formate.md`, Missionslogik).
 
-- **Flugzeuge (9):** in Precinct Assault fliegen sie (`sim/aircraft.cpp`, `precinct-assault.md`), in der Kampagne stehen sie noch.
+- **Flugzeuge (9):** sie fliegen in der Kampagne wie in Precinct Assault (`sim/aircraft.cpp`, am Programm abgelesen):
+  - Ein neues steht sofort auf seiner Wunschhöhe über Grund, mit Flag 2 16 Zellen höher, mit Flag 4 startet es vom Boden. Flag 8 setzt es an die Stelle aus den Feldern 60 und 62 statt an die seines Erzeugers.
+  - Alle 3 bis 5 s sucht es sein Ziel, verfolgt es, weicht aus, wenn es zu nah ist, und gibt auf, wenn es sich zu weit von zu Hause entfernt. Dazwischen fliegt es Zufallspunkte um sein Zuhause an. Es schießt nur beim Verfolgen.
+  - Der Weg zum Ziel wird in die Blickrichtung gemischt: beim Drehtempo 5120 höchstens 0,078 rad je Schritt, weniger, je besser die Richtung schon passt.
+  - **Belegt** im Original (Orakel, Mission 7, Aktoren 187 und 249 aus `LAX1`): Starthöhe 3,26 Zellen, 4 Zellen/s, beim Steigen und Sinken weniger, Drehen um bis zu 3,2 rad/s. Tests `aircraft_of_the_campaign_fly`, `aircraft_with_a_place_of_its_own_starts_there`.
+  - **Vereinfacht:** die Schräglage nimmt kein Tempo, kein Absturz beim Abschuss. Das Original hält Aktoren weit außerhalb des Bildes an, die Engine nicht.
 
 ### Die Gegnerklassen von `M2C`
 

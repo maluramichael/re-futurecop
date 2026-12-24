@@ -86,11 +86,11 @@ Tanks queue: buying raises a flag, a timer takes one tank per round. Choppers of
 
 ## Aircraft (class 9, read from the program)
 
-Jet choppers and the flying fortress. The record names speed, turn rate, the heights over the ground it keeps (least, wanted, most), how far around its start it roams, how long it chases and roams, and whom it goes for (`formate.md`).
+Jet choppers and the flying fortress. The campaign has the same class, the rules of its flight are in `kampf.md` ("Flugzeuge (9)"). The record names speed, turn rate, the heights over the ground it keeps (least, wanted, most), how far around its start it roams, how long it chases and roams, and whom it goes for (`formate.md`).
 
 - It looks around every 3 to 5 s. While it chases it flies at what it saw, flees for half a second when it is too near, and gives up when it gets too far from home. In between it flies to random points around home.
 - It shoots only while it chases, and only ahead.
-- **Simplified:** no smoothing of the heading, no crash when it is destroyed (it just explodes). The aircraft of the campaign still stand still.
+- **Simplified:** no speed lost in a bank, no crash when it is destroyed (it just explodes).
 
 ## The walker (read from the program)
 

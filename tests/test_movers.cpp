@@ -859,3 +859,70 @@ RE_TEST_DATA(effect_sizes_count_from_the_radius_of_the_model) {
     check(units(second, 58) == 11408, "a generator: " + std::to_string(units(second, 58)));
     check(units(second, 140) == 7536, "another one: " + std::to_string(units(second, 140)));
 }
+
+namespace {
+
+const fcop::Enemy* first_copy(const Sim& sim, std::uint32_t spawner) {
+    for (const fcop::Enemy& e : sim.enemies.all())
+        if (e.actor >= 0x10000 && (e.actor & 0xFFFF) == spawner) return &e;
+    return nullptr;
+}
+
+}  // namespace
+
+// Class 9 in the campaign. The numbers of actor 187 of LAX1 are those of the original in the oracle (mission 7): it
+// comes in 3.26 cells high and flies 4 cells a second, less the more it climbs.
+RE_TEST_DATA(aircraft_of_the_campaign_fly) {
+    const Mission1 m(game_dir, L"LAX1");
+    Sim sim(m);
+    const auto script = sim.triggers.spawns();
+    const auto step = [&] { sim.enemies.step(sim.scene, sim.combat, sim.player, sim.world, script); };
+    const fcop::Enemy* found = nullptr;
+    for (int i = 0; i < 300 && !found; ++i) {
+        step();
+        found = first_copy(sim, 187);
+    }
+    check(found != nullptr, "the spawner 187 made one");
+    if (!found) return;
+    const std::uint32_t who = found->actor;
+    check(std::abs(found->at.y - 3.26f) < 0.05f, "it starts at " + std::to_string(found->at.y));
+    const fcop::Vec3 body = sim.combat.body(who)->centre();
+    const float apart[] = {body.x - found->at.x, body.y - found->at.y, body.z - found->at.z};
+
+    float flown = 0, turned = 0;
+    fcop::Vec3 before = found->at;
+    float heading = found->heading;
+    constexpr int kSteps = 750;  // 20 s
+    for (int i = 0; i < kSteps; ++i) {
+        step();
+        const fcop::Enemy* e = sim.enemies.find(who);
+        flown += std::hypot(e->at.x - before.x, e->at.z - before.z);
+        turned = std::max(turned, std::abs(std::remainder(e->heading - heading, 6.2831853f)));
+        before = e->at;
+        heading = e->heading;
+    }
+    const float speed = flown / (kSteps * 8 / 300.0f);
+    check(speed > 3.4f && speed <= 4, "cells a second: " + std::to_string(speed));
+    check(turned > 0.04f && turned < 0.1f, "most it turns in a step: " + std::to_string(turned));
+    // Home is at 122.09 east and 184.66 south, it gives up a chase 20 cells from there.
+    check(std::abs(before.x - 122.09f) < 25 && std::abs(before.z + 184.66f) < 25, "it stays around home");
+    const fcop::Vec3 now = sim.combat.body(who)->centre();
+    check(std::abs(now.x - before.x - apart[0]) < 0.01f && std::abs(now.y - before.y - apart[1]) < 0.01f &&
+              std::abs(now.z - before.z - apart[2]) < 0.01f,
+          "its hit box went along");
+}
+
+// Flag 8: it starts where fields 60 and 62 say, not at its spawner (OV 456 stands 13 cells north of that).
+RE_TEST_DATA(aircraft_with_a_place_of_its_own_starts_there) {
+    const Mission1 m(game_dir, L"OV");
+    Sim sim(m);
+    sim.enemies.spawn_now(456, false);
+    sim.enemies.step(sim.scene, sim.combat, sim.player, sim.world);
+    const fcop::Enemy* e = first_copy(sim, 456);
+    check(e != nullptr, "the spawner 456 made one");
+    if (!e) return;
+    check(std::hypot(e->at.x - 76.06f, e->at.z + 100.75f) < 0.2f,
+          "at " + std::to_string(e->at.x) + " " + std::to_string(e->at.z));
+    const fcop::Vec3 body = sim.combat.body(e->actor)->centre();
+    check(std::hypot(body.x - e->at.x, body.z - e->at.z) < 0.5f, "its hit box with it");
+}
