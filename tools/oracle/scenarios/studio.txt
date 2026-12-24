@@ -24,5 +24,8 @@ run 1 98
 shot pressed
 run 3
 shot pressed2
+# the four rings of the teleporter's ball are all there after about 120 steps beside it
+run 90
+shot rings
 run 60
 actors done

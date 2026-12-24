@@ -20,3 +20,5 @@ casino      | The dice tunnel to the casino                         | OV 226
 submarine   | The boss of Venice Beach is a submarine that dives    | OV 280
 prison      | Hell's Gate Prison, the fifth mission: the fight in the sports yard | M1A1 50
 gunship     | The boss of the prison: a gunship over the roofs      | M1A1 190
+mushrooms   | Studio City, the sixth mission: across the radiation sea on giant mushrooms | Un 60
+giant       | The boss of Studio City: a giant wades through the radiation sea | Un 358

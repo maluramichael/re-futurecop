@@ -93,7 +93,7 @@ struct TriggerBox {
     // below 0 its origin. Its half sizes lie along the axes of that actor's model.
     std::uint32_t rides = 0;
     int part = -1;
-    int hurts = 0;  // hit points it takes from the player in every step of the touch
+    int hurts = 0;       // hit points it takes from the player in every step of the touch
     bool sends = false;  // a teleporter (class 29): the player who touches it is set down at `to`
     Vec3 to;
 };

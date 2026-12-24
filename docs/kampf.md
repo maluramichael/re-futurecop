@@ -283,6 +283,12 @@ Offen:
 - Solange der Walker auf dem wartenden U-Boot steht, bleibt es im Original 175 Schritte lang liegen und verliert keine Trefferpunkte, obwohl der Walker dabei getroffen wird (von wem, ist nicht gemessen). In der Engine trifft der Splash der eigenen Geschütze das Boot, und es fährt los. Warum das im Original nicht passiert, ist offen.
 - Die Neigung des U-Boots (im Original leicht gekippt) zeichnet die Engine nicht.
 
+## Teleporter und die Pfosten der Schlossschalter (Studio City)
+
+- **Teleporter (Klasse 29):** wer in seinem Radius steht und darf, steht sofort am Ziel (`formate.md`), behält sein Tempo und fällt von dort auf den Boden. Das Bild blitzt weiß: 300, je Schritt 12 weniger. Ein Teleporter, der auf ein Skript wartet, ist ein Spawner und schläft, bis Nachricht 70 kommt. Am Original verglichen (`tools/oracle/scenarios/studio.txt`): Ziel und Blitz. Test `a_teleporter_of_mission_6_sends_the_walker_across_the_lava`. Die Kugel daneben trägt bis zu vier gelbe Ringe (Effekt 238, vier Wiederholungen im Abstand von 0,75 s), im Original und in der Engine gleich.
+- **Spawner hören nur 70 und 71** (am Programm abgelesen, `0x44f2c0`). Studio City schickt einem die 60, sie verpufft.
+- **Waffen mit Sichtmodus 0 schießen ohne Zielsuche.** Mit Waffenart 7 fliegt der Schuss dahin, wohin der Aktor zeigt, auch wenn der genannte Zielaktor fehlt (am Programm abgelesen, `0x44d960`). So arbeiten die sechs Pfosten an den drei Schlossschaltern: zwei Bahnen je Schalter, die die Auslöser 162 und 384 einschalten. Test `the_posts_at_the_castle_switches_of_mission_6_fire_straight_ahead`.
+
 ## Berührung und Tod
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.

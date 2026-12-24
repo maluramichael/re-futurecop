@@ -455,8 +455,7 @@ RE_TEST_DATA(the_autopilot_wins_mission_5) {
 // Teleporters over the lava, the two golems and the giant that wades; messages 30 to the posts at the castle.
 RE_TEST_DATA(the_autopilot_wins_mission_6) {
     plays_to_the_victory(game_dir, L"Un", kRoute6);
-    for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"})
-        check(heard(line), line);
+    for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"}) check(heard(line), line);
     nothing_unknown();
 }
 // Sky Captain (class 37) in the mission.

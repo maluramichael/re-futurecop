@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten fünf Einsätze (`M2C`, `M3A`, `M3B`, `OV` und `M1A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle fünf Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt die ersten sechs Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1` und `Un`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle sechs Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -16,6 +16,7 @@ futurecop.exe -data <Ordner> -level M3A -play -script tests/playthrough/02_zuma_
 futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playthrough/03_la_brea_tar_pits.route
 futurecop.exe -data <Ordner> -level OV -play -weapons 0 2 2 -script tests/playthrough/04_venice_beach.route
 futurecop.exe -data <Ordner> -level M1A1 -play -weapons 2 0 0 -script tests/playthrough/05_hells_gate_prison.route
+futurecop.exe -data <Ordner> -level Un -play -script tests/playthrough/06_studio_city.route
 ```
 
 Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 bis 4 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
@@ -136,6 +137,21 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Boss | bei (124, -144) kommen die drei Gunships, das erste abzuschießen bringt die anderen in Reichweite |
 
 Am Ende bleiben etwa 30 Prozent der Gatling-Munition. Munition gibt es auf der Route an keiner Station.
+
+## Weg durch Studio City
+
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung.
+
+| Abschnitt | Was nötig ist |
+|---|---|
+| Start | die vier Kontrolltürme 56, 341, 338 und 340 |
+| Kanalisation | die zwei Lifte, dann der Schalter des Haupttors |
+| Pilzmeer | Munition unterwegs, Golem 243 |
+| Lava | Schalter auf Türmen über Lifte und Teleporter, dann lädt der Haupt-Teleporter |
+| Vier Eckschalter | die Wartezeiten sind auf die Runde der fahrenden Plattformen eingestellt |
+| Schloss | die drei Schalter, Munition an Station 560 |
+| Insel | trocken um die Ostseite, Golem 461 und Generator 151 |
+| Boss | als Hover nach Westen, ohne unterwegs zu schießen, dann mit Raketen |
 
 ## Grenzen des Autopiloten
 

@@ -302,6 +302,15 @@ Von "was es gibt" sind `0x40000` die Tarnung (13500 Takte) und `0x80000` der Sch
 | 52, 54 | `i16` | Umherfliegen: Punkte bis v / 2048 Zellen südlich und östlich der Heimat |
 | 56, 58 | `i16` | Dauer Verfolgen und Umherfliegen, v × 300 / 256 Takte |
 
+| Klasse 29, Offset | Typ | Inhalt (Teleporter) | Stand |
+|---|---|---|---|
+| 16, 20 | `i32` | Ziel: Osten und Süden, v / 4096 Zellen | am Original gemessen |
+| 24 | `i16` | Ziel: Höhe über dem Boden dort, v / 512 Zellen | Programm |
+| 26, 27 | `u8` | Boden am Ziel und am Teleporter | Programm |
+| 29, 30 | `u8`, `i16` | wer ihn benutzen darf: 1 Aktorklasse, 2 Aktornummer | Programm |
+| 32 | `i16` | Radius, v / 512 Zellen | Programm |
+| 34 | `i16` | Höhe des Teleporters über seinem Boden, v / 512 Zellen | Programm |
+
 ### Radar und Kartenmarken
 
 - Offset 10 (`u8`) jedes lebenden Aktors: Farbe und Form auf Radar und Karte (`anzeige.md`). Programm, in Mission 1 im Bild verglichen.

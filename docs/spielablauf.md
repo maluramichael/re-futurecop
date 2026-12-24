@@ -369,6 +369,19 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Falle Absturz:** Sehr tiefe Stürze töten, mittlere kosten Panzerung, die beim Boss fehlt (R1).
 - **PC gegen PS1:** Kein Unterschied an Wegen und Bauwerken gesehen. Eine Werbetafel und eine Glaskuppel fehlen im PC-Bild, beide sind zerstörbar.
 
+**Belegt an den Daten (`Un`)**, Nummern sind Aktornummern:
+- **Teleporter** (Klasse 29): 31 führt zum Turm des Schalters 78. Den Haupt-Teleporter 58 schaltet ein Skript mit Nachricht 70 ein, er führt in den Raum der vier Schalter.
+- **Schlossschalter:** an jedem stehen zwei Pfosten, die geradeaus schießen (`kampf.md`), es sind Geschosse, keine Laserbalken.
+- **Zweiter Golem und Generator:** Golem 461 ist ein Spawner, Aktor 151 ein Prop daneben. Sind beide zerstört, gehen die Sperren 104 und 466 auf.
+- **Boss:** Spawner 450. Sein Tod gewinnt den Einsatz nach einem Countdown.
+
+**Am Lauf der Engine belegt** (`the_autopilot_wins_mission_6`, Stufe normal, ohne Kampfschaden):
+- Der Weg: vier Kontrolltürme, Kanalisation und Lifte, der Schalter des Haupttors, Golem 243, die Lava mit ihren Teleportern und Schaltern, die vier Eckschalter, die drei Schlossschalter, am Ostufer entlang zum zweiten Golem, als Hover zum Boss.
+- **Zweiter Golem und Boss vom Wasser aus** kosten die ganze Munition. Die Route geht deshalb trocken um die Ostseite auf die Insel und schießt von dort.
+- Den Schalter 147 auf dem schmalen Steg braucht der Sieg nicht.
+
+**Offen:** Kampfschaden auf dem Weg ist im Durchspiel ausgeschaltet. Das Geheimnis um den Riot Shield ist nicht geprüft.
+
 ### M7: LAX Spaceport
 - **Lage und Auftrag:** Ein Professor und seine skrupellose Forschergruppe machen Menschen zu Monstern und haben mit Bandenresten den Weltraumhafen besetzt.
 - **Neu:** Fusion Torpedo. Empfohlen: Plasma Flare (fliegender Boss). Farbstimmung dunkelblau.
