@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.20)
 project(futurecop LANGUAGES CXX)
 
 # The check builds of tools/check.ps1 (RE_CHECK = asan or leak) run with v143 and Ninja.
-if(NOT APPLE AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))))
+if(WIN32 AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))))
   message(FATAL_ERROR "Configure with Visual Studio 2022, -A Win32 -T v141_xp (tools/build.ps1)")
 endif()
 

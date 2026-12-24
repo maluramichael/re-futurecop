@@ -202,7 +202,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
         // Without an end of its own there is one per actor, however often it repeats.
         if (d.life <= 0)
             discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
-                                        [&](const Disc& o) { return o.with == shot && o.look == &d; }),
+                                        [&, with = shot](const Disc& o) { return o.with == with && o.look == &d; }),
                          discs_.end());
         const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
         if (discs_.size() < kMostDiscs)

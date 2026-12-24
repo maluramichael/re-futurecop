@@ -1,4 +1,6 @@
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -217,8 +219,12 @@ std::wstring wide(const std::string& utf8_text) {
 
 std::wstring exe_folder() {
     char path[PATH_MAX] = {};
+#ifdef __APPLE__
     std::uint32_t size = sizeof(path);
     if (_NSGetExecutablePath(path, &size) != 0) return L".";
+#else
+    if (readlink("/proc/self/exe", path, sizeof(path) - 1) <= 0) return L".";
+#endif
     return wide(std::filesystem::weakly_canonical(path).parent_path().string());
 }
 

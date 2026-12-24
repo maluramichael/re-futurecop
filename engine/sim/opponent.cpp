@@ -244,14 +244,10 @@ Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std:
     const auto room = [&](int count) { return kUnits - v.variable(count); };
     const auto own = [&](int outpost) { return v.variable(kOwner + outpost) == o.team; };
 
-    int unaffordable = 0;
     if (o.plan != kPlanDefence) {
         for (const int k : kOrder[o.coin]) {
             if (v.variable(kOwner + k)) continue;
-            if (v.variable(kPoints) < kOutpostPrice) {
-                ++unaffordable;
-                continue;
-            }
+            if (v.variable(kPoints) < kOutpostPrice) continue;
             v.set_variable(kOwner + k, o.team);
             add(v, kPoints, -kOutpostPrice);
             if (v.variable(kPoints) < kOutpostPrice) break;

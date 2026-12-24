@@ -1,6 +1,11 @@
 // OpenGL 4.1 core is the newest macOS has; OpenGL is deprecated there but still part of the system.
 #define GL_SILENCE_DEPRECATION
+#ifdef __APPLE__
 #include <OpenGL/gl3.h>
+#else
+#define GL_GLEXT_PROTOTYPES
+#include <GL/glcorearb.h>
+#endif
 #include <SDL.h>
 #include <d3d9.h>
 
