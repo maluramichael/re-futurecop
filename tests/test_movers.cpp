@@ -755,7 +755,7 @@ RE_TEST_DATA(every_message_of_mission_5_has_an_effect_or_is_listed_as_open) {
     check(sent.count(91) && sent.count(82), "the warden's call and the lifts are among them");
 }
 
-// A vehicle whose record names a track of its model (class field 54) plays it before it is destroyed, with the effect
+// A path mover (class 5) whose record names a track of its model (class field 54) plays it before it is destroyed, with the effect
 // of the fall from its damage table: act189 of M3B.
 RE_TEST_DATA(a_shot_vehicle_plays_its_death_track_before_it_is_destroyed) {
     for (const wchar_t* map : {L"M1A1", L"M3B", L"LAX1"}) {
