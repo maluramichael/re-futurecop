@@ -1,6 +1,7 @@
 // The barriers of missions 1 to 4 against their real files: what the messages of their scripts do.
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <set>
 #include <string>
@@ -304,6 +305,32 @@ RE_TEST_DATA(every_message_of_mission_2_has_an_effect) {
                                 65, 75, 80, 82, 97, 100, 101, 105, 110, 124, 126};
     for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
     check(sent.count(110) && sent.count(80), "the field and the doors are among them");
+}
+
+// Bit 1 of byte 0 of a node's entry shuts it until a script opens it. Read from byte 4, which no file sets, every
+// node was open.
+RE_TEST_DATA(nobody_drives_to_a_node_the_map_file_blocks) {
+    const Mission1 m(game_dir, L"M3B");
+    int shut = 0;
+    for (const auto& [number, net] : m.scene.paths)
+        for (const fcop::PathNode& n : net) shut += n.blocked;
+    check(shut > 0, "the file blocks nodes");
+    Sim s(m);
+    std::map<std::uint32_t, int> heading;
+    std::string wrong;
+    for (int i = 0; i < 3000; ++i) {
+        s.step();
+        s.enemies.step(s.scene, s.combat, s.player, s.world);
+        for (const fcop::Enemy& e : s.enemies.all()) {
+            if (!e.path || e.to < 0) continue;
+            const auto [at, first] = heading.emplace(e.actor, e.to);
+            if (!first && at->second == e.to) continue;
+            at->second = e.to;
+            if ((*e.path)[e.to].blocked) wrong += " " + std::to_string(e.actor) + " to " + std::to_string(e.to);
+        }
+    }
+    std::printf("     %d nodes blocked\n", shut);
+    check(wrong.empty(), "driven to a blocked node:" + wrong);
 }
 
 // The low four bits of a node's height name the floor it stands on; read as a height they gave 512 cells.

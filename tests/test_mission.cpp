@@ -677,7 +677,8 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
                     "goto 87.5 -117", "goto 117 -117", "goto 117.5 -120.5", "goto 115.56 -120.5", "hold special 30",
                     "hold none 60", "hold special 30", "hold none 60", "goto 117 -117", "goto 88 -117"});
         lines = detour(lines, "goto 124.1 -81.8",
-                       {"goto 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "goto 124.1 -81.8"});
+                       {"goto 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
+                        "hold none 90", "hold special 30", "hold none 90", "goto 124.1 -81.8"});
         lines = detour(lines, "kill 65",
                        {"hold none 60", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
         if (follows(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());

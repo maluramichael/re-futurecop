@@ -125,7 +125,7 @@ std::vector<PathNode> path_nodes(const Resource& r, const Ground& ground) {
         const auto height = static_cast<std::int16_t>(le16(e + 10));
         const int mode = height & 0xF;
         n.at.y = mode == 5 ? height / 512.0f : floor_level(ground, n.at.x, n.at.z, mode);
-        n.blocked = (e[4] & 2) != 0;
+        n.blocked = (e[0] & 2) != 0;
         for (int k = 0; k < 4; ++k) n.link[k] = link[k] < count ? static_cast<int>(link[k]) : -1;
         out.push_back(n);
     }

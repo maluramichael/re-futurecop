@@ -24,8 +24,11 @@ goto 99.3 -79.4
 
 # The sub boss: the way down wakes the tanks, the third one destroyed brings the saucer a few seconds later.
 # Its crash takes the wall out of the gate to the observatory yard.
+thrift
 goto 105 -92
 goto 117.7 -110
+kill 117
+hold none 600
 kill 117
 hold none 600
 kill 117
