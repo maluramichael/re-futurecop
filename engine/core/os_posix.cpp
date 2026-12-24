@@ -60,7 +60,10 @@ bool read_ini(const std::string& path, const std::string& section, const std::st
     if (!f) return false;
     std::string all;
     char buffer[4096];
-    for (std::size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;) all.append(buffer, n);
+    for (std::size_t n = sizeof(buffer); n == sizeof(buffer);) {
+        n = std::fread(buffer, 1, sizeof(buffer), f);
+        all.append(buffer, n);
+    }
     std::fclose(f);
     if (all.compare(0, 2, "\xFF\xFE") == 0) all = from_utf16(all);
     if (!all.empty() && all.find('\r') == std::string::npos) out.end = "\n";
@@ -183,6 +186,7 @@ namespace fcop {
 std::string utf8(const std::wstring& text) {
     std::string out;
     for (const wchar_t c : text) {
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): wchar_t holds a whole code point here, no char.
         const auto v = static_cast<std::uint32_t>(c);
         const auto tail = [&](int shift) { out += static_cast<char>(0x80 | ((v >> shift) & 0x3F)); };
         if (v < 0x80) {
