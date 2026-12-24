@@ -17,6 +17,7 @@ Flow | Main menu with menu music | -
 Flow | Zone selection on the city map | menu_new_game_state_and_clicks,every_mission_of_the_menu_has_its_files
 Flow | Briefing video | every_film_of_the_game_decodes,start_to_mission_with_player_inputs
 Flow | Weapon selection | menu_choice_becomes_weapon_numbers,menu_weapons_reach_the_mission
+Flow | Difficulty | the_difficulty_scales_ammunition_and_armour,water_drowns_the_walker_on_hard_only,mission_5_follows_the_difficulty
 Flow | Mission end banner and video | -
 Vehicle | X1-Alpha walker | walker_runs_and_turns_with_the_numbers_of_the_original,walker_finishes_its_step
 Vehicle | X1-Alpha hover | hover_transforms_glides_and_crosses_water,hover_follows_a_slope_and_flies_off_the_crest
