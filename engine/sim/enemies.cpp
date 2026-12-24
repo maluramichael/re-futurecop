@@ -255,6 +255,7 @@ Enemies::Enemies(Scene& scene) {
             continue;
         }
         enemies_.push_back(make(scene, a, parts));
+        enemies_.back().deck = World::is_deck(a);
         const PopUp& p = enemies_.back().popup;
         for (Instance& i : scene.instances) {
             if (i.actor != a.number) continue;
@@ -262,6 +263,7 @@ Enemies::Enemies(Scene& scene) {
             if (p.on) show(scene, i, p, 0);
             i.home = i.place;
             i.moves = moves(enemies_.back(), a, i);
+            if (i.model == parts.front().model) enemies_.back().hull = i;
             if (enemies_.back().lead.on) enemies_.back().lead.parts.push_back(i);
             if (i.moves == 2) enemies_.back().gun = i.model;
         }
@@ -1002,6 +1004,11 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
         i.home = i.place;
         if (e.popup.on) show(scene, i, e.popup, ticks_);
     }
+    if (World::is_deck(made)) {
+        e.deck = true;
+        e.hull = parts.front();
+        world.deck(made.number, scene.models.at(e.hull.model), e.hull.place);
+    }
     scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
     combat.add(made, box, !falls(scene, made).empty(), model_radius(scene, scene.instances, made.number));
@@ -1061,6 +1068,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         }
         if (!body || !body->alive) continue;
         const Vec3 before = e.at;
+        const float headed = e.heading;
         // The original never brakes for the walker: it drives on into it (docs/kampf.md).
         move(e, world);
         if (e.popup.on) peek(e, scene, combat, player, world);
@@ -1069,6 +1077,11 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
         if (e.path || e.flight.on) world.shift(e.actor, by);
+        const float turned = std::remainder(e.heading - headed, 6.2831853f);
+        if (e.deck && (by.x != 0 || by.y != 0 || by.z != 0 || turned != 0)) {
+            world.deck(e.actor, scene.models.at(e.hull.model), place_of(e, e.hull));
+            if (player.on == e.actor && player.state != State::Air) player.ride(before, e.at, turned);
+        }
         if (e.popup.on && (e.popup.flags & kShielded)) combat.shield(e.actor, e.popup.state == Hide::Down);
         if (e.spins && !e.halted &&
             std::all_of(e.weapons.begin(), e.weapons.end(), [](const EnemyWeapon& w) { return w.off; })) {
@@ -1157,12 +1170,16 @@ void Enemies::pose(Scene& scene) const {
         if (!i.moves) continue;
         const auto found = by_actor.find(i.actor);
         if (found == by_actor.end()) continue;
-        const Enemy& e = *found->second;
-        const Transform body = stand({}, e.heading - e.heading0);
-        const Vec3 arm = apply(body, {i.home.t.x - e.start.x, i.home.t.y - e.start.y, i.home.t.z - e.start.z});
-        i.place = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, i.home);
-        i.place.t = {e.at.x + arm.x, e.at.y + arm.y, e.at.z + arm.z};
+        i.place = place_of(*found->second, i);
     }
+}
+
+Transform Enemies::place_of(const Enemy& e, const Instance& i) {
+    const Transform body = stand({}, e.heading - e.heading0);
+    const Vec3 arm = apply(body, {i.home.t.x - e.start.x, i.home.t.y - e.start.y, i.home.t.z - e.start.z});
+    Transform out = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, i.home);
+    out.t = {e.at.x + arm.x, e.at.y + arm.y, e.at.z + arm.z};
+    return out;
 }
 
 }  // namespace fcop

@@ -55,6 +55,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
 | `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |
 | `set <actor> <offset> <bytes> <value>` | writes 1, 2 or 4 bytes into the actor's object at the hex offset |
+| `floors` | writes to `oracle.log` the walker's place, the actor that carries it and every actor on the program's floor list with transform and model boxes |
 
 | Scenario | What it does |
 |---|---|
@@ -63,6 +64,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
+| `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
 
 In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).

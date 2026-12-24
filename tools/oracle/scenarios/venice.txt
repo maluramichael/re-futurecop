@@ -1,0 +1,40 @@
+# Mission 4 (OV), Venice Beach: the electric fence, the drawbridge up and down and the walker put on the submarine
+# (docs/kampf.md). Positions are x south, z east in original units; the same spots are compared with the engine.
+wait 9000
+mission 4
+click 495 312
+wait 20000
+lock
+run 30
+# the fence of posts 653 and 655, seen from the south
+place 786432 1638400 3072
+run 90
+shot fence
+# the drawbridge (276, 443) from the west, then its switch 359 and the same view again
+place 704512 1482752 0
+run 90
+shot raised
+place 832512 1556716 0
+run 30
+run 3 98
+run 240
+place 704512 1482752 0
+run 90
+shot lowered
+floors
+# switch 116 from its north side (its middle is deadly): the submarine 455 sails to the quay, comes up and waits
+place 799539 708694 3072
+run 30
+run 3 98
+run 100
+place 688128 778240 2048
+run 500
+place 817398 625377 2048
+run 60
+floors
+shot submarine
+# the walker shoots, the submarine sails off and takes the walker along until its guns have killed it: see the last
+# hundred rows of trace.csv
+run 100
+run 60 17
+run 100

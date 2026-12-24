@@ -726,6 +726,40 @@ RE_TEST_DATA(the_boss_of_mission_4_dives_out_of_reach) {
     check(high - low > 1, "it dives, from " + std::to_string(high) + " to " + std::to_string(low));
 }
 
+// The program keeps a path mover with 0x4000 in its flags on its list of floors. In the running original
+// (tools/oracle/scenarios/venice.txt) the walker put on the submarine as it waits at the quay stood 1.03 cells under
+// the ground level, went along when a shot had sent it off and sank with it. No combat step here: the engine has the
+// waiting boss shoot the walker on its deck and its own splash send it off, the original does neither (docs/kampf.md).
+RE_TEST_DATA(the_walker_stands_on_the_submarine_of_mission_4_and_rides_along) {
+    const Mission1 m(game_dir, L"OV");
+    Sim s(m);
+    const std::uint32_t boss = copy_of(455);
+    press(s, 116);
+    for (int i = 0; i < 600; ++i) live(s);
+    s.enemies.pose(s.scene);
+    const fcop::Vec3 up = s.at(boss);
+    check(std::abs(up.y + 2.5f) < 0.05f, "up at the quay, at " + std::to_string(up.y));
+    s.player.place(up.x, up.z, 0, s.world);
+    check(s.player.on == boss && std::abs(s.player.y + 1.03f) < 0.05f, "on its deck at " + std::to_string(s.player.y));
+    const auto ride = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            s.player.step(0, s.world);
+            live(s);
+        }
+    };
+    ride(30);
+    check(s.player.on == boss && s.player.state == fcop::State::Ground, "standing still on it");
+    const float off_x = s.player.x - up.x, off_z = s.player.z - up.z;
+    check(std::hypot(off_x, off_z) < 0.1f, "not pushed off by its boxes");
+    s.combat.damage(boss, 100, s.world);
+    ride(150);
+    s.enemies.pose(s.scene);
+    const fcop::Vec3 now = s.at(boss);
+    check(std::hypot(now.x - up.x, now.z - up.z) > 3, "it has sailed off");
+    check(s.player.on == boss && std::hypot(s.player.x - now.x, s.player.z - now.z) < 0.5f,
+          "the walker with it, " + std::to_string(std::hypot(s.player.x - now.x, s.player.z - now.z)) + " cells off");
+}
+
 // Both halves of a drawbridge stand up over the canal. Lowered they are the floor the walker crosses it on.
 RE_TEST_DATA(a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down) {
     const Mission1 m(game_dir, L"OV");

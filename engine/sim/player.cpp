@@ -112,7 +112,18 @@ void Player::place(float east, float north, int towards, const World& world) {
     z = north;
     heading = towards & (kTurn - 1);
     World::Floor f;
-    if (world.floor(x, z, 1e9f, f)) y = f.height;
+    if (world.floor(x, z, 1e9f, f)) {
+        y = f.height;
+        on = f.actor;
+    }
+}
+
+// As the program carries the walker on its reference actor: by the actor's way, and around it by its turn.
+void Player::ride(const Vec3& from, const Vec3& to, float turned) {
+    const float s = std::sin(turned), c = std::cos(turned), dx = x - from.x, dz = z - from.z;
+    x = to.x + c * dx + s * dz;
+    z = to.z - s * dx + c * dz;
+    heading += static_cast<int>(std::lround(turned * kTurn / 6.2831853f));
 }
 
 void Player::start_as_hover() {
@@ -476,6 +487,7 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
         }
         y = ground;
         surface_ = f.surface & 0x3F;  // the two bits above say how it is built
+        on = f.actor;
         normal_ = f.normal;
         if (walker) {
             vy = 0;

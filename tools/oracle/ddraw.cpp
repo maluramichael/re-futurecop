@@ -674,6 +674,27 @@ DWORD WINAPI drive(void*) {
                 bytes += hex;
             }
             say("peek %d %x:%s", x, y, a ? bytes.c_str() : " no such actor");
+        } else if (step == "floors") {
+            // floors: the actors on the program's floor list (0x4a39c8), each with its place and the boxes of its model
+            // (boxes a frame, x, y, z, half sizes in 1/512 cell) to oracle.log
+            const DWORD count = at<DWORD>(0x4a3020);
+            const DWORD p = at<DWORD>(0x511fd0), ref = at<DWORD>(p + 0xc4);
+            say("floors: %lu, walker at %d %d %d, carried by %d", count, at<int>(p + 0x50), at<int>(p + 0x54),
+                at<int>(p + 0x58), ref ? at<WORD>(ref + 0x14) : 0);
+            for (DWORD i = 0; i < count && i < 24; ++i) {
+                const DWORD a = at<DWORD>(0x4a39c8 + i * 8), boxes = at<DWORD>(at<DWORD>(a + 0x28) + 0x34);
+                say("floor %d class %d at %d %d %d frame %d radius %d boxes %d", at<WORD>(a + 0x14), at<BYTE>(a + 0x16),
+                    at<int>(a + 0x50), at<int>(a + 0x54), at<int>(a + 0x58), at<short>(a + 0x70), at<short>(a + 0x6e),
+                    at<int>(boxes));
+                std::string words;
+                for (int w = 0x2c; w < 0x68; w += 4) words += " " + std::to_string(at<int>(a + w));
+                say(" matrix:%s", words.c_str());
+                for (int k = 0; k < at<int>(boxes) && k < 8; ++k) {
+                    const DWORD b = boxes + 8 + k * 16;
+                    say(" box %d: %d %d %d half %d %d %d", k, at<short>(b), at<short>(b + 2), at<short>(b + 4),
+                        at<short>(b + 6), at<short>(b + 8), at<short>(b + 10));
+                }
+            }
         } else if (std::sscanf(step.c_str(), "actors %63s", name) == 1) {
             // actors <name>: every actor of the active list to <name>.csv, radar is its colour and shape byte
             FILE* f = std::fopen((g_out + "\\" + name + ".csv").c_str(), "w");
