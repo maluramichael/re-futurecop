@@ -122,7 +122,7 @@ struct Fall {
     int ticks = 0;  // of 1/300 s
     bool rest = true;
 };
-// All ways of an actor of class 26 or 27, each as likely as the others; empty for one that is gone at once. Class 26
+// All ways of an actor of class 5, 26 or 27, each as likely as the others; empty for one that is gone at once. Class 26
 // has one way of its own for the electric weapons.
 std::vector<Fall> falls(const Scene& scene, const Actor& actor, bool shocked = false);
 

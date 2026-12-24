@@ -87,6 +87,7 @@ public:
     bool cheat_keys(unsigned keys, bool f10);
     // For tests.
     const fcop::Combat& combat() const { return *combat_; }
+    const fcop::Effects& effects() const { return *effects_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }
     fcop::ScriptMachine& memory() { return script_->machine(); }  // to order what a test has not earned
     void post(int op, int to, int what, int value) { script_->post(op, to, what, value); }
