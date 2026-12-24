@@ -863,8 +863,8 @@ fcop::EffectData wave_effects() {
     d.swell = d.end * 300 / 256;
     d.width = 407 / 512.0f;
     d.fade = 3686 / 4096.0f;
-    d.repeats = 3;
-    d.every = 407 / 4096.0f;
+    d.again = 3;
+    d.pause = 407 / 4096.0f;
     out.defs[1][kPoweredWave] = d;
     return out;
 }
@@ -999,7 +999,7 @@ RE_TEST_DATA(special_weapon_effects_and_models) {
     for (const int id : {kWaveEffect, kPoweredWave}) {
         const fcop::EffectDef &a = effects.defs[1].at(id), &b = want.defs[1].at(id);
         check(a.kind == b.kind && a.start == b.start && a.end == b.end && a.swell == b.swell && a.width == b.width &&
-                  a.fade == b.fade && a.repeats == b.repeats && (b.repeats == 1 || a.every == b.every),
+                  a.fade == b.fade && a.again == b.again && (b.again == 1 || a.pause == b.pause),
               "effect " + std::to_string(id));
     }
     for (const fcop::Actor& a : fcop::load_actors(mission).actors) {

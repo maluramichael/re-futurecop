@@ -118,12 +118,12 @@ bool Combat::roll(Shot& shot, Player& player, World& world) {
 void Combat::spread(const WeaponStats& stats, const EffectDef& look, const Vec3& from) {
     if (look.end <= 0 || look.fade <= 0) return;
     events_.push_back({from, 0, 1, look.sound, true});
-    for (int n = 0; n < look.repeats; ++n) {
+    for (int n = 0; n < std::clamp(look.again, 1, 16); ++n) {
         Ring ring;
         ring.stats = stats;
         ring.look = look;
         ring.radius = ring.last = look.start < 0 ? -look.start * walker_half_ : look.start;
-        ring.age = -n * look.every;
+        ring.age = -n * look.pause;
         rings_.push_back(ring);
     }
 }

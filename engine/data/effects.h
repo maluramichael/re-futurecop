@@ -16,14 +16,15 @@ namespace fcop {
 struct EffectDef {
     int kind = 0;         // class 87, 88, 89, 90, 92, 93 or 94
     int chain = 0;        // the effect made after delay along with this one, 0 none
+    float raise = 0;      // how far above the place it is made at it stands
     int sound = 0;        // sound code, 0 none
     float delay = 0;      // of the chain
     int sprite = -1;      // Cpyr sprite id (class 93), else flat points
     int count = 1;        // particles, lines of a beam (class 88)
-    float every = 0;      // seconds between two repeats
-    int again = 1;        // how often it shows in all while it hangs on an actor, 0 as long as that lives
+    int again = 1;        // how often it shows in all, 0 as long as what it was made at
     float pause = 0;      // seconds in between
     bool closes = false;  // its chain follows the last of them instead of the delay
+    bool stops = false;   // the repeats end with what it was made at
     float spread = 0;     // class 88: how far a line strays with every piece
     float size = 0;       // across
     float life = 0;
@@ -38,10 +39,8 @@ struct EffectDef {
     // one has to be away for the next.
     float radius = 0, grow = 0, gap = 0;
     // Class 92 as the shockwave of a weapon: from start (below 0: that many times half the height of whoever makes it)
-    // to end, swell cells a second, width beyond it still hurts, it fades within fade seconds; repeats rings, one every
-    // `every` seconds.
+    // to end, swell cells a second, width beyond it still hurts, it fades within fade seconds.
     float start = 0, end = 0, swell = 0, width = 0, fade = 0;
-    int repeats = 1;
     std::uint32_t from = 0, to = 0;
     // Of classes 88, 89, 92 and 93: it goes along with what it was made at, else it stays where that was.
     bool follows = false;
@@ -49,10 +48,10 @@ struct EffectDef {
     std::uint32_t last = 0;
     float stages[3] = {};
     // Class 89, a disc of light: its middle goes from -> to within stages[0], its rim rim_from -> rim_to within
-    // stages[1], radius and grow as above, life 0 as long as what it was made at.
-    // Flags: 1 the colours swing back and forth, 2 the first wedge is spike + 1 sides wide, 4 a star of thin spikes
-    // (their width is the radius >> spike).
-    // Class 92, a ring or a ball. Flags: 0x10 a second band, 0x40 a ball, 0x80 its upper half only, 0x200 dashed.
+    // stages[1], radius (as start of class 92, 0 and below from the source) and grow as above, life 0 as long as what
+    // it was made at. Flags: 1 the colours swing back and forth, 2 the first wedge is spike + 1 sides wide, 4 a star of
+    // thin spikes (their width is the radius >> spike). Class 92, a ring or a ball. Flags: 0x10 a second band, 0x40 a
+    // ball, 0x80 its upper half only, 0x200 dashed.
     std::uint32_t rim_from = 0, rim_to = 0;
     int shape = 0, sides = 0, spike = 0;
     int turned = 0;      // class 89: the first corner, 4096 a turn, below 0 any
@@ -69,7 +68,6 @@ struct EffectDef {
         bool waits = false;     // but only those that are black
         bool pointed = false;   // thin at the far end
         bool ends = false;      // with what it was made at, whatever is left of its life
-        bool chains = false;    // its chain follows the last repeat instead of the delay
         bool rooted = false;    // a line starts at a random vertex of the owner
         bool grounded = false;  // and ends on the floor below its start
         bool seeks = false;     // half of the lines strike a player nearby

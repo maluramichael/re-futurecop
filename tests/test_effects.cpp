@@ -69,7 +69,7 @@ std::vector<int> waves(const fcop::EffectData& data, const fcop::EffectEvent& ev
     fcop::Effects effects(data);
     effects.play(event);
     std::vector<int> out;
-    for (int step = 0; step < 115; ++step) {
+    for (int step = 0; step < 300; ++step) {  // long enough for a chain that waits for repeats
         for (const fcop::SoundStart& s : effects.take_sounds()) out.push_back(s.wave);
         effects.step();
     }
@@ -209,7 +209,7 @@ RE_TEST(effect_class_88_is_a_beam) {
                                        {0x44, 30},
                                        {0x48, 0x80},
                                        {0x4a, 0x0a}});
-    check(d.life == 2 && d.repeats == 20 && d.every == 1 && d.follows && d.beam.ends && d.beam.chains, "times, flags");
+    check(d.life == 2 && d.again == 20 && d.pause == 1 && d.follows && d.beam.ends && d.closes, "times, flags");
     check(d.beam.range == 1 && d.beam.pieces == 6 && d.count == 3 && d.from == 0x402000, "lines and colour");
     check(d.fade == 0.16f && d.spread == 0.25f && d.beam.drift == -1 && d.beam.hold == 0.1f && d.size == 0.5f, "look");
     check(d.beam.waits && d.beam.pointed, "waits until it is black, thin at the far end");
@@ -220,7 +220,7 @@ RE_TEST(beam_strikes_fades_and_goes_with_its_shot) {
     // 1: half a second, one cell far, three lines of four pieces, black after a tenth of a second, then anew.
     fcop::EffectDef beam;
     beam.kind = 88, beam.life = 0.5f, beam.count = 3, beam.from = 0x404000, beam.fade = 0.1f, beam.spread = 0.1f;
-    beam.size = 0.1f, beam.repeats = -1;
+    beam.size = 0.1f;
     beam.beam.pieces = 4, beam.beam.range = 1, beam.beam.drift = -1, beam.beam.waits = true;
     data.defs[0][1] = beam;
     beam.follows = beam.beam.ends = true;
@@ -288,6 +288,69 @@ RE_TEST(effect_chain_repeats_and_waits) {
     check(waves(data, alone).empty(), "without its chain");
 }
 
+// Fields 20 (repeats, 0 without end) and 22 (their distance) and flag 0x800 also count for what is made at a place.
+RE_TEST(an_effect_made_at_a_place_repeats_by_its_definition) {
+    fcop::EffectData data;
+    // Class 93 with sound 5: 1 three times a quarter of a second apart, then 2 as flag 0x800 says; 3 without end.
+    data.defs[0][1] = def(93, {{0x15, 2}, {0x16, 5}, {0x28, 3}, {0x2b, 4}, {0x33, 8}, {0x49, 0x10}});
+    data.defs[0][2] = def(93, {{0x16, 6}, {0x49, 0x10}});
+    data.defs[0][3] = def(93, {{0x15, 2}, {0x16, 5}, {0x28, 0}, {0x2b, 4}, {0x33, 8}, {0x49, 0x10}});
+    data.sounds = {{5, false, 50, 1}, {6, false, 60, 1}};
+    check(data.defs[0][1].closes && data.defs[0][3].again == 0, "the fields");
+    const std::vector<int> three = waves(data, {{}, 1});
+    check(three == std::vector<int>({50, 50, 50, 60}), "three times with its sound, then the chain: " + list(three));
+    const std::vector<int> once = waves(data, {{}, 3});
+    check(once == std::vector<int>({50}), "without end at a place: once, and no chain: " + list(once));
+    // With a shot it goes on as long as the shot does.
+    fcop::Effects effects(data);
+    fcop::EffectEvent event{{}, 3};
+    event.shot = 7;
+    effects.play(event);
+    std::size_t started = effects.take_sounds().size();
+    for (int i = 0; i < 100; ++i) {
+        effects.follow(7, {}, {1, 0, 0});
+        effects.step();
+        started += effects.take_sounds().size();
+    }
+    check(started == 11, "a repeat every tenth step: " + std::to_string(started));
+    for (int i = 0; i < 100; ++i) effects.step();
+    check(effects.take_sounds().empty() && effects.particles().empty(), "and ends with it");
+}
+
+// 89: a radius below 0 is that many 4096ths of half the height of its owner, 0 is half the height. The renderer of the
+// original shades red and green across a disc, blue is the rim's.
+RE_TEST(a_disc_is_as_wide_as_its_owner) {
+    const auto wide = [](const std::vector<std::pair<int, int>>& bytes) {
+        fcop::EffectData data;
+        data.defs[0][1] = def(89, bytes);
+        fcop::Effects effects(data);
+        effects.hang(7, 1, {}, 2);
+        return effects.discs().empty() ? 0.0f : effects.discs()[0].radius;
+    };
+    check(wide({{0x35, 0xE8}, {0x36, 16}}) == 3, "-6144: one and a half times half the height");
+    check(wide({{0x36, 16}}) == 2, "0: half the height");
+    check(wide({{0x35, 2}, {0x36, 16}}) == 1, "one cell");
+    const auto disc = shape(def(89, {{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x46, 0x60}}));
+    check(disc.size() == 16 * 3 * 2 && disc[0].color == 0xFF000060u && disc[1].color == 0xFF000060u,
+          "black middle and blue rim show as one blue");
+}
+
+// Effect 234 of M3A, the blue shields of the four generators of the lockdown (seen at the running original): a disc
+// that hangs on its actor from the start and lasts as long as that does.
+RE_TEST_DATA(the_generators_of_mission_2_stand_in_blue_discs) {
+    const Loaded m = load(game_dir, L"M3A");
+    int shields = 0;
+    for (const fcop::Actor& a : m.actors) {
+        const auto table = m.data.damage.find(a.u8(12));
+        shields += !a.spawner && a.kind == 8 && table != m.data.damage.end() && table->second.first == 234;
+    }
+    check(shields == 4, "four actors: " + std::to_string(shields));
+    const fcop::EffectDef& disc = m.data.defs[0].at(234);
+    check(disc.kind == 89 && disc.life == 0 && disc.sides == 20 && disc.radius == -1.5f && disc.rim_from == 0x60 &&
+              std::abs(disc.raise - 204 / 512.0f) < 0.001f,
+          "a blue disc of one and a half times their radius, 204 / 512 cells up");
+}
+
 // The beams of GlblData: all sane, and three of them exactly.
 RE_TEST_DATA(beams_of_the_game_data_are_plausible) {
     const Loaded m = load(game_dir);
@@ -311,7 +374,7 @@ RE_TEST_DATA(beams_of_the_game_data_are_plausible) {
     check(hurt.life == 5 && hurt.count == 2 && hurt.beam.pieces == 4 && !hurt.beam.waits && hurt.beam.ends,
           "212, a badly damaged machine");
     const fcop::EffectDef& torpedo = m.data.defs[1].at(122);
-    check(torpedo.repeats == 20 && torpedo.beam.chains && torpedo.chain == 123 && torpedo.beam.waits,
+    check(torpedo.again == 20 && torpedo.closes && torpedo.chain == 123 && torpedo.beam.waits,
           "122, behind the torpedo");
 }
 
@@ -541,8 +604,12 @@ RE_TEST_DATA(effect_sounds_of_the_first_mission) {
     std::map<int, std::vector<int>> blasts;
     for (const fcop::Actor& a : m.actors) {
         const int table_number = fcop::vitals(a).effects;
-        if (m.data.damage.count(table_number))
-            blasts[table_number] = waves(m.data, {{}, 0, 0, 0, false, table_number, 0});
+        // Each wave once: how often a repeating effect sounds is in an_effect_made_at_a_place_repeats...
+        if (m.data.damage.count(table_number)) {
+            std::vector<int>& heard = blasts[table_number];
+            for (const int wave : waves(m.data, {{}, 0, 0, 0, false, table_number, 0}))
+                if (std::find(heard.begin(), heard.end(), wave) == heard.end()) heard.push_back(wave);
+        }
     }
     text = "explosions:";
     for (const auto& [number, w] : blasts) text += " " + std::to_string(number) + "=" + list(w);
@@ -562,7 +629,7 @@ RE_TEST_DATA(effect_sounds_of_the_first_mission) {
                                                     {200, {139, 27}},
                                                     {201, {46, 54, 44, 28, 43}},
                                                     {202, {53, 46, 27, 41, 43}},
-                                                    {203, {50, 46, 54, 44}},
+                                                    {203, {50, 46, 54, 44, 28, 43}},
                                                     {204, {28, 54, 43}}},
           text);
 }

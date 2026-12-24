@@ -22,6 +22,16 @@ constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
 constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
 constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite narrower
 
+// Program: a size of 0 is the radius of the model of whoever it is about, below 0 that many times it.
+float sized(float size, float source) {
+    return size > 0 ? size : (size < 0 ? -size : 1) * (source > 0 ? source : kHalfBody);
+}
+
+// Where an effect of this definition stands when it is made at a place.
+Vec3 raised(const Vec3& at, const EffectDef* look) {
+    return {at.x, at.y + look->raise, at.z};
+}
+
 }  // namespace
 
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t) {
@@ -52,7 +62,8 @@ void Effects::play(const EffectEvent& e) {
     if (e.column >= 0)
         show_table(e);
     else
-        spawn(e.bank, e.effect, e.at, e.player, 0, {e.shot, e.alone, 0, e.half, e.way});
+        spawn(e.bank, e.effect, e.at, e.player, 0,
+              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -61,7 +72,8 @@ void Effects::show_table(const EffectEvent& e) {
     const auto found = data_.damage.find(e.table);
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
-        spawn(e.bank, effect, e.at, e.player, 0, {e.shot, e.alone, 0, e.half, e.way});
+        spawn(e.bank, effect, e.at, e.player, 0,
+              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -83,15 +95,15 @@ void Effects::show_table(const EffectEvent& e) {
 
 void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     for (Arc& a : arcs_)
-        if (a.with == shot) a.centre = at, a.fed = true;
+        if (a.with == shot) a.centre = raised(at, a.look), a.fed = true;
     for (Later& l : later_)
         if (l.from.shot == shot) l.at = at, l.fed = true;
     for (Halo& h : halos_)
-        if (h.with == shot) h.centre = at, h.fed = true;
+        if (h.with == shot) h.centre = raised(at, h.look), h.fed = true;
     const auto along = [&](auto& list) {
         for (auto& one : list)
             if (one.with == shot) {
-                if (one.look->follows) one.centre = at;
+                if (one.look->follows) one.centre = raised(at, one.look);
                 one.fed = true;
             }
     };
@@ -116,8 +128,8 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     }
 }
 
-void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float half, Shape shape) {
-    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, half, {}, std::move(shape)});
+void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape) {
+    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, size, {}, std::move(shape)});
 }
 
 void Effects::take_down(std::uint32_t actor, int effect) {
@@ -160,15 +172,17 @@ bool Effects::looped(int bank, int effect) const {
     return false;
 }
 
-void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, half, way, shape] = from;
+void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
+    const auto [shot, alone, hung, size, way, shape, copy, below] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
     // Program: such a loop stops with what made it. A shot is gone as it strikes, so its hit shows none of it.
     if (!hung && !shot && looped(bank, effect)) return;
     const EffectDef& d = *found;
-    if (!alone) sound(d.sound, at, player);
+    const Vec3 at = raised(place, &d);
+    // Program: a shower throws its points again itself, every other effect is made again, with its sound.
+    if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
         if (trails_.size() < kMostTrails) {
             Trail t;
@@ -181,12 +195,9 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
         }
     } else if (d.kind == 88) {
         if (arcs_.size() < kMostArcs)
-            arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, half, shape));
-        if (!alone && !hung && d.repeats > 1 && d.every > 0)
-            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, half, way, shape}, d.beam.ends});
+            arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, size, shape));
     } else if (d.kind == 92 && hung && d.swell == 0) {
-        if (halos_.size() < kMostHalos)
-            halos_.push_back({&d, shot, at, d.start < 0 ? -d.start * half : d.start, 0, true});
+        if (halos_.size() < kMostHalos) halos_.push_back({&d, shot, at, sized(d.start, size), 0, true});
     } else if (d.kind == 89) {
         // Without an end of its own there is one per actor, however often it repeats.
         if (d.life <= 0)
@@ -194,9 +205,10 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
                                         [&](const Disc& o) { return o.with == shot && o.look == &d; }),
                          discs_.end());
         const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
-        if (discs_.size() < kMostDiscs) discs_.push_back({&d, shot, at, 0, turned * kTurnAround, true});
+        if (discs_.size() < kMostDiscs)
+            discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true});
     } else if (d.kind == 92) {
-        const float radius = d.start < 0 ? -d.start * (half > 0 ? half : kHalfBody) : d.start;
+        const float radius = sized(d.start, size);
         // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
         // it: an upright ring then stands across that way, a level one lies along it.
         const auto angle = [&](int i) { return d.angle[i] < 0 ? random() * -d.angle[i] : d.angle[i]; };
@@ -206,8 +218,6 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
         }
         if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped});
-        if (!alone && !hung && d.repeats > 1 && d.every > 0)
-            later({at, effect, bank, d.repeats - 1, d.every, d.every, {shot, true, 0, 0, way}, d.ends});
     } else {
         for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
             Particle p;
@@ -221,7 +231,7 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             const float around = random() * kTurnAround;
             float out = 0, up = 0;
             if (d.kind == 93) {
-                if (d.size < 0) p.size = std::max(-d.size * (half > 0 ? half : kHalfBody), kThinnest);
+                if (d.size < 0) p.size = std::max(-d.size * (size > 0 ? size : kHalfBody), kThinnest);
                 p.grow = d.grow;
                 p.lift = d.lift;
                 p.spin = d.spin;
@@ -234,7 +244,7 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
                 up = d.rise * random();
                 p.fall = kFall;
                 // vermutet: debris rests on the level what broke stood on.
-                p.floor = at.y - (half > 0 ? half : kHalfBody);
+                p.floor = place.y - (below > 0 ? below : size > 0 ? size : kHalfBody);
             } else {
                 const float high = random(), speed = d.speed * (0.3f + random());
                 out = speed * (1 - high);
@@ -257,24 +267,34 @@ void Effects::spawn(int bank, int effect, const Vec3& at, bool player, int depth
             }
         }
     }
-    if (alone) return;
-    const bool chains = d.chain && d.chain != effect;
-    float delay = d.beam.chains ? d.repeats * d.every : d.delay;
-    if (hung) {
-        constexpr int kAlways = 1 << 30;
-        int times = d.again ? d.again : kAlways;
-        if (d.closes && d.again)
-            delay = times * d.pause;
-        else if (chains && delay > 0)  // the chain takes its place
-            times = std::min(times, static_cast<int>(std::ceil(delay / std::max(d.pause, kSeconds))));
-        if (times > 1)
-            later({at, effect, bank, times - 1, d.pause, d.pause, {shot, true, hung, half, way, shape}, true});
-    }
-    if (!chains) return;
+    if (alone || copy) return;
+    // Program: the repeats. An endless one stops with what made it; at a place that is gone at once, so it shows once.
+    constexpr int kAlways = 1 << 30;
+    const bool endless = d.again == 0;
+    const int times = !endless ? d.again : (hung || shot) ? kAlways : 1;
+    if (times > 1)
+        later({place,
+               effect,
+               bank,
+               times - 1,
+               d.pause,
+               d.pause,
+               {shot, false, hung, size, way, shape, true, below},
+               hung || endless || d.stops || d.beam.ends});
+    // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
+    if (!d.chain || d.chain == effect || (d.closes && endless)) return;
+    const float delay = d.closes ? d.again * d.pause : d.delay;
     if (delay > 0)
-        later({at, d.chain, bank, 1, delay, 0, {shot, false, hung, half, way, shape}, hung || d.beam.ends});
+        later({place,
+               d.chain,
+               bank,
+               1,
+               delay,
+               0,
+               {shot, false, hung, size, way, shape, false, below},
+               hung || d.beam.ends});
     else
-        spawn(bank, d.chain, at, player, depth + 1, {shot, false, hung, half, way, shape});
+        spawn(bank, d.chain, place, player, depth + 1, {shot, false, hung, size, way, shape, false, below});
 }
 
 void Effects::step() {
@@ -402,12 +422,13 @@ std::uint32_t swung(std::uint32_t from, std::uint32_t to, float age, float over,
 void add_disc(std::vector<TerrainVertex>& list, const Disc& disc, const Vec3& right, const Vec3& up, const Vec3& eye) {
     using namespace combat_math;
     const EffectDef& d = *disc.look;
-    const float radius = d.radius + d.grow * disc.age;
+    const float radius = disc.radius + d.grow * disc.age;
     const int quarter = d.sides / 4;
     if (radius <= 0 || quarter <= 0) return;
     const bool swings = (d.shape & 1) != 0;
-    const std::uint32_t middle = swung(d.from, d.to, disc.age, d.stages[0], swings),
-                        rim = swung(d.rim_from, d.rim_to, disc.age, d.stages[1], swings);
+    const std::uint32_t rim = swung(d.rim_from, d.rim_to, disc.age, d.stages[1], swings);
+    // Seen at the running original (effect 234 of M3A): it shades red and green across a disc, blue is the rim's.
+    const std::uint32_t middle = (swung(d.from, d.to, disc.age, d.stages[0], swings) & 0xFFFFFF00u) | (rim & 0xFFu);
     constexpr float kNearer = 1;  // cells towards the eye, the program's sorting depth of a disc
     const auto vertex = [&](float angle, float r, std::uint32_t color) {
         const Vec3 at = disc.centre + right * (std::cos(angle) * r) - up * (std::sin(angle) * r);  // clockwise

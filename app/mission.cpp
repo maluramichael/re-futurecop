@@ -386,7 +386,7 @@ void Mission::hang_effects() {
                 shape->push_back({at.x - centre.x, at.y - centre.y, at.z - centre.z});
             }
         }
-        effects_->hang(one.first, one.second, centre, (body.box.high.y - body.box.low.y) / 2, shape);
+        effects_->hang(one.first, one.second, centre, body.radius, shape);
     }
 }
 

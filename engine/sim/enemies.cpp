@@ -994,7 +994,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     }
     scene.instances.insert(scene.instances.end(), parts.begin(), parts.end());
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
-    combat.add(made, box, !falls(scene, made).empty());
+    combat.add(made, box, !falls(scene, made).empty(), model_radius(scene, scene.instances, made.number));
     combat.add_parts(scene, made, parts);
     if (World::stands_in_the_way(made))
         world.add_solid(made, scene.models.at(parts.front().model), parts.front().place, parts.front().model);

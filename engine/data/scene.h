@@ -132,6 +132,8 @@ Transform stand(const Vec3& at, float heading);
 struct Bounds {
     Vec3 low, high;
 };
+// The radius of the first model an actor shows (3DBB, first frame), 0 without one.
+float model_radius(const Scene& scene, const std::vector<Instance>& instances, std::uint32_t actor);
 // Grows out around the model at place, as its first frame shows it.
 void enclose(Bounds& out, const Model& model, const Transform& place);
 constexpr Bounds kNothing{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};

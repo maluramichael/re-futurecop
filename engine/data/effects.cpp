@@ -1,6 +1,7 @@
 #include "data/effects.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "data/chunks.h"
 
@@ -114,10 +115,15 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
     d.chain = a.u8(1);
     d.sound = a.u8(2);
     d.delay = a.i32(16) / 65536.0f;
+    // Program: the place is offset by word 0x1c, 512 to a cell, in the direction of the angles 0x18 and 0x1a.
+    // ponytail: only the upright part (0x1a 1024 is straight up); the sideways one needs the program's axes, and a
+    // random angle (below 0) counts as none.
+    if (word(0x1a) > 0) d.raise = std::sin(word(0x1a) * 6.2831853f / 4096) * word(0x1c) / 512.0f;
     d.again = (byte(0x28) ^ 0x80) - 0x80;
     d.pause = seconds(word(0x2a));
     if (d.again < 0 || d.pause <= 0) d.again = 1;
     d.closes = (word(0x32) & 0x800) != 0;
+    d.stops = (word(0x32) & 0x1000) != 0;
     switch (a.kind) {
         case 87:  // a glow that changes colour in three steps
             d.size = cells(word(0x34)) * 4;
@@ -137,8 +143,6 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
         case 88: {  // a beam
             const int range = word(0x34), look = word(0x4a), flags = word(0x32);
             d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
-            d.repeats = (byte(0x28) ^ 0x80) - 0x80;  // below 0: once
-            d.every = seconds(word(0x2a));
             d.beam.range = range > 0 ? cells(range) : range < 0 ? range / 4096.0f : -1;
             d.beam.pieces = std::clamp(word(0x36), 1, 32);
             d.count = std::clamp(word(0x38), 0, 16);
@@ -157,14 +161,13 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.beam.rooted = (flags & 0x80) != 0;
             d.follows = (flags & 0x100) != 0;
             d.beam.ends = (flags & 0x1040) != 0;
-            d.beam.chains = (flags & 0x800) != 0;
             break;
         }
         case 89:  // a disc of light, a star or wedges
             // ponytail: the velocity (0x4a to 0x50) is left out, two definitions of the CD have one.
             d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
             d.sides = byte(0x36);
-            d.radius = cells(word(0x34));
+            d.radius = word(0x34) < 0 ? word(0x34) / 4096.0f : cells(word(0x34));
             d.grow = cells(word(0x38)) * 300 / 256;
             d.stages[0] = seconds(word(0x3a));
             d.stages[1] = seconds(word(0x3c));
@@ -204,8 +207,6 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.swell = cells(word(0x34)) * 300 / 256;
             d.width = cells(word(0x3a));
             d.fade = seconds(word(0x48));
-            d.repeats = std::clamp(static_cast<int>(static_cast<std::int8_t>(byte(0x28))), 1, 16);
-            d.every = seconds(word(0x2a));
             for (int i = 0; i < 2; ++i) {
                 d.angle[i] = word(0x3c + i * 2);
                 d.turn[i] = word(0x4e + i * 2);

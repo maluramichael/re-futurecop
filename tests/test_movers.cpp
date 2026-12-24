@@ -787,3 +787,14 @@ RE_TEST_DATA(a_shot_vehicle_plays_its_death_track_before_it_is_destroyed) {
     const auto gone = s.combat.take_destroyed();
     check(gone.size() == 1 && gone[0] == 189, "destroyed once, after " + std::to_string(steps) + " steps");
 }
+
+// The numbers were read at the running original: actor +0x68, 8192 to a cell, which its effects take their size from.
+RE_TEST_DATA(effect_sizes_count_from_the_radius_of_the_model) {
+    const Mission1 third(game_dir, L"M3B"), second(game_dir, L"M3A");
+    const auto units = [](const Mission1& m, std::uint32_t actor) {
+        return static_cast<int>(std::lround(fcop::model_radius(m.scene, m.scene.instances, actor) * 8192));
+    };
+    check(units(third, 346) == 8416, "the idol: " + std::to_string(units(third, 346)));
+    check(units(second, 58) == 11408, "a generator: " + std::to_string(units(second, 58)));
+    check(units(second, 140) == 7536, "another one: " + std::to_string(units(second, 140)));
+}

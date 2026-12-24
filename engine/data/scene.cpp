@@ -459,6 +459,15 @@ Transform stand(const Vec3& at, float heading) {
     return out;
 }
 
+float model_radius(const Scene& scene, const std::vector<Instance>& instances, std::uint32_t actor) {
+    for (const Instance& i : instances) {
+        if (i.actor != actor) continue;
+        const auto found = scene.models.find(i.model);
+        return found == scene.models.end() || found->second.bounds.empty() ? 0 : found->second.bounds[0].radius;
+    }
+    return 0;
+}
+
 void enclose(Bounds& out, const Model& model, const Transform& place) {
     for (const Vec3& local : pose(model, 0)) {
         const Vec3 p = apply(place, local);

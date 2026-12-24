@@ -31,6 +31,7 @@ struct EffectEvent {
     int kinds = 0;            // with a column: the kinds of damage the actor took, they pick the groups of its table
     Vec3 way{};               // where what made it faces, zero none
     float half = 0;           // half the height of the actor it is about, 0 unknown
+    float radius = 0;         // of its model: the sizes a definition takes from its source count from it, 0 unknown
     std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
 };
 
@@ -76,6 +77,7 @@ struct Disc {
     const EffectDef* look = nullptr;
     std::uint32_t with = 0;
     Vec3 centre;
+    float radius = 0;           // at the start
     float age = 0, turned = 0;  // turned: radians
     bool fed = true;            // what it goes with was still there in this step
 };
@@ -104,10 +106,10 @@ public:
     // Where a shot is now and which way it flies (unit length), after the step and its events. A shot that is not
     // followed any more has ended, its trail fades out. The same for whatever else an effect goes with.
     void follow(std::uint32_t shot, const Vec3& at, const Vec3& way);
-    // Hangs an effect on an actor, half its height given: it goes along, repeats as its definition says and ends with
-    // the actor (not followed any more) or with take_down().
-    // The shape is the actor's vertices around at, for the beams that start at one.
-    void hang(std::uint32_t actor, int effect, const Vec3& at, float half, Shape shape = {});
+    // Hangs an effect on an actor, the radius of its model given: it goes along, repeats as its definition says and
+    // ends with the actor (not followed any more) or with take_down(). The shape is the actor's vertices around at, for
+    // the beams that start at one.
+    void hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape = {});
     // The floors and the player, for the beams that go for them.
     void surroundings(const Around& around) { around_ = around; }
     void take_down(std::uint32_t actor, int effect);
@@ -129,12 +131,14 @@ private:
     struct Source {
         std::uint32_t shot = 0;
         bool alone = false;
-        int hung = 0;  // the effect that hangs on the actor and led to this one, 0 none
-        float half = 0;
+        int hung = 0;    // the effect that hangs on the actor and led to this one, 0 none
+        float size = 0;  // what a size of 0 in a definition stands for, 0 unknown
         Vec3 way{};
         Shape shape{};
+        bool copy = false;  // one of the repeats: with its sound, without a chain or repeats of its own
+        float below = 0;    // how far under the place debris comes to rest, 0 as far as size
     };
-    // A chain that waits, or the repeats of a beam or of an effect that hangs on an actor.
+    // A chain that waits, or the repeats of an effect.
     struct Later {
         Vec3 at;
         int effect = 0, bank = 0, left = 1;

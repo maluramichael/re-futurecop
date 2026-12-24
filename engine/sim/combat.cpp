@@ -162,7 +162,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         Bounds box = kNothing;
         for (const Instance& i : scene.instances)
             if (i.actor == a.number) enclose(box, scene.models.at(i.model), i.place);
-        add(a, box, !falls(scene, a).empty());
+        add(a, box, !falls(scene, a).empty(), model_radius(scene, scene.instances, a.number));
         add_parts(scene, a, scene.instances);
     }
 }
@@ -179,6 +179,7 @@ void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Ins
         part.kind = a.kind;
         part.part = i.mount;
         enclose(part.box, scene.models.at(i.model), i.place);
+        part.radius = model_radius(scene, {i}, a.number);
         part.vitals = vitals(a);
         part.vitals.flags &= ~0x20001u;  // it can be locked on, whatever the carrier says
         part.vitals.effects = a.u8(kPartEffects + i.mount);
@@ -188,12 +189,13 @@ void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Ins
     }
 }
 
-void Combat::add(const Actor& a, const Bounds& box, bool falls) {
+void Combat::add(const Actor& a, const Bounds& box, bool falls, float radius) {
     if (box.low.x > box.high.x) return;
     Body body;
     body.actor = a.number;
     body.kind = a.kind;
     body.box = box;
+    body.radius = radius;
     body.vitals = vitals(a);
     // The original gives a path turret (class 20) its gun as an actor of its own. With bit 0 or 6 of byte 56 that one
     // can be locked on, whatever the record says (the cannon of M2C).
@@ -716,6 +718,7 @@ void Combat::report(const Body& body, int column) {
     events_.push_back({body.centre(), one ? number : 0, 0, 0, false, one ? 0 : number, column});
     events_.back().kinds = body.kinds;
     events_.back().half = (body.box.high.y - body.box.low.y) / 2;
+    events_.back().radius = body.radius;
     if (body.part < 0) events_.back().drops = kCarried | body.actor;
 }
 

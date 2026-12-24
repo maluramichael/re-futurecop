@@ -50,6 +50,7 @@ constexpr std::uint32_t kHitByActors = 0x200;
 struct Body {
     std::uint32_t actor = 0;
     Bounds box = kNothing;
+    float radius = 0;  // of its model (3DBB): the program sizes its effects by it, not by the box
     Vitals vitals;
     int contact = 0;       // hit points it takes from whoever it touches
     bool touches = false;  // of a class that hurts and is hurt by touching
@@ -201,7 +202,7 @@ public:
     void shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& from, Player& player, World& world,
                const Mark& mark = {});
     // An actor that came into the world later, and one that moved.
-    void add(const Actor& actor, const Bounds& box, bool falls = false);
+    void add(const Actor& actor, const Bounds& box, bool falls = false, float radius = 0);
     // The guns of a carrier that take their own damage, as targets of their own. After add() of the carrier.
     void add_parts(const Scene& scene, const Actor& actor, const std::vector<Instance>& instances);
     // The animation of a falling actor is over: now it is destroyed.
