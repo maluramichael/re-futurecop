@@ -412,10 +412,11 @@ void leave_wreck(Scene& scene, std::uint32_t actor) {
 
 std::vector<Fall> falls(const Scene& scene, const Actor& a, bool shocked) {
     // Program: class 26 draws one of the ten tracks from 58 on, takes 68 for 67, which is empty in every model, and
-    // leaves nothing after 64, 65, 66 and 68. Class 27 names its track in field 56, 255 none.
-    constexpr int kFirst = 58, kEmpty = 67, kSpare = 68, kNoRest = 64, kOver = 3, kShocked = 42;
+    // leaves nothing after 64, 65, 66 and 68. Class 27 names its track in field 56, class 5 (vehicles) in field 54,
+    // 255 none.
+    constexpr int kFirst = 58, kEmpty = 67, kSpare = 68, kNoRest = 64, kOver = 3, kShocked = 42, kNone = 255;
     std::vector<Fall> out;
-    if ((a.kind != 26 && a.kind != 27) || a.slots.empty() || a.slots[0].type != "Cobj") return out;
+    if ((a.kind != 5 && a.kind != 26 && a.kind != 27) || a.slots.empty() || a.slots[0].type != "Cobj") return out;
     const auto model = scene.models.find(a.slots[0].number);
     if (model == scene.models.end()) return out;
     const auto add = [&](int track, bool rest) {
@@ -424,8 +425,9 @@ std::vector<Fall> falls(const Scene& scene, const Actor& a, bool shocked) {
         if (t.signal == kOver)
             out.push_back({track, std::abs(t.signal_frame - t.from) * static_cast<int>(t.frame_time), rest});
     };
-    if (a.kind == 27) {
-        add(a.u8(56), true);
+    if (a.kind == 5 || a.kind == 27) {
+        const int track = a.u8(a.kind == 5 ? 54 : 56);
+        if (track != kNone) add(track, true);
         return out;
     }
     if (shocked) {

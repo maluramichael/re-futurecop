@@ -739,3 +739,36 @@ RE_TEST_DATA(every_weapon_of_the_walker_fires) {
     }
 }
 #endif
+
+#ifndef _DEBUG
+// M3B: idol act346 names effect 232 (rings) in byte 4 of its damage table. It shows from the start, and nothing hangs
+// on an actor whose table names none.
+RE_TEST_DATA(effects_from_the_start_show_on_the_actors_whose_table_names_one) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M3B", level).empty()) return check(false, "mission 3 loads");
+    std::set<std::uint32_t> named;  // kCarried and an actor
+    for (const fcop::Actor& a : level.scene.actors) {
+        const auto table = level.effects.damage.find(a.u8(12));
+        if (!(a.i32(0) & 0x40000) && table != level.effects.damage.end() && table->second.first)
+            named.insert(fcop::kCarried | a.number);
+    }
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    Mission mission(window, std::move(level), false, say);
+    mission.hold(0, 4);
+    std::set<std::uint32_t> ringed;
+    for (const fcop::Halo& h : mission.effects().halos())
+        if (h.with) ringed.insert(h.with);
+    check(ringed.count(fcop::kCarried | 346) == 1, "the idol stands in its rings");
+    std::vector<std::uint32_t> all(ringed.begin(), ringed.end());
+    for (const fcop::Disc& d : mission.effects().discs())
+        if (d.with) all.push_back(d.with);
+    for (const fcop::Ripple& r : mission.effects().ripples())
+        if (r.with) all.push_back(r.with);
+    for (const std::uint32_t with : all)
+        check(named.count(with) == 1, "nothing on an actor without one: " + std::to_string(with & ~fcop::kCarried));
+}
+#endif

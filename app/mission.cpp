@@ -355,7 +355,7 @@ void Mission::hang_effects() {
     constexpr std::uint32_t kOneEffect = 0x40000;  // the number is that of an effect, not of a table
     for (const fcop::Body& body : combat_->bodies()) {
         if (body.part >= 0) continue;
-        if (!body.alive) {
+        if (!body.alive && !body.falling) {  // what still falls is still there
             met_.erase(body.actor);
         } else if (met_.insert(body.actor).second && !(body.vitals.flags & kOneEffect)) {
             const auto table = level_.effects.damage.find(body.vitals.effects);
@@ -501,7 +501,8 @@ void Mission::step(unsigned buttons, int turn) {
     for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
     for (const fcop::Body& body : combat_->bodies())
-        if (body.alive && body.part < 0) effects_->follow(fcop::kCarried | body.actor, body.centre(), {});
+        if ((body.alive || body.falling) && body.part < 0)
+            effects_->follow(fcop::kCarried | body.actor, body.centre(), {});
     for (const fcop::Station& s : supplies_->stations()) {
         if (s.state != fcop::Station::State::Serving) continue;
         // Effect 200 as its beams alone: its sound and the two rings it leads to are made where a station serves.

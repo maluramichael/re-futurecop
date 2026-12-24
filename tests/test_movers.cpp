@@ -754,3 +754,36 @@ RE_TEST_DATA(every_message_of_mission_5_has_an_effect_or_is_listed_as_open) {
         check(handled.count(n) || open.count(n), "message " + std::to_string(n) + " is neither handled nor listed");
     check(sent.count(91) && sent.count(82), "the warden's call and the lifts are among them");
 }
+
+// A vehicle whose record names a track of its model (class field 54) plays it before it is destroyed, with the effect
+// of the fall from its damage table: act189 of M3B.
+RE_TEST_DATA(a_shot_vehicle_plays_its_death_track_before_it_is_destroyed) {
+    for (const wchar_t* map : {L"M1A1", L"M3B", L"LAX1"}) {
+        const Mission1 m(game_dir, map);
+        int named = 0;
+        for (const fcop::Actor& a : m.scene.actors) {
+            if (a.kind != 5 || a.u8(54) == 255 || a.slots.empty() || a.slots[0].type != "Cobj") continue;
+            const auto model = m.scene.models.find(a.slots[0].number);
+            if (model == m.scene.models.end() || model->second.tracks.empty()) continue;
+            ++named;
+            check(fcop::falls(m.scene, a).size() == 1, "act" + std::to_string(a.number) + " has a track that ends");
+        }
+        check(named > 0, "vehicles with a death track");
+    }
+
+    const Mission1 m(game_dir, L"M3B");
+    Sim s(m);
+    s.combat.take_events();
+    s.combat.damage(189, 30000, s.world);
+    const auto events = s.combat.take_events();
+    check(events.size() == 1 && events[0].column == fcop::kFalls && events[0].table == 110, "the effect of the fall");
+    const fcop::Body* body = s.combat.body(189);
+    check(!body->alive && body->falling && s.combat.take_destroyed().empty(), "falling, not destroyed");
+    s.enemies.step(s.scene, s.combat, s.player, s.world);
+    for (const fcop::Instance& i : s.scene.instances)
+        if (i.actor == 189) check(i.track == 64, "shows track " + std::to_string(i.track));
+    int steps = 1;
+    for (; body->falling && steps < 400; ++steps) s.enemies.step(s.scene, s.combat, s.player, s.world);
+    const auto gone = s.combat.take_destroyed();
+    check(gone.size() == 1 && gone[0] == 189, "destroyed once, after " + std::to_string(steps) + " steps");
+}
