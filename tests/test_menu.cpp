@@ -368,6 +368,22 @@ RE_TEST_DATA(winning_mission_4_plays_its_film_and_opens_zone_5) {
     check(flow.menu.choice.mission == 4, "zone 5 is open");
 }
 
+RE_TEST_DATA(winning_mission_5_plays_its_film_and_opens_zone_6) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 4;
+    click(flow.menu, fcop::kZone + 4);
+    check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"M1A1") == 0, "zone 5 is M1A1");
+    const auto film = fcop::mission_files(flow.menu.choice).film;
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == film, "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 5, "then the menu, five zones done");
+    click(flow.menu, fcop::kZone + 5);
+    check(flow.menu.choice.mission == 5, "zone 6 is open");
+}
+
 RE_TEST_DATA(menu_buttons_fire_on_release_over_the_same_button) {
     const fcop::MenuArt art = real_art(game_dir);
     if (art.size() < 177) return;

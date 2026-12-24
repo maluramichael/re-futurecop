@@ -53,6 +53,7 @@ constexpr const char* kRoute1 = "01_griffith_park.route";
 constexpr const char* kRoute2 = "02_zuma_beach.route";
 constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
 constexpr const char* kRoute4 = "04_venice_beach.route";
+constexpr const char* kRoute5 = "05_hells_gate_prison.route";
 
 // A route only does what a player can do (no place, die or radio), except "tough".
 void only_a_players_commands(const char* name) {
@@ -333,6 +334,25 @@ RE_TEST_DATA(mission_5_follows_the_difficulty) {
     }
 }
 
+// The roofs of the boss of mission 5: a step over their edge is the death of the walker, and the mission begins again.
+RE_TEST_DATA(a_fall_from_the_roof_of_mission_5_kills) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M1A1", level).empty()) return check(false, "mission 5 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    mission.place(124, -144, 1024);
+    check(mission.where().find("health 100") != std::string::npos, "on the roof: " + mission.where());
+    mission.hold(fcop::kForward, 100);
+    check(mission.where().find("health 0 ") != std::string::npos, "dead below: " + mission.where());
+    mission.hold(0, 300);
+    check(heard("mission restarted"), "the mission begins again");
+}
+
 // Zuma Beach begins on the hover, with the weapons picked in the menu: the flamethrower and the concussion beam.
 RE_TEST_DATA(mission_2_begins_as_a_hover_with_the_picked_weapons) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
@@ -391,6 +411,7 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute2);
     only_a_players_commands(kRoute3);
     only_a_players_commands(kRoute4);
+    only_a_players_commands(kRoute5);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -417,6 +438,16 @@ RE_TEST_DATA(the_autopilot_wins_mission_3) {
 RE_TEST_DATA(the_autopilot_wins_mission_4) {
     const int picked[] = {0, 2, 2};
     plays_to_the_victory(game_dir, L"OV", kRoute4, fcop::loadout(picked));
+    nothing_unknown();
+}
+// With the Gatling Laser. The warden walks to the lift once the figures around him are shot; message 91 to him is the
+// one the docs list as open.
+RE_TEST_DATA(the_autopilot_wins_mission_5) {
+    const int picked[] = {2, 0, 0};
+    plays_to_the_victory(game_dir, L"M1A1", kRoute5, fcop::loadout(picked));
+    for (const char* line : {"contact trigger 297 entered by 65819", "message 83 value 1 to 237"})
+        check(heard(line), line);
+    said.erase(std::remove(said.begin(), said.end(), "unhandled message 91 value 1 to 283"), said.end());
     nothing_unknown();
 }
 // Sky Captain (class 37) in the mission.

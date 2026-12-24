@@ -327,7 +327,12 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Boss:** Box 85 (124 / -144) bringt die Gunships 82, 25 und 168, jedes genau einmal. Jedes zählt bei seinem Tod Flag 4 hoch, ab 3 ist der Einsatz gewonnen. Es sind auf dem PC also auf jeder Stufe drei. Die Stufe ändert die Trefferpunkte: schwer 1500, normal 1000, leicht 800.
 - **Stationen nur auf leicht:** die Panzerung 104 und die Munition 293 gibt es nur, wenn die Stufe leicht ist. Stationen kommen nach der Benutzung nicht wieder.
 
-**Offen:** Der Autopilot gewinnt diese Mission noch nicht. Er kommt auf der Stufe normal mit wenig Panzerung bis zum Unterboss.
+**Am Lauf der Engine belegt** (`the_autopilot_wins_mission_5`, Stufe normal, ohne Kampfschaden):
+- Der Weg: Lift 67 zu den drei Schaltern, das Shuttle öffnet die Tore, im Sporthof die vier Figuren um den Wärter abschießen, dann läuft er an seinen Platz und gibt Lift 63 frei. Oben Box 330 (Lift 249), Box 266, Lift 98 aufs Dach, das Flugzeug 53 und das Boss-Feld 85.
+- **Die Figuren um den Wärter** (276, 277, 279, 280) sind Team 0, der Walker Team 31: beide Programme erfassen sie. **Am Original** gelesen (`tools/oracle/scenarios/hell.txt`, Team-Byte des Objekts).
+- **Stürze** vom Dach töten (`a_fall_from_the_roof_of_mission_5_kills`).
+
+**Offen:** die Animation des Wärters (Nachricht 91, `formate.md`); Kampfschaden auf dem Weg ist im Durchspiel ausgeschaltet.
 
 ### M6: Studio City
 - **Lage und Auftrag:** Ein ehemaliger Rüstungsentwickler, durch Selbstversuche mutiert, lebt im Untergrund, baut mit Atommüll eine Mutantenarmee und will L.A. mit einem plutonioaktiven Gift auslöschen.

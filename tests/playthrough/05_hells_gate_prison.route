@@ -1,0 +1,85 @@
+# Mission 5 (M1A1), Hell's Gate Prison, from its start to the win, with the Gatling Laser picked in the menu
+# (weapons 2 0 0). One command a line, played by the autopilot with a player's keys: goto walks, drive goes straight on
+# (the hover), kill shoots at one actor, thrift keeps the rounds for what is in sight. Read by tests/test_mission.cpp.
+
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+
+# As a hover from the start west to the prison, then on foot.
+drive 138 -163
+drive 138 -156
+drive 138 -150
+hold none 130
+drive 134 -151.8
+drive 124 -152
+drive 118 -152
+drive 108 -152
+drive 106 -148
+hold transform 2
+hold none 60
+
+# East through the yard to lift 67.
+goto 106 -136
+goto 130 -135
+goto 140 -126
+goto 140 -117
+goto 140 -105
+goto 151.5 -105.5
+hold action 2
+goto 152.9 -103
+hold action 2
+hold none 100
+
+# The three switches up there; the last one starts the shuttle that opens the doors to the west.
+goto 155.5 -101.5
+hold action 2
+goto 155.5 -105.5
+hold action 2
+goto 155.5 -109.5
+hold action 2
+goto 155.5 -101.5
+hold none 500
+
+# Through the doors behind the shuttle, into the sports yard.
+goto 141 -108
+goto 141 -104
+goto 130 -104.4
+goto 126 -104
+goto 114 -104
+goto 112 -114
+
+# The four figures around the warden in blue. Their fall opens the warden's way.
+goto 112.8 -117
+kill 276
+kill 277
+kill 279
+kill 280
+
+# The warden walks to his place and frees lift 63, it goes up on the action key.
+hold none 400
+goto 107 -122.6
+hold action 2
+hold none 450
+
+# The upper level: the box by the north wall frees lift 249, further south the two planes over the roof come.
+goto 143 -93.5
+hold none 100
+goto 146 -121
+
+# The lift up to the roof.
+goto 146 -126.9
+hold action 2
+hold none 300
+
+# The plane that holds the force field: its death frees the way on.
+thrift
+goto 138 -126
+kill 53
+
+# The boss: three gunships, the first one shot brings the others within reach as well.
+goto 124 -144
+kill 82
+kill 25
+kill 168
+hold none 600
+won

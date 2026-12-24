@@ -11,7 +11,7 @@ first four Crime War missions from start to finish. The repository contains no o
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
-**Features: 41 of 55 (75 %).** Data 2/2, Graphics 4/7, Flow 5/7, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 5/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-24 13:55, details in [docs/progress.md](docs/progress.md).
+**Features: 42 of 55 (76 %).** Data 2/2, Graphics 4/7, Flow 5/7, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 6/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-24 16:33, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -30,6 +30,7 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![The idol of La Brea in its rings of light](docs/images/idol.jpg)<br>The idol of La Brea in its rings of light | ![The boss of La Brea: a pool of blood full of tentacles](docs/images/kettle.jpg)<br>The boss of La Brea: a pool of blood full of tentacles |
 | ![Venice Beach, the fourth mission: the canal gate is open](docs/images/canal.jpg)<br>Venice Beach, the fourth mission: the canal gate is open | ![Electric fences around the casino of Venice Beach](docs/images/fence.jpg)<br>Electric fences around the casino of Venice Beach |
 | ![The dice tunnel to the casino](docs/images/casino.jpg)<br>The dice tunnel to the casino | ![The boss of Venice Beach is a submarine that dives](docs/images/submarine.jpg)<br>The boss of Venice Beach is a submarine that dives |
+| ![Hell's Gate Prison, the fifth mission: the fight in the sports yard](docs/images/prison.jpg)<br>Hell's Gate Prison, the fifth mission: the fight in the sports yard | ![The boss of the prison: a gunship over the roofs](docs/images/gunship.jpg)<br>The boss of the prison: a gunship over the roofs |
 <!-- gallery:end -->
 
 ## Launcher

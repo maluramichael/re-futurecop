@@ -18,3 +18,5 @@ canal       | Venice Beach, the fourth mission: the canal gate is open | OV 28
 fence       | Electric fences around the casino of Venice Beach     | OV 157
 casino      | The dice tunnel to the casino                         | OV 226
 submarine   | The boss of Venice Beach is a submarine that dives    | OV 280
+prison      | Hell's Gate Prison, the fifth mission: the fight in the sports yard | M1A1 50
+gunship     | The boss of the prison: a gunship over the roofs      | M1A1 190

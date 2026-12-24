@@ -1,0 +1,31 @@
+# Mission 5 (M1A1), Hell's Gate Prison: pictures of spots compared with the engine, then the yard of the warden. Box 125
+# behind the doors brings the yard with the four figures 276 to 280 around the warden 283, their teams are read.
+# Positions are x south, z east in original units.
+wait 9000
+mission 5
+weapons 2 0 0
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+run 100
+# the doors of the sports yard, seen from the east
+place 855245 1179648 2048
+run 90
+shot doors
+# through box 125, then into the yard
+place 856883 1095270 2048
+run 60
+actors spawned
+place 971981 924058 1024
+run 90
+shot yard
+actors yard
+# the team byte of the walker (31) and of the figures and the warden (0)
+peek 1 18 1
+peek 276 18 1
+peek 277 18 1
+peek 279 18 1
+peek 280 18 1
+peek 283 18 1

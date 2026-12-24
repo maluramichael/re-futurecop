@@ -65,6 +65,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
+| `hell.txt` | mission 5: pictures of three spots, then the walker shoots in the warden's yard |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
 
 In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).

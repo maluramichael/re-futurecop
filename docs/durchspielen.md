@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten vier Einsätze (`M2C`, `M3A`, `M3B` und `OV`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle vier Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt die ersten fünf Einsätze (`M2C`, `M3A`, `M3B`, `OV` und `M1A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle fünf Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -15,6 +15,7 @@ futurecop.exe -data <Ordner> -level M2C -play -script tests/playthrough/01_griff
 futurecop.exe -data <Ordner> -level M3A -play -script tests/playthrough/02_zuma_beach.route
 futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playthrough/03_la_brea_tar_pits.route
 futurecop.exe -data <Ordner> -level OV -play -weapons 0 2 2 -script tests/playthrough/04_venice_beach.route
+futurecop.exe -data <Ordner> -level M1A1 -play -weapons 2 0 0 -script tests/playthrough/05_hells_gate_prison.route
 ```
 
 Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 bis 4 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
@@ -120,6 +121,21 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Boss | Schalter 116 weckt ihn; vorher die Verstärkungen am Kai (504 und 299). Er zieht Runden um das offene Wasser, der Autopilot steht als Hover in deren Mitte bei (88, -137) |
 
 Am Ende bleiben etwa 25 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
+
+## Weg durch Hell's Gate Prison
+
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung (offen ist nur die 91 an den Wärter). Waffen: Gatling-Laser, Hellfire, Mörser (`-weapons 2 0 0`).
+
+| Abschnitt | Was nötig ist |
+|---|---|
+| Start im Süden | als Hover nach Westen zum Gefängnis, dann zu Fuß |
+| Verladeplattform | Lift 67 hoch, die drei Schalter, nach dem letzten fährt das Shuttle 144 los und öffnet die Tore |
+| Sporthof | die vier Figuren um den Wärter abschießen, er läuft an seinen Platz und gibt Lift 63 frei |
+| Obere Ebene | Box 330 gibt Lift 249 frei, bei Box 266 kommen die zwei Flugzeuge |
+| Dach | Lift 98 hoch, `thrift` spart Munition, das Flugzeug 53 nimmt das Kraftfeld weg |
+| Boss | bei (124, -144) kommen die drei Gunships, das erste abzuschießen bringt die anderen in Reichweite |
+
+Am Ende bleiben etwa 30 Prozent der Gatling-Munition. Munition gibt es auf der Route an keiner Station.
 
 ## Grenzen des Autopiloten
 

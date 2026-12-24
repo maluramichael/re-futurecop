@@ -5,6 +5,7 @@
   "a_contact_trigger_runs_its_script_or_goes",
   "a_disc_is_as_wide_as_its_owner",
   "a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down",
+  "a_fall_from_the_roof_of_mission_5_kills",
   "a_film_reports_its_end",
   "a_foot_soldier_only_slows_down_to_a_quarter",
   "a_grazed_wall_turns_the_body_along_it",
@@ -257,6 +258,7 @@
   "the_autopilot_wins_mission_2",
   "the_autopilot_wins_mission_3",
   "the_autopilot_wins_mission_4",
+  "the_autopilot_wins_mission_5",
   "the_big_tank_of_mission_2_loses_its_guns_one_by_one",
   "the_boss_of_mission_4_dives_out_of_reach",
   "the_contact_triggers_of_the_mission_files",
@@ -309,6 +311,7 @@
   "winning_mission_2_plays_its_film_and_opens_zone_3",
   "winning_mission_3_plays_its_film_and_opens_zone_4",
   "winning_mission_4_plays_its_film_and_opens_zone_5",
+  "winning_mission_5_plays_its_film_and_opens_zone_6",
   "winning_precinct_assault_raises_the_beaten_level"
  ],
  "progress": {}

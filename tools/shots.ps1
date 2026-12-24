@@ -11,8 +11,8 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Every = 75                              # Schritte zwischen zwei Bildern des Laufs
-$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach"; M3B = "03_la_brea_tar_pits"; OV = "04_venice_beach" }
-$Switches = @{ M3B = "-weapons 0 3 0"; OV = "-weapons 0 2 2" }  # Waffen, mit denen die Route gewinnt
+$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach"; M3B = "03_la_brea_tar_pits"; OV = "04_venice_beach"; M1A1 = "05_hells_gate_prison" }
+$Switches = @{ M3B = "-weapons 0 3 0"; OV = "-weapons 0 2 2"; M1A1 = "-weapons 2 0 0" }  # Waffen, mit denen die Route gewinnt
 $Frame = '^(\w+) (\d+)$'                 # "<Karte> <Bildnummer>"
 $Limit = 300                             # Sekunden für den Lauf
 $Width = 1024                            # Breite der JPEGs im Repo
