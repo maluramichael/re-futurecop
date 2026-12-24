@@ -3,8 +3,8 @@
 // nothing is ever read from a screen. Sound, message boxes, the cursor, DirectShow and registry writes are switched
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
-//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, peek, actors, corners), the process ends
-//                 after the last one
+//   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, ahead,
+//                 set, watch, peek, actors, corners), the process ends after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
 
@@ -79,6 +79,91 @@ void record_soldiers() {
     std::fflush(f);
 }
 
+// The actors of the watch step, one row per actor and step: where it is, how fast (+0x84), how fast it wants to be
+// (+0x10e), what is left of its braking (+0x11c) and its way. Copies of a spawner share the number.
+std::vector<int> g_watch;
+FILE* g_actors = nullptr;
+FILE* g_brakes = nullptr;
+
+DWORD actor_of(int number) {
+    DWORD a = at<DWORD>(0x50e400);
+    for (int n = 0; a && n < 2000 && at<WORD>(a + 0x14) != number; a = at<DWORD>(a), ++n) {}
+    return a;
+}
+
+void record_watched() {
+    if (!g_actors) return;
+    for (DWORD a = at<DWORD>(0x50e400), n = 0; a && n < 2000; a = at<DWORD>(a), ++n) {
+        const int number = at<WORD>(a + 0x14);
+        bool watched = false;
+        for (const int w : g_watch) watched = watched || w == number;
+        if (!watched) continue;
+        std::fprintf(g_actors, "%d,%d,%08lx,%d,%d,%d,%d,%d,%d,%d,%d,%d,%08lx,%08lx,%d,%d,%d,%d,%08lx,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                     g_step, number, a, at<BYTE>(a + 0x16), at<int>(a + 0x50), at<int>(a + 0x54), at<int>(a + 0x58),
+                     at<int>(a + 0x5c), at<int>(a + 0x60), at<int>(a + 0x64), at<int>(a + 0x68), at<short>(a + 0x6c),
+                     at<DWORD>(a + 0x24), at<DWORD>(a + 0x118), at<int>(a + 0x84), at<short>(a + 0x10c),
+                     at<short>(a + 0x10e), at<short>(a + 0x11c), at<DWORD>(a + 0xdc), at<short>(a + 0x120),
+                     at<short>(a + 0x122), at<short>(a + 0x124), at<int>(a + 0xf8), at<short>(a + 0xfc), at<int>(a + 0x78),
+                     at<int>(a + 0x7c), at<int>(a + 0x80));
+    }
+    std::fflush(g_actors);
+    if (g_brakes) std::fflush(g_brakes);
+}
+
+// BrakeForObstacle (0x4248f0): the obstacle (+0x88) is gone again before the picture, so its calls are logged.
+using Brake = void(__cdecl*)(DWORD, DWORD);
+Brake g_brake = nullptr;
+void __cdecl watched_brake(DWORD message, DWORD a) {
+    const DWORD o = at<DWORD>(a + 0x88);
+    const int gap = at<short>(a + 0x90), target = at<short>(a + 0x10e), timer = at<short>(a + 0x11c);
+    const int other = o ? at<short>(o + 0x11c) : 0;
+    g_brake(message, a);
+    std::fprintf(g_brakes, "%d,%d,%08lx,%d,%08lx,%d,%d,%d,%d,%d,%d,%d\n", g_step, at<WORD>(a + 0x14), a,
+                 o ? at<WORD>(o + 0x14) : -1, o, gap, target, at<short>(a + 0x10e), timer, at<short>(a + 0x11c), other,
+                 o ? at<short>(o + 0x11c) : 0);
+}
+
+// The walker keeps where it was in several places, and is pushed back from a wall between there and here: every copy
+// of its position (object and movement block) and the four corners of its body go along.
+void take_walker_along(DWORD p, int x, int z) {
+    const DWORD m = at<DWORD>(p + 0xac);
+    const int from_x = at<int>(p + 0x50), from_z = at<int>(p + 0x58);
+    for (const DWORD part : {p, m})
+        for (int i = 0; i < 0x2A0; i += 4) {
+            int& value = *reinterpret_cast<int*>(part + i);
+            if (value == from_x) value = x;
+            if (value == from_z) value = z;
+        }
+    for (int k = 0; k < 4; ++k) {
+        *reinterpret_cast<short*>(m + 0xec + 8 * k) += static_cast<short>((x >> 8) - (from_x >> 8));
+        *reinterpret_cast<short*>(m + 0xf0 + 8 * k) += static_cast<short>((z >> 8) - (from_z >> 8));
+    }
+}
+
+void jump(BYTE* at_, const void* to) {
+    at_[0] = 0xE9;
+    const DWORD rel = static_cast<DWORD>(reinterpret_cast<const BYTE*>(to) - (at_ + 5));
+    std::memcpy(at_ + 1, &rel, 4);
+}
+
+void watch_braking() {
+    g_actors = std::fopen((g_out + "\\actors.csv").c_str(), "w");
+    g_brakes = std::fopen((g_out + "\\brakes.csv").c_str(), "w");
+    std::fputs("step,number,object,class,x,y,z,cx,cy,cz,radius,half,flags,state,speed,base,target,timer,net,goal,next,"
+               "last,along,length,dirx,diry,dirz\n", g_actors);
+    std::fputs("step,number,object,obstacle,other,gap,target_before,target,timer_before,timer,other_timer_before,"
+               "other_timer\n", g_brakes);
+    BYTE* from = reinterpret_cast<BYTE*>(0x4248F0);  // push ebp; mov ebp,esp; sub esp,0x14
+    BYTE* back = static_cast<BYTE*>(VirtualAlloc(nullptr, 16, MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    std::memcpy(back, from, 6);
+    jump(back + 6, from + 6);
+    g_brake = reinterpret_cast<Brake>(back);
+    DWORD old = 0;
+    VirtualProtect(from, 6, PAGE_EXECUTE_READWRITE, &old);
+    jump(from, reinterpret_cast<const void*>(watched_brake));
+    from[5] = 0x90;
+}
+
 void record() {
     const DWORD p = at<DWORD>(0x511fd0), c = at<DWORD>(0x511f48);
     if (!g_trace) {
@@ -98,6 +183,7 @@ void record() {
                  static_cast<signed char>(at<BYTE>(m + 0x311)), at<int>(at<DWORD>(0x511f80) + 0x5c));
     std::fflush(g_trace);
     record_soldiers();
+    record_watched();
     static bool boxed = false;
     if (boxed) return;
     boxed = true;
@@ -470,7 +556,7 @@ DWORD WINAPI drive(void*) {
     all += ';';
     for (size_t from = 0, to; (to = all.find(';', from)) != std::string::npos; from = to + 1) {
         const std::string step = all.substr(from, to - from);
-        int x = 0, y = 0, z = 0;
+        int x = 0, y = 0, z = 0, w = 0, f = 0, s = 0, o = 0;
         char name[64] = {};
         if (std::sscanf(step.c_str(), "wait %d", &x) == 1) {
             Sleep(x);
@@ -543,6 +629,40 @@ DWORD WINAPI drive(void*) {
             } else {
                 say("onto %d: no such actor", x);
             }
+        } else if (step.compare(0, 6, "watch ") == 0) {
+            // watch <actor number> ...: these actors to actors.csv and every braking to brakes.csv, step by step
+            const char* rest = step.c_str() + 6;
+            char* end = nullptr;
+            for (long n; n = std::strtol(rest, &end, 10), end != rest; rest = end) g_watch.push_back(n);
+            if (!g_actors) watch_braking();
+            say("watch %d actors", static_cast<int>(g_watch.size()));
+        } else if (std::sscanf(step.c_str(), "ahead %d %d %d %d", &w, &f, &s, &o) >= 3) {
+            // ahead <actor> <forward> <side> [<other>]: the walker, or the other actor, goes to that far in front of
+            // the actor and to its right, in original units
+            const DWORD a = actor_of(w), moved = o ? actor_of(o) : at<DWORD>(0x511fd0);
+            if (a && moved) {
+                const long long dx = at<int>(a + 0x78), dz = at<int>(a + 0x80);
+                const int to_x = at<int>(a + 0x50) + static_cast<int>((dx * f - dz * s) >> 16);
+                const int to_z = at<int>(a + 0x58) + static_cast<int>((dz * f + dx * s) >> 16);
+                *reinterpret_cast<int*>(moved + 0x60) += at<int>(a + 0x54) - at<int>(moved + 0x54);
+                *reinterpret_cast<int*>(moved + 0x54) = at<int>(a + 0x54);
+                *reinterpret_cast<int*>(moved + 0x5c) += to_x - at<int>(moved + 0x50);
+                *reinterpret_cast<int*>(moved + 0x64) += to_z - at<int>(moved + 0x58);
+                if (!o) {
+                    take_walker_along(moved, to_x, to_z);
+                    std::memset(reinterpret_cast<void*>(at<DWORD>(moved + 0xac) + 0x15c), 0, 12);
+                }
+                *reinterpret_cast<int*>(moved + 0x50) = to_x;
+                *reinterpret_cast<int*>(moved + 0x58) = to_z;
+                say("ahead of %d: %d %d (direction %lld %lld)", w, to_x, to_z, dx, dz);
+            } else {
+                say("ahead %d: no such actor", w);
+            }
+        } else if (std::sscanf(step.c_str(), "set %d %x %d %d", &x, &y, &z, &o) == 4) {
+            // set <actor> <offset hex> <bytes 1, 2 or 4> <value>: writes into the actor's object
+            const DWORD a = actor_of(x);
+            if (a) std::memcpy(reinterpret_cast<void*>(a + y), &o, static_cast<size_t>(z));
+            say("set %d %x %d: %s", x, y, o, a ? "done" : "no such actor");
         } else if (std::sscanf(step.c_str(), "peek %d %x %d", &x, &y, &z) == 3) {
             // peek <actor number> <offset hex> <count>: bytes of that actor's object to oracle.log
             DWORD a = at<DWORD>(0x50e400);

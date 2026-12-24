@@ -52,6 +52,9 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `actors <name>` | writes `<name>.csv`: every actor of the active list with class, health, flags, radar byte and position |
 | `peek <actor> <offset> <count>` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log` |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
+| `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
+| `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |
+| `set <actor> <offset> <bytes> <value>` | writes 1, 2 or 4 bytes into the actor's object at the hex offset |
 
 | Scenario | What it does |
 |---|---|
@@ -60,6 +63,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
+| `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
 
 In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).
 
@@ -72,6 +76,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 | `trace.csv` | one row per step: walker position, heading, speed, jump and animation state, camera position and angles, model centre, camera preset and mode |
 | `soldiers.csv` | one row per step and foot soldier (classes 26 and 27): object address, actor number, health, position, flags, mode, animation track and frame |
 | `boxes.txt` | the trigger boxes of the loaded mission |
+| `actors.csv`, `brakes.csv` | the actors of `watch`, step by step, and their braking |
 | `oracle.log` | what the DLL did, files the game opened, crashes |
 
 Positions in the original are x south, z east. The engine's are x = z / 8192 and z = -x / 8192.
@@ -82,6 +87,8 @@ Play the same key sequence through the engine (a temporary test that writes one 
 
 - After a `place`, take position and heading from the trace only at the first key press: the original checks the way from the old position and pushes the walker back.
 - Cut positions the way the original does (speed >> 8), otherwise wall contacts tip over by one step.
+- The original tests who is in whose way only within about 20 cells around the view: keep the walker near what is recorded.
+- A walker moved over a wall is pushed back to it: the highway of mission 2 cannot be reached.
 
 ## Limits
 

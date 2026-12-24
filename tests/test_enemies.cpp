@@ -507,7 +507,8 @@ RE_TEST(what_drives_does_not_wait_for_the_walker) {
     }
 }
 
-// Braking behind each other. Every rule here is read from the program, none is recorded in the running original yet.
+// Braking behind each other, recorded in the running original (docs/kampf.md, tools/oracle). Speeds in the comments are
+// the program's units a tick.
 // Vehicles with a radius of half a cell on net 7, nodes 0 to 3 at x 20, 40 and 60 and the fork (40, -50) off node 1.
 namespace {
 
@@ -548,6 +549,11 @@ float speed(int field) {
 
 bool about(float a, float b) {
     return std::abs(a - b) < 0.01f;
+}
+
+// A speed in cells a second as the program's units a tick.
+float units(float speed) {
+    return speed * 8192 / 300;
 }
 
 const fcop::Enemy& of(const Game& g, std::uint32_t number) {
@@ -593,12 +599,44 @@ RE_TEST(a_vehicle_stops_for_what_stands_ahead) {
     check(d.x > 23.8f && d.x < 24.2f, "the middles 2 cells apart: " + std::to_string(d.x));
 }
 
+// A car of M3A (141) with something in the cone of 60 degrees but not straight ahead: half its speed plus a quarter of
+// its own, step by step, until it holds half. The program counts in whole units, the engine does not.
+RE_TEST(a_vehicle_slows_with_the_recorded_speeds) {
+    Road r;
+    r.drives(10, 20, 2650);
+    r.stands(11, 26, -33.2f);
+    Game g(r, 30);
+    g.run(2);
+    for (int i = 0; i < 100 && units(of(g, 10).speed) > 140; ++i) g.step();
+    for (const float recorded : {105.0f, 87.0f, 78.0f, 74.0f, 72.0f, 71.0f, 70.0f}) {
+        check(std::abs(units(of(g, 10).speed) - recorded) < 1.8f,
+              std::to_string(recorded) + ": " + std::to_string(units(of(g, 10).speed)));
+        g.step();
+    }
+}
+
+// The program's length is a little longer off the axes: 12 degrees beside the way is within its 16 degrees by the exact
+// length and outside by its own, the vehicle only gets slower.
+RE_TEST(a_vehicle_stops_only_nearly_straight_ahead) {
+    Road r;
+    r.drives(10, 20, 2650);
+    r.stands(11, 26, -32.42f);
+    const Drive d = drive(r);
+    check(units(d.slowest) > 60, "never stands: " + std::to_string(units(d.slowest)));
+}
+
 RE_TEST(a_foot_soldier_only_slows_down_to_a_quarter) {
     Road r;
     r.drives(10, 20, 1092, 26);
     r.stands(11, 26, -32);
     const Drive d = drive(r);
     check(about(d.slowest, speed(1092) / 4), "a quarter: " + std::to_string(d.slowest));
+
+    Road soldier;  // of M3A, speed 13: recorded down to 3
+    soldier.drives(10, 20, 250, 26);
+    soldier.stands(11, 26, -32);
+    const float slow = units(drive(soldier, 2000).slowest);
+    check(slow > 3 && slow < 3.5f, "from 13: " + std::to_string(slow));
 }
 
 RE_TEST(a_vehicle_does_not_stop_beside_its_way) {
@@ -639,7 +677,7 @@ RE_TEST(who_is_no_obstacle) {
     unhindered(wide, "more than 2 cells between them");
 }
 
-// 300 ticks after the last sight of it the vehicle drives on, not before.
+// 300 ticks after the last sight of it the vehicle drives on, not before (recorded: 38 steps).
 RE_TEST(a_vehicle_waits_a_second_after_the_way_is_free) {
     Road r;
     r.drives(10, 20, 1092);
@@ -708,6 +746,7 @@ RE_TEST(two_that_meet_brake_and_pass) {
 }
 
 // The walker has the flag in some missions (M1A1, M3A, M4A1, Precinct Assault) and none in others (M2C, M3B).
+// Recorded: a car of M3A slows from 109 to 54 behind him, in M2C one drives into him.
 RE_TEST(vehicles_brake_for_a_walker_with_the_flag) {
     for (const bool flag : {false, true}) {
         Road r;

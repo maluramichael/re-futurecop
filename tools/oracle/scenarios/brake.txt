@@ -1,0 +1,38 @@
+# Mission 2 (M3A), Zuma Beach: who brakes for whom (docs/kampf.md, "Bremsen hintereinander"), see actors.csv and
+# brakes.csv. The highway cars 321 to 339 brake for each other on their own. Then prop 51, given the obstacle flag
+# 0x2000, stands in front of one of them, 0.5, 1.2 and 2 cells beside its way, with the walker near enough for the
+# game to test them. Last the walker itself, ahead of car 15.
+wait 9000
+mission 2
+click 495 312
+wait 20000
+lock
+watch 15 18 51 321 322 323 324 325 326 327 328 329 330 331 332 333 334 335 336 337 338 339
+set 51 24 4 16787667
+run 30
+ahead 321 16000 65536
+run 2
+ahead 321 32768 0 51
+run 100
+ahead 321 -400000 0 51
+run 90
+ahead 323 16000 65536
+run 2
+ahead 323 32768 4096 51
+run 100
+ahead 323 -400000 0 51
+run 90
+ahead 325 16000 65536
+run 2
+ahead 325 32768 9830 51
+run 100
+ahead 325 -400000 0 51
+run 90
+ahead 330 16000 65536
+run 2
+ahead 330 32768 16384 51
+run 100
+ahead 330 -400000 0 51
+run 90
+ahead 15 20000 0
+run 150

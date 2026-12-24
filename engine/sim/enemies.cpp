@@ -43,8 +43,9 @@ constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the 
 
 constexpr float kInstant = 1000;
 
-// What drives brakes for the nearest actor with this flag (program, not recorded): so near its body, within 60 degrees
-// of its way and hardly higher or lower. It stands for what has no path within 16 degrees and with the middles so near.
+// What drives brakes for the nearest actor with this flag (recorded in the original, docs/kampf.md): so near its body,
+// within 60 degrees of its way and hardly higher or lower. It stands for what has no path within 16 degrees and with
+// the middles so near, both measured with rough_length.
 constexpr std::uint32_t kObstacle = 0x2000, kTouches = 0x200;
 constexpr float kBrakesWithin = 2, kStopsWithin = 2, kSameHeight = 0x1400 / 8192.0f;
 constexpr float kInTheCone = 0.5f, kStraightAhead = 0xF600 / 65536.0f;
@@ -57,6 +58,13 @@ float path_speed(int field) {
 }
 float path_change(int field) {
     return ((field * 256 / 300 * kStepTicks) >> 4) * 300 / 8192.0f;
+}
+
+// The program's length of two sides where it looks for who is in the way: up to 3 percent longer than the exact one
+// off the axes, so what stands 10 degrees beside a way along the grid does not stop a vehicle.
+float rough_length(float a, float b) {
+    const float low = std::min(std::abs(a), std::abs(b)), high = std::max(std::abs(a), std::abs(b));
+    return low > high / 2 ? (105 * high + 76 * low) / 128 : high + 15 * low / 64;
 }
 
 // The classes that are an enemy, a vehicle or a walker.
@@ -490,7 +498,9 @@ void Enemies::brake(const Combat& combat, const Player& player) {
         float gap = kBrakesWithin;
         for (const Obstacle& o : all) {
             if (&o == &me || !(o.flags & kObstacle)) continue;
-            const float between = std::max(0.0f, combat_math::length(o.centre - me.centre) - o.radius - me.radius);
+            const Vec3 apart = o.centre - me.centre;
+            const float between =
+                std::max(0.0f, rough_length(rough_length(apart.x, apart.z), apart.y) - o.radius - me.radius);
             if (between >= gap) continue;
             // Who already touches it is a matter of the contact.
             const bool touch = me.box.low.x < o.box.high.x && o.box.low.x < me.box.high.x &&
@@ -504,7 +514,7 @@ void Enemies::brake(const Combat& combat, const Player& player) {
         const Vec3 way = nearest->centre - me.centre;
         if (std::abs(way.y) + me.half - nearest->half > kSameHeight) continue;
         const Vec3 ahead = combat_math::unit((*e.path)[e.to].at - (*e.path)[e.from].at);
-        const float away = combat_math::length(way);
+        const float away = rough_length(rough_length(way.z, way.y), way.x);  // the program's x is our -z
         const float cosine = away < 0x10 / 8192.0f ? 1 : (ahead.x * way.x + ahead.y * way.y + ahead.z * way.z) / away;
         if (cosine <= kInTheCone) continue;
         if (nearest->enemy >= 0) {
