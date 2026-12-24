@@ -251,7 +251,10 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.shape = byte(0x5a) & 1 ? 1 : byte(0x5a) & 2;
             d.glows = (byte(0x5b) & 0x30) != 0;  // vermutet: the other two ways of mixing add
             d.radius = cells(word(0x5c));
-            for (int i = 0; i < 2; ++i) d.jitter[i] = byte(0x5e + i) & 0xF ? cells(1 << ((byte(0x5e + i) & 0xF) - 1)) : 0;
+            for (int i = 0; i < 2; ++i) {
+                const int bits = byte(0x5e + i) & 0xF;  // a random number of so many bits, either sign
+                d.jitter[i] = bits > 0 ? cells((1 << bits) / 2) : 0;
+            }
             break;
         }
         default:

@@ -81,11 +81,12 @@ RE_TEST_DATA(showers_fly_and_fade_as_their_definition_says) {
     fcop::Effects effects(m.data);
     effects.play({{1, 1, 1}, 97});
     check(effects.particles().size() == 80, "eighty points");
+    float lowest = 1;
     for (int n = 0; n < 37; ++n) {
         effects.step();
-        for (const fcop::Particle& p : effects.particles())
-            check(p.at.y >= 0.4f, "a point under the floor: " + std::to_string(p.at.y));
+        for (const fcop::Particle& p : effects.particles()) lowest = std::min(lowest, p.at.y);
     }
+    check(lowest >= 0.4f, "no point sinks under the floor: " + std::to_string(lowest));
     check(effects.particles().empty(), "gone after its 0.7 s");
 }
 
