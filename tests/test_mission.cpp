@@ -485,7 +485,7 @@ struct OpenMap {
 constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
                                 {L"HK", 74.5f, -118.75f, 79.9f, -126.4f},
                                 {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
-                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 128.0f, -144.0f},
+                                {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 133.4f, -113.0f},
                                 {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 88.0f, -100.0f, true}};
 
 bool announced() {
