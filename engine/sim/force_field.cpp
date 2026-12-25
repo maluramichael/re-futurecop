@@ -52,9 +52,9 @@ Vec3 wanted(const ForceField& f, const Player& player, const Vec3& to) {
 
 ForceFields::ForceFields(const Scene& scene) {
     for (const Actor& a : scene.actors) {
-        // ponytail: those of spawners and on a path (LAX1) come with their mission.
-        if (a.kind != kFieldClass || a.spawner || a.fields.size() < 47) continue;
+        if (a.kind != kFieldClass || a.fields.size() < 47) continue;
         ForceField f;
+        f.spawned = a.spawner;
         f.actor = a.number;
         f.at = {a.east, 0, -a.south};
         for (const Instance& i : scene.instances)
@@ -72,8 +72,17 @@ ForceFields::ForceFields(const Scene& scene) {
     }
 }
 
-void ForceFields::step(Player& player) {
+void ForceFields::step(Player& player, const Enemies* enemies) {
     for (ForceField& f : fields_) {
+        if (f.spawned) {
+            // Mission 7: the catapult.
+            const Enemy* copy = nullptr;
+            if (enemies)
+                for (const Enemy& e : enemies->all())
+                    if (e.kind == kFieldClass && (e.actor & 0xFFFF) == f.actor) copy = &e;
+            if (!copy) continue;
+            f.at = copy->at;
+        }
         const bool pulses = f.on_for && f.off_for;
         if (pulses) f.left -= kStepTicks;
         if (pulses && f.left < 0) {

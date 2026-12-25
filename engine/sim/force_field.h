@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "data/scene.h"
+#include "sim/enemies.h"
 #include "sim/player.h"
 
 // Class 31: a field that draws the player towards its middle or pushes them away, until a script turns it off. The
@@ -19,6 +20,7 @@ struct ForceField {
     int shape = 0;    // 1 round, 2 along north and south, 3 along east and west
     int flags = 0;
     bool active = true;  // of a pulsing one: this half
+    bool spawned = false;  // of a spawner: there while its copy is, which drives on its path
     int left = 0;        // ticks until the other half
     Vec3 push;           // cells per step, it follows what the field wants by a quarter each step
 };
@@ -26,8 +28,8 @@ struct ForceField {
 class ForceFields {
 public:
     explicit ForceFields(const Scene& scene);
-    // One step, before the player's: moves the player.
-    void step(Player& player);
+    // One step, before the player's: moves the player. enemies: who drives the fields of spawners.
+    void step(Player& player, const Enemies* enemies = nullptr);
     // Whether one moved the player in the last step.
     bool draws() const;
     // Message 110 of a script: on, or off with value 0. false when this actor is no field.

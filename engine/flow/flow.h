@@ -24,8 +24,11 @@ public:
     const std::string& film() const { return films_.front(); }
     // Call when the film ended or cannot be played.
     void film_finished();
-    // The mission of the menu's choice is won: it counts as completed, its film runs and the menu follows.
+    // The mission of the menu's choice is won: it counts as completed, its film runs and the menu follows. The first
+    // part of mission 7 leads to the loading picture of the second instead.
     void mission_won();
+    // Of the mission to load: the choice of the menu, or its second part.
+    MissionFiles files() const;
     // A match of Precinct Assault at this opponent level (0 to 9) is won. It counts when it was the level picked in
     // the menu; true when the arena is beaten for good: then leave_mission() shows its film.
     bool arena_won(int level);
@@ -71,6 +74,7 @@ private:
     std::wstring message_;
     bool preferences_ = false;
     bool arena_film_ = false;
+    bool second_part_ = false;
 };
 
 }  // namespace fcop

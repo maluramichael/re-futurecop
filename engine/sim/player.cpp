@@ -53,6 +53,11 @@ constexpr int kBoostAfter = 9;  // steps into a jump
 
 constexpr std::uint8_t kWater = 1, kDeadly = 2;
 constexpr float kSink = 0xC0 / 8192.0f, kDrowned = 0x3800 / 8192.0f;  // of the drowning walker
+// Conveyors (program: 0x443a50), surfaces 0x20 to 0x2F: units a step, east and south.
+constexpr int kBelt = 0x20;
+constexpr int kBelts[16][2] = {{0x200, 0},  {0x400, 0},  {-0x200, 0}, {-0x400, 0}, {0, 0x200},  {0, 0x400},
+                               {0, -0x200}, {0, -0x400}, {0x92, 0},   {-0x92, 0},  {0, 0x92},   {0, -0x92},
+                               {0x124, 0},  {-0x124, 0}, {0, 0x124},  {0, -0x124}};
 // Ground from here to 15 burns whoever stands on it: hit points a step for walker and hover, below 0 all of them.
 constexpr std::uint8_t kHot = 6;
 constexpr int kBurns[2][10] = {{16, 32, 16, 32, -1, -1, 8, 16, 1, 1}, {16, 32, 8, 16, 8, 16, 0, 0, 1, 1}};
@@ -441,9 +446,13 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
     // The original adds the speed without its last 8 bits, rounded down on its axes (east, south): a wall is hit
     // on the same step only this way.
     const auto moved = [](float speed) { return std::floor(speed / 256) * 256 * kCells; };
-    x = std::clamp(x + moved(vx), edge, world.width() - edge);
+    // A belt carries who stands on it, walls and all.
+    const bool carried = state != State::Air && surface_ >= kBelt && surface_ < kBelt + 16;
+    const float belt_east = carried ? kBelts[surface_ - kBelt][0] / 8192.0f : 0;
+    const float belt_south = carried ? kBelts[surface_ - kBelt][1] / 8192.0f : 0;
+    x = std::clamp(x + moved(vx) + belt_east, edge, world.width() - edge);
     y += vy * kCells;
-    z = std::clamp(z - moved(-vz), edge - world.depth(), -edge);
+    z = std::clamp(z - moved(-vz) - belt_south, edge - world.depth(), -edge);
 
     // The place is not corrected: the next step throws the body back.
     contact_ = world.strike(before, body());

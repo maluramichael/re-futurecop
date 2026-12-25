@@ -21,7 +21,7 @@ constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, k
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
               kHundreds = 56, kField = 110, kSpeed = 22, kTargetFirst = 31, kTargetLast = 35, kWeapon = 38, kStill = 45,
               kRunFrom = 51, kStopAt = 52, kSound = 57, kContact = 58, kTouch = 59, kShow = 69, kHalt = 83,
-              kStamp = 103, kSpawnerSwitch = 70, kShiftTexture = 68, kMarkColour = 76;
+              kStamp = 103, kSpawnerSwitch = 70, kShiftTexture = 68, kMarkColour = 76, kTeam = 67;
 // Only contact triggers hear these: whom they wait for, how they know them, off and on.
 constexpr int kContactValue = 120, kContactMatch = 121, kContactSwitch = 122;
 
@@ -239,6 +239,10 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             actor->fields[kRadarField] = static_cast<std::uint8_t>(value);
             changed = true;
             return true;
+        case kTeam:
+            // Program: the byte of the team. Mission 7 turns a friendly vehicle with it.
+            if (body) body->vitals.team = value;
+            return body != nullptr;
         case kShield:
             return flag(kShielded);
         case kNoTargetFlag:

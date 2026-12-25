@@ -74,6 +74,11 @@ MissionFiles mission_files(const Choice& c) {
     return {m.container, m.loading_picture, m.after};
 }
 
+const MissionFiles* second_part(const std::wstring& container) {
+    static const MissionFiles kTwo{L"LAX2", L"LdLAX2", "po_space"};
+    return container == L"LAX1" ? &kTwo : nullptr;
+}
+
 // A widget is as large as its picture, that of the pressed state when nothing is drawn otherwise.
 Widget Menu::widget(int id, int x, int y, int normal, int pressed) const {
     Widget w{id, x, y, 0, 0, normal, pressed};

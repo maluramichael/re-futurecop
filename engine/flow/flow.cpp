@@ -39,8 +39,19 @@ void Flow::film_finished() {
     if (films_.empty()) screen_ = after_;
 }
 
+MissionFiles Flow::files() const {
+    const MissionFiles first = mission_files(menu.choice);
+    return second_part_ ? *second_part(first.container) : first;
+}
+
 void Flow::mission_won() {
     Choice& c = menu.choice;
+    if (!second_part_ && second_part(mission_files(c).container)) {
+        second_part_ = true;
+        start();
+        return;
+    }
+    second_part_ = false;
     // Kept until the player saves, as in the original.
     if (c.crime_war) c.progress = std::max(c.progress, c.mission + 1);
     play({mission_files(c).film}, Screen::Menu);
@@ -62,6 +73,7 @@ bool Flow::arena_won(int level) {
 
 void Flow::leave_mission() {
     screen_ = Screen::Menu;
+    second_part_ = false;
     if (std::exchange(arena_film_, false)) play({mission_files(menu.choice).film}, Screen::Menu);
 }
 
@@ -70,7 +82,7 @@ void Flow::quit() {
 }
 
 void Flow::start() {
-    const MissionFiles files = mission_files(menu.choice);
+    const MissionFiles files = this->files();
     still_ = {kMenuWidth, kMenuHeight, std::vector<uint32_t>(static_cast<size_t>(kMenuWidth) * kMenuHeight, 0)};
     Image picture;
     if (load_bmp(root_ + L"\\missions\\" + files.loading_picture + L".BMP", picture)) blit(still_, picture, 0, 0);
@@ -93,6 +105,7 @@ void Flow::apply(const MenuResult& r) {
             quit();
             break;
         case MenuAction::Start:
+            second_part_ = false;
             start();
             break;
         case MenuAction::Save:

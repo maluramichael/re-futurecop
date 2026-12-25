@@ -89,6 +89,7 @@ struct Script {
     fcop::Camera* camera = nullptr;  // -level only
     Mission* mission = nullptr;      // while one is played
     bool mission_won = false;        // one was, and the menu follows
+    bool part_two = false;           // of mission 7, its second map is being loaded
     DWORD wait_until = 0;
 
     bool load(const std::wstring& path) {
@@ -135,6 +136,11 @@ struct Script {
         if (line == "quit") return 1;
         // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
         // route asks for it.
+        // The lines after the first part of mission 7 are for the second one.
+        if (!mission && part_two) {
+            lines.push_front(line);
+            return 0;
+        }
         if (line == "mission") {
             if (!mission) lines.push_front(line);
             return 0;
@@ -304,9 +310,13 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
-    Mission mission(window, std::move(level), original_controls(o, settings), say, weapons(o, {}), o.opponent,
-                    difficulty(o, {}));
-    script.mission = &mission;
+    std::wstring name = o.level;
+    const auto start = [&](Level next) {
+        return std::make_unique<Mission>(window, std::move(next), original_controls(o, settings), say, weapons(o, {}),
+                                         o.opponent, difficulty(o, {}));
+    };
+    auto mission = start(std::move(level));
+    script.mission = mission.get();
     if (!o.shot.empty()) {
         fcop::Image frame;
         if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
@@ -319,11 +329,24 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
             break;
         const DWORD now = GetTickCount();
         // A script moves the player only through its own commands.
-        if (o.script.empty()) mission.update(static_cast<int>(now - last), inputs, !o.background);
+        if (o.script.empty()) mission->update(static_cast<int>(now - last), inputs, !o.background);
         last = now;
         window.present();
         // Without the menu there is nothing to go back to.
-        if (o.quit || (mission.precinct() ? mission.leaving() : mission.won())) break;
+        // The second part of mission 7 takes over; what has been found goes along.
+        if (const fcop::MissionFiles* next = mission->won() ? fcop::second_part(name) : nullptr) {
+            bool found[3];
+            for (int i = 0; i < 3; ++i) found[i] = mission->found(i);
+            Level second;
+            name = next->container;
+            const std::wstring failed = load_level(game, name, second);
+            if (!failed.empty()) return fail(1, failed);
+            mission.reset();
+            mission = start(std::move(second));
+            mission->secrets(found);
+            script.mission = mission.get();
+        }
+        if (o.quit || (mission->precinct() ? mission->leaving() : mission->won())) break;
         if (!o.script.empty()) {
             const int result = script.step(window);
             if (result == 2) return fail(2, L"Script failed: " + o.script);
@@ -527,7 +550,8 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             // ponytail: no question and no pause menu yet (S8), Escape goes back to the main screen.
             if (!leave && !mission->precinct()) {
                 script.mission_won = true;
-                flow.mission_won();  // the film of the zone, then the menu
+                flow.mission_won();  // the film of the zone, then the menu, or the second part
+                script.part_two = flow.screen() == fcop::Screen::Loading;
             } else {
                 flow.leave_mission();
             }
@@ -608,7 +632,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 next = "menu";
                 break;
             case fcop::Screen::Loading:
-                next = "loading " + fcop::utf8(fcop::mission_files(flow.menu.choice).container);
+                next = "loading " + fcop::utf8(flow.files().container);
                 break;
             case fcop::Screen::Done:
                 break;
@@ -625,7 +649,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             loading_since = 0;
             loaded.reset();
         } else if (!loading_since) {
-            const std::wstring name = fcop::mission_files(flow.menu.choice).container;
+            const std::wstring name = flow.files().container;
             loaded = std::make_unique<Level>();
             const std::wstring error = load_level(game, name, *loaded);
             // A mission that cannot be played leaves the loading picture up; Escape goes back.
@@ -642,6 +666,7 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             mission->secrets(flow.menu.choice.secret);
             loaded.reset();
             script.mission = mission.get();
+            script.part_two = false;
             say("mission " + mission->where());
             last = GetTickCount();
         }

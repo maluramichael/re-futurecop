@@ -70,7 +70,7 @@ float rough_length(float a, float b) {
 }
 
 // The classes that are an enemy, a vehicle or a walker.
-constexpr int kProp = 11;
+constexpr int kProp = 11, kForceField = 31;  // force_field.cpp pushes, this only moves it
 
 bool acts(int kind) {
     for (const int k : {5, 6, 8, 9, 20, 26, 27, 28, 30, kNeutralClass, kOpponentClass})
@@ -79,7 +79,7 @@ bool acts(int kind) {
 }
 
 bool follows_path(int kind) {
-    return kind == 5 || kind == 20 || kind == 26 || kind == 28;
+    return kind == 5 || kind == 20 || kind == 26 || kind == 28 || kind == kForceField;
 }
 
 float wrap(float a) {
@@ -233,8 +233,9 @@ Enemies::Enemies(Scene& scene) {
         }
     }
     for (const Actor& a : scene.actors) {
-        // Spawners also put up props: the statues of the La Brea temple.
-        if (!acts(a.kind) && !(a.spawner && a.kind == kProp)) {
+        // Spawners also put up props, the statues of the La Brea temple, and the force field that is the catapult of
+        // mission 7.
+        if (!acts(a.kind) && !(a.spawner && (a.kind == kProp || a.kind == kForceField))) {
             if (!(vitals(a).flags & kObstacle)) continue;
             for (const Instance& i : scene.instances)
                 if (i.actor == a.number) others_.emplace(a.number, extent(scene, i.model));
@@ -298,6 +299,34 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
 
     if (a.kind == kProp) return e;  // it has neither weapon nor path
 
+    const auto take_path = [&](std::size_t at) {
+        for (const ActorSlot& slot : a.slots) {
+            if (slot.type != "Cnet") continue;
+            const auto found = scene.paths.find(slot.number);
+            if (found == scene.paths.end() || found->second.empty()) continue;
+            // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the nodes, 8
+            // and 10 how fast it gets faster and slower.
+            const std::vector<PathNode>& net = found->second;
+            const Vec3 here{a.east, 0, -a.south};
+            int nearest = 0;
+            for (int i = 1; i < static_cast<int>(net.size()); ++i)
+                if (flat(net[i].at, here) < flat(net[nearest].at, here)) nearest = i;
+            e.path = &net;
+            e.from = nearest;
+            for (const int link : net[nearest].link)
+                if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
+            e.stopped = (a.i16(at) & 0x40) != 0;
+            e.cruise = path_speed(a.i16(at + 2));
+            e.gain = path_change(a.i16(at + 8));
+            e.loss = path_change(a.i16(at + 10));
+            e.never_brakes = a.i16(at) & kNeverBrakes;
+            e.height = a.i16(at + 4) * 16 / 8192.0f;
+            e.may_return = a.i16(at) & 1;
+            e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
+            break;
+        }
+    };
+
     const auto add = [&](std::size_t offset, int part = -1) {
         EnemyWeapon w;
         w.part = part;
@@ -324,6 +353,11 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         w.timer = w.stats.delay;
         e.weapons.push_back(w);
     };
+    if (a.kind == kForceField) {
+        // No weapons; its path block starts at field 16 (program: InitForceField).
+        take_path(16);
+        return e;
+    }
     if (a.kind == 28) {
         // Guns on the slots 3 to 6, one block each; flag 4 of the gun's byte takes the weapon away.
         for (std::size_t i = 0; i < 4; ++i)
@@ -382,32 +416,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     if (a.kind == kAircraftClass || a.kind == kOpponentClass) take_off(e, a);
     e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
-    if (!follows_path(a.kind)) return e;
-    for (const ActorSlot& slot : a.slots) {
-        if (slot.type != "Cnet") continue;
-        const auto found = scene.paths.find(slot.number);
-        if (found == scene.paths.end() || found->second.empty()) continue;
-        // Fields: 32 path flags (1 may turn back, 0x10 follows the ground), 34 speed, 36 height over the nodes, 40 and
-        // 42 how fast it gets faster and slower.
-        const std::vector<PathNode>& net = found->second;
-        const Vec3 here{a.east, 0, -a.south};
-        int nearest = 0;
-        for (int i = 1; i < static_cast<int>(net.size()); ++i)
-            if (flat(net[i].at, here) < flat(net[nearest].at, here)) nearest = i;
-        e.path = &net;
-        e.from = nearest;
-        for (const int link : net[nearest].link)
-            if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
-        e.stopped = (a.i16(32) & 0x40) != 0;
-        e.cruise = path_speed(a.i16(34));
-        e.gain = path_change(a.i16(40));
-        e.loss = path_change(a.i16(42));
-        e.never_brakes = a.i16(32) & kNeverBrakes;
-        e.height = a.i16(36) * 16 / 8192.0f;
-        e.may_return = a.i16(32) & 1;
-        e.follow_ground = (a.i16(32) & 0x10) || a.kind == 26;
-        break;
-    }
+    if (follows_path(a.kind)) take_path(32);
     return e;
 }
 
@@ -742,8 +751,14 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
     // Every gun is asked, so that each one reloads.
     const auto asked = [&] {
         bool any = false;
-        for (EnemyWeapon& w : e.weapons)
+        for (EnemyWeapon& w : e.weapons) {
+            const auto flags = w.block.flags;
+            // Program (0x41d510): hidden, the sectors of the gun (1, 2, 4) do not count; it comes out for who it sees
+            // and turns then.
+            if (p.state == Hide::Down) w.block.flags &= ~7;
             if (w.seen && ready(e, w, sight(e, w.target, combat, player, world))) any = true;
+            w.block.flags = flags;
+        }
         return any;
     };
     const bool animated = p.tracks && !p.tracks->empty();

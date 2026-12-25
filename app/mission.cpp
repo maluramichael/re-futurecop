@@ -490,7 +490,7 @@ void Mission::step(unsigned buttons, int turn) {
     // A supply station holds the walker until it has served.
     const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
     movers_->step(level_.scene, *world_, *combat_, player_, (pressed & fcop::kAction) != 0);
-    fields_->step(player_);
+    fields_->step(player_, enemies_.get());
     player_.step(held, *world_, supplies_->serving() ? 0 : turn);
     supplies_->step(level_.scene, buttons, player_, *combat_);
     enemies_->command(level_.scene, *combat_, player_, script_->machine(), *supplies_);

@@ -29,6 +29,9 @@ struct MissionFiles {
     const char* film;
 };
 MissionFiles mission_files(const Choice& choice);
+// Mission 7 is two maps: the files of the one that follows the won first one, nullptr after every other. Program:
+// 0x40a670, there is no film in between.
+const MissionFiles* second_part(const std::wstring& container);
 
 enum class MenuAction { None, NewGame, Load, Save, Host, Join, Preferences, Quit, Film, Start };
 
