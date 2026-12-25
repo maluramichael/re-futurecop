@@ -18,7 +18,8 @@
 //   -borders <kind>    blur or black
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read but for
 //   data= -script <file>     play the inputs in the file and end (implies -background), one command per line:
-//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit, # begins a
+//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit |
+//                      litshot <file.bmp> (as shot, but waits for a picture that is not black), # begins a
 //                      comment line, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
 //                      back, left, right, jump, action, jinkleft, jinkright, transform, view, map, gun, heavy,
@@ -82,6 +83,13 @@ SIZE default_size() {
     const SIZE room = largest_window();
     const int n = std::max(1, static_cast<int>(std::min(room.cx / fcop::kMenuWidth, room.cy / fcop::kMenuHeight)));
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
+}
+
+// At most a few pixels above near black.
+bool black(const fcop::Image& frame) {
+    return std::count_if(frame.pixels.begin(), frame.pixels.end(), [](uint32_t p) {
+               return (p & 0xFF) > 40 || ((p >> 8) & 0xFF) > 40 || ((p >> 16) & 0xFF) > 40;
+           }) <= 1000;
 }
 
 struct Script {
@@ -183,10 +191,15 @@ struct Script {
             const int vk = key == "escape" ? VK_ESCAPE : key == "enter" ? VK_RETURN : key == "space" ? VK_SPACE : 0;
             if (!vk) return 2;
             window.post_key(vk, true);
-        } else if (line.rfind("shot ", 0) == 0) {
+        } else if (line.rfind("shot ", 0) == 0 || line.rfind("litshot ", 0) == 0) {
             fcop::Image frame;
-            if (!window.capture(frame) || !fcop::save_bmp(fcop::full_path(fcop::wide(line.c_str() + 5)), frame))
-                return 2;
+            if (!window.capture(frame)) return 2;
+            // A film starts black and on a loaded machine its first frame is late: try again with the next one.
+            if (line[0] == 'l' && black(frame)) {
+                lines.push_front(line);
+                return 0;
+            }
+            if (!fcop::save_bmp(fcop::full_path(fcop::wide(line.c_str() + line.find(' ') + 1)), frame)) return 2;
         } else {
             return 2;
         }
@@ -585,7 +598,10 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
             }
         }
         const DWORD now = GetTickCount();
-        flow.tick(static_cast<int>(now - last));
+        int passed = static_cast<int>(now - last);
+        // On a loaded machine one turn takes seconds: the legal notice must not run out before a script's first key.
+        if (!o.script.empty() && flow.screen() == fcop::Screen::Legal) passed = std::min(passed, 100);
+        flow.tick(passed);
         last = now;
         if (const std::wstring message = flow.take_message(); !message.empty()) {
             say(fcop::utf8(message));

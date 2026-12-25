@@ -174,19 +174,18 @@ RE_TEST_DATA(start_to_mission_with_player_inputs) {
     const std::wstring dir = fcop::test::full_path(fcop::test::wide(game_dir));
     const std::wstring out = fcop::test::exe_folder() + L"\\test-walk";
     CreateDirectoryW(out.c_str(), nullptr);
-    const char* const steps[] = {"wait 300", "shot 1-legal", "key enter", "wait 1500", "shot 2-logo", "click 320 240",
-                                 "wait 2500", "shot 3-intro", "key escape", "wait 300", "shot 4-menu",
+    const char* const steps[] = {"wait 300", "shot 1-legal", "key enter", "litshot 2-logo", "click 320 240",
+                                 "wait 2500", "litshot 3-intro", "key escape", "wait 300", "shot 4-menu",
                                  // Briefing, then harder, then start.
-                                 "click 325 305", "wait 2000", "shot 5-briefing", "key space", "wait 300",
-                                 "click 90 462", "wait 300", "shot 6-weapons", "click 450 300", "wait 300",
-                                 "shot 7-loading",
+                                 "click 325 305", "wait 2000", "litshot 5-briefing", "key space", "wait 300",
+                                 "click 90 462", "wait 300", "shot 6-weapons", "click 450 300", "shot 7-loading",
                                  // The mission starts by itself; run a little, then back to the menu.
                                  "wait 4000", "shot 8-mission", "hold forward 40", "where", "shot 9-ran", "key escape",
                                  "wait 500", "shot 10-menu"};
     std::string script;
     for (const char* step : steps) {
-        if (std::strncmp(step, "shot ", 5) == 0)
-            script += "shot " + fcop::test::utf8(out) + "\\" + (step + 5) + ".bmp\n";
+        if (const char* name = std::strstr(step, "shot "))  // shot and litshot
+            script += std::string(step, name + 5) + fcop::test::utf8(out) + "\\" + (name + 5) + ".bmp\n";
         else
             script += std::string(step) + "\n";
     }
