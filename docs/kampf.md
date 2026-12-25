@@ -289,6 +289,12 @@ Offen:
 - **Spawner hören nur 70 und 71** (am Programm abgelesen, `0x44f2c0`). Studio City schickt einem die 60, sie verpufft.
 - **Waffen mit Sichtmodus 0 schießen ohne Zielsuche.** Mit Waffenart 7 fliegt der Schuss dahin, wohin der Aktor zeigt, auch wenn der genannte Zielaktor fehlt (am Programm abgelesen, `0x44d960`). So arbeiten die sechs Pfosten an den drei Schlossschaltern: zwei Bahnen je Schalter, die die Auslöser 162 und 384 einschalten. Test `the_posts_at_the_castle_switches_of_mission_6_fire_straight_ahead`.
 
+## LAX Spaceport
+
+- **Katapult (Klasse 31, Kraftfeld eines Spawners):** das Feld ist nur da, solange seine Kopie lebt. Die Kopie fährt auf dem Weg ihres Netzes (Feld 16 an: Weg-Flags, 18 Tempo, 20 Höhe, 24 und 26 schneller und langsamer, wie bei Fahrzeugen ab Feld 32), das Feld folgt ihr (Programm `InitForceField`). Wer im Feld steht, fährt mit.
+- **Klasse 27 kommt für den heraus, den sie sieht:** versteckt zählen die Sektoren des Geschützes (Block-Flags 1, 2 und 4) nicht, sie taucht auf und dreht sich erst dann (Programm `0x41d510`).
+- **Nachricht 67** setzt das Team (`vitals.team`) des Aktors, den sie trifft.
+
 ## Berührung und Tod
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.

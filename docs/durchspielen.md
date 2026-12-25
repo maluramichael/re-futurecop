@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt die ersten sechs Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1` und `Un`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle sechs Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt die ersten sieben Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un` und `LAX1` mit `LAX2`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle sieben Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -17,6 +17,8 @@ futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playt
 futurecop.exe -data <Ordner> -level OV -play -weapons 0 2 2 -script tests/playthrough/04_venice_beach.route
 futurecop.exe -data <Ordner> -level M1A1 -play -weapons 2 0 0 -script tests/playthrough/05_hells_gate_prison.route
 futurecop.exe -data <Ordner> -level Un -play -script tests/playthrough/06_studio_city.route
+futurecop.exe -data <Ordner> -level LAX1 -play -script tests/playthrough/07_lax_spaceport_1.route
+futurecop.exe -data <Ordner> -level LAX2 -play -script tests/playthrough/07_lax_spaceport_2.route
 ```
 
 Die Tests laufen im Release-Build und unter AddressSanitizer (je Einsatz etwa 45 s bzw. 2 bis 4 min), nicht in der Leckprüfung: deren Debug-Build braucht für einen über fünf Minuten.
@@ -152,6 +154,23 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Schloss | die drei Schalter, Munition an Station 560 |
 | Insel | trocken um die Ostseite, Golem 461 und Generator 151 |
 | Boss | als Hover nach Westen, ohne unterwegs zu schießen, dann mit Raketen |
+
+## Weg durch LAX Spaceport
+
+Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. Alles **belegt** durch den Test `the_autopilot_wins_mission_7`, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung.
+
+| Abschnitt | Was nötig ist |
+|---|---|
+| Teil 1, Höfe | die sieben Schalter in den zwei Höfen |
+| Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, dann die Sperre 128 in der Lücke der Mauer |
+| Teil 1, Insel | die Rampe hinauf, von der Insel in die Lücke springen, die zwei Schalter, die zählen, der dritte vor dem Katapult |
+| Teil 1, Katapult | als Hover in das Feld: die Box 6 gewinnt den Teil, Teil 2 lädt |
+| Teil 2, Wasser | als Hover um die Mauern im Wasser nach Osten, auf die Box der Schleuse, die sich füllt (300 Schritte warten) |
+| Teil 2, Norden | auf dem gehobenen Wasser an der Sperre vorbei (Aktor 38), im Norden nach Westen |
+| Teil 2, Dächer | als Walker mit dem Lift hinauf, über die Brücke auf die Dächer zur Box, die den Boss weckt |
+| Teil 2, Boss | das fliegende Restaurant, Aktor 255 |
+
+Teil 1 endet im Spiel mit dem Sieg über die Box, Teil 2 mit dem Boss. Erst der zweite Sieg zeigt den Film der Zone (Test `winning_mission_7_goes_on_to_its_second_part`). Mit `-level LAX1` schaltet die Engine nach dem Sieg selbst auf `LAX2` um, die Zeile `won` am Ende der Route gilt dann für diesen Wechsel.
 
 ## Grenzen des Autopiloten
 

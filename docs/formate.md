@@ -121,6 +121,8 @@ Im Bild geprüft, aber nicht gegen das Original (Texturen sitzen, Schilder sind 
 
 Bodenarten an `M2C` (belegt): 1 Wasser, 4 rutschig, 128 nur an Wandflächen. Aus dem Programmcode, nicht an Dateien geprüft: Bit 6 = Fläche trägt nicht, 2 tödlich, 3 bis 5 rutschig, 6 bis 15 Schaden, 0x20 bis 0x2F Förderband.
 
+**Förderbänder** (Bodenarten 0x20 bis 0x2F, Programm `0x443a50`, in der Engine vom Test `a_conveyor_belt_carries_the_walker` geprüft, im Original nicht gemessen): wer darauf steht, wird je Schritt um einen festen Betrag verschoben, in Positionseinheiten (8192 sind eine Zelle), Osten und Süden: 0x20 bis 0x27 je 0x200 oder 0x400 nach Osten, Westen, Süden oder Norden (0x20 Ost 0x200, 0x21 Ost 0x400, 0x22 West 0x200, 0x23 West 0x400, 0x24 bis 0x27 ebenso nach Süden und Norden), 0x28 bis 0x2F mit 0x92 und 0x124 (langsame Bänder). Die Verschiebung gilt auch gegen Wände.
+
 Vermutet: `Cptc` hat bei +0x04 eine Anzahl und bei +0x1C den Randbereich.
 
 ### Bewegung

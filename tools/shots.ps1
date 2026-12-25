@@ -11,7 +11,7 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Every = 75                              # Schritte zwischen zwei Bildern des Laufs
-$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach"; M3B = "03_la_brea_tar_pits"; OV = "04_venice_beach"; M1A1 = "05_hells_gate_prison"; Un = "06_studio_city" }
+$Routes = @{ M2C = "01_griffith_park"; M3A = "02_zuma_beach"; M3B = "03_la_brea_tar_pits"; OV = "04_venice_beach"; M1A1 = "05_hells_gate_prison"; Un = "06_studio_city"; LAX1 = "07_lax_spaceport_1"; LAX2 = "07_lax_spaceport_2" }
 $Switches = @{ M3B = "-weapons 0 3 0"; OV = "-weapons 0 2 2"; M1A1 = "-weapons 2 0 0" }  # Waffen, mit denen die Route gewinnt
 $Frame = '^(\w+) (\d+)$'                 # "<Karte> <Bildnummer>"
 $Limit = 300                             # Sekunden für den Lauf

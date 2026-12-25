@@ -22,3 +22,5 @@ prison      | Hell's Gate Prison, the fifth mission: the fight in the sports yar
 gunship     | The boss of the prison: a gunship over the roofs      | M1A1 190
 mushrooms   | Studio City, the sixth mission: across the radiation sea on giant mushrooms | Un 60
 giant       | The boss of Studio City: a giant wades through the radiation sea | Un 358
+generators | LAX Spaceport, the seventh mission: the four generators behind the wall | LAX1 30
+restaurant | The boss of LAX Spaceport: the flying tower restaurant | LAX2 222

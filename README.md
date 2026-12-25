@@ -7,11 +7,11 @@
 <!-- links:end -->
 
 A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
-first six Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
+first seven Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
-**Features: 43 of 55 (78 %).** Data 2/2, Graphics 4/7, Flow 5/7, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 7/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-24 22:37, details in [docs/progress.md](docs/progress.md).
+**Features: 44 of 55 (80 %).** Data 2/2, Graphics 4/7, Flow 5/7, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 8/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-25 06:23, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -32,6 +32,7 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![The dice tunnel to the casino](docs/images/casino.jpg)<br>The dice tunnel to the casino | ![The boss of Venice Beach is a submarine that dives](docs/images/submarine.jpg)<br>The boss of Venice Beach is a submarine that dives |
 | ![Hell's Gate Prison, the fifth mission: the fight in the sports yard](docs/images/prison.jpg)<br>Hell's Gate Prison, the fifth mission: the fight in the sports yard | ![The boss of the prison: a gunship over the roofs](docs/images/gunship.jpg)<br>The boss of the prison: a gunship over the roofs |
 | ![Studio City, the sixth mission: across the radiation sea on giant mushrooms](docs/images/mushrooms.jpg)<br>Studio City, the sixth mission: across the radiation sea on giant mushrooms | ![The boss of Studio City: a giant wades through the radiation sea](docs/images/giant.jpg)<br>The boss of Studio City: a giant wades through the radiation sea |
+| ![LAX Spaceport, the seventh mission: the four generators behind the wall](docs/images/generators.jpg)<br>LAX Spaceport, the seventh mission: the four generators behind the wall | ![The boss of LAX Spaceport: the flying tower restaurant](docs/images/restaurant.jpg)<br>The boss of LAX Spaceport: the flying tower restaurant |
 <!-- gallery:end -->
 
 ## Launcher

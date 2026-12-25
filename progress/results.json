@@ -3,6 +3,7 @@
   "a_box_that_asks_for_the_action_key_waits_for_it",
   "a_broken_turret_burns_where_its_pieces_land",
   "a_contact_trigger_runs_its_script_or_goes",
+  "a_conveyor_belt_carries_the_walker",
   "a_disc_is_as_wide_as_its_owner",
   "a_drawbridge_of_mission_4_carries_the_walker_once_it_is_down",
   "a_fall_from_the_roof_of_mission_5_kills",
@@ -264,6 +265,7 @@
   "the_autopilot_wins_mission_4",
   "the_autopilot_wins_mission_5",
   "the_autopilot_wins_mission_6",
+  "the_autopilot_wins_mission_7",
   "the_big_tank_of_mission_2_loses_its_guns_one_by_one",
   "the_boss_of_mission_4_dives_out_of_reach",
   "the_contact_triggers_of_the_mission_files",
@@ -320,6 +322,7 @@
   "winning_mission_4_plays_its_film_and_opens_zone_5",
   "winning_mission_5_plays_its_film_and_opens_zone_6",
   "winning_mission_6_plays_its_film_and_opens_zone_7",
+  "winning_mission_7_goes_on_to_its_second_part",
   "winning_precinct_assault_raises_the_beaten_level"
  ],
  "progress": {}

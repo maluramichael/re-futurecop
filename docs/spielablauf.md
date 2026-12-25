@@ -386,6 +386,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Lage und Auftrag:** Ein Professor und seine skrupellose Forschergruppe machen Menschen zu Monstern und haben mit Bandenresten den Weltraumhafen besetzt.
 - **Neu:** Fusion Torpedo. Empfohlen: Plasma Flare (fliegender Boss). Farbstimmung dunkelblau.
 - Zwei Teile mit getrennten Leveldateien.
+- **Belegt an den Daten:** `LAX1` und `LAX2` (Container `LdLAX2`, Film `po_space`), der Wechsel kommt ohne Film dazwischen (Programm `0x40a670`).
 
 **Teil 1: Gebäude, Turm, Rollfeld**
 1. Gebäudelabyrinth mit Plasmabarrieren. **Rote Schalter** werden grün und entfernen die Barriere, gelbe sind zunächst gesperrt. Ein defekter Schalter schließt einen Durchgang (Umweg).
@@ -397,6 +398,18 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 7. **Rollfeld:** elektrische Laderoboter. Ein abschließbarer Hangar mit Mutantenschildkröten und schwarz-orangen Echsen: Freilassen ruft auch Flugsaurier, die Gegner mit Strom angreifen.
 8. Schalter für obere und untere Startbahn: unter der Brücke links grüner Schalter, durch den zweiten Tunnel links zum zweiten grünen Schalter (obere Bahn aus), dann am pinken Rundbau der rote Schalter (untere Bahn an).
 9. Ans Ende der Bahn, als Hover hinstellen, Countdown 3-2-1, kurz vorwärts: **Katapultstart** über die Mauer ins Hafenbecken. Teil 2 lädt.
+
+**Belegt an den Daten und am Lauf der Engine** (`the_autopilot_wins_mission_7`, Stufe normal, ohne Kampfschaden), Nummern sind Aktornummern:
+- **Katapult:** kein Schalter und keine Rampe, sondern ein Kraftfeld (Klasse 31), das ein Spawner hinstellt. Seine Kopie fährt auf einem Weg, und wer im Feld steht, fährt mit (`kampf.md`). Die Box 6 am Ende gewinnt Teil 1.
+- **Förderbänder:** Bodenarten 0x20 bis 0x2F tragen den Walker weiter (`formate.md`).
+- **Nachricht 67** setzt das Team des Aktors (in LAX1 wendet sie ein Fahrzeug).
+- **Teil 1, Weg:** sieben Schalter in zwei Höfen, die vier Generatoren (91, 119, 134, 57), die Sperre 128, von der Insel über der Lücke hinunter, dann zählen zwei Schalter, ein dritter öffnet das Katapult.
+- **Teil 2, Weg:** als Hover durchs Wasser zur Box, die die Schleuse füllt (Nachricht 71 an den Spawner 139), über das gehobene Wasser, Sperre 38, als Walker mit dem Lift auf die Dächer, Box 344, dann der Boss 255. Sein Tod gewinnt den Einsatz.
+
+**Offen:**
+- Kampfschaden auf dem Weg ist im Durchspiel ausgeschaltet.
+- Die Bilder von `LAX2` sind nicht am Original verglichen: nach dem Wechsel der Karte greift im Orakel `place` nicht mehr (der Spielerzeiger gilt noch für `LAX1`), und der Anfang von `LAX2` zeigt dort eine andere Blickrichtung als die Engine. Ob die Startrichtung des Hovers stimmt, ist nicht geklärt.
+- Der Countdown am Katapult und die Waffen an den Generatoren sind nicht einzeln gemessen.
 
 **Teil 2: Hafen, Förderbänder, Boss**
 1. Schiffe, U-Boote, Bojen, schießende Taucher (nicht anwählbar). Ein Tor am Strand zerbrechen lässt Haie frei, die Taucher fressen. Glas-Unterwassertunnel mit Tieren (Dekoration).
