@@ -6,8 +6,8 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 <!-- links:end -->
 
-A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play the
-first seven Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
+A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play all
+eight Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
 disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
 
 <!-- status:start -->
@@ -33,6 +33,7 @@ disc images. The screenshots are taken with this engine and show art of the orig
 | ![Hell's Gate Prison, the fifth mission: the fight in the sports yard](docs/images/prison.jpg)<br>Hell's Gate Prison, the fifth mission: the fight in the sports yard | ![The boss of the prison: a gunship over the roofs](docs/images/gunship.jpg)<br>The boss of the prison: a gunship over the roofs |
 | ![Studio City, the sixth mission: across the radiation sea on giant mushrooms](docs/images/mushrooms.jpg)<br>Studio City, the sixth mission: across the radiation sea on giant mushrooms | ![The boss of Studio City: a giant wades through the radiation sea](docs/images/giant.jpg)<br>The boss of Studio City: a giant wades through the radiation sea |
 | ![LAX Spaceport, the seventh mission: the four generators behind the wall](docs/images/generators.jpg)<br>LAX Spaceport, the seventh mission: the four generators behind the wall | ![The boss of LAX Spaceport: the flying tower restaurant](docs/images/restaurant.jpg)<br>The boss of LAX Spaceport: the flying tower restaurant |
+| ![Long Beach, the eighth mission: toxic barrels in the pit](docs/images/lockdown.jpg)<br>Long Beach, the eighth mission: toxic barrels in the pit | ![The boss of Long Beach: the computer and its wall consoles](docs/images/computer.jpg)<br>The boss of Long Beach: the computer and its wall consoles |
 <!-- gallery:end -->
 
 ## Launcher
@@ -43,7 +44,7 @@ With your game folder the front of the box shows a picture from your own copy. T
 
 ## What works
 
-- **Griffith Park, Zuma Beach, La Brea Tar Pits and Venice Beach, the first four missions, can be won.** Mission scripts
+- **All eight Crime War missions can be won**, from Griffith Park to Long Beach, with its credits. Mission scripts
   bring radio messages, switch enemy spawners on, open the way and call in the bosses. An autopilot plays
   them from the start to the victory with player inputs only.
 - **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
@@ -53,7 +54,7 @@ With your game folder the front of the box shows a picture from your own copy. T
 - **Precinct Assault** against Sky Captain on the five open maps, from the menu to the result screen, at ten levels
   per map. Beaten levels are saved.
 - **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original, the three secret ones
-  included. Target lock, ammunition, supply stations and power-ups. With only four missions playable, the menu does not unlock most of them yet
+  included. Target lock, ammunition, supply stations and power-ups.
   (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
 - **Secrets:** the hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version
   (F10 with F1 to F5).
@@ -63,7 +64,7 @@ With your game folder the front of the box shows a picture from your own copy. T
 
 ## Not there yet
 
-The other six Crime War missions, music, footstep and engine sounds, two players
+Music, footstep and engine sounds, two players
 and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
 looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
 [docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).

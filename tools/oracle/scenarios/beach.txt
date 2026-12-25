@@ -1,0 +1,18 @@
+# Mission 8 (M4A1), Long Beach: the start, the pit of the barrels and the yard of the computer. Positions are x south,
+# z east in original units.
+wait 9000
+mission 8
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+# in the pit of the barrel lockdown (80, -147)
+place 1204224 655360 0
+run 120
+shot pit
+# in the yard of the computer (83.6, -79)
+place 647168 684851 0
+run 30
+shot yard
+actors done

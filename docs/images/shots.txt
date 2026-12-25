@@ -24,3 +24,5 @@ mushrooms   | Studio City, the sixth mission: across the radiation sea on giant 
 giant       | The boss of Studio City: a giant wades through the radiation sea | Un 358
 generators | LAX Spaceport, the seventh mission: the four generators behind the wall | LAX1 30
 restaurant | The boss of LAX Spaceport: the flying tower restaurant | LAX2 222
+lockdown    | Long Beach, the eighth mission: toxic barrels in the pit | -level M4A1 -play :: tough; place 80 -147; hold none 150
+computer    | The boss of Long Beach: the computer and its wall consoles | -level M4A1 -play :: tough; place 83.6 -79; hold none 30; goto 83.6 -81.8; hold action 1; hold none 120

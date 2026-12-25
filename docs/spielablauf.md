@@ -463,6 +463,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - Endsequenz: Der Walker bricht durch die Wand, schaltet Laser ab, sieht den Bomben-Countdown, verwandelt sich und entkommt. Rückblick auf die Siegvideos, Abspann. Danach sind die Videos im Menü abrufbar.
 
 **Abgleich**
+- **Belegt an den Daten:** `M4A1`, Film `po_lbeach`. Es gibt fünf Schalter der Straßenabwehr, jeder räumt eine Gruppe Kegel. Der Lockdown endet, wenn kein Fass mehr lebt. Die Silos zählen vier Satelliten, 40 Cyborgs rufen die Königin. Die letzte der drei Konsolen startet den Countdown des Endes. Nach dem Film der Zone steht man im Menü, den Abspann spielt das Programm erst beim Beenden, so hält es die Engine auch. Der Weg: [durchspielen.md](durchspielen.md#weg-durch-long-beach).
 - **Reihenfolge, in Aufnahmen gesehen:** Zaun aus, Giftmüll-Lockdown, Turm mit dem Firmenchef, Zaun aus, vier Satelliten, Kontrollzentrum 1, vier Teslageneratoren, Zentrum 2, Cyborgs, Raupenkönigin, Zentrum 3, Fabrik (Gefangene freiwillig), Zentrum 4, Zentrum 5, drei Dynamos, Boss, Flucht.
 - **Boss:** Die Konsolen fallen in der Folge drei, zwei, eins, so zählt auch das Spiel. Die zweite dauert am längsten (R1, R2), laut R1 zieht sie sich am häufigsten ein.
 - **Falle Munition:** V2 ging beim Boss die Munition aus, der Spieler musste zurück zu den Reloadern. Eine Special-Verstärkung vor dem Labor mitnehmen (V1, V3, R1). Am schnellsten geht es mit verstärktem Riot Shield (R1).

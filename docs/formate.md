@@ -499,7 +499,7 @@ Die Vergleiche und Rechnungen lesen in Schreibreihenfolge. In den Dateien kommen
 
 **Speicher:** 57 Variablen, 4 Zeigervariablen (im Original Zeiger auf Werte des Spiels), 100 Flags, 32 Timer. Ein neues Spiel setzt `var 0` = 3, `var 4` = 4, `var 6` bis `9` zufällig unter 1000, `var 11`, `12`, `14`, `15` = 16, 32, 16, 32 (die gewählten Spielerwaffen). Alles andere ist 0, die Timer -10. Ein positiver Timer läuft in 1/300 s ab und bleibt bei 0.
 
-**`var 3`, die Zahl der Spieler**, setzt die Engine in jeder Mission auf 1. In jeder Kampagnenmission lädt der zweite Läufer (Klasse 1) nur bei 2. In LAX1 und LAX2 gehen manche Meldungen nur bei 2 auch an ihn. In Mission 3 (M3B) zählen zwei Zonenpaare (Flags 16 und 17), wer durch ist: bei 1 reicht die erste Zone allein, dann verschwinden nach höchstens 5 s die Gegner am Ufer (Gruppen 5, 11, 15, 19, 20, mit Entfernungsskript) und die Zone auf dem Steg nimmt nach höchstens 25 s die Gruppe 91 im Westen und Norden weg (ohne Entfernungsskript). Eine dritte Zone spielt nur bei 1 die Funkmeldung 4. Belegt an den Skripten aller Missionsdateien, die Ufer-Zone im Test.
+**`var 3`, die Zahl der Spieler**, setzt die Engine in jeder Mission auf 1. In jeder Kampagnenmission lädt der zweite Läufer (Klasse 1) nur bei 2. Er kann vor dem ersten in der Liste stehen (`M4A1`: Aktor 288 vor Aktor 1), die Engine stellt ihn beim Laden ans Ende der Liste, damit überall der erste Läufer der spielende ist. Am Original verglichen: nur dieser ist blau. In LAX1 und LAX2 gehen manche Meldungen nur bei 2 auch an ihn. In Mission 3 (M3B) zählen zwei Zonenpaare (Flags 16 und 17), wer durch ist: bei 1 reicht die erste Zone allein, dann verschwinden nach höchstens 5 s die Gegner am Ufer (Gruppen 5, 11, 15, 19, 20, mit Entfernungsskript) und die Zone auf dem Steg nimmt nach höchstens 25 s die Gruppe 91 im Westen und Norden weg (ohne Entfernungsskript). Eine dritte Zone spielt nur bei 1 die Funkmeldung 4. Belegt an den Skripten aller Missionsdateien, die Ufer-Zone im Test.
 
 ### Wann ein Skript läuft
 
@@ -530,7 +530,7 @@ Am Programm abgelesen.
 
 Vermutet oder noch nicht nachgebaut:
 
-- Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Was die anderen sind, ist offen.
+- Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Die zweite ist der Countdown des Endes (unten). Die vierte ist ein Ton, den ein Skript einmal hören will: das Programm spielt ihre Nummer und setzt sie auf 0 (am Programm abgelesen, `M4A1`, Test `a_box_of_mission_8_asks_for_a_sound_once`). Was die dritte ist, ist offen.
 - Vermutet: die Berührung eines Kontaktauslösers ist wie bei der Box gerechnet. Das Original meldet sie beim Zusammenstoß bewegter Körper, ein stehender Körper löst dort womöglich nicht erneut aus.
 - Offen: ein Kontaktauslöser kann auch nach Byte, Team oder Teammaske warten (Feld 21 = 3 bis 8), keine Datei nutzt das, die Engine kennt nur 1 und 2.
 - Meint eine Box eine Aktornummer, nimmt die Engine jeden lebenden Aktor mit ihr, das Original den nächsten und wählt nur gelegentlich neu.
@@ -543,6 +543,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 
 | Nummer | Empfänger | Wirkung |
 |---|---|---|
+| 2 | Aktor auf Weg | 1: er hängt dem Walker nach, an jeder Kreuzung der Nachbar, der am weitesten zu ihm zeigt, bis eine 7 ihm wieder einen Knoten gibt. Das Programm kennt auch 2 bis 6 (Klasse, Nummer, Gruppe, Team, Teammaske v), die Dateien senden nur 1. `M4A1`: Aktor 66 schickt bei seinem Tod 250 los (Test `a_vehicle_of_mission_8_comes_after_the_walker`). **Vermutet:** Sichtweite und zufälliges Übersehen des Programms sind nicht nachgebaut |
 | 7 | Aktor auf Weg | fährt zum Knoten v seines Netzes: an jeder Kreuzung der Nachbar, der am weitesten dorthin zeigt |
 | 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
 | 22 | Aktor auf Weg | Tempo: (v × 10496 / 300) / 16 Einheiten je Takt |
