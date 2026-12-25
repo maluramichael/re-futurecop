@@ -1,5 +1,6 @@
 {
  "cases": [
+  "a_box_of_mission_8_asks_for_a_sound_once",
   "a_box_that_asks_for_the_action_key_waits_for_it",
   "a_broken_turret_burns_where_its_pieces_land",
   "a_contact_trigger_runs_its_script_or_goes",
@@ -30,6 +31,7 @@
   "a_teleporter_of_mission_6_sends_the_walker_across_the_lava",
   "a_trigger_box_fires_on_stepping_in",
   "a_vehicle_does_not_stop_beside_its_way",
+  "a_vehicle_of_mission_8_comes_after_the_walker",
   "a_vehicle_slows_with_the_recorded_speeds",
   "a_vehicle_starts_from_standing",
   "a_vehicle_stops_for_what_stands_ahead",
@@ -110,6 +112,7 @@
   "every_message_of_mission_4_has_an_effect",
   "every_message_of_mission_5_has_an_effect_or_is_listed_as_open",
   "every_message_of_mission_6_has_an_effect",
+  "every_message_of_mission_8_has_an_effect",
   "every_mission_has_one_player",
   "every_mission_of_the_menu_has_its_files",
   "every_script_of_every_mission_file_lists_without_an_unknown_byte",
@@ -266,6 +269,7 @@
   "the_autopilot_wins_mission_5",
   "the_autopilot_wins_mission_6",
   "the_autopilot_wins_mission_7",
+  "the_autopilot_wins_mission_8",
   "the_big_tank_of_mission_2_loses_its_guns_one_by_one",
   "the_boss_of_mission_4_dives_out_of_reach",
   "the_contact_triggers_of_the_mission_files",
@@ -294,6 +298,7 @@
   "the_secret_map_and_weapons_open_in_the_menu_and_stay_in_the_save",
   "the_secret_weapons_are_found_and_the_saved_game_keeps_them",
   "the_shore_of_mission_3_empties_behind_one_walker",
+  "the_walker_of_mission_8_is_the_one_of_the_first_player",
   "the_walker_stands_on_the_submarine_of_mission_4_and_rides_along",
   "the_water_wheel_of_mission_3_turns",
   "timed_events_repeat_as_often_as_said",
@@ -323,6 +328,7 @@
   "winning_mission_5_plays_its_film_and_opens_zone_6",
   "winning_mission_6_plays_its_film_and_opens_zone_7",
   "winning_mission_7_goes_on_to_its_second_part",
+  "winning_mission_8_plays_its_film_and_keeps_it_in_the_menu",
   "winning_precinct_assault_raises_the_beaten_level"
  ],
  "progress": {}
