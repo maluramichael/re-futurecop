@@ -87,6 +87,12 @@ public:
         to = sent_to_;
         return std::exchange(sent_, false);
     }
+    // The sound a script wants played once, 0 none: pointed variable 3 (program: PlayPendingSound).
+    int take_cue() {
+        const int code = machine_.pointed(3);
+        machine_.set_pointed(3, 0);
+        return code;
+    }
     // The camera view a script has asked for since the last call, -1 none.
     int take_view() { return std::exchange(view_, -1); }
     // The effects that hang on actors, as actor and effect.

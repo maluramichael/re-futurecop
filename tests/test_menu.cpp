@@ -495,3 +495,18 @@ RE_TEST_DATA(winning_mission_7_goes_on_to_its_second_part) {
     flow.film_finished();
     check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 7, "then the menu, seven zones done");
 }
+
+// The last mission: its film, then the menu with all eight zones done. The film can be watched again from there.
+RE_TEST_DATA(winning_mission_8_plays_its_film_and_keeps_it_in_the_menu) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 7;
+    click(flow.menu, fcop::kZone + 7);
+    check(std::wcscmp(flow.files().container, L"M4A1") == 0, "zone 8 is M4A1");
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == "po_lbeach", "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 8, "then the menu, eight zones done");
+    check(plays(click(flow.menu, fcop::kZoneFilm), "po_lbeach"), "watched again from the menu");
+}

@@ -71,6 +71,12 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
     out.effects = fcop::load_effects(global, mission);
     if (!out.effects.error.empty())
         return path + L": " + std::wstring(out.effects.error.begin(), out.effects.error.end());
+    // The second walker is loaded for two players only, and M4A1 lists it before the first one: it goes behind all
+    // others, so that the first player actor of the list is the one who plays, for every part of the engine.
+    std::stable_partition(out.scene.actors.begin(), out.scene.actors.end(), [&](const fcop::Actor& a) {
+        const auto found = out.scripts.actors.find(a.number);
+        return a.kind != kPlayerClass || found == out.scripts.actors.end() || found->second.condition.empty();
+    });
     return {};
 }
 
@@ -517,6 +523,8 @@ void Mission::step(unsigned buttons, int turn) {
     }
     for (const int code : player_.sound.once) effects_->play({{player_.x, player_.y, player_.z}, 0, 0, code});
     player_.sound.once.clear();
+    if (const int cue = script_->take_cue(); cue > 0 && cue < 0x82)
+        effects_->play({{player_.x, player_.y, player_.z}, 0, 0, cue});
     run_loops();
     for (const fcop::SoundStart& s : effects_->take_sounds()) {
         say_("sound " + std::to_string(s.code) + " wave " + std::to_string(s.wave));

@@ -437,8 +437,8 @@ int Enemies::next_node(const Enemy& e) {
     for (const int link : net[e.to].link) {
         if (link < 0 || net[link].blocked || (link == e.from && !e.may_return)) continue;
         choice[count++] = link;
-        if (e.goal < 0) continue;
-        const Vec3 &there = net[link].at, &goal = net[e.goal].at;
+        if (e.goal < 0 && !e.hunts) continue;
+        const Vec3 &there = net[link].at, &goal = e.hunts ? player_at_ : net[e.goal].at;
         const float towards_goal = (there.x - here.x) * (goal.x - here.x) + (there.z - here.z) * (goal.z - here.z);
         if (towards_goal > most) {
             most = towards_goal;
@@ -1063,6 +1063,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
 
 void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
     ticks_ += kStepTicks;
+    player_at_ = {player.x, player.y, player.z};
     for (Spawner& s : spawners_) s.alive = 0;
     for (const Enemy& e : enemies_) {
         const Body* b = e.spawner < 0 ? nullptr : combat.body(e.actor);
@@ -1191,6 +1192,15 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
         if (message == 7) {
             if (value >= static_cast<int>(net.size())) return false;
             e.goal = value;
+            e.hunts = false;
+            e.next = -1;
+            return true;
+        }
+        // Program: 2 to 6 head at every junction for the nearest one of a class, number, group, team or mask of
+        // teams. Only the walker (class 1) is sent for in the files.
+        if (message == 2) {
+            if (value != 1) return false;
+            e.hunts = true;
             e.next = -1;
             return true;
         }

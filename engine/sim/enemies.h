@@ -132,6 +132,7 @@ struct Enemy {
     bool follow_ground = false, may_return = false;
     bool stopped = false;  // until a script lets it go
     int goal = -1;         // the node a script sends it to
+    bool hunts = false;    // a script has sent it after the walker: that is its goal at every junction
     PopUp popup;
     Flight flight;
     Lead lead;
@@ -257,6 +258,7 @@ private:
     int team_ = 0, player_ = -1;              // the player's team and actor number
     int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11
     bool player_blocks_ = false;              // vehicles brake for the player
+    Vec3 player_at_{};                        // where the walker was at this step, for those that hunt it
     Extent player_extent_;
     std::map<std::uint32_t, Extent> others_;  // of the actors that are an obstacle and do not act
     unsigned rng_ = 1;

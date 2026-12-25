@@ -16,7 +16,7 @@ constexpr std::size_t kGroupField = 9, kRadarField = 10, kMarkFlags = 20, kMarkC
 constexpr std::uint32_t kShielded = 0x1000080, kNoTargetNow = 0x20000;
 
 // The messages.
-constexpr int kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, kPopUpPace = 86, kStage = 46,
+constexpr int kHunt = 2, kGoToNode = 7, kGoOrStop = 19, kSwitchWeapons = 30, kPopUp = 85, kPopUpPace = 86, kStage = 46,
               kAnimate = 50, kAttach = 100, kDetach = 101, kDamage = 60, kRemove = 61, kRadar = 62, kShield = 63,
               kNoTargetFlag = 64, kHitPoints = 65, kMark = 75, kSlide = 80, kLift = 82, kSelectView = 97,
               kHundreds = 56, kField = 110, kSpeed = 22, kTargetFirst = 31, kTargetLast = 35, kWeapon = 38, kStill = 45,
@@ -120,6 +120,7 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             // Mission 4 sends it to a prop and a trigger box as well, which have nowhere to go in the original either.
             if (actor->kind == kPropClass || actor->kind == kFloorClass || actor->kind == kBoxClass) return true;
             return enemies_->order(target, message, value);
+        case kHunt:
         case kGoToNode:
         case kSwitchWeapons:
         case kPopUp:

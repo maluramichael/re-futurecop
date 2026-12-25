@@ -57,6 +57,7 @@ constexpr const char* kRoute5 = "05_hells_gate_prison.route";
 constexpr const char* kRoute6 = "06_studio_city.route";
 constexpr const char* kRoute7 = "07_lax_spaceport_1.route";
 constexpr const char* kRoute7b = "07_lax_spaceport_2.route";
+constexpr const char* kRoute8 = "08_long_beach.route";
 
 // A route only does what a player can do (no place, die or radio), except "tough".
 void only_a_players_commands(const char* name) {
@@ -418,6 +419,7 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute6);
     only_a_players_commands(kRoute7);
     only_a_players_commands(kRoute7b);
+    only_a_players_commands(kRoute8);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -473,6 +475,26 @@ RE_TEST_DATA(the_autopilot_wins_mission_7) {
     for (const char* line : {"trigger box 344 entered by 20", "destroyed actor 38", "destroyed actor 255"})
         check(heard(line), line);
     nothing_unknown();
+}
+// The five control centres take away the cones, the consoles of the computer are the last.
+RE_TEST_DATA(the_autopilot_wins_mission_8) {
+    plays_to_the_victory(game_dir, L"M4A1", kRoute8);
+    for (const char* line : {"destroyed actor 65935", "destroyed actor 162", "message 60 value 1 to group 5",
+                             "destroyed actor 203", "destroyed actor 412", "destroyed actor 400"})
+        check(heard(line), line);
+    nothing_unknown();
+}
+// The map lists the second walker, loaded for two players only, before the first one.
+RE_TEST_DATA(the_walker_of_mission_8_is_the_one_of_the_first_player) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M4A1", level).empty()) return check(false, "the mission loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    const Mission mission(window, std::move(level), false, say);
+    check(mission.where().rfind("at 173.97 ", 0) == 0, "where actor 1 stands: " + mission.where());
 }
 // Sky Captain (class 37) in the mission.
 namespace {

@@ -971,3 +971,43 @@ RE_TEST_DATA(the_posts_at_the_castle_switches_of_mission_6_fire_straight_ahead) 
     }
     check(s.player.health < 1, "their shots hit the walker");
 }
+
+// Mission 8, Long Beach (M4A1).
+
+RE_TEST_DATA(every_message_of_mission_8_has_an_effect) {
+    const std::set<int> sent = messages_of(Mission1(game_dir, L"M4A1"));
+    const std::set<int> handled{2, 7, 19, 30, 45, 46, 57, 64, 85, 60, 61, 62, 70, 75, 80, 82, 83, 97, 105, 124, 126};
+    for (const int n : sent) check(handled.count(n), "message " + std::to_string(n) + " is not handled");
+    check(sent.count(2), "the message that sends a vehicle after the walker is among them");
+}
+
+// A script asks for a sound by writing its number into the fourth pointed variable.
+RE_TEST_DATA(a_box_of_mission_8_asks_for_a_sound_once) {
+    const Mission1 m(game_dir, L"M4A1");
+    Sim s(m);
+    check(s.triggers.take_cue() == 0, "no sound at the start");
+    press(s, 76);
+    check(s.triggers.take_cue() == 94, "sound 94 of the first switch");
+    check(s.triggers.take_cue() == 0, "once");
+}
+
+// Actor 66 sends message 2 value 1 to actor 250 when it is destroyed: 250 heads for the walker at every junction.
+RE_TEST_DATA(a_vehicle_of_mission_8_comes_after_the_walker) {
+    const Mission1 m(game_dir, L"M4A1");
+    const auto nearest = [&](bool hunt, float east, float south) {
+        Sim s(m);
+        s.player.x = east, s.player.z = -south;
+        if (hunt) s.triggers.post(0x38, 250, 2, 1);
+        float best = 1000;
+        for (int i = 0; i < 3000; ++i) {
+            live(s);
+            const fcop::Enemy* e = s.enemies.find(250);
+            if (e) best = std::min(best, std::hypot(e->at.x - s.player.x, e->at.z - s.player.z));
+        }
+        return best;
+    };
+    // In the south-east corner of the net the round it drives on its own stays far.
+    const float alone = nearest(false, 105, 175), hunting = nearest(true, 105, 175);
+    check(alone > 8, "on its own it stays away: " + std::to_string(alone));
+    check(hunting < 3, "after the walker it comes: " + std::to_string(hunting));
+}
