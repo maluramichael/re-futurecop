@@ -1,0 +1,81 @@
+# Mission 7 (LAX1), LAX Spaceport, first part: from its start to the catapult. One command a line, played by the
+# autopilot with a player's keys, see 06_studio_city.route. Read by tests/test_mission.cpp.
+
+# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
+tough
+
+# The seven switches in the two yards.
+goto 107.1 -104.2
+hold action 1
+hold none 30
+goto 103.2 -117.4
+hold action 1
+hold none 30
+goto 119.8 -108.8
+hold action 1
+hold none 30
+goto 113.3 -104.1
+hold action 1
+hold none 30
+goto 113.5 -110.0
+hold action 1
+hold none 30
+goto 122.5 -112.8
+hold action 1
+hold none 30
+goto 123.7 -117.1
+hold action 1
+hold none 30
+
+# The four generators, then the barrier in the gap of the wall.
+goto 126 -140
+thrift
+kill 91
+goto 124 -146
+kill 119
+goto 134 -147
+kill 134
+kill 57
+goto 135 -149.9
+kill 128
+
+# Up the ramp to the island above the gap and down into it: a jump from each.
+goto 136.4 -138
+goto 136.4 -142.4
+goto 136.5 -145
+hold right 32
+hold forward+jump 26
+hold none 25
+hold forward 4
+hold forward+jump 26
+hold none 25
+hold forward 5
+hold none 20
+hold right 32
+hold none 10
+hold forward 10
+hold none 20
+hold left 32
+hold none 20
+hold forward 2
+hold forward+jump 30
+hold none 30
+
+# The two switches that count, and the box that brings the catapult.
+goto 135.5 -153.8
+goto 135.5 -158
+goto 111.8 -180.3
+hold action 1
+hold none 30
+goto 115.8 -198.5
+hold action 1
+hold none 30
+goto 144.2 -171.3
+hold action 1
+hold none 30
+goto 100.6 -191.4
+
+# As a hover into the field of the catapult.
+hold transform 1
+hold none 400
+won

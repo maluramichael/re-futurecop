@@ -55,6 +55,8 @@ constexpr const char* kRoute3 = "03_la_brea_tar_pits.route";
 constexpr const char* kRoute4 = "04_venice_beach.route";
 constexpr const char* kRoute5 = "05_hells_gate_prison.route";
 constexpr const char* kRoute6 = "06_studio_city.route";
+constexpr const char* kRoute7 = "07_lax_spaceport_1.route";
+constexpr const char* kRoute7b = "07_lax_spaceport_2.route";
 
 // A route only does what a player can do (no place, die or radio), except "tough".
 void only_a_players_commands(const char* name) {
@@ -414,6 +416,8 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
     only_a_players_commands(kRoute4);
     only_a_players_commands(kRoute5);
     only_a_players_commands(kRoute6);
+    only_a_players_commands(kRoute7);
+    only_a_players_commands(kRoute7b);
 }
 
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
@@ -456,6 +460,18 @@ RE_TEST_DATA(the_autopilot_wins_mission_5) {
 RE_TEST_DATA(the_autopilot_wins_mission_6) {
     plays_to_the_victory(game_dir, L"Un", kRoute6);
     for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"}) check(heard(line), line);
+    nothing_unknown();
+}
+// Both parts, each from its start: the switches and the catapult, then the lock that fills with water, the lift and
+// the flying restaurant.
+RE_TEST_DATA(the_autopilot_wins_mission_7) {
+    plays_to_the_victory(game_dir, L"LAX1", kRoute7);
+    for (const char* line : {"destroyed actor 128", "spawner message 71 value 0 to 139", "trigger box 6 entered by 28"})
+        check(heard(line), line);
+    nothing_unknown();
+    plays_to_the_victory(game_dir, L"LAX2", kRoute7b);
+    for (const char* line : {"trigger box 344 entered by 20", "destroyed actor 38", "destroyed actor 255"})
+        check(heard(line), line);
     nothing_unknown();
 }
 // Sky Captain (class 37) in the mission.

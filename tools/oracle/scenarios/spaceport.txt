@@ -1,0 +1,29 @@
+# Mission 7, LAX Spaceport: the start of both parts, the yard of the switches and the lock that fills with water.
+# The second part is reached the program's own way: onto the box of the win (LAX1 box 6). Positions are x south,
+# z east in original units.
+wait 9000
+mission 7
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+# the yard with the switches (113.5, -111.5), facing north
+place 913408 929792 3072
+run 90
+shot yard
+# into the box of the win (152.4, -191.6)
+place 1569587 1248461 0
+run 2
+wait 45000
+shot between
+lock
+run 30
+shot second
+# into the box that fills the lock (115.6, -138.9), facing east
+place 1137869 946995 0
+run 5
+shot lock_empty
+run 240
+shot lock_full
+actors done

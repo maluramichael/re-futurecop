@@ -477,3 +477,21 @@ RE_TEST_DATA(winning_mission_6_plays_its_film_and_opens_zone_7) {
     click(flow.menu, fcop::kZone + 6);
     check(std::wcscmp(fcop::mission_files(flow.menu.choice).container, L"LAX1") == 0, "zone 7 is open");
 }
+
+// Mission 7 has two maps: the first one goes over into the second, the film comes after that.
+RE_TEST_DATA(winning_mission_7_goes_on_to_its_second_part) {
+    const fcop::MenuArt art = real_art(game_dir);
+    if (art.size() < 177) return;
+    fcop::Flow flow(art, data_root(game_dir), true, [](fcop::Question) { return true; });
+    flow.menu.choice.progress = 6;
+    click(flow.menu, fcop::kZone + 6);
+    check(std::wcscmp(flow.files().container, L"LAX1") == 0, "zone 7 begins in LAX1");
+    const auto film = fcop::mission_files(flow.menu.choice).film;
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Loading && std::wcscmp(flow.files().container, L"LAX2") == 0, "then LAX2");
+    check(flow.menu.choice.progress == 6, "nothing done yet");
+    flow.mission_won();
+    check(flow.screen() == fcop::Screen::Film && flow.film() == film, "the film of the zone");
+    flow.film_finished();
+    check(flow.screen() == fcop::Screen::Menu && flow.menu.choice.progress == 7, "then the menu, seven zones done");
+}

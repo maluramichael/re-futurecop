@@ -70,6 +70,24 @@ float apex(fcop::Player& p, const fcop::World& w, unsigned buttons, int steps) {
 
 }  // namespace
 
+// Surfaces 32 to 47 are conveyor belts: they carry who stands on them, 1: 0x400 positions a step to the east, 6: to
+// the south.
+RE_TEST(a_conveyor_belt_carries_the_walker) {
+    for (const auto& [surface, east, south] : {std::tuple{33, 0x400, 0}, {37, 0, 0x400}}) {
+        fcop::Terrain t;
+        t.width = t.depth = 32;
+        add_floor(t, 0, -32, 32, 0, 0, static_cast<std::uint8_t>(surface));
+        const fcop::World w(t, fcop::Scene{});
+        fcop::Player p;
+        p.place(16, -16, 0, w);
+        hold(p, w, 0, 2);  // lands and takes the surface
+        const float x = p.x, z = p.z;
+        hold(p, w, 0, 10);
+        check(near_to(p.x - x, 10 * east / 8192.0f) && near_to(z - p.z, 10 * south / 8192.0f),
+              "carried by surface " + std::to_string(surface));
+    }
+}
+
 RE_TEST(walker_runs_and_turns_with_the_numbers_of_the_original) {
     const fcop::Terrain t = flat();
     const fcop::World w(t, fcop::Scene{});
