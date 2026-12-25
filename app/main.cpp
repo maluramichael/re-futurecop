@@ -89,6 +89,7 @@ struct Script {
     fcop::Camera* camera = nullptr;  // -level only
     Mission* mission = nullptr;      // while one is played
     bool mission_won = false;        // one was, and the menu follows
+    bool part_won = false;           // without the menu: the first part of mission 7 was won, the second one runs
     bool part_two = false;           // of mission 7, its second map is being loaded
     DWORD wait_until = 0;
 
@@ -146,6 +147,10 @@ struct Script {
             return 0;
         }
         if (!mission && mission_won && line == "won") return 0;
+        if (mission && part_won && line == "won") {
+            part_won = false;
+            return 0;
+        }
         fcop::Camera c;
         if (mission && Mission::is_command(line)) {
             if (!mission->command(line)) {
@@ -345,6 +350,7 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
             mission = start(std::move(second));
             mission->secrets(found);
             script.mission = mission.get();
+            script.part_won = true;
         }
         if (o.quit || (mission->precinct() ? mission->leaving() : mission->won())) break;
         if (!o.script.empty()) {

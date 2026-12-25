@@ -304,8 +304,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             if (slot.type != "Cnet") continue;
             const auto found = scene.paths.find(slot.number);
             if (found == scene.paths.end() || found->second.empty()) continue;
-            // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the nodes, 8
-            // and 10 how fast it gets faster and slower.
+            // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the
+            // nodes, 8 and 10 how fast it gets faster and slower.
             const std::vector<PathNode>& net = found->second;
             const Vec3 here{a.east, 0, -a.south};
             int nearest = 0;

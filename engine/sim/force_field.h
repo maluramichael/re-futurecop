@@ -19,10 +19,10 @@ struct ForceField {
     int falloff = 0;  // 0 none, 1 and 2 weaker towards the edge, 3 and 4 towards the middle, even ones squared
     int shape = 0;    // 1 round, 2 along north and south, 3 along east and west
     int flags = 0;
-    bool active = true;  // of a pulsing one: this half
+    bool active = true;    // of a pulsing one: this half
     bool spawned = false;  // of a spawner: there while its copy is, which drives on its path
-    int left = 0;        // ticks until the other half
-    Vec3 push;           // cells per step, it follows what the field wants by a quarter each step
+    int left = 0;          // ticks until the other half
+    Vec3 push;             // cells per step, it follows what the field wants by a quarter each step
 };
 
 class ForceFields {

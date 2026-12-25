@@ -55,8 +55,8 @@ constexpr std::uint8_t kWater = 1, kDeadly = 2;
 constexpr float kSink = 0xC0 / 8192.0f, kDrowned = 0x3800 / 8192.0f;  // of the drowning walker
 // Conveyors (program: 0x443a50), surfaces 0x20 to 0x2F: units a step, east and south.
 constexpr int kBelt = 0x20;
-constexpr int kBelts[16][2] = {{0x200, 0},  {0x400, 0},  {-0x200, 0}, {-0x400, 0}, {0, 0x200},  {0, 0x400},
-                               {0, -0x200}, {0, -0x400}, {0x92, 0},   {-0x92, 0},  {0, 0x92},   {0, -0x92},
+constexpr int kBelts[16][2] = {{0x200, 0},  {0x400, 0},  {-0x200, 0}, {-0x400, 0}, {0, 0x200}, {0, 0x400},
+                               {0, -0x200}, {0, -0x400}, {0x92, 0},   {-0x92, 0},  {0, 0x92},  {0, -0x92},
                                {0x124, 0},  {-0x124, 0}, {0, 0x124},  {0, -0x124}};
 // Ground from here to 15 burns whoever stands on it: hit points a step for walker and hover, below 0 all of them.
 constexpr std::uint8_t kHot = 6;
