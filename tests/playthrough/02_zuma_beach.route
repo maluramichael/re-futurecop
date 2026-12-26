@@ -20,6 +20,8 @@ goto 88 -104
 kill 182
 kill 183
 kill 251
+goto 86 -101
+goto 86 -96
 goto 89.2 -94.2
 hold none 30
 hold action 8

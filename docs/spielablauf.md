@@ -675,7 +675,7 @@ Steht über den Angaben oben, wo sie sich widersprechen. In der Engine nachgebau
 | K-9 Drone | M4 | die Station steht von Anfang an im Kanal hinter dem Nebel am Kartenrand, als Hover hinfahren |
 | Riot Shield | M6 | den Schalter (Auslöserbox 286) mit der Aktionstaste drücken, dann eine der beiden Tafeln (Aktoren 137, 173) zerstören. Die Station erscheint |
 
-Der Test `the_secret_weapons_are_found_and_the_saved_game_keeps_them` findet alle drei mit Spielereingaben. In M6 wird die Figur vor jede der drei Stellen gesetzt, weil es für diesen Einsatz noch keine Route gibt.
+Der Test `the_secret_weapons_are_found_and_the_saved_game_keeps_them` findet alle drei mit Spielereingaben (auf den Umwegen unverwundbar durch den PC-Cheat). In M6 wird die Figur vor jede der drei Stellen gesetzt, weil es für diesen Einsatz noch keine Route gibt.
 
 **Bug Hunt.** Freigeschaltet, wenn Sky Captain auf **fünf** Karten (auch La Cantina) bis Stufe 10 besiegt ist, nicht auf vier. Der Spielstand hält das fest.
 
