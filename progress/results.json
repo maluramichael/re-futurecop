@@ -48,6 +48,8 @@
   "an_actor_that_asks_for_a_shadow_casts_an_octagon",
   "an_effect_made_at_a_place_repeats_by_its_definition",
   "an_effect_that_hangs_on_an_actor_repeats_until_it_is_taken_down",
+  "an_enemy_shield_hurts_only_what_it_touches",
+  "an_exchanged_model_is_touched_with_its_own_boxes",
   "app_without_data_explains_itself",
   "arcs_run_over_the_riot_shield",
   "armour_at_zero_is_death",
