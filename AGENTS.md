@@ -4,7 +4,7 @@ re-futurecop is a new engine in C++ for Future Cop: L.A.P.D. (PC, 1998). It read
 
 ## Hard limits
 
-- Never add game files, disc images, original programs or decompiler output, also not renamed or translated line by line, and no rebuilt original functions, not even as a reference. The engine takes no code from the original EXE. The only art of the game in the repository is what the engine shows in its own screenshots (`docs/images`, `tools/shots.py`) and the banner and launcher pictures composed from it (`docs/images/banner.jpg`, `launcher/art/`).
+- Never add game files, disc images, original programs, decompiler output (also not renamed or translated line by line), Ghidra projects or archives, and no rebuilt original functions, not even as a reference. The engine takes no code from the original EXE. The only art of the game in the repository is what the engine shows in its own screenshots (`docs/images`, `tools/shots.py`) and the banner and launcher pictures composed from it (`docs/images/banner.jpg`, `launcher/art/`).
 - Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `FCopLAPD.exe 0x44d960`.
 - Never download the game or ask for a download. Without game data, work with the tests that need none.
 - Do not copy texts of the game into the repository. The engine reads them at run time.
