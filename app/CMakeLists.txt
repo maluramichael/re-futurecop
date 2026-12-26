@@ -1,10 +1,10 @@
 if(WIN32)
-  add_executable(futurecop WIN32 main.cpp mission.cpp mission.h system.h system_win32.cpp dialog.cpp dialog.h
+  add_executable(futurecop WIN32 main.cpp internal_menu.cpp internal_menu.h mission.cpp mission.h system.h system_win32.cpp dialog.cpp dialog.h
                  settings_dialog.cpp settings_dialog.h futurecop.rc)
   target_link_libraries(futurecop PRIVATE fcop_engine comctl32 shell32)
   set_target_properties(futurecop PROPERTIES LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /ENTRY:wWinMainCRTStartup")
 else()
-  add_executable(futurecop main.cpp mission.cpp mission.h system.h system_sdl.cpp)
+  add_executable(futurecop main.cpp internal_menu.cpp internal_menu.h mission.cpp mission.h system.h system_sdl.cpp)
   target_link_libraries(futurecop PRIVATE fcop_engine)
 endif()
 

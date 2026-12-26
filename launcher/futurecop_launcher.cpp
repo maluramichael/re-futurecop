@@ -101,9 +101,18 @@ void Launcher::declare() {
         .with_default("modern")
         .with_help("Modern: W S A D, Q E side step, Space jump, F transform. Original: number pad, Z jump.")
         .as_switch("-controls");
+    Control& menu_key = setting("controls", Kind::Choice, "menu_key", "Key of the menu in the game", "menu_key");
+    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({"F" + std::to_string(f), "F" + std::to_string(f)});
+    menu_key.with_default("F10")
+        .with_help("Settings while you play. F10 held with F1 to F5 types the cheats of the original.")
+        .as_switch("-menukey");
 
     // For one start only: passed to the game, never stored (but the last one, which the players' files have).
     model.add_page("workshop", "Workshop", true);
+    setting("workshop", Kind::Check, "cheats", "Teleporter for testers", "cheats")
+        .in_group("Testing")
+        .with_help("In the game F10 opens a menu that takes you into every level.")
+        .as_flag({"-cheats"});
     const char* const once = "For one start";
     const auto level = [](const Model& m) { return m.value("-level").empty(); };
     const auto viewer = [level](const Model& m) {
@@ -201,7 +210,7 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (control.id == "fullscreen") return word("borderless", "window");
     if (control.id == "borders") return word("black", "blur");
     if (control.id == "controls") return word("original", "modern");
-    if (control.id == "skip_intro" || control.id == "integer_scale")
+    if (control.id == "skip_intro" || control.id == "integer_scale" || control.id == "cheats")
         return std::string(std::atoi(value->c_str()) ? "1" : "0");
     if (control.id == "size") {
         const int width = std::atoi(ini.get(ref.section, "width").value_or("").c_str());

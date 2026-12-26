@@ -61,6 +61,7 @@ enum : int {
     VK_ESCAPE = 0x1B,
     VK_SPACE = 0x20,
     VK_PRIOR = 0x21,
+    VK_NEXT = 0x22,
     VK_HOME = 0x24,
     VK_LEFT = 0x25,
     VK_UP = 0x26,
@@ -75,6 +76,7 @@ enum : int {
     VK_NUMPAD7 = 0x67,
     VK_NUMPAD8 = 0x68,
     VK_NUMPAD9 = 0x69,
+    VK_F10 = 0x79,
 };
 
 constexpr DWORD INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF, FILE_ATTRIBUTE_DIRECTORY = 0x10, FILE_ATTRIBUTE_NORMAL = 0x80;

@@ -14,6 +14,12 @@ namespace fcop {
 enum class Screen { Legal, Film, Menu, Loading, Done };
 enum class Question { NewGame, Quit };
 
+// What the player has after a jump of the teleporter: what they carry, what a new game starts with, or the hidden
+// weapon of every slot.
+enum class Kit { Carried, Fresh, Full };
+// The choice of the menu for a jump from `now` to a level.
+Choice jump_choice(const Choice& now, const Destination& to, Kit kit);
+
 class Flow {
 public:
     // root is the folder with missions\. confirm asks the player before something is thrown away.
@@ -24,6 +30,8 @@ public:
     const std::string& film() const { return films_.front(); }
     // Call when the film ended or cannot be played.
     void film_finished();
+    // From anywhere to the loading picture of that choice, second: of the second map of mission 7.
+    void jump(const Choice& choice, bool second);
     // The mission of the menu's choice is won: it counts as completed, its film runs and the menu follows. The first
     // part of mission 7 leads to the loading picture of the second instead.
     void mission_won();

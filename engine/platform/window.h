@@ -15,11 +15,13 @@
 
 namespace fcop {
 
-// What the player did, in the coordinates of the picture shown.
+// What the player did: the mouse in the coordinates of the picture shown, keys as they went down and up. Enter and
+// Space come as Confirm, Escape as Escape, every other key as Key; a key held down comes once.
 struct Input {
-    enum Type { Move, Press, Release, Confirm, Escape };
+    enum Type { Move, Press, Release, Confirm, Escape, Key, KeyUp };
     Type type;
     int x = 0, y = 0;
+    int key = 0;  // the virtual key, of everything that is not the mouse
 };
 
 struct WindowOptions {
@@ -43,6 +45,12 @@ public:
     Window& operator=(const Window&) = delete;
 
     void set_picture(const Image& picture);
+    // A picture over picture and scene, for a menu that stops what is behind it; the mouse is then in its coordinates.
+    // An empty one takes it away.
+    void set_cover(Image cover) {
+        cover_ = std::move(cover);
+        changed_ = true;
+    }
     // A scene drawn instead of the picture: clears and draws a frame of the given size. An empty function goes back
     // to the picture. The mouse stays in the coordinates of the picture.
     using Scene = std::function<bool(int width, int height)>;
@@ -59,9 +67,19 @@ public:
     // Client position of the middle of a picture pixel, the inverse of what take_input() reports.
     POINT to_client(int x, int y) const;
     void set_fullscreen(bool on);
+    bool fullscreen() const { return fullscreen_; }
+    const WindowOptions& options() const { return options_; }
+    void set_scaling(bool integer_scale, bool blur_borders) {
+        options_.integer_scale = integer_scale;
+        options_.blur_borders = blur_borders;
+        changed_ = true;
+    }
+    // Of the client area; nothing while full screen.
+    void resize(int client_w, int client_h);
     // For scripts and tests: what the mouse (at a client position) and a key would send, handled by the next pump().
+    // repeat is what a key held down sends again and again.
     void post_mouse(Input::Type type, POINT client);
-    void post_key(int virtual_key, bool down);
+    void post_key(int virtual_key, bool down, bool repeat = false);
 
 #ifdef _WIN32
     HWND handle() const { return hwnd_; }
@@ -72,6 +90,7 @@ public:
 
 private:
     SIZE client_size() const;
+    const Image& shown() const { return cover_.pixels.empty() ? picture_ : cover_; }
     re::Fit fit() const;
     bool draw();
     void add(Input::Type type, POINT client);
@@ -85,7 +104,7 @@ private:
     void handle(const void* sdl_event);
 #endif
 
-    Image picture_;
+    Image picture_, cover_;
     WindowOptions options_;
     std::vector<Input> input_;
     std::array<bool, 256> held_ = {};
@@ -107,7 +126,7 @@ private:
         Input::Type type;
         POINT client;
         int virtual_key;
-        bool down;
+        bool down, repeat;
     };
     std::vector<Posted> posted_;
     void* sdl_ = nullptr;         // SDL_Window*

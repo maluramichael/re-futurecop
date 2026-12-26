@@ -113,20 +113,24 @@ void Window::release_surfaces() {
 }
 
 void Window::set_picture(const Image& picture) {
-    if (picture.width != picture_.width || picture.height != picture_.height) release_surfaces();
     picture_ = picture;
     changed_ = true;
 }
 
 bool Window::upload() {
-    if (!surface_ && FAILED(device_->CreateOffscreenPlainSurface(picture_.width, picture_.height, D3DFMT_X8R8G8B8,
+    const Image& image = shown();
+    D3DSURFACE_DESC held = {};
+    if (surface_ && (FAILED(surface_->GetDesc(&held)) || held.Width != static_cast<UINT>(image.width) ||
+                     held.Height != static_cast<UINT>(image.height)))
+        release_surfaces();
+    if (!surface_ && FAILED(device_->CreateOffscreenPlainSurface(image.width, image.height, D3DFMT_X8R8G8B8,
                                                                  D3DPOOL_DEFAULT, &surface_, nullptr)))
         return false;
     if (options_.blur_borders && !blur_ &&
         FAILED(device_->CreateOffscreenPlainSurface(kBlurW, kBlurH, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &blur_, nullptr)))
         return false;
     if (!changed_) return true;
-    changed_ = !(fill(surface_, picture_) && (!blur_ || fill(blur_, blurred(picture_))));
+    changed_ = !(fill(surface_, image) && (!blur_ || fill(blur_, blurred(image))));
     return !changed_;
 }
 
@@ -138,7 +142,7 @@ SIZE Window::client_size() const {
 
 // Draws into the back buffer. False while there is nothing to draw on (minimised, device lost).
 bool Window::draw() {
-    if (!IsWindow(hwnd_) || (!scene_ && picture_.pixels.empty())) return false;
+    if (!IsWindow(hwnd_) || (!scene_ && shown().pixels.empty())) return false;
     RECT client = {};
     GetClientRect(hwnd_, &client);
     if (client.right <= 0 || client.bottom <= 0) return false;
@@ -151,18 +155,18 @@ bool Window::draw() {
         params_.BackBufferHeight = client.bottom;
         if (FAILED(device_->Reset(&params_))) return false;
     }
-    if (scene_) return scene_(client.right, client.bottom);
+    if (scene_ && cover_.pixels.empty()) return scene_(client.right, client.bottom);
     if (!upload()) return false;
 
     const re::Fit f = fit();
     RECT dst = {static_cast<LONG>(f.x), static_cast<LONG>(f.y), 0, 0};
-    dst.right = std::min<LONG>(dst.left + std::lround(picture_.width * f.scale), client.right);
-    dst.bottom = std::min<LONG>(dst.top + std::lround(picture_.height * f.scale), client.bottom);
+    dst.right = std::min<LONG>(dst.left + std::lround(shown().width * f.scale), client.right);
+    dst.bottom = std::min<LONG>(dst.top + std::lround(shown().height * f.scale), client.bottom);
 
     IDirect3DSurface9* back = nullptr;
     if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) return false;
     device_->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-    if (blur_) device_->StretchRect(blur_, nullptr, back, nullptr, D3DTEXF_LINEAR);
+    if (blur_ && options_.blur_borders) device_->StretchRect(blur_, nullptr, back, nullptr, D3DTEXF_LINEAR);
     const bool sharp = f.scale == std::floor(f.scale);
     const HRESULT hr = device_->StretchRect(surface_, nullptr, back, &dst, sharp ? D3DTEXF_POINT : D3DTEXF_LINEAR);
     release(back);
@@ -218,6 +222,13 @@ void Window::set_fullscreen(bool on) {
     }
 }
 
+void Window::resize(int client_w, int client_h) {
+    if (fullscreen_) return;
+    RECT r = {0, 0, client_w, client_h};
+    AdjustWindowRect(&r, kStyle, FALSE);
+    SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 bool Window::pump() {
     MSG msg;
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -235,8 +246,12 @@ void Window::post_mouse(Input::Type type, POINT client) {
     if (type == Input::Release) PostMessageW(hwnd_, WM_LBUTTONUP, 0, position);
 }
 
-void Window::post_key(int virtual_key, bool down) {
-    PostMessageW(hwnd_, down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(virtual_key), 0);
+void Window::post_key(int virtual_key, bool down, bool repeat) {
+    // As the keyboard sends it: F10 is a system key.
+    const bool system = virtual_key == VK_F10;
+    const UINT message = down ? (system ? WM_SYSKEYDOWN : WM_KEYDOWN) : (system ? WM_SYSKEYUP : WM_KEYUP);
+    const LPARAM state = down ? (repeat ? 0x40000001 : 1) : static_cast<LPARAM>(0xC0000001);
+    PostMessageW(hwnd_, message, static_cast<WPARAM>(virtual_key), state);
 }
 
 LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -266,14 +281,23 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 self->key(static_cast<int>(wparam), true, (lparam & (1 << 30)) != 0);
                 return 0;
             // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.
-            // F10 is a system key as well: the cheats hold it, it must not reach the menu of the window.
+            // F10 is a system key as well: the cheats hold it and it opens the menu of the game (app/internal_menu.h),
+            // it must not reach the menu of the window.
             case WM_SYSKEYUP:
+                if (wparam == VK_F10) {
+                    self->key(VK_F10, false, false);
+                    return 0;
+                }
                 self->held_[wparam & 0xFF] = false;
-                if (wparam == VK_MENU || wparam == VK_F10) return 0;
+                if (wparam == VK_MENU) return 0;
                 break;
             case WM_SYSKEYDOWN:
+                if (wparam == VK_F10) {
+                    self->key(VK_F10, true, (lparam & (1 << 30)) != 0);
+                    return 0;
+                }
                 self->held_[wparam & 0xFF] = true;
-                if (wparam == VK_MENU || wparam == VK_F10) return 0;
+                if (wparam == VK_MENU) return 0;
                 if (wparam != VK_RETURN) break;
                 if (!(lparam & (1 << 30))) self->set_fullscreen(!self->fullscreen_);
                 return 0;

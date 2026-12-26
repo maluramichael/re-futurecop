@@ -13,6 +13,8 @@ struct Settings {
     bool blur_borders = true;
     bool original_controls = false;  // the keys and buttons of the original instead of the modern ones
     int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
+    bool cheats = false;             // the menu behind F10 has a teleporter for testers
+    int menu_key = 10;               // that menu opens on F1 to F12
 };
 
 // A missing file is written with the defaults, so the player finds the keys. An older ANSI file is rewritten as
@@ -20,6 +22,8 @@ struct Settings {
 Settings load_settings(const std::wstring& path);
 // Writes every value into the file; comments and unknown keys stay. false: the file cannot be written.
 bool save_settings(const std::wstring& path, const Settings& settings);
+// One key only, for a change made while the game runs; a missing file is written with the defaults first.
+bool save_value(const std::wstring& path, const std::wstring& key, const std::wstring& value);
 // Only the data key, without creating the file; empty when not set.
 std::wstring data_folder(const std::wstring& path);
 

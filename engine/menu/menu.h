@@ -33,6 +33,17 @@ MissionFiles mission_files(const Choice& choice);
 // 0x40a670, there is no film in between.
 const MissionFiles* second_part(const std::wstring& container);
 
+// A level of the teleporter (app/internal_menu.h): where the menu would have to stand to start it.
+struct Destination {
+    std::string name;  // as the teleporter shows it
+    std::wstring container;
+    bool crime_war = true;
+    int index = 0;        // Choice::mission or Choice::arena
+    bool second = false;  // the second map of mission 7
+};
+// Every level of the menu whose mission file is in the folder, in play order.
+std::vector<Destination> destinations(const std::wstring& root);
+
 enum class MenuAction { None, NewGame, Load, Save, Host, Join, Preferences, Quit, Film, Start };
 
 struct MenuResult {

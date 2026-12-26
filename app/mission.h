@@ -78,6 +78,9 @@ public:
         every_ = every;
     }
     void place(float x, float z, int heading = -1);
+    // While a menu over it stands: what goes on sounding stops. The next step starts it again.
+    void pause() { hush(); }
+    void set_controls(bool original) { original_ = original; }
     // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
     // won or not (script variables 35 to 37: gun, heavy, special).
     void secrets(const bool (&found)[3]);

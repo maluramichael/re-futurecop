@@ -46,8 +46,14 @@ int virtual_key(const SDL_KeyboardEvent& e) {
         case SDLK_F5:
         case SDLK_F6:
             return 0x70 + static_cast<int>(e.keysym.sym - SDLK_F1);
+        // The menu behind F10 (app/internal_menu.h) takes any of them.
+        case SDLK_F7:
+        case SDLK_F8:
+        case SDLK_F9:
         case SDLK_F10:
-            return 0x79;
+        case SDLK_F11:
+        case SDLK_F12:
+            return 0x76 + static_cast<int>(e.keysym.sym - SDLK_F7);
         default:
             return re::sdl::vk_from_key(e.keysym.sym);
     }
@@ -113,18 +119,19 @@ SIZE Window::client_size() const {
 
 // Draws into the frame of the device. False when there is nothing to draw.
 bool Window::draw() {
-    if (closed_ || (!scene_ && picture_.pixels.empty()) || width_ <= 0 || height_ <= 0) return false;
+    if (closed_ || (!scene_ && shown().pixels.empty()) || width_ <= 0 || height_ <= 0) return false;
     if (FAILED(device_->resize(width_, height_))) return false;
-    if (scene_) return scene_(width_, height_);
+    if (scene_ && cover_.pixels.empty()) return scene_(width_, height_);
+    const Image& image = shown();
     const re::Fit f = fit();
     RECT to = {static_cast<LONG>(f.x), static_cast<LONG>(f.y), 0, 0};
-    to.right = std::min(to.left + static_cast<LONG>(std::lround(picture_.width * f.scale)), width_);
-    to.bottom = std::min(to.top + static_cast<LONG>(std::lround(picture_.height * f.scale)), height_);
+    to.right = std::min(to.left + static_cast<LONG>(std::lround(image.width * f.scale)), width_);
+    to.bottom = std::min(to.top + static_cast<LONG>(std::lround(image.height * f.scale)), height_);
     device_->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
     if (options_.blur_borders)
-        device_->stretch(blurred(picture_).pixels.data(), kBlurW, kBlurH, {0, 0, width_, height_}, true);
+        device_->stretch(blurred(image).pixels.data(), kBlurW, kBlurH, {0, 0, width_, height_}, true);
     const bool sharp = f.scale == std::floor(f.scale);
-    return SUCCEEDED(device_->stretch(picture_.pixels.data(), picture_.width, picture_.height, to, !sharp));
+    return SUCCEEDED(device_->stretch(image.pixels.data(), image.width, image.height, to, !sharp));
 }
 
 void Window::present() {
@@ -147,6 +154,19 @@ void Window::set_fullscreen(bool on) {
     update_size();
 }
 
+void Window::resize(int client_w, int client_h) {
+    if (fullscreen_) return;
+    if (background_mode()) {
+        width_ = client_w;
+        height_ = client_h;
+        return;
+    }
+    int points = 0, unused = 0;
+    SDL_GetWindowSize(sdl(sdl_), &points, &unused);
+    SDL_SetWindowSize(sdl(sdl_), client_w * points / width_, client_h * points / width_);
+    update_size();
+}
+
 bool Window::pump() {
     std::vector<Posted> posted;
     posted.swap(posted_);
@@ -154,7 +174,7 @@ bool Window::pump() {
         if (p.mouse)
             add(p.type, p.client);
         else
-            key(p.virtual_key, p.down, false);
+            key(p.virtual_key, p.down, p.repeat);
     }
     SDL_Event e;
     while (SDL_PollEvent(&e)) handle(&e);
@@ -162,11 +182,11 @@ bool Window::pump() {
 }
 
 void Window::post_mouse(Input::Type type, POINT client) {
-    posted_.push_back({true, type, client, 0, false});
+    posted_.push_back({true, type, client, 0, false, false});
 }
 
-void Window::post_key(int virtual_key, bool down) {
-    posted_.push_back({false, Input::Move, {}, virtual_key, down});
+void Window::post_key(int virtual_key, bool down, bool repeat) {
+    posted_.push_back({false, Input::Move, {}, virtual_key, down, repeat});
 }
 
 void Window::handle(const void* sdl_event) {

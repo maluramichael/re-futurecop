@@ -30,7 +30,7 @@ Image blurred(const Image& in) {
 re::Fit Window::fit() const {
     const SIZE client = client_size();
     // Menus and films keep every pixel on screen.
-    return re::fit(client.cx, client.cy, picture_.width, picture_.height, options_.integer_scale, 0, false);
+    return re::fit(client.cx, client.cy, shown().width, shown().height, options_.integer_scale, 0, false);
 }
 
 // Both directions take the middle of a pixel: then a picture pixel comes back from its client pixel at every scale
@@ -55,9 +55,11 @@ void Window::add(Input::Type type, POINT client) {
 
 void Window::key(int virtual_key, bool down, bool repeat) {
     held_[virtual_key & 0xFF] = down;
-    if (!down || repeat) return;
-    if (virtual_key == VK_ESCAPE) input_.push_back({Input::Escape});
-    if (virtual_key == VK_RETURN || virtual_key == VK_SPACE) input_.push_back({Input::Confirm});
+    if (down && repeat) return;
+    Input::Type type = down ? Input::Key : Input::KeyUp;
+    if (down && virtual_key == VK_ESCAPE) type = Input::Escape;
+    if (down && (virtual_key == VK_RETURN || virtual_key == VK_SPACE)) type = Input::Confirm;
+    input_.push_back({type, 0, 0, virtual_key});
 }
 
 }  // namespace fcop

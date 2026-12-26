@@ -27,6 +27,29 @@ Flow::Flow(const MenuArt& art, std::wstring root, bool skip_intro, std::function
     }
 }
 
+Choice jump_choice(const Choice& now, const Destination& to, Kit kit) {
+    Choice c = now;
+    if (kit == Kit::Fresh) {
+        c = Choice();
+        for (int p = 0; p < 2; ++p) c.difficulty[p] = now.difficulty[p];
+    } else if (kit == Kit::Full) {
+        c.progress = 8;
+        for (bool& found : c.secret) found = true;
+        for (auto& player : c.weapon)
+            for (int& weapon : player) weapon = 4;
+    }
+    c.crime_war = to.crime_war;
+    (to.crime_war ? c.mission : c.arena) = to.index;
+    return c;
+}
+
+void Flow::jump(const Choice& choice, bool second) {
+    menu.choice = choice;
+    second_part_ = second;
+    arena_film_ = false;
+    start();
+}
+
 void Flow::play(std::vector<std::string> films, Screen after) {
     films_ = std::move(films);
     after_ = after;

@@ -2,6 +2,8 @@
 // copy. All picture ids count from 1.
 #include "menu/menu.h"
 
+#include "core/os.h"
+
 namespace fcop {
 namespace {
 
@@ -77,6 +79,28 @@ MissionFiles mission_files(const Choice& c) {
 const MissionFiles* second_part(const std::wstring& container) {
     static const MissionFiles kTwo{L"LAX2", L"LdLAX2", "po_space"};
     return container == L"LAX1" ? &kTwo : nullptr;
+}
+
+std::vector<Destination> destinations(const std::wstring& root) {
+    // The places as docs/testing.md names them, in the order of the tables above.
+    constexpr const char* kPlaces[] = {"Griffith Park",      "Zuma Beach",  "La Brea Tar Pits", "Venice Beach",
+                                       "Hell's Gate Prison", "Studio City", "LAX Spaceport",    "Long Beach"};
+    constexpr const char* kArenas[] = {"Proving Grounds", "Urban Jungle", "Hollywood Keys",
+                                       "Venice Beach",    "La Cantina",   "Bug Hunt"};
+    std::vector<Destination> out;
+    const auto add = [&](const std::string& name, const wchar_t* container, bool crime_war, int index, bool second) {
+        const std::wstring path = root + L"\\missions\\" + container;
+        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES)
+            out.push_back({name + " (" + utf8(container) + ")", container, crime_war, index, second});
+    };
+    for (int i = 0; i < 8; ++i) {
+        const std::string name = std::to_string(i + 1) + " " + kPlaces[i];
+        add(name, kCrime[i].container, true, i, false);
+        if (const MissionFiles* next = second_part(kCrime[i].container))
+            add(name + " part 2", next->container, true, i, true);
+    }
+    for (int i = 0; i < 6; ++i) add(std::string("Arena: ") + kArenas[i], kArena[i].container, false, i, false);
+    return out;
 }
 
 // A widget is as large as its picture, that of the pressed state when nothing is drawn otherwise.

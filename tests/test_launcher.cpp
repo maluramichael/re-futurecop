@@ -99,7 +99,7 @@ RE_TEST(launcher_every_switch_has_a_control) {
 
 RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
     const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
-    check(written.size() == 9, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    check(written.size() == 11, "the keys of the new file:" + listed({written.begin(), written.end()}));
     Rig rig;
     std::set<std::string> held;
     for (const Control& control : rig.own.model.controls())

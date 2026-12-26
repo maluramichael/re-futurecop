@@ -7,7 +7,7 @@ The automated tests know that a mission can be won. They do not know whether the
 ## How it works
 
 1. Install the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest) and point it to your game ([manual](manual.md)).
-2. Pick a mission or an arena from the tables. The menu starts the campaign. To jump into one directly, open the launcher, choose Workshop, pick the file under "Open a mission file" and tick "Play it without the menu".
+2. Pick a mission or an arena from the tables. The menu starts the campaign. To jump into any of them, tick "Teleporter for testers" in the launcher (page Workshop), press **F10** in the main menu or in a level, go to the tab "Teleporter", choose the level and the weapons you want there, and choose "Go there". Arrows move and change, Page Up and Down switch tabs. A jump does not touch your saved game.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-futurecop/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
 
@@ -41,7 +41,7 @@ The video is a longplay of the PC version, each time starts at the briefing of t
 | La Cantina | `Mp` |
 | Bug Hunt (hidden) | `JOKE` |
 
-In the release the menu does not lead to Precinct Assault yet, use the Workshop page. Bug Hunt opens once the other five are beaten. The same uploader has a [video of Precinct Assault on the PC](https://archive.org/details/pc-longplay-future-cop-lapd-crime-war-w).
+In the release the menu does not lead to Precinct Assault yet, use the Workshop page: pick the file under "Open a mission file" and tick "Play it without the menu" (the teleporter comes with the next release). Bug Hunt opens once the other five are beaten. The same uploader has a [video of Precinct Assault on the PC](https://archive.org/details/pc-longplay-future-cop-lapd-crime-war-w).
 
 ## What to look at
 

@@ -16,9 +16,13 @@
 //   -windowed          in a window
 //   -integer           scale by whole numbers only
 //   -borders <kind>    blur or black
+//   -cheats            the menu behind F10 has a teleporter into every level (cheats=1 in futurecop.ini)
+//   -menukey <F1-F12>  the key of that menu (menu_key= in futurecop.ini)
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read but for
 //   data= -script <file>     play the inputs in the file and end (implies -background), one command per line:
-//                      wait <ms> | click <x> <y> | key escape|enter|space | shot <file.bmp> | quit |
+//                      wait <ms> | click <x> <y> | key <name> (down and up) | keydown <name> | keyrepeat <name> |
+//                      keyup <name>, name one of escape enter space tab up down left right pageup pagedown f1 to f12,
+//                      | shot <file.bmp> | quit |
 //                      litshot <file.bmp> (as shot, but waits for a picture that is not black), # begins a
 //                      comment line, with -level
 //                      also camera <x> <y> <z> <yaw> <pitch>, in a mission also hold <buttons> <steps> (forward,
@@ -32,10 +36,12 @@
 //                      folder) and where; through the menu also mission (waits until the chosen mission runs)
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
+// Unseen the menu behind F10 (internal_menu.h) stays shut, only a test opens it with FUTURECOP_MENU_TEST=1.
 // Exit codes: 0 ok, 1 game data unusable, 2 window, renderer, output or script failed.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <exception>
 #include <map>
@@ -52,6 +58,7 @@
 #include "data/scene.h"
 #include "data/terrain.h"
 #include "flow/flow.h"
+#include "internal_menu.h"
 #include "mission.h"
 #include "platform/film.h"
 #include "platform/sound.h"
@@ -83,6 +90,19 @@ SIZE default_size() {
     const SIZE room = largest_window();
     const int n = std::max(1, static_cast<int>(std::min(room.cx / fcop::kMenuWidth, room.cy / fcop::kMenuHeight)));
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
+}
+
+// Of a `key` line of a script, 0: unknown.
+int key_code(const std::string& name) {
+    static const std::map<std::string, int> kKeys = {
+        {"escape", VK_ESCAPE}, {"enter", VK_RETURN}, {"space", VK_SPACE}, {"tab", VK_TAB},      {"up", VK_UP},
+        {"down", VK_DOWN},     {"left", VK_LEFT},    {"right", VK_RIGHT}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT}};
+    if (name.size() > 1 && name[0] == 'f') {
+        const int f = std::atoi(name.c_str() + 1);
+        return f >= 1 && f <= 12 ? 0x6F + f : 0;
+    }
+    const auto found = kKeys.find(name);
+    return found == kKeys.end() ? 0 : found->second;
 }
 
 // At most a few pixels above near black.
@@ -139,7 +159,7 @@ struct Script {
         const std::string line = lines.front();
         lines.pop_front();
         int x = 0, y = 0;
-        char word[64] = {};
+        char word[64] = {}, name[16] = {};
         float east = 0, north = 0;
         int heading = -1;
         if (line == "quit") return 1;
@@ -186,11 +206,12 @@ struct Script {
             const POINT at = window.to_client(x, y);
             for (const auto type : {fcop::Input::Move, fcop::Input::Press, fcop::Input::Release})
                 window.post_mouse(type, at);
-        } else if (std::sscanf(line.c_str(), "key %15s", word) == 1) {
-            const std::string key = word;
-            const int vk = key == "escape" ? VK_ESCAPE : key == "enter" ? VK_RETURN : key == "space" ? VK_SPACE : 0;
-            if (!vk) return 2;
-            window.post_key(vk, true);
+        } else if (std::sscanf(line.c_str(), "%15s %15s", word, name) == 2 && std::strncmp(word, "key", 3) == 0) {
+            const std::string kind = word;
+            const int vk = key_code(name);
+            if (!vk || (kind != "key" && kind != "keydown" && kind != "keyrepeat" && kind != "keyup")) return 2;
+            if (kind != "keyup") window.post_key(vk, true, kind == "keyrepeat");
+            if (kind == "key" || kind == "keyup") window.post_key(vk, false);
         } else if (line.rfind("shot ", 0) == 0 || line.rfind("litshot ", 0) == 0) {
             fcop::Image frame;
             if (!window.capture(frame)) return 2;
@@ -213,7 +234,8 @@ struct Options {
     int model = -1;
     float time = 0;
     fcop::Camera camera;
-    bool background = false, quit = false, skip_intro = false, integer = false, play = false;
+    bool background = false, quit = false, skip_intro = false, integer = false, play = false, cheats = false;
+    int menu_key = 0;  // 0: as in futurecop.ini
     std::wstring controls;
     bool has_weapons = false;
     int weapons[fcop::kWeapons] = {};  // as the menu counts them
@@ -271,6 +293,11 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
             o.skip_intro = true;
         } else if (arg == L"-integer") {
             o.integer = true;
+        } else if (arg == L"-cheats") {
+            o.cheats = true;
+        } else if (arg == L"-menukey" && more) {
+            if (swscanf_s(args[++i].c_str(), L"F%d", &o.menu_key) != 1 || o.menu_key < 1 || o.menu_key > 12)
+                return false;
         } else if (arg == L"-fullscreen") {
             o.fullscreen = 1;
         } else if (arg == L"-windowed") {
@@ -457,7 +484,7 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
                 turn += (in.x - drag_x) * 0.3f;
                 tilt -= (in.y - drag_y) * 0.3f;
             }
-            if (in.type != fcop::Input::Escape && in.type != fcop::Input::Confirm) {
+            if (in.type == fcop::Input::Move || in.type == fcop::Input::Press || in.type == fcop::Input::Release) {
                 drag_x = in.x;
                 drag_y = in.y;
             }
@@ -487,7 +514,7 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     return 0;
 }
 
-int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
+int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o by value: the menu takes switches back
     const std::wstring art_path = game.root + L"\\febmp.bin";
     fcop::MenuArt art;
     if (!fcop::load_menu_art(art_path, art) || art.size() < 177) return fail(1, L"Cannot read " + art_path);
@@ -537,9 +564,107 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
         say(line);
         film.reset();
     };
+    // The menu behind F10. Unseen it stays shut, as nobody could close it; a test may ask for it.
+    std::unique_ptr<InternalMenu> internal;
+    if (!o.background || std::getenv("FUTURECOP_MENU_TEST")) {
+        fcop::hud::Art glyphs;
+        if (!fcop::hud::load_art(fcop::load_mission(game.root + L"\\missions\\GlblData"), glyphs))
+            return fail(1, L"Cannot read the font from " + game.root + L"\\missions\\GlblData");
+        internal = std::make_unique<InternalMenu>(std::move(glyphs.font), fcop::destinations(game.root));
+    }
+    fcop::Image behind;  // the frame the open menu stands on, empty while it is closed
+    std::string row = "closed";
+    fcop::Choice own;  // the choice of the player, while a level of the teleporter is played
+    bool jumped = false, boosted = false;
+    // The settings as they count: a switch of the command line goes before futurecop.ini.
+    const auto now_set = [&] {
+        fcop::Settings s = settings;
+        s.original_controls = original_controls(o, settings);
+        s.fullscreen = window.fullscreen();
+        s.integer_scale = window.options().integer_scale;
+        s.blur_borders = window.options().blur_borders;
+        s.cheats = o.cheats || settings.cheats;
+        if (o.menu_key) s.menu_key = o.menu_key;
+        return s;
+    };
+    // What was changed in that menu counts at once and is kept.
+    const auto apply = [&] {
+        const auto changes = internal->take_changes();
+        if (changes.empty()) return;
+        const fcop::Settings was = now_set();
+        for (const auto& [key, value] : changes)
+            if (!fcop::save_value(ini, key, value)) say("cannot write " + fcop::utf8(ini));
+        const bool cheats = settings.cheats;
+        settings = internal->settings();
+        settings.cheats = cheats;  // -cheats is for this start only
+        o.controls.clear();
+        o.menu_key = 0;
+        window.set_scaling(settings.integer_scale, settings.blur_borders);
+        // Only what was changed: Alt+Enter may have toggled the window while the menu was open.
+        if (std::any_of(changes.begin(), changes.end(), [](const auto& c) { return c.first == L"window"; }))
+            window.set_fullscreen(settings.fullscreen);
+        if (settings.width != was.width || settings.height != was.height) {
+            const SIZE to =
+                settings.width > 0 && settings.height > 0 ? SIZE{settings.width, settings.height} : default_size();
+            window.resize(to.cx, to.cy);
+        }
+        if (mission) mission->set_controls(settings.original_controls);
+        say("setting changed");
+    };
     DWORD last = GetTickCount();
     while (window.pump()) {
-        const std::vector<fcop::Input> inputs = window.take_input();
+        std::vector<fcop::Input> inputs = window.take_input();
+        if (jumped && !mission && flow.screen() == fcop::Screen::Menu) {
+            flow.menu.choice = own;  // a jump changes nothing of the player's game
+            jumped = false;
+        }
+        if (internal) {
+            const bool may = mission || flow.screen() == fcop::Screen::Menu;
+            std::vector<fcop::Input> rest;
+            for (const fcop::Input& in : inputs)
+                if (!internal->input(in, may, now_set())) rest.push_back(in);
+            inputs.swap(rest);
+            if (const std::string at = internal->selected(); at != row) say("internal menu: " + (row = at));
+            apply();
+            if (const std::optional<Jump> jump = internal->take_jump()) {
+                if (mission) {
+                    for (int i = 0; i < 3; ++i) flow.menu.choice.secret[i] = mission->found(i);
+                    script.mission = nullptr;
+                    mission.reset();
+                }
+                if (!jumped) own = flow.menu.choice;
+                jumped = true;
+                boosted = jump->kit == fcop::Kit::Full;
+                say("teleport to " + jump->to.name);
+                flow.jump(fcop::jump_choice(flow.menu.choice, jump->to, jump->kit), jump->to.second);
+                loaded.reset();
+                loading_since = 0;
+                script.part_two = false;
+            }
+            if (internal->is_open()) {
+                // The game stands still behind it.
+                if (behind.pixels.empty()) {
+                    if (!window.capture(behind)) flow.compose(behind);
+                    if (mission) mission->pause();
+                }
+                fcop::Image over = behind;
+                internal->draw(over);
+                window.set_cover(std::move(over));
+                window.present();
+                if (!o.script.empty()) {
+                    const int result = script.step(window);
+                    if (result == 2) return fail(2, L"Script failed: " + o.script);
+                    if (result == 1) break;
+                }
+                Sleep(10);
+                last = GetTickCount();
+                continue;
+            }
+            if (!behind.pixels.empty()) {
+                behind = {};
+                window.set_cover({});
+            }
+        }
         if (mission) {
             const bool leave = std::any_of(inputs.begin(), inputs.end(),
                                            [](const fcop::Input& in) { return in.type == fcop::Input::Escape; });
@@ -594,6 +719,9 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                     break;
                 case fcop::Input::Escape:
                     flow.escape();
+                    break;
+                case fcop::Input::Key:
+                case fcop::Input::KeyUp:
                     break;
             }
         }
@@ -686,7 +814,9 @@ int run(const Options& o, const fcop::GameData& game, fcop::Settings& settings) 
                 window, std::move(*loaded), original_controls(o, settings), say, weapons(o, flow.menu.choice),
                 flow.menu.choice.opponent[flow.menu.choice.arena], difficulty(o, flow.menu.choice));
             mission->secrets(flow.menu.choice.secret);
+            if (std::exchange(boosted, false)) mission->boost();
             loaded.reset();
+            loading_since = 0;  // the second part of mission 7 comes with a loading picture of its own
             script.mission = mission.get();
             script.part_two = false;
             say("mission " + mission->where());

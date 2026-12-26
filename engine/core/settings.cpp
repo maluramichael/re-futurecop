@@ -30,6 +30,10 @@ constexpr wchar_t kDefaults[] =
     "borders=blur\r\n"
     "; modern (W A S D) or original (number pad)\r\n"
     "controls=modern\r\n"
+    "; the key of the menu in the game, F1 to F12\r\n"
+    "menu_key=F10\r\n"
+    "; 1: that menu has a teleporter into every level, for testers\r\n"
+    "cheats=0\r\n"
     "; more switches the launcher starts the game with, for developers (docs/architecture.md)\r\n"
     "launcher_args=\r\n";
 
@@ -112,6 +116,12 @@ Settings load_settings(const std::wstring& path) {
     s.fullscreen = word(L"window", L"borderless");
     s.blur_borders = !word(L"borders", L"black");
     s.original_controls = word(L"controls", L"original");
+    s.cheats = number(L"cheats", 0) != 0;
+    const std::wstring key = text(path, L"menu_key");
+    if (key.size() > 1 && (key[0] == L'F' || key[0] == L'f')) {
+        const int f = static_cast<int>(std::wcstol(key.c_str() + 1, nullptr, 10));
+        if (f >= 1 && f <= 12) s.menu_key = f;
+    }
     return s;
 }
 
@@ -129,7 +139,14 @@ bool save_settings(const std::wstring& path, const Settings& s) {
     put(L"integer_scale", s.integer_scale ? L"1" : L"0");
     put(L"borders", s.blur_borders ? L"blur" : L"black");
     put(L"controls", s.original_controls ? L"original" : L"modern");
+    put(L"menu_key", L"F" + std::to_wstring(s.menu_key));
+    put(L"cheats", s.cheats ? L"1" : L"0");
     return ok;
+}
+
+bool save_value(const std::wstring& path, const std::wstring& key, const std::wstring& value) {
+    if (exists(path) ? !make_unicode(path) : !write_whole(path, kDefaults)) return false;
+    return WritePrivateProfileStringW(kSection, key.c_str(), value.c_str(), path.c_str()) != 0;
 }
 
 std::wstring data_folder(const std::wstring& path) {
