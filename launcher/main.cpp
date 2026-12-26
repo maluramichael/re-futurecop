@@ -1,4 +1,4 @@
-// re-futurecop-launcher.exe: the launcher of anvil ("Big Box", docs/launcher-ui.md there) with the controls of
+// re-futurecop-launcher.exe: the launcher of anvil (docs/launcher-ui.md there) with the controls of
 // futurecop_launcher.h. Play writes what was changed to futurecop.ini beside the program and starts futurecop.exe.
 // Switches for runs without a mouse: -data, -ini, -set <id>=<value>, -save, -play, -tab <page or number>,
 // -shot <png>, -quit, -background, -size WxH, -scale N.

@@ -137,6 +137,6 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 
 ## Legal
 
-This repository contains no code from the original programs, no game files and no disc images; the banner and the screenshots show artwork of the original game. Future Cop and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
+This repository contains no code from the original programs, no game files and no disc images; the banner, the launcher pictures and the screenshots show artwork of the original game. Future Cop and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
 Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Built on [anvil](https://github.com/maluramichael/anvil).

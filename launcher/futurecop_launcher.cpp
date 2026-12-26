@@ -1,52 +1,21 @@
 #include "futurecop_launcher.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
 #include "core/os.h"
 #include "core/settings.h"
 #include "data/game_data.h"
-#include "data/menu_art.h"
 #include "re/launcher/command.h"
 
-extern const unsigned char futurecop_title[], futurecop_icon[];
-extern const unsigned int futurecop_title_size, futurecop_icon_size;
+extern const unsigned char futurecop_title[], futurecop_lettering[], futurecop_spine[], futurecop_icon[];
+extern const unsigned int futurecop_title_size, futurecop_lettering_size, futurecop_spine_size, futurecop_icon_size;
 
 namespace fcop::launcher {
 
 using namespace re::launcher;
 namespace ui = re::launcher::ui;
-
-namespace {
-
-// Draws a part of src enlarged to (x, y) of the picture, its border fading out. The ground of both is black, so the
-// brighter pixel wins and the parts may overlap.
-void place(Picture& out, const Image& src, const RECT& part, int x, int y, float scale) {
-    const int width = static_cast<int>((part.right - part.left - 1) * scale);
-    const int height = static_cast<int>((part.bottom - part.top - 1) * scale);
-    for (int row = 0; row < height; ++row) {
-        for (int column = 0; column < width; ++column) {
-            const float from_x = part.left + column / scale, from_y = part.top + row / scale;
-            const int left = static_cast<int>(from_x), top = static_cast<int>(from_y);
-            const float right = from_x - left, down = from_y - top;
-            uint32_t& pixel = out.argb[static_cast<size_t>(y + row) * out.width + x + column];
-            const float fade = std::min(1.0f, std::min({column, row, width - 1 - column, height - 1 - row}) / 24.0f);
-            for (int shift = 0; shift < 24; shift += 8) {
-                const auto at = [&](int i, int j) {
-                    return static_cast<float>(src.pixels[static_cast<size_t>(j) * src.width + i] >> shift & 0xFF);
-                };
-                const float value = (at(left, top) * (1 - right) + at(left + 1, top) * right) * (1 - down) +
-                                    (at(left, top + 1) * (1 - right) + at(left + 1, top + 1) * right) * down;
-                const uint32_t channel = static_cast<uint32_t>(std::lround(value * fade));
-                if (channel > (pixel >> shift & 0xFF)) pixel = (pixel & ~(0xFFu << shift)) | channel << shift;
-            }
-        }
-    }
-}
-
-}  // namespace
 
 Info info() {
     return {"re-futurecop", "Future Cop", FUTURECOP_VERSION, "FUTURECOP", {"futurecop"}};
@@ -63,28 +32,12 @@ ui::Theme theme() {
     t.play = ui::rgb(0xC4161C);
     t.on_play = ui::rgb(0xFFFFFF);
     ui::decode_png(futurecop_title, futurecop_title_size, &t.title);
+    ui::decode_png(futurecop_lettering, futurecop_lettering_size, &t.lettering);
+    ui::decode_png(futurecop_spine, futurecop_spine_size, &t.spine);
     ui::decode_png(futurecop_icon, futurecop_icon_size, &t.icon);
     t.folder_hint = "Your Future Cop CD or an installation with FCopLAPD\\missions.";
     t.piece_lines = {{"game", "How it starts"}, {"picture", "Window and size"}, {"controls", "Modern or original"}};
     return t;
-}
-
-Picture Launcher::title_picture() {
-    if (!folder_state().ok) return {};
-    MenuArt art;
-    const GameData game = find_game_data(wide(folder()));
-    // The last picture of febmp.bin: the badge between hover and walker on black, text above and below.
-    constexpr size_t kAd = 177;
-    if (!load_menu_art(game.root + L"\\febmp.bin", art) || art.size() <= kAd) return {};
-    const Image& ad = art[kAd];
-    if (ad.width != 640 || ad.height != 480) return {};
-    // The three without the text, arranged upright: the machines below the name, the badge in the middle, where the
-    // open box still shows it, and nothing but black under Play.
-    Picture out{640, 800, std::vector<uint32_t>(640 * 800, 0xFF000000u)};
-    place(out, ad, {35, 170, 201, 301}, 30, 185, 1.6f);     // hover
-    place(out, ad, {465, 118, 626, 306}, 360, 140, 1.6f);   // walker
-    place(out, ad, {205, 147, 436, 318}, 142, 372, 1.55f);  // badge
-    return out;
 }
 
 bool Launcher::save() {

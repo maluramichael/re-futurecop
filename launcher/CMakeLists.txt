@@ -4,6 +4,8 @@ target_include_directories(futurecop_launcher_model PUBLIC ${CMAKE_CURRENT_SOURC
 target_compile_definitions(futurecop_launcher_model PRIVATE FUTURECOP_VERSION="${FUTURECOP_VERSION}")
 target_link_libraries(futurecop_launcher_model PUBLIC anvil::launcher_ui fcop_engine)
 anvil_embed(futurecop_launcher_model futurecop_title art/title.png)
+anvil_embed(futurecop_launcher_model futurecop_lettering art/lettering.png)
+anvil_embed(futurecop_launcher_model futurecop_spine art/spine.png)
 anvil_embed(futurecop_launcher_model futurecop_icon art/icon.png)
 
 # The settings with a Play button, what the shortcuts of the setup start.

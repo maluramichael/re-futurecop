@@ -9,7 +9,7 @@ Abhängigkeiten zeigen nur nach unten.
 | Ordner | Aufgabe | Hängt ab von |
 |---|---|---|
 | `app` | `futurecop.exe`: Kommandozeile, Fehlermeldungen, Hauptschleife, Skripteingaben, Einsatz spielen (`mission.cpp`), der Dialog hinter "Preferences". `fcdump.exe`: Missionsdatei auflisten und entpacken | `engine` |
-| `launcher` | `re-futurecop-launcher.exe`: was das Spiel zum Launcher von anvil (`anvil::launcher_ui`, Design "Big Box") beiträgt: Regler, `futurecop.ini`, Spielordner, Bild und Farben (`installer.md`) | `engine`, anvil |
+| `launcher` | `re-futurecop-launcher.exe`: was das Spiel zum Launcher von anvil (`anvil::launcher_ui`) beiträgt: Regler, `futurecop.ini`, Spielordner, Bilder und Farben (`installer.md`) | `engine`, anvil |
 | `setup` | `re-futurecop-setup.exe` (`installer.md`) | `engine`, Dialoghilfen aus `app` |
 | `engine/flow` | Folge der Bildschirme: Hinweis, Filme, Menü, Ladebild. Spielstand (`save.cpp`) | `menu`, `gfx` |
 | `engine/menu` | Hauptbildschirm: Zustand, Treffer, Zeichnen. Ohne Fenster | `data`, `gfx` |

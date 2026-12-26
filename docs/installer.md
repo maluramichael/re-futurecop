@@ -18,7 +18,7 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 
 ## Launcher
 
-`re-futurecop-launcher.exe` ist der Launcher von anvil (Design "Big Box", `anvil::launcher_ui`, ab 0.8.3); im Repo liegt nur, was Future Cop dazu beiträgt (`launcher/`). Er zeigt, was in `futurecop.ini` neben der EXE steht, schreibt nur geänderte Werte zurück (Kommentare und fremde Schlüssel bleiben) und startet mit "Play" die `futurecop.exe` neben sich. "Play" geht nur, wenn die Spieldaten vollständig sind, sonst steht der Grund auf dem Beleg.
+`re-futurecop-launcher.exe` ist der Launcher von anvil (`anvil::launcher_ui`, ab 0.9.0); im Repo liegt nur, was Future Cop dazu beiträgt (`launcher/`). Er zeigt, was in `futurecop.ini` neben der EXE steht, schreibt nur geänderte Werte zurück (Kommentare und fremde Schlüssel bleiben) und startet mit "Play" die `futurecop.exe` neben sich. "Play" geht nur, wenn die Spieldaten vollständig sind, sonst steht der Grund beim Spielordner und im Fuß der Einstellungsseiten.
 
 | Seite | Inhalt |
 |---|---|
@@ -29,7 +29,7 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 
 Jeder Schalter der Engine außer `-background` und jeder Schlüssel der ini hat ein Bedienelement, das halten `launcher_every_switch_has_a_control` und `launcher_every_key_of_the_ini_has_a_control`. Läuft der Launcher selbst unsichtbar, gibt er die Einstellungen als Schalter an die Engine weiter, weil die im Hintergrund nur `data` aus der Datei liest; sonst liest die Engine die Datei selbst, damit "Preferences" im Spiel weiter gelten.
 
-Die Vorderseite der Box zeigt mit gültigem Spielordner das Abzeichen mit Hover und Läufer aus dem letzten Bild von `febmp.bin`, ohne ihn eine eigene Zeichnung (`launcher/art/make_art.py`). Schalter ohne Maus: `-data`, `-ini`, `-set id=wert`, `-save`, `-play`, `-tab`, `-shot <png>`, `-quit`, `-background`. Ohne `-ini` liest und schreibt ein unsichtbarer Lauf keine Einstellungen.
+Die Bilder in `launcher/art/` sind aus der Grafik des Spiels zusammengesetzt, nichts ist gezeichnet oder generiert: `title.png` randlos auf der Startseite, `lettering.png` darüber, `spine.png` als DVD-Rücken neben den Einstellungsseiten. Sie stehen in der EXE und brauchen keine Spieldaten. Schalter ohne Maus: `-data`, `-ini`, `-set id=wert`, `-save`, `-play`, `-tab`, `-shot <png>`, `-quit`, `-background`. Ohne `-ini` liest und schreibt ein unsichtbarer Lauf keine Einstellungen.
 
 Der Dialog "Preferences" im Hauptbild ist ein eigener, kleiner Windows-Dialog der Engine (`app/settings_dialog.cpp`). Aus dem Spiel heraus gilt die Steuerung ab dem nächsten Einsatz, Datenordner und Fenstereinstellungen ab dem nächsten Start.
 

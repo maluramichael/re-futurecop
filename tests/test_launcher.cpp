@@ -207,11 +207,10 @@ RE_TEST(launcher_draws_itself_off_screen) {
     std::remove(shot.c_str());
 }
 
-RE_TEST_DATA(launcher_box_shows_a_picture_of_the_players_data) {
-    Rig rig;
-    rig.own.set("game_dir", fcop::utf8(fcop::test::full_path(fcop::test::wide(game_dir))));
-    const Picture picture = rig.own.title_picture();
-    check(picture.width == 640 && picture.height == 800, "cut from febmp.bin");
+RE_TEST(launcher_box_has_the_pictures_of_the_game) {
+    const ui::Theme t = fcop::launcher::theme();
+    check(t.title.width >= 940 && t.title.height >= 1110, "launcher/art/title.png");
+    check(!t.lettering.empty() && !t.spine.empty() && !t.icon.empty(), "lettering, spine and icon");
 }
 
 RE_TEST_DATA(launcher_starts_the_game_with_the_chosen_settings) {
