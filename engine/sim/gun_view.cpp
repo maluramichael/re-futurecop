@@ -17,6 +17,8 @@ constexpr float kCircle = 2 * 3.14159265f;
 constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808;
 constexpr std::uint32_t kShieldColor = 0x404040, kShieldStruck = 0x603000;
 constexpr std::uint32_t kPoweredColor = 0x404060, kPoweredStruck = 0x7F6000;
+// Program (CreateBeamSphere): the ball of an actor.
+constexpr std::uint32_t kDomeColor = 0x603000, kDomeStruck = 0x7F7F7F;
 
 // The light of the beam overlaps itself: measured in footage, its middle is that much brighter than its colour.
 constexpr float kRayLight = 2.3f;
@@ -140,6 +142,10 @@ void add_guns(SceneMesh& out, const Combat& combat, const Camera& eye) {
         if (s.light.kind) add_glow(list, s.at, kShotGlow, 0.3f, dim(s.light.from, 2), right, up);
     for (const Arc& a : combat.flashes()) add_arc(list, a, from);
     if (combat.riot_shield().on) shield(list, combat.riot_shield(), from);
+    for (const Dome& d : combat.domes()) {
+        const std::uint32_t color = d.ball.flash > 0 ? kDomeStruck : kDomeColor;
+        add_shell(list, d.ball.at, {1, 0, 0}, d.ball.radius, ShellPart::Whole, color, color, from);
+    }
 }
 
 }  // namespace fcop

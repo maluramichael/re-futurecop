@@ -170,6 +170,15 @@ struct Shield {
     Vec3 place(const Spot& spot) const;
 };
 
+// The shield of an actor: a gun of type 13 shoots nothing, it keeps a ball around its owner that hurts whoever of
+// another side it touches.
+struct Dome {
+    std::uint32_t owner = 0;
+    WeaponStats stats;
+    int ticks = 0;  // it goes out this long after the gun last fired
+    Shield ball;
+};
+
 // Where the player's shots start.
 Vec3 gun_point(const Player& player);
 
@@ -259,6 +268,7 @@ public:
     // The arcs on the riot shield and its strikes.
     const std::vector<Arc>& flashes() const { return flashes_; }
     const Shield& riot_shield() const { return shield_; }
+    const std::vector<Dome>& domes() const { return domes_; }
     // What fired, hit and got hurt since the last call.
     std::vector<EffectEvent> take_events();
     // Something of the world is heard at this place.
@@ -310,6 +320,7 @@ private:
     void burn(Player& player, World& world);
     void hold_shield(Weapon& weapon, bool held);
     void push_shield(const Player& player, World& world);
+    void push_domes(Player& player, World& world);
     void wander();
     bool strike(const Vec3& at);
     void fade();
@@ -344,6 +355,7 @@ private:
     std::vector<Shot> shots_;
     std::vector<Flame> flames_;
     std::vector<Jet> jets_;
+    std::vector<Dome> domes_;
     std::vector<Tracer> tracers_;
     std::vector<Arc> flashes_;
     std::vector<Ray> rays_;

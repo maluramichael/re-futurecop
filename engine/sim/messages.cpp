@@ -168,7 +168,10 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
                 return false;
             };
             for (Instance& i : scene_->instances)
-                if (i.actor == target && stage(i.model)) i.model = model;
+                if (i.actor == target && stage(i.model)) {
+                    world.exchange(target, i.model, model, scene_->models.at(model), i.place);
+                    i.model = model;
+                }
             changed = true;
             return true;
         }

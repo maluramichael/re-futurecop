@@ -315,4 +315,56 @@ void Combat::push_shield(const Player& player, World& world) {
     }
 }
 
+// Program (FireBeamSphere 0x44c1f0, UpdateBeamSphere 0x44c5e0): the ball of an actor swings to its size as the riot
+// shield does, all around and never powered. It hurts whoever of another side it touches in every step, and stops one
+// in eight of the walker's shots.
+void Combat::push_domes(Player& player, World& world) {
+    for (Dome& d : domes_) {
+        d.ticks -= kStepTicks;
+        const Body* owner = body(d.owner);
+        if (!owner || !owner->alive) d.ticks = 0;
+        if (d.ticks <= 0) continue;
+        Shield& s = d.ball;
+        const int team = owner->vitals.team;
+        s.at = owner->centre();
+        s.flash = std::max(0, s.flash - 1);
+        const float size = s.radius, full = d.stats.radius;
+        s.growth += ((full - size) * kSpring - s.growth * kDamping) * kSpringTime;
+        s.radius += s.growth;
+        const float reach = d.stats.reach < full ? full * 8 / 5 : d.stats.reach;
+        const auto struck = [&] {
+            s.flash = kShieldFlash;
+            s.growth = -kKnock;
+        };
+        const Bounds walker = player_box(player);
+        if (player.state != State::Dead && within((walker.low + walker.high) * 0.5f - s.at, reach) &&
+            distance(s.at, walker) < size) {
+            struck();
+            wound(player, d.stats.damage, d.owner);
+        }
+        for (Body& b : bodies_) {
+            if (!b.alive || b.vitals.team == team || (b.vitals.flags & kNoShield) ||
+                !within(b.centre() - s.at, reach) || distance(s.at, b.box) >= size)
+                continue;
+            struck();
+            hurt(b, d.stats.damage, world, kShock, d.owner);
+        }
+        for (std::size_t i = 0; i < shots_.size();) {
+            if (shots_[i].owner || length(shots_[i].at - s.at) >= size) {
+                ++i;
+                continue;
+            }
+            struck();
+            if (random() % kStoppedOneIn) {
+                ++i;
+                continue;
+            }
+            events_.push_back({shots_[i].at, shots_[i].stats.hit});
+            shots_.erase(shots_.begin() + i);
+        }
+    }
+    domes_.erase(std::remove_if(domes_.begin(), domes_.end(), [](const Dome& d) { return d.ticks <= 0; }),
+                 domes_.end());
+}
+
 }  // namespace fcop

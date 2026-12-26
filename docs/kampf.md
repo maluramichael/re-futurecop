@@ -283,6 +283,10 @@ Offen:
 - Solange der Walker auf dem wartenden U-Boot steht, bleibt es im Original 175 Schritte lang liegen und verliert keine Trefferpunkte, obwohl der Walker dabei getroffen wird (von wem, ist nicht gemessen). In der Engine trifft der Splash der eigenen Geschütze das Boot, und es fährt los. Warum das im Original nicht passiert, ist offen.
 - Die Neigung des U-Boots (im Original leicht gekippt) zeichnet die Engine nicht.
 
+## Schild der Gegner
+
+Waffenart 13 bei einem Aktor (der Zwischenboss von Long Beach) schießt nicht. Jeder Aufruf schaltet eine Kugel um den Aktor für 120 Takte ein, so wie das Riot Shield, aber rundum und nie verstärkt. In jedem Schritt nimmt, wer von einer anderen Seite darin steht, den Schaden der Waffe, auch der Walker. Vom Spieler hält sie in jedem Schritt eines von acht Geschossen auf. Belegt am Programmcode (`FireBeamSphere` 0x44c1f0, `UpdateBeamSphere` 0x44c5e0), Test `an_enemy_shield_hurts_only_what_it_touches`, nicht am laufenden Original verglichen. Die Fußsoldaten-Sonderregel des Programms (Schaden 300 in einem von acht Schritten, sonst keiner) baut die Engine nicht.
+
 ## Teleporter und die Pfosten der Schlossschalter (Studio City)
 
 - **Teleporter (Klasse 29):** wer in seinem Radius steht und darf, steht sofort am Ziel (`formate.md`), behält sein Tempo und fällt von dort auf den Boden. Das Bild blitzt weiß: 300, je Schritt 12 weniger. Ein Teleporter, der auf ein Skript wartet, ist ein Spawner und schläft, bis Nachricht 70 kommt. Am Original verglichen (`tools/oracle/scenarios/studio.txt`): Ziel und Blitz. Test `a_teleporter_of_mission_6_sends_the_walker_across_the_lava`. Die Kugel daneben trägt bis zu vier gelbe Ringe (Effekt 238, vier Wiederholungen im Abstand von 0,75 s), im Original und in der Engine gleich.
@@ -299,6 +303,7 @@ Offen:
 
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.
 - Kontaktschaden wirkt je Schritt, bei Aktoren mit Flag `0x40` in jedem Schritt, in dem der Spieler aus ihnen gestoßen wird (belegt im Programm; die Laserstreifen in `M2C` kosten 100 je Schritt).
+- Ein Aktor wird mit den Kästen des Modells berührt, das er gerade zeigt (belegt im Programm, `CollideWalkerWithContacts` 0x442e70). Eine abgeschaltete Lasersperre behält so nur ihre zwei Pfosten (Test `an_exchanged_model_is_touched_with_its_own_boxes`).
 - **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und sind nach wenigen Schritten tot. Klasse 26 wird dabei zerrissen, Klasse 27 fällt um.
 - **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
 - **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).

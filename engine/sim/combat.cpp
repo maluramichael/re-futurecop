@@ -17,6 +17,7 @@ constexpr int kPlayerClass = 1, kNeutralClass = 36, kWeaponClass = 99;
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBurnTicks = 50;
+constexpr int kDomeTicks = 120;              // program: an actor's shield, from its last shot
 constexpr int kHoming = 3;                   // the type of a homing shot
 constexpr int kLeadType = 2;                 // of the shot of an actor that leads its target
 constexpr int kOnce = 4;                     // flag of a weapon: once per press, and the next press sets the shot off
@@ -319,6 +320,13 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
                     : target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z}
                                  : bodies_[target].centre();
     const Vec3 flash = mark.flash ? *mark.flash : from;
+    if (stats.type == kShieldType) {
+        auto dome = std::find_if(domes_.begin(), domes_.end(), [owner](const Dome& d) { return d.owner == owner; });
+        if (dome == domes_.end()) dome = domes_.insert(domes_.end(), Dome{owner, {}, 0, {}});
+        dome->stats = stats;
+        dome->ticks = kDomeTicks;
+        return;
+    }
     if (stats.type == kFlamethrower) {
         events_.push_back({from, 0, 1, stats.sound});
         auto jet = std::find_if(jets_.begin(), jets_.end(), [owner](const Jet& j) { return j.owner == owner; });
@@ -529,6 +537,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     spread(player, world);
     burn(player, world);
     push_shield(player, world);
+    push_domes(player, world);
     if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
 }
 

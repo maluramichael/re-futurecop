@@ -627,6 +627,26 @@ RE_TEST(riot_shield_stops_enemy_shots) {
     check(health(true) == 1, "and not through it");
 }
 
+// An actor's gun of type 13 shoots nothing: it keeps a ball around its owner, 2 cells here, that hurts whom it
+// touches and goes out 120 ticks after the gun last fired (program, FireBeamSphere 0x44c1f0).
+RE_TEST(an_enemy_shield_hurts_only_what_it_touches) {
+    fcop::WeaponStats shield;
+    shield.type = 13;
+    shield.damage = 100;
+    shield.radius = 2;
+    for (const float ahead : {6.0f, 1.5f}) {
+        Range r;
+        r.turret(10, ahead, 0, 500);
+        Game g(r);
+        g.combat.shoot(10, shield, {4 + ahead, 0.6f, -16}, g.player, g.world);
+        g.hold(0, 10);
+        check(g.combat.shots().empty() && g.combat.domes().size() == 1, "a ball, no shot");
+        check((g.player.health < 1) == (ahead < 2), "hurt only inside: " + std::to_string(g.player.health));
+        g.hold(0, 120);
+        check(g.combat.domes().empty(), "gone without another shot");
+    }
+}
+
 // Damage 50 (block+12), powered 100, 75 shots (block+2) and a quarter more, reload 16 * 4096 / 218 = 300 ticks: every
 // 38th step. The light of effect 100: 16384 / 512 = 32 cells a second for (1228 + 37) / 4096 s, so 9.9 cells far. It
 // goes through everybody, each once, and ends at walls (program).

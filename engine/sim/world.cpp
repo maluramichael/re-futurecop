@@ -491,4 +491,14 @@ void World::put(std::uint32_t actor, std::uint32_t number, const Model& model, c
         if (s.actor == actor && s.model == number) stand_at(s, model, place, frame);
 }
 
+void World::exchange(std::uint32_t actor, std::uint32_t from, std::uint32_t to, const Model& model,
+                     const Transform& place) {
+    if (model.bounds.empty()) return;
+    for (Solid& s : solids_) {
+        if (s.actor != actor || s.model != from) continue;
+        s.model = to;
+        stand_at(s, model, place, 0);
+    }
+}
+
 }  // namespace fcop

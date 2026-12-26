@@ -748,6 +748,18 @@ RE_TEST(a_rough_test_and_then_the_boxes_of_the_parts) {
     check(is(p, -kOne, 0), "a part is, from its own middle: " + at(p));
 }
 
+// A laser door that is switched off keeps only its two posts: the boxes go with the model (mission 6).
+RE_TEST(an_exchanged_model_is_touched_with_its_own_boxes) {
+    const fcop::Terrain t = flat();
+    fcop::World w(t, parked(10, -10, 0x40, {kCube}));
+    fcop::Model posts;
+    posts.boxes = 2;  // the whole, then one part to the west
+    posts.bounds = {{{0, 0.5f, 0}, 2, {1.5f, 0.5f, 0.5f}, 1.6f}, {{-1, 0.5f, 0}, 0.87f, {0.5f, 0.5f, 0.5f}, 0.7f}};
+    w.exchange(7, 1, 2, posts, fcop::stand({10, 0, -10}, 0));
+    check(pushed(w, 10.6f, 0, -10).n == 0, "the middle is free");
+    check(pushed(w, 8.4f, 0, -10).n == 1, "the post is not");
+}
+
 RE_TEST(the_push_of_an_actor_throws_and_turns_the_walker) {
     const fcop::Terrain t = flat();
     // Its west side at x 9.5, the walker stands into it.

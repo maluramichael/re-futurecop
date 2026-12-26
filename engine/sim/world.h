@@ -73,6 +73,9 @@ public:
     void shift(std::uint32_t actor, const Vec3& by);
     // The part with this model stands elsewhere now or shows another frame: a swinging door, a tipping box.
     void put(std::uint32_t actor, std::uint32_t number, const Model& model, const Transform& place, int frame = 0);
+    // The part added with model `from` shows model `to` from now on and has its boxes: a laser fence that goes out.
+    void exchange(std::uint32_t actor, std::uint32_t from, std::uint32_t to, const Model& model,
+                  const Transform& place);
 
     float width() const { return static_cast<float>(width_); }
     float depth() const { return static_cast<float>(depth_); }
