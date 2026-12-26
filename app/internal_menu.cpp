@@ -71,15 +71,6 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
     return out;
 }
 
-// The colour of a over b by the share in the top byte of a.
-std::uint32_t mix(std::uint32_t b, std::uint32_t a) {
-    const std::uint32_t share = a >> 24;
-    std::uint32_t out = 0;
-    for (const int shift : {0, 8, 16})
-        out |= ((((a >> shift) & 0xFF) * share + ((b >> shift) & 0xFF) * (255 - share)) / 255) << shift;
-    return out;
-}
-
 }  // namespace
 
 InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations)
@@ -189,11 +180,7 @@ bool InternalMenu::mouse(const fcop::Input& in) {
 
 re::menu::Canvas InternalMenu::canvas(fcop::Image* out) const {
     re::menu::Canvas c;
-    c.text_width = [this](const std::string& text) {
-        int width = 0;
-        for (const char ch : text) width += font_.glyphs[static_cast<unsigned char>(ch)].advance;
-        return width;
-    };
+    c.text_width = [this](const std::string& text) { return fcop::text_width(font_, text); };
     if (!out) return c;
     // A rectangle of the layout in the pixels of the frame, clipped to it.
     const auto area = [this, out](float x, float y, float w, float h, const auto& paint) {
@@ -205,26 +192,10 @@ re::menu::Canvas InternalMenu::canvas(fcop::Image* out) const {
     };
     c.fill = [area](int x, int y, int w, int h, std::uint32_t argb) {
         area(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h),
-             [argb](std::uint32_t& pixel, int, int) { pixel = mix(pixel, argb); });
+             [argb](std::uint32_t& pixel, int, int) { pixel = fcop::mix(pixel, argb); });
     };
-    c.text = [this, area](int x, int y, const std::string& text, std::uint32_t color) {
-        float at = static_cast<float>(x);
-        for (const char ch : text) {
-            const fcop::Glyph& g = font_.glyphs[static_cast<unsigned char>(ch)];
-            area(at + g.left, static_cast<float>(y + g.top), static_cast<float>(g.width), static_cast<float>(g.height),
-                 [&](std::uint32_t& pixel, int i, int j) {
-                     const int u = std::min(static_cast<int>(i / scale_), g.width - 1);
-                     const int v = std::min(static_cast<int>(j / scale_), g.height - 1);
-                     const std::uint32_t texel =
-                         font_.atlas.pixels[static_cast<std::size_t>(g.y + v) * font_.atlas.width + g.x + u];
-                     if (!(texel >> 24)) return;
-                     std::uint32_t tinted = texel & 0xFF000000u;
-                     for (const int shift : {0, 8, 16})
-                         tinted |= (((color >> shift) & 0xFF) * ((texel >> shift) & 0xFF) / 255) << shift;
-                     pixel = mix(pixel, tinted);
-                 });
-            at += g.advance;
-        }
+    c.text = [this, out](int x, int y, const std::string& text, std::uint32_t color) {
+        fcop::draw_text(*out, font_, left_ + x * scale_, top_ + y * scale_, scale_, text, color);
     };
     return c;
 }

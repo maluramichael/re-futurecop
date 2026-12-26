@@ -13,6 +13,7 @@
 #include "flow/save.h"
 #include "mission.h"
 #include "re/test.h"
+#include "stages.h"
 #include "support.h"
 
 using re::test::check;
@@ -92,18 +93,18 @@ bool follows(Mission& mission, const std::vector<std::string>& lines) {
     return true;
 }
 
-void plays_to_the_victory(const std::string& game_dir, const wchar_t* map, const char* name,
-                          const fcop::Loadout& weapons = fcop::kStartLoadout) {
+// The map, route and weapons of a stage are those the video records (app/stages.h).
+void plays_to_the_victory(const std::string& game_dir, const fcop::Stage& stage) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;
     game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
     Level level;
-    if (!load_level(game, map, level).empty()) return check(false, "the mission loads");
+    if (!load_level(game, stage.map, level).empty()) return check(false, "the mission loads");
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     said.clear();
-    Mission mission(window, std::move(level), false, say, weapons);
-    if (!follows(mission, route(name))) return;
+    Mission mission(window, std::move(level), false, say, fcop::loadout(stage.weapons));
+    if (!follows(mission, route(stage.route))) return;
     check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
 }
 
@@ -427,32 +428,29 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
 #ifndef _DEBUG
 // The way a player goes: the sub boss opens the gate, then the red, blue and green switch.
 RE_TEST_DATA(the_autopilot_wins_mission_1) {
-    plays_to_the_victory(game_dir, L"M2C", kRoute1);
+    plays_to_the_victory(game_dir, fcop::kStages[0]);
     for (const char* line :
          {"destroyed actor 178", "message 46 value 1 to 435", "message 46 value 1 to 448", "message 46 value 1 to 475"})
         check(heard(line), line);
 }
 RE_TEST_DATA(the_autopilot_wins_mission_2) {
-    plays_to_the_victory(game_dir, L"M3A", kRoute2);
+    plays_to_the_victory(game_dir, fcop::kStages[1]);
     nothing_unknown();
 }
 // With the Fusion Torpedo as the heavy weapon, as picked in the menu.
 RE_TEST_DATA(the_autopilot_wins_mission_3) {
-    const int picked[] = {0, 3, 0};
-    plays_to_the_victory(game_dir, L"M3B", kRoute3, fcop::loadout(picked));
+    plays_to_the_victory(game_dir, fcop::kStages[2]);
     nothing_unknown();
 }
 // With the Hypervelocity Rockets and the Plasma Flare.
 RE_TEST_DATA(the_autopilot_wins_mission_4) {
-    const int picked[] = {0, 2, 2};
-    plays_to_the_victory(game_dir, L"OV", kRoute4, fcop::loadout(picked));
+    plays_to_the_victory(game_dir, fcop::kStages[3]);
     nothing_unknown();
 }
 // With the Gatling Laser. The warden walks to the lift once the figures around him are shot; message 91 to him is the
 // one the docs list as open.
 RE_TEST_DATA(the_autopilot_wins_mission_5) {
-    const int picked[] = {2, 0, 0};
-    plays_to_the_victory(game_dir, L"M1A1", kRoute5, fcop::loadout(picked));
+    plays_to_the_victory(game_dir, fcop::kStages[4]);
     for (const char* line : {"contact trigger 297 entered by 65819", "message 83 value 1 to 237"})
         check(heard(line), line);
     said.erase(std::remove(said.begin(), said.end(), "unhandled message 91 value 1 to 283"), said.end());
@@ -460,25 +458,25 @@ RE_TEST_DATA(the_autopilot_wins_mission_5) {
 }
 // Teleporters over the lava, the two golems and the giant that wades; messages 30 to the posts at the castle.
 RE_TEST_DATA(the_autopilot_wins_mission_6) {
-    plays_to_the_victory(game_dir, L"Un", kRoute6);
+    plays_to_the_victory(game_dir, fcop::kStages[5]);
     for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"}) check(heard(line), line);
     nothing_unknown();
 }
 // Both parts, each from its start: the switches and the catapult, then the lock that fills with water, the lift and
 // the flying restaurant.
 RE_TEST_DATA(the_autopilot_wins_mission_7) {
-    plays_to_the_victory(game_dir, L"LAX1", kRoute7);
+    plays_to_the_victory(game_dir, fcop::kStages[6]);
     for (const char* line : {"destroyed actor 128", "spawner message 71 value 0 to 139", "trigger box 6 entered by 28"})
         check(heard(line), line);
     nothing_unknown();
-    plays_to_the_victory(game_dir, L"LAX2", kRoute7b);
+    plays_to_the_victory(game_dir, fcop::kStages[7]);
     for (const char* line : {"trigger box 344 entered by 20", "destroyed actor 38", "destroyed actor 255"})
         check(heard(line), line);
     nothing_unknown();
 }
 // The five control centres take away the cones, the consoles of the computer are the last.
 RE_TEST_DATA(the_autopilot_wins_mission_8) {
-    plays_to_the_victory(game_dir, L"M4A1", kRoute8);
+    plays_to_the_victory(game_dir, fcop::kStages[8]);
     for (const char* line : {"destroyed actor 65935", "destroyed actor 162", "message 60 value 1 to group 5",
                              "destroyed actor 203", "destroyed actor 412", "destroyed actor 400"})
         check(heard(line), line);

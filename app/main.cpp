@@ -34,6 +34,11 @@
 //                      walker there, also where no way leads), radio <stream> (asks for that radio message), die
 //                      (armour to zero), film <steps> <folder> (from here on a picture every so many steps into the
 //                      folder) and where; through the menu also mission (waits until the chosen mission runs)
+//   -showcase-record <file.mp4>  the autopilot run as a video of 1920x1080, unseen, needs ffmpeg in PATH: every
+//                      mission with its route (app/stages.h), or with -level only that map, or with -level and
+//                      -script the lines of that file (implies -background). Beside the video a .txt with its notes
+//   -showcase-speed <n>  the video runs that much faster, 1 to 1000
+//   -showcase-nomusic  no background music in the video; the engine plays none yet
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Unseen the menu behind F10 (internal_menu.h) stays shut, only a test opens it with FUTURECOP_MENU_TEST=1.
@@ -65,6 +70,7 @@
 #include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "re/log.h"
+#include "showcase.h"
 #include "system.h"
 
 namespace {
@@ -229,7 +235,9 @@ struct Script {
 };
 
 struct Options {
-    std::wstring data, shot, script, borders, level;
+    std::wstring data, shot, script, borders, level, record;
+    double speed = 1;
+    bool nomusic = false;
     bool has_camera = false;
     int model = -1;
     float time = 0;
@@ -285,6 +293,13 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
         } else if (arg == L"-script" && more) {
             o.script = args[++i];
             o.background = true;
+        } else if (arg == L"-showcase-record" && more) {
+            o.record = args[++i];
+            o.background = true;
+        } else if (arg == L"-showcase-speed" && more) {
+            if (swscanf_s(args[++i].c_str(), L"%lf", &o.speed) != 1 || !(o.speed >= 1 && o.speed <= 1000)) return false;
+        } else if (arg == L"-showcase-nomusic") {
+            o.nomusic = true;  // nothing to leave out yet: the engine plays no background music
         } else if (arg == L"-background") {
             o.background = true;
         } else if (arg == L"-quit") {
@@ -512,6 +527,22 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
     }
     window.set_scene({});
     return 0;
+}
+
+int record(const Options& o, const fcop::GameData& game) {
+    Showcase showcase;
+    showcase.video = o.record;
+    showcase.level = o.level;
+    showcase.speed = o.speed;
+    if (!o.script.empty()) {
+        const std::wstring notes = o.record.substr(0, o.record.rfind(L'.')) + L".txt";
+        if (fcop::full_path(notes) == fcop::full_path(o.script))
+            return fail(2, L"The notes of the video would overwrite the script " + o.script);
+        Script script;
+        if (!script.load(o.script)) return fail(2, L"Cannot read " + o.script);
+        showcase.script.assign(script.lines.begin(), script.lines.end());
+    }
+    return run_showcase(showcase, game, say);
 }
 
 int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o by value: the menu takes switches back
@@ -860,9 +891,10 @@ int run_program(const std::vector<std::wstring>& args) {
     if (!start_media()) return fail(2, L"COM is not available.");
     int code = 2;
     try {
-        code = o.level.empty() ? run(o, game, settings)
-               : o.play        ? run_play(o, game, settings)
-                               : run_level(o, game, settings);
+        code = !o.record.empty() ? record(o, game)
+               : o.level.empty() ? run(o, game, settings)
+               : o.play          ? run_play(o, game, settings)
+                                 : run_level(o, game, settings);
     } catch (const std::exception& e) {
         const std::string what = e.what();
         code = fail(2, std::wstring(what.begin(), what.end()));

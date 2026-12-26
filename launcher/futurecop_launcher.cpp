@@ -178,6 +178,26 @@ void Launcher::declare() {
     script.path_kind = PathKind::OpenFile;
     script.filter = "Script|*.route;*.txt|All files|*.*";
     script.in_group(once).with_help("Plays its inputs unseen and ends.").as_switch("-script");
+    const char* const videos = "Video of the autopilot";
+    Control& video = model.add("workshop", Kind::Path, "-showcase-record", "Record the run as a video");
+    video.path_kind = PathKind::SaveFile;
+    video.filter = "Video|*.mp4";
+    video.in_group(videos)
+        .with_help(
+            "Unseen, 1920 x 1080, needs ffmpeg. Every mission, or the mission file chosen above. Ends by itself.")
+        .as_switch("-showcase-record");
+    const auto no_video = [](const Model& m) { return m.value("-showcase-record").empty() ? "Record a video." : ""; };
+    model.add("workshop", Kind::Number, "-showcase-speed", "Speed of the video")
+        .in_group(videos)
+        .with_range(1, 1000, 0.1)
+        .with_help("1 is the speed of the game.")
+        .as_switch("-showcase-speed")
+        .disabled_when(no_video);
+    model.add("workshop", Kind::Check, "-showcase-nomusic", "No background music")
+        .in_group(videos)
+        .with_help("The engine plays none yet.")
+        .as_flag({"-showcase-nomusic"})
+        .disabled_when(no_video);
     Control& shot = model.add("workshop", Kind::Path, "-shot", "Save the first picture");
     shot.path_kind = PathKind::SaveFile;
     shot.filter = "Picture|*.bmp";

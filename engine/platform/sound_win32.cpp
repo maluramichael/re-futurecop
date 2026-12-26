@@ -1,5 +1,7 @@
 #include "platform/sound.h"
 
+#include "platform/mixer.h"
+
 #include <cstring>
 
 namespace fcop {
@@ -23,6 +25,7 @@ bool MenuSounds::has(int sound) const {
 }
 
 Voices::~Voices() {
+    if (Mixer::recording) Mixer::recording->stop(this);
     for (auto* all : {&voices_, &loops_})
         for (Voice& v : *all) {
             if (!v.out) continue;
@@ -38,6 +41,10 @@ bool Voices::busy(const Voice& v) {
 
 void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
     Wave wave;
+    if (Mixer::recording) {
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most);
+        return;
+    }
     if (silent_ || !parse_wave(wav, wave)) return;
     Voice* free = nullptr;
     int playing = 0;
@@ -53,6 +60,10 @@ void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
 void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
     Wave wave;
     stop(id);
+    if (Mixer::recording) {
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id);
+        return;
+    }
     if (silent_ || !parse_wave(wav, wave)) return;
     for (Voice& v : loops_) {
         if (busy(v)) continue;
@@ -63,6 +74,7 @@ void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
 }
 
 void Voices::stop(std::uint32_t id) {
+    if (Mixer::recording) Mixer::recording->stop(this, id);
     for (Voice& v : loops_)
         if (busy(v) && v.id == id) waveOutReset(v.out);
 }

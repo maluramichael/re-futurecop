@@ -1,9 +1,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <memory>
-#include <mutex>
 
 #include "data/chunks.h"
+#include "platform/mixer.h"
 #include "platform/sound.h"
 #include "re/sdl/audio_output.h"
 
@@ -11,92 +11,27 @@ namespace fcop {
 namespace {
 
 constexpr std::uint32_t kRate = 44100;
-constexpr int kMostVoices = 8;  // of one owner
 
 // Everything that sounds goes into one output, opened with the first sound.
-class Mixer {
+class Output {
 public:
-    static Mixer& get() {
-        static Mixer mixer;
-        return mixer;
+    static Output& get() {
+        static Output output;
+        return output;
     }
 
-    // most: of this key, see Voices::play().
-    // id below 0: once. Else it goes on until stop() of this id.
     void play(const void* owner, const Wave& wave, int key, int most, std::int64_t id = -1) {
-        const int bits = wave.format.wBitsPerSample, channels = wave.format.nChannels;
-        if ((bits != 8 && bits != 16) || channels < 1 || channels > 2 || !wave.format.nSamplesPerSec) return;
-        {
-            const std::lock_guard<std::mutex> lock(mutex_);
-            int own = 0, same = 0;
-            for (const Voice& v : voices_) {
-                const bool alike = v.owner == owner && (v.id < 0) == (id < 0);
-                own += alike;
-                same += alike && v.key == key;
-            }
-            if (own >= kMostVoices || same >= most) return;
-            voices_.push_back({owner, key, wave, wave.size / static_cast<std::uint32_t>(bits / 8 * channels), 0, id});
-        }
-        if (!output_)
-            output_ = std::make_unique<re::sdl::AudioOutput>(
-                kRate, [this](std::int16_t* out, std::size_t frames) { render(out, frames); }, "FUTURECOP_BACKGROUND");
+        mixer.play(owner, wave, key, most, id);
+        if (!device_)
+            device_ = std::make_unique<re::sdl::AudioOutput>(
+                kRate, [this](std::int16_t* out, std::size_t frames) { mixer.render(out, frames); },
+                "FUTURECOP_BACKGROUND");
     }
 
-    void stop(const void* owner) {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        voices_.erase(
-            std::remove_if(voices_.begin(), voices_.end(), [owner](const Voice& v) { return v.owner == owner; }),
-            voices_.end());
-    }
-
-    void stop(const void* owner, std::int64_t id) {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        voices_.erase(std::remove_if(voices_.begin(), voices_.end(),
-                                     [=](const Voice& v) { return v.owner == owner && v.id == id; }),
-                      voices_.end());
-    }
+    Mixer mixer{kRate};
 
 private:
-    struct Voice {
-        const void* owner;
-        int key;
-        Wave wave;
-        std::uint32_t frames;
-        double at;  // in frames of the wave
-        std::int64_t id;
-    };
-
-    static int sample(const Voice& v, std::uint32_t frame, int side) {
-        const int channels = v.wave.format.nChannels;
-        const std::size_t i =
-            static_cast<std::size_t>(std::min(frame, v.frames - 1)) * channels + (channels == 2 ? side : 0);
-        if (v.wave.format.wBitsPerSample == 8) return (v.wave.samples[i] - 128) * 256;
-        return static_cast<std::int16_t>(v.wave.samples[i * 2] | v.wave.samples[i * 2 + 1] << 8);
-    }
-
-    void render(std::int16_t* out, std::size_t frames) {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        for (std::size_t i = 0; i < frames; ++i) {
-            double sum[2] = {};
-            for (Voice& v : voices_) {
-                if (v.at >= v.frames) continue;
-                const auto frame = static_cast<std::uint32_t>(v.at);
-                const double part = v.at - frame;
-                for (int side = 0; side < 2; ++side)
-                    sum[side] += sample(v, frame, side) * (1 - part) + sample(v, frame + 1, side) * part;
-                v.at += static_cast<double>(v.wave.format.nSamplesPerSec) / kRate;
-                if (v.id >= 0 && v.at >= v.frames) v.at -= v.frames;
-            }
-            for (int side = 0; side < 2; ++side)
-                out[i * 2 + side] = static_cast<std::int16_t>(std::clamp(sum[side], -32768.0, 32767.0));
-        }
-        voices_.erase(std::remove_if(voices_.begin(), voices_.end(), [](const Voice& v) { return v.at >= v.frames; }),
-                      voices_.end());
-    }
-
-    std::mutex mutex_;
-    std::vector<Voice> voices_;
-    std::unique_ptr<re::sdl::AudioOutput> output_;  // last: its thread ends before the voices go
+    std::unique_ptr<re::sdl::AudioOutput> device_;  // last: its thread ends before the voices go
 };
 
 std::vector<std::uint8_t> read_file(const std::wstring& path) {
@@ -173,14 +108,14 @@ MenuSounds::MenuSounds(const std::wstring& exe) {
 }
 
 MenuSounds::~MenuSounds() {
-    Mixer::get().stop(this);
+    Output::get().mixer.stop(this);
 }
 
 void MenuSounds::play(int sound) {
     Wave wave;
     if (!has(sound) || !parse_wave(waves_[static_cast<std::size_t>(sound)], wave)) return;
-    Mixer::get().stop(this);
-    Mixer::get().play(this, wave, 0, 1);
+    Output::get().mixer.stop(this);
+    Output::get().play(this, wave, 0, 1);
 }
 
 bool MenuSounds::has(int sound) const {
@@ -188,22 +123,32 @@ bool MenuSounds::has(int sound) const {
 }
 
 Voices::~Voices() {
-    if (!silent_) Mixer::get().stop(this);
+    if (Mixer::recording) Mixer::recording->stop(this);
+    if (!silent_) Output::get().mixer.stop(this);
 }
 
 void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
     Wave wave;
-    if (!silent_ && parse_wave(wav, wave)) Mixer::get().play(this, wave, key, most);
+    if (Mixer::recording) {
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most);
+    } else if (!silent_ && parse_wave(wav, wave)) {
+        Output::get().play(this, wave, key, most);
+    }
 }
 
 void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
     Wave wave;
     stop(id);
-    if (!silent_ && parse_wave(wav, wave) && wave.size) Mixer::get().play(this, wave, 0, kMostVoices, id);
+    if (Mixer::recording) {
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id);
+    } else if (!silent_ && parse_wave(wav, wave)) {
+        Output::get().play(this, wave, 0, Mixer::kMostVoices, id);
+    }
 }
 
 void Voices::stop(std::uint32_t id) {
-    if (!silent_) Mixer::get().stop(this, id);
+    if (Mixer::recording) Mixer::recording->stop(this, id);
+    if (!silent_) Output::get().mixer.stop(this, id);
 }
 
 }  // namespace fcop

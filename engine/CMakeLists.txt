@@ -26,6 +26,7 @@ add_library(fcop_engine STATIC
   menu/menu.cpp menu/menu.h
   platform/controls.cpp platform/controls.h
   platform/film.h
+  platform/mixer.cpp platform/mixer.h
   platform/sound.cpp platform/sound.h
   platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h

@@ -1,5 +1,6 @@
 #include "data/font.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "data/chunks.h"
@@ -44,6 +45,45 @@ bool parse_font(const std::vector<std::uint8_t>& data, Font& out) {
                 (step <= 5 ? 0x7F000000u : 0xFF000000u) | grey * 0x010101u;
         }
     return true;
+}
+
+int text_width(const Font& font, const std::string& text) {
+    int width = 0;
+    for (const char ch : text) width += font.glyphs[static_cast<unsigned char>(ch)].advance;
+    return width;
+}
+
+std::uint32_t mix(std::uint32_t b, std::uint32_t a) {
+    const std::uint32_t share = a >> 24;
+    std::uint32_t out = 0;
+    for (const int shift : {0, 8, 16})
+        out |= ((((a >> shift) & 0xFF) * share + ((b >> shift) & 0xFF) * (255 - share)) / 255) << shift;
+    return out;
+}
+
+void draw_text(Image& dst, const Font& font, float x, float y, float scale, const std::string& text,
+               std::uint32_t color) {
+    float at = 0;  // in pixels of the font
+    for (const char ch : text) {
+        const Glyph& g = font.glyphs[static_cast<unsigned char>(ch)];
+        const int x0 = static_cast<int>(x + (at + g.left) * scale);
+        const int x1 = static_cast<int>(x + (at + g.left + g.width) * scale);
+        const int y0 = static_cast<int>(y + g.top * scale), y1 = static_cast<int>(y + (g.top + g.height) * scale);
+        for (int j = std::max(y0, 0); j < std::min(y1, dst.height); ++j)
+            for (int i = std::max(x0, 0); i < std::min(x1, dst.width); ++i) {
+                const int u = std::min(static_cast<int>((i - x0) / scale), g.width - 1);
+                const int v = std::min(static_cast<int>((j - y0) / scale), g.height - 1);
+                const std::uint32_t texel =
+                    font.atlas.pixels[static_cast<std::size_t>(g.y + v) * font.atlas.width + g.x + u];
+                if (!(texel >> 24)) continue;
+                std::uint32_t tinted = texel & 0xFF000000u;
+                for (const int shift : {0, 8, 16})
+                    tinted |= (((color >> shift) & 0xFF) * ((texel >> shift) & 0xFF) / 255) << shift;
+                std::uint32_t& pixel = dst.pixels[static_cast<std::size_t>(j) * dst.width + i];
+                pixel = mix(pixel, tinted);
+            }
+        at += g.advance;
+    }
 }
 
 }  // namespace fcop
