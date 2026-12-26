@@ -773,6 +773,20 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         for (int i = 0; i < 3; ++i) choice.secret[i] = mission.found(i);  // as app/main.cpp on leaving
     };
 
+    // The detours are not fought out: the walker is invulnerable by the PC cheat, and a "place x z" line puts it where
+    // no way leads from the route.
+    static constexpr const char* kInvulnerable = "cheat 44114132";
+    const auto go = [](Mission& mission, const std::vector<std::string>& lines) {
+        for (const std::string& line : lines) {
+            float x = 0, z = 0;
+            if (std::sscanf(line.c_str(), "place %f %f", &x, &z) == 2)
+                mission.place(x, z);
+            else if (!follows(mission, {line}))
+                return false;
+        }
+        return true;
+    };
+
     // Zuma Beach: the two flamingos with the mortar, then the far one of the six turrets under the grating; a supply
     // station takes its place, down there, reached once the grating has given way late in the mission.
     run(L"M3A", fcop::kStartLoadout, [&](Mission& mission) {
@@ -782,11 +796,12 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
                     "goto 87.5 -117", "goto 117 -117", "goto 117.5 -120.5", "goto 115.56 -120.5", "hold special 30",
                     "hold none 60", "hold special 30", "hold none 60", "goto 117 -117", "goto 88 -117"});
         lines = detour(lines, "goto 124.1 -81.8",
-                       {"goto 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
-                        "hold none 90", "hold special 30", "hold none 90", "goto 124.1 -81.8"});
+                       {"place 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
+                        "hold none 90", "hold special 30", "hold none 90", "place 124.1 -81.8"});
         lines = detour(lines, "kill 65",
                        {"hold none 60", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
-        if (follows(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());
+        lines.insert(lines.begin(), kInvulnerable);
+        if (go(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());
     });
     check(!choice.secret[0] && !choice.secret[1] && choice.secret[2], "the Grenade Launcher");
 
@@ -800,14 +815,15 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         for (const char* line : {"drive 200.2 -156", "drive 200.2 -158", "drive 223 -158", "drive 223 -207",
                                  "hold none 90", "hold action 8", "hold none 60"})
             lines.push_back(line);
-        follows(mission, lines);
+        lines.insert(lines.begin(), kInvulnerable);
+        go(mission, lines);
     });
     check(!choice.secret[0] && choice.secret[1] && choice.secret[2], "the K-9 Drone");
 
     // La Brea's sewers have no route yet (mission 6): the walker is set down in front of each of the three spots, the
     // rest is the player's: the switch with the action key, one of the two tanks shot, the station that appears.
     run(L"Un", fcop::kStartLoadout, [&](Mission& mission) {
-        if (!follows(mission, {"tough", "goto 152.6 -67.8", "hold action 8", "hold none 60"})) return;
+        if (!follows(mission, {kInvulnerable, "goto 152.6 -67.8", "hold action 8", "hold none 60"})) return;
         mission.place(80, -133);
         if (!follows(mission, {"hold none 30", "kill 173"})) return;
         mission.place(136, -150);

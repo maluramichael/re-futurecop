@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Hilfen: 1.** Alle Routen beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf), solange sie nicht auf die festen Aktoren eingestellt sind: ob der Walker den Weg überlebt und an Toren, Schaltern und Fahrzeugen vorbeikommt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und von Teil 1 des Einsatzes 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5, 6 und 8 und von Teil 2 des Einsatzes 7: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -55,7 +55,8 @@ Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier
 | Start im Süden | Sperre 92 zerschießen |
 | Westen | Generator 166 zerstören, seine Kette aus Skripten räumt die Sperre nach Norden (14, 17) |
 | Unterboss | Auslöser 159 weckt die Panzer des Spawners 117. Der dritte zerstörte bringt nach 5 s die Untertasse (Spawner 462). Unter halber Panzerung schützt sie sich und stürzt ins Tor: die Mauer 178 fällt |
-| Hof | durch das Tor, Reparatur an Station 104 |
+| Nordweg | die Laser im Graben nördlich der Geschütze halten den Walker auf: durch den Hof und über die Dächer zur Panzerung an der Westmauer (Station 220) |
+| Hof | durch das Tor, das Gunship 81, Reparatur an Station 104 |
 | Roter Schalter | Box 576 ruft den Aufzug 518, oben Auslöser 97 mit dem Schalter 435: die roten Strahlen 429, 433 und 436 gehen aus |
 | Blauer Schalter | hinter dem Tor Aufzug 484 (Ruftaste 552) aufs Dach, über die Dächer nach Osten zu Auslöser 190 mit dem Schalter 448: die blauen Strahlen 246, 417 und 472 gehen aus |
 | Grüner Schalter | Auslöser 449 mit dem Schalter 475 im Nordosten: die grünen Strahlen 502 und 507 gehen aus |
@@ -63,7 +64,7 @@ Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
-Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route lädt an den Stationen 421, 743 (Mörser, nur einmal) und 104 nach (die 721 steht auf dem Dach), am Ende bleiben nur Schüsse der Mini-Gun.
+Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route nimmt Panzerung an den Stationen 421, 220, 104 und 637 (bei der Sternwarte). Turm 110 fällt durch den Mörser, den der Unterboss übrig lässt, dann füllt ihn die Station 743 (nur einmal) für Turm 345. Am tiefsten steht die Panzerung bei 23 Prozent, am Ende sind es etwa 55.
 
 Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
 
@@ -85,7 +86,7 @@ Alles **belegt** durch den Test, er prüft auch, dass kein unbekanntes Skriptbyt
 | Unterboss | der Riesenpanzer; der Gitterboden bricht mit ihm weg, der Spieler fällt in den Tunnel |
 | Turm | Schild 198, Schaft 199 von der oberen Ebene, dann die fliegende Kanzel 288 |
 
-Am Ende bleiben etwa 25 Prozent Panzerung: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung bei 19 Prozent, am Ende sind es etwa 26: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
 
 ## Weg durch La Brea Tar Pits
 
@@ -97,15 +98,15 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Strand | 102, 93 und 132, Panzerung |
 | Torprüfung | als Hover in einem Zug durch sechs Tore. Jedes (Auslöser 122, 117, 147, 227, 238, 235) bleibt nur 15 s offen, alle müssen zugleich offen sein, der Autopilot braucht 377 Schritte. Danach zu Fuß zum Schalter am Aufzug |
 | Obere Hallen | Schalter vor der breiten Brücke, der Panzer 119 von oben |
-| Pumpen und Stampfer | vorbei, solange sie zurückgezogen sind |
-| Südhalle | 293, 291 und 286 einzeln herauslocken |
+| Pumpen und Stampfer | sie sind fest und schieben abwechselnd in den Gang, der Autopilot wartet und geht von Lücke zu Lücke |
+| Südhalle | 293 einzeln; Box 287 ruft 286, 290, 291 und 296 auf einmal, sie werden von der Hallenmitte aus beschossen |
 | Wasserrad | es trägt den Walker in den Südhof |
 | Tempel | vier Statuen (228, 248, 414, 410) und ihre Schalter, dazwischen als Hover über die Rampen |
 | Schrein | vorab die Wächterstatue 322 von der Seite; die Statue 346 davor muss gefallen sein, dann ist der Weg zum Lift frei. Der Schalter gibt den Lift 250 frei, er fährt auf die Aktionstaste |
 | Laufsteg | als Hover mit Anlauf über das Ende |
-| Boss | Panzerung oben, dann die Priesterin 84 von der Tür aus |
+| Boss | Panzerung oben, die Gegner am Fuß der Rampe, dann die Priesterin 84 von der Tür aus |
 
-Am Ende bleiben etwa 45 Prozent Panzerung und kaum Munition.
+Panzerung von den Stationen 381, 267, 82 und 355, Spezial von 53, Torpedos von 354. Am tiefsten steht die Panzerung bei 17 Prozent, am Ende sind es etwa 29 und nur noch Schüsse der Mini-Gun.
 
 ## Weg durch Venice Beach
 
@@ -113,7 +114,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 
 | Abschnitt | Was nötig ist |
 |---|---|
-| Startkanal | als Hover zu den drei Schaltern in den Käfigen |
+| Startkanal | als Hover zu den drei Schaltern in den Käfigen; vor dem zweiten und dritten liegt eine Sperre (65, 67), die der vorige Schalter langsam versenkt |
 | Erste Insel | zu Fuß die Schalter 173, 174 und 171, dann öffnet das Kanaltor |
 | Zweite Insel | Schalter 177 auf dem Dach, danach hebt der Autopilot die Raketen für den Boss auf (`save`) |
 | Kanal im Westen | Schalter 239 und 244 legen die Brücken um, das Eisentor 472 wird zerschossen |
@@ -124,7 +125,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Kasino | Wächter 66, 432, 310, 306 und 311, Panzerung an beiden Enden des Gangs |
 | Boss | Schalter 116 weckt ihn; vorher die Verstärkungen am Kai (504 und 299). Er zieht Runden um das offene Wasser, der Autopilot steht als Hover in deren Mitte bei (88, -137) |
 
-Am Ende bleiben etwa 25 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
+Panzerung von den Stationen 266 (am letzten Zaun) und 184 (Ende des Gangs), dazu die Verstärkungen 504 und 299 am Kai. Am Ende bleiben etwa 28 Prozent Panzerung. Munition gibt es auf dieser Karte an keiner Station, nur Verstärkungen. Die Yacht, der Hubschrauber und die geheime Drohne bleiben aus.
 
 ## Weg durch Hell's Gate Prison
 
@@ -162,8 +163,8 @@ Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. A
 
 | Abschnitt | Was nötig ist |
 |---|---|
-| Teil 1, Höfe | die sieben Schalter in den zwei Höfen |
-| Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, dann die Sperre 128 in der Lücke der Mauer |
+| Teil 1, Höfe | die Schalter in den zwei Höfen in der Reihenfolge, in der sie aufleuchten (181, 52, 218, 214, 337, 336, 333, 39): jeder schaltet Laser vor dem nächsten ab. Danach Panzerung (Station 16) |
+| Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, erst die Geschütze an den Gruben im Osten, dann die Sperre 128 in der Lücke der Mauer und Panzerung (Station 103). Am Ende des Teils bleiben etwa 65 Prozent |
 | Teil 1, Insel | die Rampe hinauf, von der Insel in die Lücke springen, die zwei Schalter, die zählen, der dritte vor dem Katapult |
 | Teil 1, Katapult | als Hover in das Feld: die Box 6 gewinnt den Teil, Teil 2 lädt |
 | Teil 2, Wasser | als Hover um die Mauern im Wasser nach Osten, auf die Box der Schleuse, die sich füllt (300 Schritte warten) |
@@ -196,4 +197,5 @@ Die Konsole 412 wird von `88 -77` aus beschossen: näher an ihr kostet sie dreim
 
 - Er plant keine Aufzugfahrten und keinen Weg als Hover: `drive` fährt nur geradeaus.
 - Stürze mit Schaden, Wasser und tödlicher Boden gelten als kein Weg.
+- Bewegungen fester Aktoren kennt die Wegsuche nicht, und ein Ziel in einem festen Aktor erreicht sie nie: die Route nennt Punkte daneben. Findet sie keinen Weg, sucht sie minutenlang.
 - Er weicht Schüssen nicht aus. Die Route hält, weil Reparaturstationen am Weg liegen.

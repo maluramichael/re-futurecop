@@ -1,11 +1,9 @@
 # Mission 1 (M2C) from the start to the victory, with what a player can do and nothing else.
 # docs/durchspielen.md says what each part is for. Coordinates are cells, east and north.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
-
-# South: the fence by the start, then the generator whose chain opens the way north.
-goto 119 -128
+# South: the fence by the start (a turret stands right on the spot further west), then the generator
+# whose chain opens the way north.
+goto 120 -129.5
 kill 92
 # Armour first: the little turrets on the way take most of it.
 goto 76.6 -121
@@ -17,9 +15,20 @@ goto 76.6 -121
 kill 166
 hold none 300
 
-# North and east.
+# North and east. The lasers in the trench north of the turrets stop the walker: round them through
+# the courtyard, then over the roofs to the armour station by the west wall, and the turret and the
+# soldiers by it.
 goto 76.6 -109
-goto 76.6 -77
+goto 79 -100
+goto 86 -101
+goto 89.5 -101
+goto 69 -82.6
+goto 68.47 -82.7
+hold none 30
+hold action 8
+hold none 60
+kill 90
+kill 548
 goto 99.3 -79.4
 
 # The sub boss: the way down wakes the tanks, the third one destroyed brings the saucer a few seconds later.
@@ -28,25 +37,20 @@ thrift
 goto 105 -92
 goto 117.7 -110
 kill 117
-hold none 600
 kill 117
-hold none 600
 kill 117
-hold none 600
+hold none 160
 blast 462
-# The station right of it fills the mortar (once): the towers further on need it.
-goto 127.9 -110.4
-hold none 60
-hold action 8
-hold none 300
-hold none 1200
 
-# Through the gate into the yard, repair there.
+# The gunship that comes after the crash, then through the gate into the yard, repair there.
+hold none 30
+kill 81
 goto 121 -100
-goto 114.2 -101.2
+goto 115.3 -101.2
 hold none 30
 hold action 8
 hold none 60
+clear 60
 
 # Red switch: call the lift down, ride it up.
 goto 117.6 -95.5
@@ -61,6 +65,7 @@ hold none 60
 
 # Blue switch: through where the red beams were, the second lift, then over the roofs.
 goto 120 -84
+clear 60
 goto 114.4 -86.5
 hold action 1
 hold none 300
@@ -78,15 +83,34 @@ goto 138.5 -72
 hold action 1
 hold none 60
 
-# Standing before the observatory takes the shields off both towers.
+# Standing before the observatory takes the shields off both towers; the station there repairs.
 goto 131.6 -94.8
-kill 345
+goto 138.2 -95
+hold none 120
+hold action 8
+hold none 30
+# The mortar left over from the sub boss is enough for the west tower.
 goto 123.5 -108.7
 kill 110
-
-# The cannon from the ledge north of the pit: the gun has a clear line from there.
-goto 130 -108
+# Up the stairs onto the terrace (walking straight on: the search finds no rest on the steps), down to the station
+# by the pit, which fills the mortar (once), and back up with a jump.
+goto 131.6 -94.8
+goto 132.5 -95.2
+goto 132.5 -96.4
+hold forward 45
+hold none 10
 goto 130 -104
+goto 128.3 -110.4
+hold none 120
+hold action 8
+hold none 30
+goto 128.4 -107.5
+goto 129.7 -107.5
+
+# From the terrace north of the pit: the east tower, then the cannon that comes once both towers are down.
+goto 130 -104
+kill 345
+hold none 120
 kill 358
 hold none 300
 won

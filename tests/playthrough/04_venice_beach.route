@@ -3,10 +3,8 @@
 # straight on (the hover), kill and blast shoot at one actor (blast with the heavy weapon too), save keeps the heavy
 # weapon for blast. Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
-
-# The three switches on the canal by the start, taken as a hover, then west.
+# The three switches on the canal by the start, taken as a hover, then west. Each switch lowers the barrier in front
+# of the next one, which takes a while to sink: the hover waits in front of it.
 drive 217 -124
 drive 217 -130
 drive 218.5 -133
@@ -19,16 +17,20 @@ drive 220.4 -133.5
 drive 214 -132
 drive 207 -134
 drive 205.3 -133.9
-drive 205.3 -131.6
-hold none 20
+drive 205.3 -132.6
+hold none 60
+drive 205.4 -130.4
+hold none 10
 hold action 4
 hold none 40
 drive 204.6 -133.6
 drive 198 -132
 drive 191 -134
 drive 189.6 -133.9
-drive 189.6 -131.5
-hold none 20
+drive 189.6 -132.6
+hold none 120
+drive 189.7 -130.4
+hold none 10
 hold action 4
 hold none 60
 drive 188.8 -133.6
@@ -209,10 +211,11 @@ goto 143.5 -92.6
 hold action 4
 hold none 30
 
-# Armour, then up the ramp.
+# Armour, its station is reached from the west, then up the ramp.
 goto 144.5 -106
-goto 147 -111.2
-hold action 4
+goto 144.5 -111.2
+goto 146 -111.2
+hold action 8
 hold none 60
 goto 143.5 -106
 goto 143.5 -92.2
@@ -232,8 +235,8 @@ kill 432
 kill 310
 goto 112 -75
 goto 131.5 -74.5
-goto 130.4 -72.2
-hold action 4
+goto 130.4 -73
+hold action 8
 hold none 60
 goto 131.5 -74.5
 goto 112 -75
@@ -247,7 +250,9 @@ goto 86.5 -97.2
 kill 306
 kill 311
 
-# The switch that wakes the submarine, powered rockets and powered flares.
+# The switch that wakes the submarine, powered rockets and powered flares. The stations are solid: the walker stops in
+# front of them, the second one it walks up against from the west. One station serves at a time,
+# and one opens only when the walker is near.
 goto 86.5 -97.9
 hold action 4
 hold none 60
@@ -255,9 +260,11 @@ goto 86.5 -100
 goto 82.7 -101.5
 goto 82.5 -104.8
 hold action 4
-hold none 20
+hold none 60
 goto 82.7 -107.3
-goto 86.5 -107.6
+goto 85.5 -107.5
+hold forward 8
+hold none 30
 hold action 4
 hold none 20
 

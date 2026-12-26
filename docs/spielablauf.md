@@ -407,7 +407,7 @@ Scheitern in allen Missionen: nur Panzerung null oder tödlicher Sturz bzw. Ertr
 - **Teil 2, Weg:** als Hover durchs Wasser zur Box, die die Schleuse füllt (Nachricht 71 an den Spawner 139), über das gehobene Wasser, Sperre 38, als Walker mit dem Lift auf die Dächer, Box 344, dann der Boss 255. Sein Tod gewinnt den Einsatz.
 
 **Offen:**
-- Kampfschaden auf dem Weg ist im Durchspiel ausgeschaltet.
+- Kampfschaden auf dem Weg ist im Durchspiel von Teil 2 ausgeschaltet.
 - Die Bilder von `LAX2` sind nicht am Original verglichen: nach dem Wechsel der Karte greift im Orakel `place` nicht mehr (der Spielerzeiger gilt noch für `LAX1`), und der Anfang von `LAX2` zeigt dort eine andere Blickrichtung als die Engine. Ob die Startrichtung des Hovers stimmt, ist nicht geklärt.
 - Der Countdown am Katapult und die Waffen an den Generatoren sind nicht einzeln gemessen.
 

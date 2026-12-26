@@ -1,9 +1,6 @@
 # Mission 2 (M3A), Zuma Beach, from its start to the win. One command a line, played by the autopilot: goto and kill
 # press the same keys as a player, hold presses one key for so many steps. Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
-
 # The mission begins as a hover, the autopilot walks.
 hold transform 2
 hold none 60
@@ -26,7 +23,6 @@ kill 251
 goto 89.2 -94.2
 hold none 30
 hold action 8
-hold none 60
 
 # The magnet trap: the field draws to the middle until the four towers around it are gone.
 goto 82.2 -80
@@ -35,7 +31,7 @@ kill 140
 kill 69
 kill 70
 
-# The lockdown: four switches open the doors to the east.
+# The lockdown: four switches open the doors to the east. The turret by the last one goes first.
 goto 98 -82.3
 goto 99.1 -82.3
 hold none 10
@@ -47,6 +43,8 @@ hold action 8
 goto 106.5 -112.5
 hold none 10
 hold action 8
+goto 109 -112
+kill 142
 goto 120 -109.3
 hold none 10
 hold action 8
@@ -54,55 +52,76 @@ hold none 60
 goto 124 -111
 goto 130 -111
 
+# Armour first. The stations here stand in a trench between higher decks, this one is reached from the west.
+goto 128.5 -97.4
+goto 129.85 -97.4
+hold action 8
+hold none 30
+
 # Three flyers that come back over the sea, and the gun full again.
-goto 134.3 -97.4
 goto 133.5 -108.5
 kill 85
 kill 36
 goto 134.5 -100
-goto 134.3 -94
-hold none 30
+# Down into the trench, the gun's station north of it. After each step forward the action key once more, until it
+# serves.
+goto 134.3 -95.8
+goto 134.3 -94.6
+hold none 20
 hold action 8
-hold none 60
+hold forward 6
+hold action 8
+hold forward 6
+hold action 8
+hold none 30
 kill 40
 hold none 60
-goto 134.3 -97.6
-hold none 30
-hold action 8
-hold none 60
 
-# Boosted rockets and armour against the six tanks that drive around here.
-goto 130 -93.8
-hold none 30
+# Rockets full and boosted against the tanks that drive around here.
+goto 134.3 -96.4
+hold none 20
+hold forward 6
 hold action 8
-hold none 60
-goto 130 -97.4
-hold none 30
+hold forward 6
 hold action 8
-hold none 60
+hold forward 6
+hold action 8
+hold none 30
+goto 130 -95.8
+goto 130 -94.6
+hold none 20
+hold action 8
+hold forward 6
+hold action 8
+hold forward 6
+hold action 8
+hold none 30
 goto 134.3 -96.5
-kill 149
-kill 293
-kill 148
+blast 149
+blast 293
+blast 148
 hold none 60
 
-# Armour, the switch that turns the flames off, a boost for the gun and rockets.
+# Armour, the switch that turns the flames off, a boost for the gun, rockets full.
 # From here on it saves its rounds for the tanks and the tower.
 thrift
 goto 140 -82
-goto 140 -76
-goto 149.6 -76.5
+goto 147.0 -76.47
+goto 148.3 -76.47
+hold forward 8
 hold none 30
 hold action 8
 hold none 60
 goto 154.7 -78.3
 hold action 8
 hold none 30
-goto 157 -78.4
+goto 156.3 -78.4
+hold forward 6
 hold none 30
 hold action 8
 hold none 60
-goto 136.6 -77
+goto 137.6 -77
+hold forward 6
 hold none 30
 hold action 8
 hold none 60
@@ -119,12 +138,12 @@ hold none 60
 goto 112.5 -72
 kill 198
 hold none 30
-# The search finds no way from here with tough, so a few steps by hand.
+# A few steps by hand toward the upper floor.
 hold forward 36
 goto 106 -72
 kill 199
-hold none 60
-goto 108 -72
+# The cockpit comes a little later: until then it fights what shoots from around the tower.
+clear 80
 kill 288
 hold none 300
 won

@@ -1,43 +1,80 @@
 # Mission 7 (LAX1), LAX Spaceport, first part: from its start to the catapult. One command a line, played by the
 # autopilot with a player's keys, see 06_studio_city.route. Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
-
-# The seven switches in the two yards.
+# The switches in the two yards, in the order they light up (181, 52, 218, 214, 337, 336, 333, 39): each one turns
+# off lasers that close the way to the next. The walker goes round the lasers still on, each step in one costs 8 %.
 goto 107.1 -104.2
 hold action 1
 hold none 30
 goto 103.2 -117.4
 hold action 1
 hold none 30
-goto 119.8 -108.8
+goto 104 -113
+goto 98 -122
+goto 95.3 -124
 hold action 1
 hold none 30
-goto 113.3 -104.1
+goto 100 -126.5
+goto 104 -127
+goto 106.2 -127
 hold action 1
 hold none 30
-goto 113.5 -110.0
+goto 110 -122
+goto 113 -121
+goto 116 -117
+kill 221
+goto 119.8 -109.4
 hold action 1
 hold none 30
-goto 122.5 -112.8
+goto 116 -113.5
+goto 113.5 -112.3
+goto 112.8 -110
 hold action 1
 hold none 30
-goto 123.7 -117.1
+goto 116 -113.5
+goto 121.8 -112.9
 hold action 1
 hold none 30
+goto 122.9 -116.9
+hold action 1
+hold none 30
+# Armour station 16.
+goto 121.8 -120.6
+hold none 30
+hold action 8
+hold none 60
 
-# The four generators, then the barrier in the gap of the wall.
+# The generators in their pits, then the barrier in the gap of the wall: 91 and 119 in the west, the turrets on and
+# around the east pits, then 134 and 57 from below their walls.
+# Shots only with a free line (thrift), else the gun empties itself into the walls.
 goto 126 -140
 thrift
 kill 91
 goto 124 -146
 kill 119
-goto 134 -147
+hold none 60
+kill 228
+clear 200
+goto 132.6 -140.2
+clear 300
+kill 136
+goto 133.7 -137.5
+kill 246
+goto 136.6 -137.5
+kill 306
+goto 129.3 -149.3
 kill 134
+hold none 60
+goto 133.5 -149.3
 kill 57
+hold none 60
 goto 135 -149.9
 kill 128
+# Armour station 103, it serves only after a while.
+goto 123.6 -137.8
+hold none 120
+hold action 8
+hold none 60
 
 # Up the ramp to the island above the gap and down into it: a jump from each.
 goto 136.4 -138
@@ -67,10 +104,10 @@ goto 135.5 -158
 goto 111.8 -180.3
 hold action 1
 hold none 30
-goto 115.8 -198.5
+goto 115.8 -199.2
 hold action 1
 hold none 30
-goto 144.2 -171.3
+goto 144.2 -170.6
 hold action 1
 hold none 30
 goto 100.6 -191.4

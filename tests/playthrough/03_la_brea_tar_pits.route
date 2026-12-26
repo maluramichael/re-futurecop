@@ -3,9 +3,7 @@
 # hover), kill and blast shoot at one actor (blast with the heavy weapon too), clear at whatever is in sight until it is
 # quiet for so many steps, thrift saves rounds. Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
-# Without the actors in the way the fights run longer: rounds are saved from the start.
+# Rounds are saved from the start, for the priestess at the end.
 thrift
 
 # The shore: the first gate, its guards and the tower behind them.
@@ -68,17 +66,18 @@ goto 82.3 -103.8
 goto 91.8 -110.4
 goto 107.4 -111.7
 goto 125.6 -109.8
-goto 139.06 -110.5
-goto 139.02 -106.5
+# The switch and the station beside it are solid: the walker presses from next to them.
+goto 138.45 -105.9
 hold action 4
 hold none 90
-goto 139 -110.5
+goto 139.2 -110
 hold action 4
 hold none 100
 goto 139 -108.6
 blast 119
 
-# Torpedoes, then past the pump while it draws breath, and armour in the west.
+# Torpedoes, then through the corridor of the pumps, and armour in the west. The pumps push in from both sides in
+# turn: the walker waits for them to draw back and goes from gap to gap.
 goto 133.9 -108.5
 goto 128.5 -108.6
 goto 126 -109.8
@@ -88,10 +87,11 @@ hold none 120
 goto 122.6 -109.8
 hold none 10
 goto 116.4 -110.2
-goto 107.4 -111.7
+hold none 30
+goto 108.7 -111.2
+goto 105.6 -111.2
+goto 102 -111
 goto 91.8 -110.4
-goto 88 -108
-goto 83.2 -108.4
 goto 83.2 -104.5
 goto 81.9 -98.6
 hold action 4
@@ -113,10 +113,13 @@ clear 20
 goto 90 -121.5
 goto 94 -120.5
 goto 106 -120
-goto 113.9 -120
-goto 126 -122
-blast 291
+# Halfway along, a box calls four guards to the east end at once: the walker shoots them from here first.
+goto 117 -120
+goto 120 -120.5
 blast 286
+blast 291
+blast 290
+goto 126 -122
 clear 20
 
 # The water wheel carries the walker up into the south court.
@@ -183,7 +186,7 @@ goto 93.5 -73
 goto 90 -71.4
 blast 414
 goto 88.6 -72.2
-goto 89.2 -73.6
+goto 89.2 -73.1
 hold action 4
 hold none 30
 goto 90 -71.4
@@ -258,7 +261,7 @@ goto 160 -84
 goto 162 -80
 goto 162 -72
 goto 170 -72
-# The search finds no way from here with tough, so a few steps by hand.
+# A few steps by hand: without them the way to the door further on fails.
 hold forward 30
 goto 177.5 -71.5
 goto 177.5 -69.4
@@ -266,10 +269,13 @@ hold forward 12
 hold action 4
 hold none 60
 
-# The priestess: from the door her statues hardly reach the walker, the gun does reach her.
+# The priestess: first the enemies at the foot of the ramp, then her from the door. From there her statues hardly
+# reach the walker, the gun does reach her.
 goto 179.5 -72
+goto 184 -71.5
 goto 191.4 -72
 goto 193.5 -77
+clear 30
 goto 199 -80
 goto 199 -82.3
 kill 84
