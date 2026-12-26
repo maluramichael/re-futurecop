@@ -270,6 +270,7 @@ hold none 20
 
 # The first shots wake it, from then on it dives and rises on a lap around the open water, 58 seconds each. From the
 # middle of the lap it is in reach wherever it comes up.
+hold none 30
 goto 82 -102
 hold gun+heavy 60
 goto 84 -108.8

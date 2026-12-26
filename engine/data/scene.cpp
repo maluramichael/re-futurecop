@@ -583,6 +583,17 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
     return out;
 }
 
+std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& player,
+                                               const std::vector<Part>& parts) {
+    if (player.slots.size() <= 3 || player.slots[3].type != "Cobj") return std::nullopt;
+    const std::uint32_t pod = player.slots[3].number;
+    std::vector<Vec3> points;
+    for (const Part& part : parts)
+        if (part.model == pod) points.push_back(apply(part.place, mount(scene.models.at(pod), 0, part.frame)));
+    if (points.size() != 2) return std::nullopt;
+    return std::array<Vec3, 2>{points[1], points[0]};  // the pod on bone 4 is the right one
+}
+
 Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
     Scene scene;
     const Ground ground(terrain);

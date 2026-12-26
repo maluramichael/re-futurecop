@@ -751,6 +751,19 @@ RE_TEST(fusion_torpedo_strikes_and_splashes) {
     check(g.ammo(1) == 48, "the next one in the 39th");
 }
 
+// Program: a shot leaves the right arm when what the weapon has left is even (50 torpedoes), else the left one.
+RE_TEST(heavy_shots_leave_the_arms_in_turn) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFusion));
+    Game g(r, kFusion);
+    g.combat.arms({fcop::Vec3{4, 0.75f, -16.25f}, fcop::Vec3{4, 0.75f, -15.75f}});  // looking east
+    g.hold(fcop::kHeavy, 1);
+    check(g.combat.shots().size() == 1 && g.combat.shots()[0].start.z == -16.25f, "the right arm first");
+    g.hold(0, 38);
+    g.hold(fcop::kHeavy, 1);
+    check(g.combat.shots().back().start.z == -15.75f, "then the left one");
+}
+
 // Damage 150 a bite, 25 drones and a quarter more, reload 48 * 4096 / 218 = 901 ticks: every 113th step. A drone has 40
 // points and pays each bite with the hit points of the bitten one, then it goes for the nearest other one (program).
 RE_TEST(drone_bites_its_way_on) {

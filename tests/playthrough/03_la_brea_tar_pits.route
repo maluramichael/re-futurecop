@@ -61,6 +61,7 @@ goto 140.3 -124.6
 goto 130.9 -126.7
 goto 108.7 -127.4
 goto 96.4 -127.4
+hold none 70
 goto 84.3 -116.4
 goto 82.3 -103.8
 goto 91.8 -110.4
@@ -92,6 +93,7 @@ goto 108.7 -111.2
 goto 105.6 -111.2
 goto 102 -111
 goto 91.8 -110.4
+clear 60
 goto 83.2 -104.5
 goto 81.9 -98.6
 hold action 4
@@ -164,7 +166,7 @@ goto 121.5 -67
 
 # The second statue and its switch.
 goto 124 -67
-goto 124 -69.8
+goto 123.6 -70.2
 hold action 4
 hold none 60
 goto 124 -67
@@ -226,6 +228,7 @@ hold none 40
 # The switch in the shrine lets the lift go. It has to be stood on, then it takes the walker up.
 goto 98.4 -88
 goto 97 -88
+clear 30
 hold none 5
 goto 92.2 -88
 hold action 6

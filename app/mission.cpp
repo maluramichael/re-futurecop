@@ -502,6 +502,7 @@ void Mission::step(unsigned buttons, int turn) {
     enemies_->command(level_.scene, *combat_, player_, script_->machine(), *supplies_);
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
+    if (const auto arms = fcop::walker_arms(level_.scene, actor_, walker_parts())) combat_->arms(*arms);
     combat_->step(held, player_, *world_);
     const fcop::Bounds walker = fcop::combat_math::player_box(player_);
     using fcop::combat_math::operator+, fcop::combat_math::operator*;

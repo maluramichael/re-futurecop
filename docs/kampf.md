@@ -57,6 +57,8 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 
 Alle Werte stehen auf allen 15 Karten gleich im Block (Test `heavy_weapons_in_every_map`), das Verhalten ist am Programm abgelesen. Hinter dem Schrägstrich: verstärkt.
 
+**Abschusspunkt** (am Programm abgelesen und an Aufnahmen des Originals geprüft): jeder Schuss des Walkers verlässt Punkt 0 eines der beiden Armgeschütze, rechts 0,25 Zellen neben der Mitte, links ebenso weit, etwa 0,75 Zellen über den Füßen. Der rechte Arm ist dran, wenn das, was die Waffe noch hat (verstärkte Schüsse vor der Munition), vor dem Schuss gerade ist, sonst der linke. Das entscheidet, was ein Schuss streift: auf der Rampe in Mission 1 geht der Torpedo vom rechten Arm am Schild in die Seitenwand, der vom linken kommt vorbei (Tests `heavy_shots_leave_the_arms_in_turn` und `scene_pictures_from_fixed_camera_points`). Die Engine macht das bisher nur bei den Heavy-Waffen. Mit dem Cheat der Unverwundbarkeit verbraucht sie keine Munition und bleibt darum bei einem Arm.
+
 | | Concussion Beam (18) | Hypervelocity Rockets (19) | Fusion Torpedo (20) | K-9 Drone (21) | Quelle |
 |---|---|---|---|---|---|
 | Art | 17 | 2 | 3 | 21 | Block +0 |
@@ -311,7 +313,7 @@ Waffenart 13 bei einem Aktor (der Zwischenboss von Long Beach) schießt nicht. J
 
 ## Vermutet
 
-- Die Schüsse beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
+- Die Schüsse der Gun- und Special-Waffen beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner schießen aus der Mitte ihres Körpers und zielen 0,6 Zellen über die Füße.
 - Ohne Ziel werfen Mörser, Flare und Granate 6 Zellen weit.
 - Der Radius, mit dem ein Aktor die Mine auslöst, ist der des Quaders um sein Modell. Boden bis eine halbe Zelle über Mine oder Granate gilt als der, auf dem sie rollen.
 - Von den beiden Farben der Druckwelle liegt die erste oben. Das Licht, das mit der Flare fliegt, hat 0,25 Zellen Radius. Die gesprungene Mine dreht sich um die Hochachse.
@@ -339,8 +341,8 @@ Waffenart 13 bei einem Aktor (der Zwischenboss von Long Beach) schießt nicht. J
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
-- Heavy-Waffen: die Schüsse kommen aus einem Punkt statt abwechselnd aus der linken und rechten Mündung, Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
-- Gun-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Waffenteile, die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.
+- Heavy-Waffen: Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
+- Gun- und Special-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Armgeschütze (siehe Abschusspunkt), die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.
 - Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.

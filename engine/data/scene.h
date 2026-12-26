@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -153,6 +154,8 @@ struct Part {
 };
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
                                int legs_frame, int cockpit_frame);
+// Point 0 of the guns of the two arm pods among these parts of the walker, the right one first. nullopt without pods.
+std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& player, const std::vector<Part>& parts);
 
 // Where something sits on a model: its mount, or the top of the model when it has none.
 Vec3 top_of(const Model& parent, int mount_slot, int frame);

@@ -555,7 +555,10 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const WeaponStats& stats = weapon.used();
     const bool powered = weapon.power > 0;
     const Vec3 ahead = forward_of(player);
-    const Vec3 from = gun_point(player);
+    // Program: a shot leaves the right arm when what the weapon has left (boosted shots before ammunition) is even,
+    // else the left one. ponytail: heavy slot only, gun and special join when the routes are retuned for it.
+    const Vec3 from =
+        arms_ && &weapon == &weapons_[1] ? (*arms_)[(powered ? weapon.power : weapon.ammo) & 1] : gun_point(player);
     const Body* locked = target();
     // What these show at the gun is their own picture, not an effect that is played.
     const bool own =

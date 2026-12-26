@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -208,6 +209,9 @@ public:
                     int difficulty = kNormal);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
+    // Where the two arm guns of the walker let a shot go in this step, the right one first: the heavy shots leave from
+    // there, everything else (and all without it) from gun_point().
+    void arms(const std::array<Vec3, 2>& guns) { arms_ = guns; }
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
     // Cheat: the armour holds 0x7FFF points and is full.
@@ -377,6 +381,7 @@ private:
     std::vector<std::pair<std::uint32_t, int>> lost_;
     const EffectData* effects_;
     int target_ = -1;
+    std::optional<std::array<Vec3, 2>> arms_;  // see arms()
     unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;

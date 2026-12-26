@@ -311,6 +311,13 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
         std::size_t parts = 0;
         for (const fcop::Instance& i : scene.instances) parts += i.actor == a.number;
         check(parts == 6, "the walker has its parts: " + std::to_string(parts));
+        // Where the running original lets two torpedoes go at the start, standing here and looking north.
+        const fcop::Vec3 at{141.456f, -1.5f, -132.5f};
+        const auto arms = fcop::walker_arms(scene, a, fcop::walker_parts(scene, a, fcop::stand(at, 0), 0, 0, 0));
+        const auto near_to = [](const fcop::Vec3& p, float x) {
+            return std::abs(p.x - x) < 0.03f && std::abs(p.y + 0.755f) < 0.04f && std::abs(p.z + 132.22f) < 0.06f;
+        };
+        check(arms && near_to((*arms)[0], 141.69f) && near_to((*arms)[1], 141.2f), "the guns of the arm pods");
         break;
     }
 
