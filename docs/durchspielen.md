@@ -86,7 +86,7 @@ Alles **belegt** durch den Test, er prüft auch, dass kein unbekanntes Skriptbyt
 | Unterboss | der Riesenpanzer; der Gitterboden bricht mit ihm weg, der Spieler fällt in den Tunnel |
 | Turm | Schild 198, Schaft 199 von der oberen Ebene, dann die fliegende Kanzel 288 |
 
-Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung bei 19 Prozent, am Ende sind es etwa 26: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung bei 26 Prozent, am Ende sind es etwa 33: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
 
 ## Weg durch La Brea Tar Pits
 
