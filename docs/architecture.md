@@ -106,7 +106,7 @@ Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Aus
 | `pwsh -File tools/check.ps1` | Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, ohne Spieldaten |
 | `pwsh -File tools/check.ps1 -Full` | dazu Leckprüfung, beides mit den Spieldaten aus `.local/game` |
 | `uv run --no-project python -I tools/oracle/run.py <script>` | the original, unattended, for comparison (`oracle.md`) |
-| `pwsh -File tools/shots.ps1` | Galerie im README neu aufnehmen (`docs/images/shots.txt`, braucht Spieldaten und Build; `-Check` prüft nur) |
+| `uv run --no-project --with pillow python -I tools/shots.py` | Galerie im README neu aufnehmen (`docs/images/shots.txt`, braucht Spieldaten und Build; `--check` prüft nur) |
 
 Tests mit Spieldaten (`RE_TEST_DATA`) werden ohne `.local/game` übersprungen. Worktrees nehmen die Daten des Hauptarbeitsbaums.
 

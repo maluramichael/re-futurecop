@@ -2,6 +2,9 @@
 
 | Datei | Inhalt |
 |---|---|
+| [manual.md](manual.md) | Setup, launcher, keys, saves |
+| [building.md](building.md) | Tools, build, tests |
+| [testing.md](testing.md) | For testers: missions, videos of the original, what to look at |
 | [plan.md](plan.md) | Schritte der Engine, Einsätze und Dateien |
 | [architecture.md](architecture.md) | Aufbau der Engine, Schalter, Bauen und Prüfen |
 | [macos.md](macos.md) | Nativer Mac-Build: bauen, starten, testen, Unterschiede zu Windows, Lücken |

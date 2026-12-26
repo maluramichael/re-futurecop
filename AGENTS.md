@@ -1,0 +1,73 @@
+# For coding agents
+
+re-futurecop is a new engine in C++ for Future Cop: L.A.P.D. (PC, 1998). It reads the data files of the player's own copy and has to behave like the original game. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+
+## Hard limits
+
+- Never add game files, disc images, original programs or decompiler output, also not renamed or translated line by line, and no rebuilt original functions, not even as a reference. The engine takes no code from the original EXE. The only art of the game in the repository is what the engine shows in its own screenshots (`docs/images`, `tools/shots.py`) and the banner and launcher pictures composed from it (`docs/images/banner.jpg`, `launcher/art/`).
+- Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `FCopLAPD.exe 0x44d960`.
+- Never download the game or ask for a download. Without game data, work with the tests that need none.
+- Do not copy texts of the game into the repository. The engine reads them at run time.
+- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Keep apart what is proven (checked on real files, held by a test) and what is guessed, in the code comment, the docs and the pull request.
+- Do not claim a test, a mission or a screenshot you did not run. Say what is untested.
+- Everything checked in is public: no credentials, machine names, user paths or internal addresses. No names of other people or projects, apart from contributors who agreed, `LICENSE`, `NOTICE` and the git author. That is also why no code of others is taken over, and what others know about the game is checked on the game data.
+- Do not open issues or pull requests without your user having read them.
+
+## Git
+
+Base branch `master`, straight history, no merge commits. Commit only your own files, by path. Switch the hooks on in every clone, with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
+
+## Build and test
+
+| System | Command |
+|---|---|
+| Windows | `pwsh -File tools/build.ps1` builds, checks Windows XP and tests; `-Filter <part of a test name>`, `-NoTest` |
+| macOS | `sh tools/build-mac.sh -t [part of a test name]`, does not replace the Windows check ([docs/macos.md](docs/macos.md)) |
+| Before a pull request | `pwsh -File tools/check.ps1` (format, lint, AddressSanitizer), with `-Full` also leaks and the tests with game data; `uv run --no-project python -I tools/check_files.py` |
+
+Requirements: [docs/building.md](docs/building.md). The game data belong in `.local/game` of the main work tree. Tests that need them skip themselves without it, so "passed" with many skipped cases says little about the game: report the number of skipped cases. The full run with data plays whole missions and takes long; run the tests of your module first.
+
+A long search, build or parallel run gets a hard memory limit (`guard.limit()` from `tools/guard.py`) and a time limit.
+
+See a change without opening a window (needs game data):
+
+```
+futurecop -data <game folder> -level M2C -play -script <file>
+futurecop -data <game folder> -level M2C -camera x,y,z,yaw,pitch -shot picture.bmp
+```
+
+A script holds one command per line, for example `hold forward 30`, `goto 80 -120`, `shot picture.bmp`; all commands are in [docs/architecture.md](docs/architecture.md). The second line shows the map with a free camera. Look at the picture before you say it is right.
+
+## Where things are
+
+| Folder | |
+|---|---|
+| `engine/data/` | readers for the game files |
+| `engine/sim/` | walker and hover, weapons, enemies, mission scripts, autopilot |
+| `engine/flow/`, `engine/menu/`, `engine/hud/` | screens and saves, main menu, HUD, radar and map |
+| `engine/platform/`, `engine/gfx/`, `engine/gfx_gl/`, `engine/core/` | window, sound and films, pictures, the Direct3D subset over OpenGL, settings and files |
+| `app/`, `launcher/`, `setup/` | `futurecop.exe` and `fcdump.exe`, launcher, installer |
+| `tests/` | `RE_TEST(name)`, with game data `RE_TEST_DATA(name)`; autopilot routes in `tests/playthrough/` |
+
+The index of all documents is [docs/README.md](docs/README.md). The older ones are German, new ones are written in English. German text keeps real umlauts and no em dashes. README, NOTICE and everything the player reads are English. What works and what is missing: [docs/progress.md](docs/progress.md).
+
+Tools, in Python with `uv run --no-project python -I <tool>`:
+
+| Tool | For |
+|---|---|
+| `tools/oracle/run.py <script>` | the running original for comparison, Windows ([docs/oracle.md](docs/oracle.md)) |
+| `tools/shots.py` | takes the gallery again, list in `docs/images/shots.txt`; needs `uv run --no-project --with pillow` |
+| `tools/progress.py --record` | takes a full test run over into `progress/`, chart and README |
+| `tools/xp_check.py <setup.exe>` | finds imports Windows XP does not have |
+
+## Conventions the compiler does not tell you
+
+- The original behaviour is the default or stays selectable. An improvement is an option.
+- A new switch or setting gets its control in `launcher/futurecop_launcher.cpp` in the same commit (a test holds this).
+- Windows XP has to keep working: 32 bit, toolset v141_xp, no newer imports.
+- Code that has to build on macOS and Linux takes the Win32 types and calls from `engine/core/os.h`.
+- Tests and script runs are unseen and silent (`FUTURECOP_BACKGROUND=1`). A test never opens a visible window.
+- Only `tools/oracle/` touches the running original. The engine has no hooks and loads no original DLL.
+- After a change to movement or fire run all autopilot tests (`autopilot`), the routes may then miss.
+- Code, comments and commit messages in English. `docs/progress.*` and the status block in the README are generated, do not edit them.
+- One topic per pull request, no unrelated clean-up. Fill in the template, with screenshots when something can be seen.

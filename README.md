@@ -1,14 +1,37 @@
+<div align="center">
+
+<img src="docs/images/banner.jpg" alt="re-futurecop, open-source engine for Future Cop: L.A.P.D. (1998)" width="100%">
+
 # re-futurecop
 
 <!-- links:start -->
-[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-futurecop)
-[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-futurecop)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-futurecop) [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-futurecop)
 <!-- links:end -->
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A from-scratch C++ engine for Future Cop: L.A.P.D. (PC, 1998). Point it at your own copy of the game and play all
-eight Crime War missions from start to finish. The repository contains no original code from disc, no game files and no
-disc images. The screenshots are taken with this engine and show art of the original game, which belongs to its owners.
+**An open-source engine for Future Cop: L.A.P.D. (1998), written from scratch in C++.**
+
+Los Angeles has gone to the gangs, and you drive the one machine that can take it back.<br>
+Bring your own copy of the game, the engine does the rest.
+
+**[Download](https://github.com/maluramichael/re-futurecop/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md)
+
+</div>
+
+## Testers wanted
+
+Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+
+## What you get
+
+- **All eight Crime War missions from start to end**, with radio messages, bosses and credits.
+- **The original feel**: walking, jumping, transforming and the camera are measured against the original or read from your copy.
+- **All fifteen weapons**, the three hidden ones included, with target lock, supply stations and power-ups.
+- **Precinct Assault** against Sky Captain on all maps, at ten levels each.
+- **Modern screens and controls**: any window size, borderless full screen, modern or original keys.
+- **A launcher** with a control for every setting. No admin rights needed.
+
+## Status
 
 <!-- status:start -->
 **Features: 46 of 55 (84 %).** Data 2/2, Graphics 4/7, Flow 5/7, Vehicle 5/5, Combat 7/7, Interface 2/3, Missions 10/10, Precinct Assault 4/4, Audio 1/2, Game 3/5, Extras 3/3. As of 2026-12-26 16:39, details in [docs/progress.md](docs/progress.md).
@@ -16,118 +39,104 @@ disc images. The screenshots are taken with this engine and show art of the orig
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
+Still missing: music, footstep and engine sounds, two players and network games. Some shots and effects are still drawn as plain shapes.
+
 ## Screenshots
 
 <!-- gallery:start -->
-| | |
-|---|---|
-| ![Fire fight at a supply station, with the radio calling for a reload](docs/images/combat.jpg)<br>Fire fight at a supply station, with the radio calling for a reload | ![The Concussion Beam, one of the five heavy weapons](docs/images/beam.jpg)<br>The Concussion Beam, one of the five heavy weapons |
-| ![Transformed into the hover next to a toxic basin](docs/images/hover.jpg)<br>Transformed into the hover next to a toxic basin | ![Mission 1 won: the cannon of the observatory is destroyed](docs/images/observatory.jpg)<br>Mission 1 won: the cannon of the observatory is destroyed |
-| ![Arrival in Griffith Park](docs/images/start.jpg)<br>Arrival in Griffith Park | ![Main screen: city map, difficulty and weapon choice](docs/images/menu.jpg)<br>Main screen: city map, difficulty and weapon choice |
-| ![Zuma Beach, the second mission: a magnet pulls everything into the arena](docs/images/magnet.jpg)<br>Zuma Beach, the second mission: a magnet pulls everything into the arena | ![The giant tank of Zuma Beach](docs/images/tank.jpg)<br>The giant tank of Zuma Beach |
-| ![A watchtower and the wall of the factory](docs/images/beach.jpg)<br>A watchtower and the wall of the factory | ![Under the tower with the glass cockpit](docs/images/tower.jpg)<br>Under the tower with the glass cockpit |
-| ![La Brea Tar Pits, the third mission: along the aqueduct](docs/images/aqueduct.jpg)<br>La Brea Tar Pits, the third mission: along the aqueduct | ![One of the temple switches of La Brea](docs/images/temple.jpg)<br>One of the temple switches of La Brea |
-| ![The idol of La Brea in its rings of light](docs/images/idol.jpg)<br>The idol of La Brea in its rings of light | ![The boss of La Brea: a pool of blood full of tentacles](docs/images/kettle.jpg)<br>The boss of La Brea: a pool of blood full of tentacles |
-| ![Venice Beach, the fourth mission: the canal gate is open](docs/images/canal.jpg)<br>Venice Beach, the fourth mission: the canal gate is open | ![Electric fences around the casino of Venice Beach](docs/images/fence.jpg)<br>Electric fences around the casino of Venice Beach |
-| ![The dice tunnel to the casino](docs/images/casino.jpg)<br>The dice tunnel to the casino | ![The boss of Venice Beach is a submarine that dives](docs/images/submarine.jpg)<br>The boss of Venice Beach is a submarine that dives |
-| ![Hell's Gate Prison, the fifth mission: the fight in the sports yard](docs/images/prison.jpg)<br>Hell's Gate Prison, the fifth mission: the fight in the sports yard | ![The boss of the prison: a gunship over the roofs](docs/images/gunship.jpg)<br>The boss of the prison: a gunship over the roofs |
-| ![Studio City, the sixth mission: across the radiation sea on giant mushrooms](docs/images/mushrooms.jpg)<br>Studio City, the sixth mission: across the radiation sea on giant mushrooms | ![The boss of Studio City: a giant wades through the radiation sea](docs/images/giant.jpg)<br>The boss of Studio City: a giant wades through the radiation sea |
-| ![LAX Spaceport, the seventh mission: the four generators behind the wall](docs/images/generators.jpg)<br>LAX Spaceport, the seventh mission: the four generators behind the wall | ![The boss of LAX Spaceport: the flying tower restaurant](docs/images/restaurant.jpg)<br>The boss of LAX Spaceport: the flying tower restaurant |
-| ![Long Beach, the eighth mission: toxic barrels in the pit](docs/images/lockdown.jpg)<br>Long Beach, the eighth mission: toxic barrels in the pit | ![The boss of Long Beach: the computer and its wall consoles](docs/images/computer.jpg)<br>The boss of Long Beach: the computer and its wall consoles |
+<table>
+<tr>
+<td width="50%"><img src="docs/images/combat.jpg" alt="Fire fight at a supply station, with the radio calling for a reload"><br>Fire fight at a supply station, with the radio calling for a reload</td>
+<td width="50%"><img src="docs/images/beam.jpg" alt="The Concussion Beam, one of the five heavy weapons"><br>The Concussion Beam, one of the five heavy weapons</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/hover.jpg" alt="Transformed into the hover next to a toxic basin"><br>Transformed into the hover next to a toxic basin</td>
+<td width="50%"><img src="docs/images/observatory.jpg" alt="Mission 1 won: the cannon of the observatory is destroyed"><br>Mission 1 won: the cannon of the observatory is destroyed</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/start.jpg" alt="Arrival in Griffith Park"><br>Arrival in Griffith Park</td>
+<td width="50%"><img src="docs/images/menu.jpg" alt="Main screen: city map, difficulty and weapon choice"><br>Main screen: city map, difficulty and weapon choice</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/magnet.jpg" alt="Zuma Beach, the second mission: a magnet pulls everything into the arena"><br>Zuma Beach, the second mission: a magnet pulls everything into the arena</td>
+<td width="50%"><img src="docs/images/tank.jpg" alt="The giant tank of Zuma Beach"><br>The giant tank of Zuma Beach</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/beach.jpg" alt="A watchtower and the wall of the factory"><br>A watchtower and the wall of the factory</td>
+<td width="50%"><img src="docs/images/tower.jpg" alt="Under the tower with the glass cockpit"><br>Under the tower with the glass cockpit</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/aqueduct.jpg" alt="La Brea Tar Pits, the third mission: along the aqueduct"><br>La Brea Tar Pits, the third mission: along the aqueduct</td>
+<td width="50%"><img src="docs/images/temple.jpg" alt="One of the temple switches of La Brea"><br>One of the temple switches of La Brea</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/idol.jpg" alt="The idol of La Brea in its rings of light"><br>The idol of La Brea in its rings of light</td>
+<td width="50%"><img src="docs/images/kettle.jpg" alt="The boss of La Brea: a pool of blood full of tentacles"><br>The boss of La Brea: a pool of blood full of tentacles</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/canal.jpg" alt="Venice Beach, the fourth mission: the canal gate is open"><br>Venice Beach, the fourth mission: the canal gate is open</td>
+<td width="50%"><img src="docs/images/fence.jpg" alt="Electric fences around the casino of Venice Beach"><br>Electric fences around the casino of Venice Beach</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/casino.jpg" alt="The dice tunnel to the casino"><br>The dice tunnel to the casino</td>
+<td width="50%"><img src="docs/images/submarine.jpg" alt="The boss of Venice Beach is a submarine that dives"><br>The boss of Venice Beach is a submarine that dives</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/prison.jpg" alt="Hell&#x27;s Gate Prison, the fifth mission: the fight in the sports yard"><br>Hell&#x27;s Gate Prison, the fifth mission: the fight in the sports yard</td>
+<td width="50%"><img src="docs/images/gunship.jpg" alt="The boss of the prison: a gunship over the roofs"><br>The boss of the prison: a gunship over the roofs</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/mushrooms.jpg" alt="Studio City, the sixth mission: across the radiation sea on giant mushrooms"><br>Studio City, the sixth mission: across the radiation sea on giant mushrooms</td>
+<td width="50%"><img src="docs/images/giant.jpg" alt="The boss of Studio City: a giant wades through the radiation sea"><br>The boss of Studio City: a giant wades through the radiation sea</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/generators.jpg" alt="LAX Spaceport, the seventh mission: the four generators behind the wall"><br>LAX Spaceport, the seventh mission: the four generators behind the wall</td>
+<td width="50%"><img src="docs/images/restaurant.jpg" alt="The boss of LAX Spaceport: the flying tower restaurant"><br>The boss of LAX Spaceport: the flying tower restaurant</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/lockdown.jpg" alt="Long Beach, the eighth mission: toxic barrels in the pit"><br>Long Beach, the eighth mission: toxic barrels in the pit</td>
+<td width="50%"><img src="docs/images/computer.jpg" alt="The boss of Long Beach: the computer and its wall consoles"><br>The boss of Long Beach: the computer and its wall consoles</td>
+</tr>
+</table>
 <!-- gallery:end -->
 
-## Launcher
+The pictures are from the engine itself and show data of the original game.
 
-![The launcher: the box the game came in, with Play on the front and the settings beside it](docs/images/launcher.png)
+## Get started
 
-With your game folder the front of the box shows a picture from your own copy. The one above is our own drawing.
+1. Download `re-futurecop-setup.exe` from the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest).
+2. Point it to your game: the CD or an installed copy.
+3. Start re-futurecop and press Play.
 
-## What works
+It is made for Windows XP SP3 and later with Direct3D 9, and developed against the English US CD; other releases are not tested. An XP machine has not been tried yet. Release 0.3.0 can win missions 1 to 4, the rest needs a [build from source](docs/building.md). Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
-- **All eight Crime War missions can be won**, from Griffith Park to Long Beach, with its credits. Mission scripts
-  bring radio messages, switch enemy spawners on, open the way and call in the bosses. An autopilot plays
-  them from the start to the victory with player inputs only.
-- **The start as in the original:** intro films, main screen with city map, difficulty and weapon choice, briefing
-  films and loading picture.
-- **The X1-Alpha** walks, jumps, ducks, transforms into the hover and collides with ground and objects. Camera modes,
-  falling and water behave like the original.
-- **Precinct Assault** against Sky Captain on the five open maps, from the menu to the result screen, at ten levels
-  per map. Beaten levels are saved.
-- **Weapons:** five gun, five heavy and five special weapons, unlocked as in the original, the three secret ones
-  included. Target lock, ammunition, supply stations and power-ups.
-  (`futurecop.exe -level M2C -play -weapons 0 0 3` starts with any of them, here the shockwave).
-- **Secrets:** the hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version
-  (F10 with F1 to F5).
-- **Enemies** drive, walk, shoot, spawn and fall over, with the explosions and weapon sounds from the game data.
-- **Around the game:** HUD, radar and map screen, saving and loading, preferences, modern or original keys, any window
-  size, borderless full screen, a launcher and a per-user setup.
+## Documentation
 
-## Not there yet
+| Document | What is in it |
+|---|---|
+| [Manual](docs/manual.md) | setup, launcher, keys, saves |
+| [Building](docs/building.md) | tools, build, tests |
+| [Architecture](docs/architecture.md) | how the engine is built, every switch (German) |
+| [Installer](docs/installer.md), [macOS](docs/macos.md) | setup and release (German), native Mac build |
+| [Formats](docs/formate.md), [Gameplay](docs/spielablauf.md), [Plan](docs/plan.md) | file formats, how the original plays (German) |
+| [All documents](docs/README.md) | the index |
 
-Music, footstep and engine sounds, two players
-and network games. Some shots and effects are still drawn as plain shapes. Every map can already be
-looked at with a free camera: `futurecop.exe -level M2C` (W A S D, E and Q, arrows or drag). The plan is in
-[docs/plan.md](docs/plan.md), all documents are listed in [docs/README.md](docs/README.md) (German).
+## Contributors
 
-## Install and run
+Playing a mission and writing down what is off counts as much as code. Everyone who helps gets a place here.
 
-You need your own CD of the game, or an installation that contains `FCopLAPD\missions` and `FCopLAPD.exe` (the `Video`
-folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and later with Direct3D 9.
+AI tools are welcome, for code, texts and research. The same rules hold as without them: you have run it, you can explain it, and the code is written for this engine, not pasted from a decompiler.
 
-1. Download `re-futurecop-setup.exe` from the
-   [latest release](https://github.com/maluramichael/re-futurecop/releases/latest), or build it yourself (below).
-2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and
-   changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first
-   start ("More info", "Run anyway").
-3. Start "re-futurecop" from the Start menu. The launcher finds out whether your game data is complete, holds every
-   setting and developer switch and starts the game. Mouse, keyboard and gamepad work.
+<!-- contributors: one <td> per person, GitHub login and what they did (code, testing, translation, research). Ask first. -->
+<table>
+<tr>
+<td align="center"><a href="https://github.com/maluramichael"><img src="https://github.com/maluramichael.png?size=96" width="72" height="72" alt="maluramichael"><br><sub><b>maluramichael</b></sub></a><br><sub>code</sub></td>
+<td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
+</tr>
+</table>
 
-Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from
-its own folder. Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
+## Legal
 
-The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to
-the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in
-`futurecop.sav` next to the program.
+This repository contains no code from the original programs, no game files and no disc images; the banner and the screenshots show artwork of the original game. Future Cop and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
-## Controls
-
-Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give
-the keys the game shipped with. A gamepad is read too, but has not been tried much.
-
-| Action | Modern | Original |
-|---|---|---|
-| Forward, back | W, S | Numpad 8, 5 |
-| Turn | A, D or drag with the left button | Numpad 4, 6 or drag |
-| Side step | Q, E | Numpad 7, 9 |
-| Jump, brake | Space | Z |
-| Action (walk slowly, duck with jump) | Shift | Numpad 2 |
-| Transform | F | Numpad 2 and Numpad 0 |
-| Camera | V | Tab |
-| Gun | Ctrl or J | Space |
-| Heavy weapon | Alt or K | Alt |
-| Special weapon | C or L | Ctrl |
-| Change target | R | Numpad 0 |
-| Map (pauses the game) | M | M |
-| Back to the menu | Escape | Escape |
-
-## Build
-
-Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https://docs.astral.sh/uv/).
-
-    pwsh -File tools/build.ps1
-
-The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`.
-
-For work on the engine it also builds natively on macOS (Apple Silicon, `brew install cmake sdl2 ffmpeg`), without
-launcher and setup, see [docs/macos.md](docs/macos.md):
-
-    sh tools/build-mac.sh -t
-
-`pwsh -File tools/slice.ps1` (needs the game data in `.local/game`) checks the whole way unattended: setup into an
-empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
-
-## License
-
-Apache License 2.0 for the work of this project, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The game, its data
-and its trademarks belong to their owners. This project is not affiliated with or endorsed by Electronic Arts or its
-successors.
+Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Built on [anvil](https://github.com/maluramichael/anvil).

@@ -1,0 +1,45 @@
+# Manual
+
+## Setup
+
+You need your own CD of the game, or an installation that contains `FCopLAPD\missions` and `FCopLAPD.exe` (the `Video` folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and later with Direct3D 9. It is made with the English US CD, other releases are not tested.
+
+1. Download `re-futurecop-setup.exe` from the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest), or build it yourself ([building](building.md)).
+2. Run it and choose the folder of your CD or installation. It installs for your user only, without admin rights, and changes nothing in the game folder. The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").
+3. Start "re-futurecop" from the Start menu.
+
+Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
+
+## Launcher
+
+![The launcher](images/launcher.png)
+
+The launcher finds out whether your game data is complete, holds every setting and developer switch and starts the game. Mouse, keyboard and gamepad work.
+
+Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from its own folder. All switches are listed in [architecture.md](architecture.md) (German).
+
+## In the game
+
+The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in `futurecop.sav` next to the program.
+
+The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2C -play -weapons 0 0 3` (here the shockwave). The hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version (F10 with F1 to F5) work as in the original.
+
+## Controls
+
+Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give the keys the game shipped with. A gamepad is read too, but has not been tried much.
+
+| Action | Modern | Original |
+|---|---|---|
+| Forward, back | W, S | Numpad 8, 5 |
+| Turn | A, D or drag with the left button | Numpad 4, 6 or drag |
+| Side step | Q, E | Numpad 7, 9 |
+| Jump, brake | Space | Z |
+| Action (walk slowly, duck with jump) | Shift | Numpad 2 |
+| Transform | F | Numpad 2 and Numpad 0 |
+| Camera | V | Tab |
+| Gun | Ctrl or J | Space |
+| Heavy weapon | Alt or K | Alt |
+| Special weapon | C or L | Ctrl |
+| Change target | R | Numpad 0 |
+| Map (pauses the game) | M | M |
+| Back to the menu | Escape | Escape |

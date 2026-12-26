@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How to test
+    url: https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md
+    about: What to look at, mission by mission, with links to videos of the original
