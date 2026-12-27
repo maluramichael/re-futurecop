@@ -1,6 +1,7 @@
 #include "data/scripts.h"
 
 #include <algorithm>
+#include <climits>
 #include <cstdlib>
 
 #include "data/chunks.h"
@@ -221,6 +222,10 @@ MissionScripts load_scripts(const MissionFile& mission) {
                 t.repeat = static_cast<std::int32_t>(le32(fun.data + at));
                 const std::int32_t every = static_cast<std::int32_t>(le32(fun.data + at + 4));
                 // The interval counts in fives of a tick; a negative one waits a whole round first.
+                if (every > INT_MAX / 5 || every < -(INT_MAX / 5)) {
+                    out.error = "Cfun has an impossible interval";
+                    return out;
+                }
                 t.interval = std::abs(every) * 5;
                 t.full = every < 0;
                 t.condition = le32(fun.data + at + 12);

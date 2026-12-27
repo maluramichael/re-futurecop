@@ -14,6 +14,9 @@ constexpr float kAngle = 3.14159265f / 2048.0f;    // 4096 per turn
 constexpr float kUvSeconds = 0.001652018f;         // unit of the 3DTA frame time
 constexpr float kClock = 300.0f;                   // AnmD time units per second
 constexpr float kDefaultFrameSeconds = 1 / 10.0f;  // models with frames but no tracks
+// A model holds a copy of its points for every frame: without limits a short file asks for gigabytes. Faces name
+// their points with one byte, and no model of the CD has more than 30 frames.
+constexpr std::size_t kMostPoints = 1024, kMostFrames = 1024;
 
 int s16(const std::uint8_t* p) {
     return static_cast<std::int16_t>(le16(p));
@@ -29,7 +32,7 @@ bool read_points(const Chunk& c, std::uint32_t& id, std::vector<Vec3>& out) {
     if (c.size < 8) return false;
     id = le32(c.data);
     const std::size_t count = le32(c.data + 4);
-    if (count > (c.size - 8) / 8) return false;
+    if (count > kMostPoints || count > (c.size - 8) / 8) return false;
     out.resize(count);
     for (std::size_t i = 0; i < count; ++i) out[i] = from_file(c.data + 8 + i * 8);
     return true;
@@ -159,7 +162,8 @@ const char* read_uv_animations(Model& model, const Chunk& c) {
     for (std::size_t i = 0; i < count; ++i) {
         const std::uint8_t* e = c.data + 4 + i * 16;
         const std::size_t frames = e[0], uvs = le32(e + 8), entry = le32(e + 12) - 4;
-        if (pool + uvs + frames * 8 > c.size) return "has UV frames outside 3DTA";
+        // Not pool + uvs + ...: in 32 bit that sum wraps around.
+        if (uvs > c.size - pool || frames * 8 > c.size - pool - uvs) return "has UV frames outside 3DTA";
         UvAnimation animation;
         animation.seconds = le16(e + 4) * kUvSeconds;
         animation.frames.resize(frames);
@@ -191,7 +195,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
         if (c.tag == "4DVL" || c.tag == "4DNL") {
             std::uint32_t id = 0;
             std::vector<Vec3> points;
-            if (!read_points(c, id, points)) return "has a short vertex or normal list";
+            if (!read_points(c, id, points)) return "has a damaged vertex or normal list";
             (c.tag == "4DVL" ? vertex_sets : normal_sets).emplace_back(id, std::move(points));
         } else if (c.tag == "3DRL") {  // u32 frame number, u32 count, count x u16
             if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 2) return "has a short 3DRL";
@@ -213,6 +217,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
                                                 : le32(c.data) == 2 ? &normal_order
                                                 : le32(c.data) == 3 ? &radius_order
                                                                     : nullptr;
+            if (order && le32(c.data + 8) > kMostFrames - order->size()) return "names too many frames";
             if (order)
                 for (std::size_t i = 0; i < le32(c.data + 8); ++i) order->push_back(le32(c.data + 12 + i * 4));
         }
@@ -342,6 +347,7 @@ Model parse_model(const std::vector<std::uint8_t>& data) {
 
 std::vector<Transform> bone_transforms(const Model& model, int frame) {
     std::vector<Transform> out;
+    frame = std::clamp(frame, 0, std::max(model.frames, 1) - 1);  // the motion ends with the last frame
     for (const Bone& bone : model.bones) {
         float v[6];
         for (int i = 0; i < 6; ++i)
