@@ -461,6 +461,7 @@ std::vector<Fall> falls(const Scene& scene, const Actor& a, bool shocked) {
 }
 
 Vec3 top_of(const Model& parent, int mount_slot, int frame) {
+    if (mount_slot < 0 || mount_slot > 3) return {};  // a part no model has, as mount() answers
     if (parent.mounts[mount_slot] >= 0 || !parent.mount_tracks.empty()) return mount(parent, mount_slot, frame);
     Vec3 at;
     for (const Vec3& v : pose(parent, frame)) at.y = std::max(at.y, v.y);

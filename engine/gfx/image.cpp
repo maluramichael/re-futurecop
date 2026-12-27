@@ -35,8 +35,10 @@ bool decode_bmp(const uint8_t* data, size_t size, Image& out) {
     std::memcpy(&info, data + sizeof(file), sizeof(info));
     const int bits = info.biBitCount;
     if (file.bfType != 0x4D42 || info.biCompression != BI_RGB || (bits != 16 && bits != 24 && bits != 32)) return false;
+    // The height is checked before std::abs: the smallest number has no positive one.
+    if (info.biWidth <= 0 || info.biWidth > 4096 || info.biHeight == 0 || info.biHeight < -4096 || info.biHeight > 4096)
+        return false;
     const int w = info.biWidth, h = std::abs(info.biHeight);
-    if (w <= 0 || w > 4096 || h <= 0 || h > 4096) return false;
     const size_t row = (static_cast<size_t>(w) * bits + 31) / 32 * 4;
     if (file.bfOffBits > size || row * h > size - file.bfOffBits) return false;
 
