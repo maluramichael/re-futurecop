@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      FLAGS: -fsanitize=address,undefined,float-divide-by-zero -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g1 -O1
+      FLAGS: -fsanitize=address,undefined,float-divide-by-zero -fno-sanitize-recover=undefined,float-divide-by-zero -fno-omit-frame-pointer -g1 -O1
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev

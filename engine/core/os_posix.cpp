@@ -114,7 +114,8 @@ int _wcsicmp(const wchar_t* a, const wchar_t* b) {
 }
 
 int _putenv_s(const char* name, const char* value) {
-    return setenv(name, value, 1);
+    // As on Windows: an empty value takes the variable away.
+    return *value ? setenv(name, value, 1) : unsetenv(name);
 }
 
 DWORD GetFileAttributesW(const wchar_t* path) {

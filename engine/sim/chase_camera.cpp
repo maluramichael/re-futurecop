@@ -183,7 +183,8 @@ void ChaseCamera::step(const Player& player, const World& world, unsigned button
     now_.pitch = ease(now_.pitch, target.pitch, 2 * kStepTicks);
     // The place looked at moves straight to the new one at a fixed speed.
     const float up = target.height - now_.height, on = target.ahead - now_.ahead;
-    const float part = std::min(1.0f, 5 / 64.0f / sim_math::hypot(up, on));
+    const float way = sim_math::hypot(up, on);
+    const float part = way > 5 / 64.0f ? 5 / 64.0f / way : 1.0f;
     now_.height += up * part;
     now_.ahead += on * part;
     at_ = eye(player, now_);
