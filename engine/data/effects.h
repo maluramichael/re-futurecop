@@ -28,13 +28,13 @@ struct EffectDef {
     float spread = 0;     // class 88: how far a line strays with every piece
     float size = 0;       // across
     float life = 0;
-    float speed = 0, rise = 0;  // cells per second; rise: of debris, up to so much upward on top
+    float speed = 0, rise = 0;  // cells per second; rise: class 94, the fastest
     float lift = 0;             // classes 87 and 93: upward, cells per second each second
     float spin = 0;             // class 93: radians per second
     bool dark = false;          // class 93: taken off what is behind instead of added
     bool puffs = false;         // class 87: a flame picture on every point of the ribbon
     float lasts = 0;            // class 87 on a piece of debris: how long it burns
-    int trail = 0, trails = 0;  // class 90: the effect so many of the pieces drag along
+    int trail = 0, trails = 0;  // class 90: the effect so many of the pieces drag along, below 0 all
     // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
     // one has to be away for the next.
     float radius = 0, grow = 0, gap = 0;
@@ -84,6 +84,16 @@ struct EffectDef {
     // Class 92 as a flat ring: angle[0] turns its plane about the vertical, angle[1] tips it (1024 level, 0 upright),
     // below 0 any up to that (4096 a turn); turn is what they gain per tick, in 256ths.
     int angle[2] = {}, turn[2] = {};
+    // Class 90, what flies when something breaks: the faces of its model one by one (count of them, 0 all), or the
+    // model in one piece. A face leaves away from where the model stands at speed to speed + spread; every piece gets
+    // push on top, towards angle[0] around and angle[1] above the level (4096 a turn), spins about two axes at spin[0]
+    // to spin[1] radians a second and falls by fall[0] to fall[1] cells a second each second (below 0 it rises).
+    struct Debris {
+        float spread = 0, push[2] = {}, spin[2] = {}, fall[2] = {};
+        int lands = 0;  // the effect where a piece ends
+        bool whole = false;
+        bool level = false;  // no upward speed of its own
+    } debris;
 };
 
 // Which effects an actor with this table shows, per group [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit

@@ -148,7 +148,26 @@ Am Programm abgelesen, gezeichnet in `add_particles` (`engine/sim/effects.cpp`).
 - **Klasse 88 ist ein Strahl** (Programm: `BeamEffectHandler`, 0x43f1a0), kein wiederholter Untereffekt: gezackte Linien aus einer Mitte (Test `effect_class_88_is_a_beam`). Wiederholen und Verketten teilt er mit den anderen Klassen.
 - **Klasse 93** ohne Bild in den Daten: ein runder Lichtpunkt (vermutet).
 - Vermutet: die erste Farbe einer Kugel liegt oben. Nicht gebaut: die Geschwindigkeit der Klasse 89 (zwei Definitionen) und die Viertelbögen (Flag `0x400`) der Klasse 92.
-- Offen: Trümmer (Klasse 90) und Punktschauer (Klasse 94) sind noch Quadrate.
+
+## Debris (class 90)
+
+Debris is not particles: it is the faces of the model that breaks, textured and coloured as they were, tumbling (`CreateDebrisEffect` 0x4383b0, `EmitModelDebris` 0x4388a0, `InitParticleVelocity` 0x437b20, `UpdateParticleMotion`, `DrawDebris` 0x438140). Built in `engine/sim/debris.cpp`, tests `debris_is_the_faces_of_what_broke` and `a_broken_turret_burns_where_its_pieces_land`. A turret of mission 1 (actor 90 of `M2C`) is compared with the running original: the same parts fly (the yellow gun barrels among them) and they are gone after about 50 steps in both.
+
+| Field | |
+|---|---|
+| `0x34` | effect where a piece ends; about half of the faces show it |
+| `0x35`, `0x36` | effect so many pieces drag along (the burning debris), -1 all |
+| `0x38`, `0x3a` | speed away from the model's origin, from `0x3a` up to `0x3a` + (`0x3a` - `0x38`); upward part always positive |
+| `0x3c`, `0x3e` | push on top, along the angles `0x40` (around) and `0x42` (above the level) |
+| `0x44`, `0x46` | spin, about two axes |
+| `0x48` | gravity in percent of 1280 to 1528, signed: below 0 the pieces rise |
+| `0x49` | number of faces, 0 all, at most 50; 200 pieces live at once |
+| `0x4a` | flag 8: the model flies in one piece; flag 4: no speed up or down |
+| `0x20` | life, plus up to 255 ticks; 0 until it comes down |
+
+Proven on the program: the fields and how the pieces are made and moved. Guessed: angle `0x40` runs from east towards north, a face shows from both sides, the floor is the one under the model for all its pieces. Not built: flag `0x10` (the model flies apart as fragment actors, `CreateDebrisActor`) is treated as the faces, and the spin and speed the source passes on.
+
+Showers of points (class 94) are flat squares of 1 to 7 pixels in the original too (`DrawShowerPoints` 0x42aaa0).
 
 ## Effekte, Töne und Wracks
 

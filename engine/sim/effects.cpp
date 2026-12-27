@@ -19,7 +19,7 @@ constexpr int kDeepest = 12;                               // chains of the CD g
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
-constexpr float kShortest = 0.1f, kFall = 4, kTurnAround = 2 * 3.14159265f;
+constexpr float kShortest = 0.1f, kTurnAround = 2 * 3.14159265f;
 constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite narrower
 
 // Program: a size of 0 is the radius of the model of whoever it is about, below 0 that many times it.
@@ -63,7 +63,7 @@ void Effects::play(const EffectEvent& e) {
         show_table(e);
     else
         spawn(e.bank, e.effect, e.at, e.player, 0,
-              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half});
+              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -73,7 +73,7 @@ void Effects::show_table(const EffectEvent& e) {
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
         spawn(e.bank, effect, e.at, e.player, 0,
-              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half});
+              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -173,7 +173,7 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, size, way, shape, copy, below] = from;
+    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
@@ -218,6 +218,8 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
         }
         if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped});
+    } else if (d.kind == 90) {
+        shatter(bank, d, place, depth, from);
     } else {
         // The points of a shower end on the floor under it.
         // ponytail: one floor for the whole burst, the program asks under every point.
@@ -249,12 +251,6 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                 const float steep = d.angle[1] * kTurnAround / 4096;
                 out = std::cos(steep) * d.speed;
                 up = std::sin(steep) * d.speed;
-            } else if (d.kind == 90) {
-                out = d.speed * (1 + random());
-                up = d.rise * random();
-                p.fall = kFall;
-                // vermutet: debris rests on the level what broke stood on.
-                p.floor = place.y - (below > 0 ? below : size > 0 ? size : kHalfBody);
             } else {
                 const float steep = (d.angle[0] + random() * (d.angle[1] - d.angle[0])) * kTurnAround / 4096;
                 const float speed = d.speed + random() * (d.rise - d.speed);
@@ -277,18 +273,6 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             }
             p.way = {std::cos(around) * out, up, std::sin(around) * out};
             particles_.push_back(p);
-            const EffectDef* const burn = d.kind == 90 && n < d.trails ? look_up(bank, d.trail) : nullptr;
-            if (burn && burn->kind == 87 && burn->gap > 0 && trails_.size() < kMostTrails) {
-                Trail t;
-                t.look = burn;
-                t.head = t.last = at;
-                t.points.push_back({at, {}, 0, random() * kTurnAround});
-                t.way = p.way;
-                t.fall = p.fall;
-                t.floor = p.floor;
-                t.lasts = burn->lasts;
-                trails_.push_back(t);
-            }
         }
     }
     if (alone || copy) return;
@@ -303,7 +287,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                times - 1,
                d.pause,
                d.pause,
-               {shot, false, hung, size, way, shape, true, below},
+               {shot, false, hung, size, way, shape, true, below, body, landed},
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
@@ -315,10 +299,11 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                1,
                delay,
                0,
-               {shot, false, hung, size, way, shape, false, below},
+               {shot, false, hung, size, way, shape, false, below, body, landed},
                hung || d.beam.ends});
     else
-        spawn(bank, d.chain, place, player, depth + 1, {shot, false, hung, size, way, shape, false, below});
+        spawn(bank, d.chain, place, player, depth + 1,
+              {shot, false, hung, size, way, shape, false, below, body, landed});
 }
 
 void Effects::step() {
@@ -331,7 +316,7 @@ void Effects::step() {
             const float part = std::min(p.drag * kSeconds, 1.0f);
             p.way = {p.way.x * (1 - part), p.way.y + (p.drift - p.way.y) * part, p.way.z * (1 - part)};
         }
-        p.way.y += (p.lift - p.fall) * kSeconds;
+        p.way.y += p.lift * kSeconds;
         p.size += p.grow * kSeconds;
         p.angle += p.spin * kSeconds;
         p.at = moved(p.at, p.way);
@@ -339,11 +324,12 @@ void Effects::step() {
         if (p.dots && p.way.y < 0)
             p.age = p.life;
         else if (!p.dots)
-            p.at.y = p.floor, p.way = {}, p.fall = 0;
+            p.at.y = p.floor, p.way = {};
     }
     particles_.erase(
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
         particles_.end());
+    step_pieces();
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;
@@ -690,6 +676,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     for (int pass = 0; pass < 2; ++pass)
         out.add[kModelPages - 1].insert(out.add[kModelPages - 1].end(), discs.begin(), discs.end());
     for (const Ripple& w : effects.ripples()) add_ripple(out.add[kModelPages - 1], w, {eye.x, eye.y, eye.z});
+    add_pieces(out, effects.pieces());
     const float tall = std::tan(eye.fov * kDegrees / 2) / 480;
     for (const Particle& p : effects.particles()) {
         if (p.dots) {

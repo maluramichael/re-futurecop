@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -731,7 +732,66 @@ RE_TEST(sprite_and_glow_fields_move_a_flame) {
               smoke.spin > 1.8f,
           "that fades, grows, rises and turns");
     const fcop::EffectDef debris = def(90, {{0x35, 117}, {0x36, 2}, {0x3f, 0x04}});
-    check(debris.trail == 117 && debris.trails == 2 && debris.rise > 0, "two of the pieces drag an effect along");
+    check(debris.trail == 117 && debris.trails == 2 && debris.debris.push[1] > 0,
+          "two of the pieces drag an effect along");
+}
+
+// Faces of one unit each in a ring around a model that stands at the origin, half a cell up.
+std::shared_ptr<const fcop::PosedBody> ring_of_faces(int faces, const fcop::Vec3& origin) {
+    auto body = std::make_shared<fcop::PosedBody>();
+    body->origin = origin;
+    for (int n = 0; n < faces; ++n) {
+        fcop::PosedFace f;
+        f.face.corners = static_cast<std::uint8_t>(n % 2 ? 3 : 4);
+        f.face.page = 2;
+        const float a = n * 6.2831853f / faces, x = origin.x + std::cos(a), z = origin.z + std::sin(a),
+                    y = origin.y + 0.5f;
+        f.v[0] = {x, y, z, 0xFF808080u, 0, 0};
+        f.v[1] = {x + 0.2f, y, z, 0xFF808080u, 1, 0};
+        f.v[2] = {x + 0.2f, y + 0.2f, z, 0xFF808080u, 1, 1};
+        f.v[3] = {x, y + 0.2f, z, 0xFF808080u, 0, 1};
+        body->faces.push_back(f);
+    }
+    return body;
+}
+
+RE_TEST(debris_is_the_faces_of_what_broke) {
+    // Speed 1638 with no spread, no push, gravity 100 percent, 3 faces; effect 2 where a piece ends.
+    const auto words = [](int at, int v) {
+        return std::vector<std::pair<int, int>>{{at, v & 255}, {at + 1, v >> 8 & 255}};
+    };
+    std::vector<std::pair<int, int>> bytes{{0x34, 2}, {0x48, 100}, {0x49, 3}};
+    for (const int at : {0x38, 0x3a})
+        for (const auto& b : words(at, 1638)) bytes.push_back(b);
+    fcop::EffectData data;
+    data.defs[0][1] = def(90, bytes);
+    data.defs[0][2] = def(94, {{0x34, 1}});
+    data.defs[0][3] = def(90, {{0x3e, 0xff}, {0x3f, 3}, {0x41, 0}, {0x42, 0}, {0x43, 4}, {0x48, 100}, {0x4a, 8}});
+    const fcop::EffectDef& d = data.defs[0][1];
+    check(d.count == 3 && d.speed > 3.1f && d.speed < 3.3f && d.debris.spread == 0 && d.debris.lands == 2, "read");
+    check(d.debris.fall[0] > 2.4f && d.debris.fall[1] < 3.1f, "gravity " + std::to_string(d.debris.fall[0]));
+
+    fcop::Effects effects(data);
+    effects.play({{0, 0.6f, 0}, 1});
+    check(effects.pieces().empty() && effects.particles().empty(), "without a model nothing flies");
+    fcop::EffectEvent death{{0, 0.6f, 0}, 1};
+    death.body = ring_of_faces(8, {0, 0, 0});
+    effects.play(death);
+    check(effects.pieces().size() == 3, "as many faces as the definition says");
+    fcop::SceneMesh mesh;
+    fcop::add_particles(mesh, effects, {});
+    const std::size_t drawn = mesh.pages[2].solid.size();
+    check(drawn >= 3 * 6 && drawn <= 3 * 12, "textured, from both sides: " + std::to_string(drawn));
+    for (const fcop::Piece& p : effects.pieces())
+        check(p.way.y > 0 && p.way.x * p.at.x + p.way.z * p.at.z > 0, "away from the middle and up");
+    for (int n = 0; n < 20; ++n) effects.step();
+    check(effects.pieces().size() == 3, "still in the air");
+    for (int n = 0; n < 400; ++n) effects.step();
+    check(effects.pieces().empty(), "gone where they land");
+
+    death.effect = 3;
+    effects.play(death);
+    check(effects.pieces().size() == 1 && effects.pieces()[0].count == 8, "or the model in one piece");
 }
 
 // The turret's death (M3A): effect 59 throws the pieces, two of them drag effect 117.
@@ -750,7 +810,9 @@ RE_TEST_DATA(a_broken_turret_burns_where_its_pieces_land) {
     fcop::Effects effects(m.data);
     fcop::EffectEvent death{{0, 2.6f, 0}, 59};
     death.half = 0.6f;
+    death.body = ring_of_faces(20, {0, 2, 0});
     effects.play(death);
+    check(effects.pieces().size() == 10, "ten faces of the turret");
     const auto run = [&effects](float seconds) {
         for (int n = 0; n < static_cast<int>(seconds * 37.5f); ++n) effects.step();
     };

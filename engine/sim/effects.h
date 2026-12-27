@@ -33,11 +33,25 @@ struct EffectEvent {
     float half = 0;           // half the height of the actor it is about, 0 unknown
     float radius = 0;         // of its model: the sizes a definition takes from its source count from it, 0 unknown
     std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
+    std::uint32_t actor = 0;  // with a column: that actor
+    std::shared_ptr<const PosedBody> body{};  // its faces, what a debris effect of the event throws
+};
+
+// A piece of something that broke as it flies: a face of its model, or the model as a whole.
+struct Piece {
+    std::shared_ptr<const PosedBody> body;
+    const EffectDef* look = nullptr;
+    int bank = 0, depth = 0;
+    std::size_t first = 0, count = 0;              // its faces in the body
+    Vec3 origin;                                   // the point of those that is at `at` now
+    Vec3 at, way;                                  // way in cells per second
+    float turn = 0, tip = 0, turns = 0, tips = 0;  // radians about the vertical and the level axis, and per second
+    float fall = 0, floor = 0, age = 0, life = 0, radius = 0;
 };
 
 struct Particle {
     Vec3 at, way;  // way in cells per second
-    float age = 0, life = 0, size = 0, fall = 0;
+    float age = 0, life = 0, size = 0;
     std::uint32_t from = 0, to = 0;
     int sprite = -1;
     float fade = 0;  // from -> to within so long
@@ -121,6 +135,7 @@ public:
     void step();
 
     const std::vector<Particle>& particles() const { return particles_; }
+    const std::vector<Piece>& pieces() const { return pieces_; }
     const std::vector<Trail>& trails() const { return trails_; }
     const std::vector<Arc>& arcs() const { return arcs_; }
     const std::vector<Halo>& halos() const { return halos_; }
@@ -140,7 +155,9 @@ private:
         Vec3 way{};
         Shape shape{};
         bool copy = false;  // one of the repeats: with its sound, without a chain or repeats of its own
-        float below = 0;    // how far under the place debris comes to rest, 0 as far as size
+        float below = 0;    // how far under the place the floor is when the map has none, 0 as far as size
+        std::shared_ptr<const PosedBody> body{};  // what debris is thrown off
+        bool landed = false;                      // where a piece of it ended, not where it stood
     };
     // A chain that waits, or the repeats of an effect.
     struct Later {
@@ -157,6 +174,9 @@ private:
     // Whether the chain of that effect comes round to it again.
     bool looped(int bank, int effect) const;
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
+    // Class 90: throws the pieces of the body. Nothing without one, as in the program.
+    void shatter(int bank, const EffectDef& look, const Vec3& place, int depth, const Source& from);
+    void step_pieces();
     void later(const Later& next);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1
@@ -164,6 +184,7 @@ private:
     const EffectData& data_;
     Around around_;
     std::vector<Particle> particles_;
+    std::vector<Piece> pieces_;
     std::vector<Trail> trails_;
     std::vector<Arc> arcs_;
     std::vector<Halo> halos_;
@@ -194,6 +215,8 @@ void add_shell(std::vector<TerrainVertex>& list, const Vec3& middle, const Vec3&
 // A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);
+// The pieces of what broke, lit and textured as they were.
+void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces);
 // The particles as they look from eye: sprites into out.sprites, points into the untextured light.
 void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye);
 

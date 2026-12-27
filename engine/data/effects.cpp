@@ -181,18 +181,30 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.follows = (word(0x32) & 0x100) != 0;
             d.ends = (word(0x32) & 0x1040) != 0;
             break;
-        case 90:  // debris
-            d.count = std::min(byte(0x49), 24);
-            d.from = 0xC07030;
-            d.to = 0x202020;
+        case 90: {  // debris
+            // Program: CreateDebrisEffect 0x4383b0, InitParticleVelocity 0x438d70 and UpdateParticleMotion.
+            const int count = (byte(0x49) ^ 0x80) - 0x80;
+            d.count = count < 0 || count > 50 ? 50 : count;
             d.trail = byte(0x35);
-            d.trails = byte(0x36);
-            d.life = seconds(word(0x38) + word(0x3a));
-            d.size = 0.12f;
-            // vermutet: the pieces leave at this speed to twice it, and up to the second more upward.
+            d.trails = (byte(0x36) ^ 0x80) - 0x80;
+            d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
             d.speed = thrown(word(0x3a));
-            d.rise = thrown(word(0x3e));
+            d.debris.spread = thrown(std::max(word(0x3a) - word(0x38), 0));
+            d.debris.push[0] = thrown(std::min(word(0x3c), word(0x3e)));
+            d.debris.push[1] = thrown(word(0x3e));
+            for (int i = 0; i < 2; ++i) d.angle[i] = word(0x40 + i * 2);
+            constexpr float kSpin = 300.0f / 256 * 2 * 3.14159265f / 4096;
+            d.debris.spin[0] = std::min(word(0x44), word(0x46)) * kSpin;
+            d.debris.spin[1] = word(0x46) * kSpin;
+            // Program: a gravity of 1280 to 1528 times the percent of byte 0x48, in the units thrown() counts in.
+            const float pull = ((byte(0x48) ^ 0x80) - 0x80) / 100.0f * thrown(1) * (218.0f * 300 / 65536);
+            d.debris.fall[0] = pull * 1280;
+            d.debris.fall[1] = pull * 1528;
+            d.debris.lands = byte(0x34);
+            d.debris.whole = (byte(0x4a) & 8) != 0;
+            d.debris.level = (byte(0x4a) & 4) != 0;
             break;
+        }
         case 92:  // a ring or a ball that grows
             d.from = rgb(0x42);
             d.to = rgb(0x45);

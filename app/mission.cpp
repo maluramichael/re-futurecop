@@ -510,7 +510,11 @@ void Mission::step(unsigned buttons, int turn) {
                             (walker.high.y - walker.low.y) / 2});
     hang_effects();
     effects_->step();
-    for (const fcop::EffectEvent& event : combat_->take_events()) effects_->play(event);
+    for (fcop::EffectEvent& event : combat_->take_events()) {
+        // Before the wreck takes the model's place.
+        if (event.column >= 0) event.body = fcop::posed_body(level_.scene, event.actor, ticks_ / 300.0f);
+        effects_->play(event);
+    }
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
     for (const fcop::Body& body : combat_->bodies())
         if ((body.alive || body.falling) && body.part < 0)

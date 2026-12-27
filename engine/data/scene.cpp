@@ -714,13 +714,6 @@ Vec3 along(const Vec3& p, const Vec3& a, float s, const Vec3& b = {}, float t = 
     return {p.x + a.x * s + b.x * t, p.y + a.y * s + b.y * t, p.z + a.z * s + b.z * t};
 }
 
-// The corners go round the face.
-void add_face(SceneMesh& out, const ModelFace& face, const TerrainVertex* v) {
-    std::vector<TerrainVertex>& list = list_of(out, face);
-    list.insert(list.end(), {v[0], v[1], v[face.corners - 1]});
-    if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
-}
-
 // The middle colour of a glow with a colour animation, as the original steps it: a triangle wave, time in 1/300 s
 // times speed, 4096 a round.
 std::uint32_t swung(std::uint32_t from, std::uint32_t to, int speed, float time) {
@@ -798,7 +791,65 @@ void add_effect(SceneMesh& out, const Model& model, const ModelEffect& effect, c
     list.insert(list.end(), {v[0], v[1], v[3], v[1], v[2], v[3]});
 }
 
+// The corners of a face of a posed model, its points and normals in the world.
+void pose_face(const Model& model, const ModelFace& face, const std::vector<Vec3>& points,
+               const std::vector<Vec3>& normals, float time, const Shift& shift, TerrainVertex* v) {
+    const std::uint8_t* uv = uv_of(model, face, time);
+    for (int i = 0; i < face.corners; ++i) {
+        std::uint32_t rgb = face.color;
+        const std::size_t n = face.normal[face.smooth ? i : 0];
+        if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
+        v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
+    }
+    shift_texture(v, face.corners, shift);
+}
+
+// The vertices and unit normals of one frame of a model standing at place.
+void pose_at(const Model& model, const Transform& place, int frame, std::vector<Vec3>& points,
+             std::vector<Vec3>& normals) {
+    points = pose(model, frame);
+    normals = pose_normals(model, frame);
+    for (Vec3& p : points) p = apply(place, p);
+    Transform turn = place;
+    turn.t = {};
+    for (Vec3& n : normals) {
+        n = apply(turn, n);
+        const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+        if (length > 0) n = {n.x / length, n.y / length, n.z / length};  // scaled scenery
+    }
+}
+
 }  // namespace
+
+// The corners go round the face.
+void add_face(SceneMesh& out, const ModelFace& face, const TerrainVertex* v, bool two_sided) {
+    std::vector<TerrainVertex>& list = list_of(out, face);
+    const int last = face.corners - 1;
+    list.insert(list.end(), {v[0], v[1], v[last]});
+    if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
+    if (!two_sided) return;
+    list.insert(list.end(), {v[1], v[0], v[last]});
+    if (face.corners == 4) list.insert(list.end(), {v[2], v[1], v[3]});
+}
+
+std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time) {
+    std::shared_ptr<PosedBody> body;
+    for (const Instance& i : scene.instances) {
+        const auto model = i.actor == actor && !i.hidden ? scene.models.find(i.model) : scene.models.end();
+        if (model == scene.models.end()) continue;
+        std::vector<Vec3> points, normals;
+        pose_at(model->second, i.place, shown_frame(i, model->second, time), points, normals);
+        // All models of the actor: of a turret the guns fly as well as the base.
+        if (!body) body = std::make_shared<PosedBody>(), body->origin = i.place.t;
+        for (const ModelFace& face : model->second.faces) {
+            if (face.group != 0) continue;
+            PosedFace posed{face, {}};
+            pose_face(model->second, face, points, normals, time, i.shift, posed.v);
+            body->faces.push_back(posed);
+        }
+    }
+    return body;
+}
 
 std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal) {
     // The direction to the light as the original has it: 1 east, 4 up, 2 south.
@@ -819,26 +870,12 @@ Shift texture_shift(const Actor& a) {
 
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
                const Shift& shift) {
-    std::vector<Vec3> points = pose(model, frame), normals = pose_normals(model, frame);
-    for (Vec3& p : points) p = apply(place, p);
-    Transform turn = place;
-    turn.t = {};
-    for (Vec3& n : normals) {
-        n = apply(turn, n);
-        const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
-        if (length > 0) n = {n.x / length, n.y / length, n.z / length};  // scaled scenery
-    }
+    std::vector<Vec3> points, normals;
+    pose_at(model, place, frame, points, normals);
     for (const ModelFace& face : model.faces) {
         if (face.group != 0) continue;
-        const std::uint8_t* uv = uv_of(model, face, time);
         TerrainVertex v[4] = {};
-        for (int i = 0; i < face.corners; ++i) {
-            std::uint32_t rgb = face.color;
-            const std::size_t n = face.normal[face.smooth ? i : 0];
-            if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
-            v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
-        }
-        shift_texture(v, face.corners, shift);
+        pose_face(model, face, points, normals, time, shift, v);
         add_face(out, face, v);
     }
     if (model.effects.empty()) return;

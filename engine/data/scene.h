@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -186,6 +187,20 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
                const Shift& shift = {});
 // The shift of an actor's own record, none for the classes that keep something else there.
 Shift texture_shift(const Actor& actor);
+// Clockwise on the screen it shows, two_sided from behind as well.
+void add_face(SceneMesh& out, const ModelFace& face, const TerrainVertex* v, bool two_sided = false);
+
+// A face of a posed model in the world, coloured and textured as add_frame draws it.
+struct PosedFace {
+    ModelFace face;
+    TerrainVertex v[4] = {};
+};
+struct PosedBody {
+    Vec3 origin;  // of the model, where it stands
+    std::vector<PosedFace> faces;
+};
+// What the actor shows after time seconds, face by face: that flies when it breaks. Null without a model.
+std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time);
 // The video screens, only for the time a radio picture is on show (TerrainView::set_video).
 void add_screens(SceneMesh& out, const Scene& scene);
 // The instances that move (animated) or the ones that stand still, as they look from eye after time seconds.
