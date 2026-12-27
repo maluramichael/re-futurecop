@@ -68,6 +68,30 @@ RE_TEST(showcase_voices_play_into_a_recording) {
     fcop::Mixer::recording = nullptr;
 }
 
+// A run played faster than its sound: no spoken line is lost, and the steps of one picture do not pile up an effect.
+RE_TEST(showcase_says_every_line_and_starts_an_effect_once_a_picture) {
+    const std::vector<std::uint8_t> bytes = wave_of(1200, 192);  // 50 ms
+    fcop::Mixer mixer(48000);
+    fcop::Mixer::recording = &mixer;
+    {
+        fcop::Voices speaker(true);
+        speaker.say(bytes);
+        speaker.say(bytes);
+        check(loudest(mixer, 2400) == 16384, "the first line, alone");
+        check(mixer.talking(), "the second waits");
+        check(loudest(mixer, 2400) == 16384, "and is said after it");
+        check(loudest(mixer, 100) == 0 && !mixer.talking(), "both have ended");
+
+        fcop::Voices effects(true);
+        effects.play(bytes, 1, 8);
+        effects.play(bytes, 1, 8);
+        check(loudest(mixer, 100) == 16384, "once in a picture");
+        effects.play(bytes, 1, 8);
+        check(loudest(mixer, 100) == 32767, "and again in the next");
+    }
+    fcop::Mixer::recording = nullptr;
+}
+
 // The exe takes the routes in the order of app/stages.h (app/CMakeLists.txt numbers them).
 RE_TEST(showcase_embeds_the_routes_in_the_order_of_the_stages) {
     std::ifstream in(FUTURECOP_ROUTES "/../../app/CMakeLists.txt", std::ios::binary);

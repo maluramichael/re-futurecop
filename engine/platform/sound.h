@@ -60,6 +60,8 @@ public:
     // Starts the WAV unless `most` of this key play already or every voice is busy. The bytes have to stay until
     // the voices are gone.
     void play(const std::vector<std::uint8_t>& wav, int key, int most);
+    // A spoken line of voices that only speak: play(wav, 0, 1), and a recording says it after the one still running.
+    void say(const std::vector<std::uint8_t>& wav);
     // A sound that goes on until stop(id), started over at its end; up to 8 at once, apart from play(). The bytes
     // have to stay as for play().
     // ponytail: the whole wave repeats, the loop points of its smpl chunk are not read.

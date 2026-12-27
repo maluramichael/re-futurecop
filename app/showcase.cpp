@@ -137,9 +137,10 @@ public:
         for (int i = 0; i < kCardPictures; ++i) put(picture, false);
     }
 
-    // The last picture stays while what still sounds plays out.
+    // The last picture stays while what still sounds plays out, and until the radio has said everything.
     void tail() {
-        for (int i = 0; i < kTailPictures && !last_.pixels.empty(); ++i) put(last_, true);
+        for (int i = 0; (i < kTailPictures || mixer_.talking()) && why_.empty() && !last_.pixels.empty(); ++i)
+            put(last_, true);
     }
 
     bool finish() {

@@ -272,7 +272,7 @@ void Mission::say_script() {
 
 void Mission::run_radio(int ticks) {
     if (const fcop::SpeechClip* clip = radio_->step(ticks)) {
-        speaker_->play(clip->voice, 0, 1);
+        speaker_->say(clip->voice);
         say_("radio " + clip->name);
     }
 }
