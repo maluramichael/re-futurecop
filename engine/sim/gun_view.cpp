@@ -13,7 +13,6 @@ namespace {
 
 using List = std::vector<TerrainVertex>;
 
-constexpr float kCircle = 2 * 3.14159265f;
 constexpr std::uint32_t kGreenBolt = 0x0CFF0C, kRedBolt = 0xFF0808;
 constexpr std::uint32_t kShieldColor = 0x404040, kShieldStruck = 0x603000;
 constexpr std::uint32_t kPoweredColor = 0x404060, kPoweredStruck = 0x7F6000;

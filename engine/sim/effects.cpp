@@ -96,8 +96,9 @@ void Effects::play(const EffectEvent& e) {
     if (e.column >= 0)
         show_table(e);
     else
-        spawn(e.bank, e.effect, e.at, e.player, 0,
-              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body, false, e.anchor});
+        spawn(
+            e.bank, e.effect, e.at, e.player, 0,
+            {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body, false, e.anchor});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -216,7 +217,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     if (!hung && !shot && looped(bank, effect)) return;
     const EffectDef& d = *found;
     using combat_math::operator+;
-    // ponytail: an effect that follows its shot drops the anchor, no muzzle effect of a heavy weapon follows.
+    // ponytail: an effect that follows its shot loses the anchor when it moves; carry it along when one shows that.
     const Vec3 at = raised(d.kind == 87 ? place : place + anchor, &d);
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);

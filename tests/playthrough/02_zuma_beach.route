@@ -108,6 +108,8 @@ hold none 60
 # From here on it saves its rounds for the tanks and the tower.
 thrift
 goto 140 -82
+# Around the tank that waits in front of the station.
+goto 141 -77.5
 goto 147.0 -76.47
 goto 148.3 -76.47
 hold forward 8
@@ -130,8 +132,8 @@ hold none 60
 
 # The big tank, after a short wait. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
-hold none 30
-goto 128 -72
+hold none 60
+goto 126 -72
 kill 65
 hold none 60
 goto 108.7 -72.7
@@ -148,7 +150,7 @@ kill 199
 # The cockpit comes a little later: until then it fights what shoots from around the tower, then it goes back down
 # into the tunnel for the cockpit.
 clear 80
-goto 108.6 -72
+goto 111 -72
 kill 288
 hold none 300
 won
