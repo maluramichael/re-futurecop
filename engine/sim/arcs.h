@@ -30,6 +30,7 @@ struct Arc {
     const EffectDef* look = nullptr;
     std::uint32_t with = 0;  // what it goes along with (EffectEvent::shot), 0 nothing
     Vec3 centre;
+    Vec3 off{};       // from what it goes with to the centre
     float left = 0;   // seconds, below 0 as long as what it goes with
     float hold = 0;   // seconds until the strips may strike anew
     bool fed = true;  // what it goes with was still there in this step

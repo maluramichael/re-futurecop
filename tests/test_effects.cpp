@@ -1017,18 +1017,51 @@ RE_TEST_DATA(a_smoke_that_loops_ends_with_what_made_it) {
     check(effects.particles().empty(), "until the next band or the death of the actor");
 }
 
-// Program (0x42ca04): on an actor an effect sits at the middle of its model, a glow (class 87) at the actor itself.
-RE_TEST(a_glow_stays_at_the_actor_and_a_disc_at_its_middle) {
-    fcop::EffectData data;
-    data.defs[0][1] = def(89, {{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x3e, 0xFF}});
-    data.defs[0][2] = def(87, {{0x35, 1}, {0x43, 0x10}, {0x49, 1}});
-    fcop::Effects effects(data);
-    for (const int id : {1, 2}) {
-        fcop::EffectEvent event{{}, id};
-        event.shot = 7;
-        event.anchor = {1, 0, 0};
+// Program (0x42ca04, GetEffectAnchor 0x42c4d0): on an actor an effect sits at the point of its model that byte 0x1E of
+// its definition names, 0 to 3 a mount, else the middle; 255 takes the point of the effect before it. It turns with the
+// model with flag 4 or 0x100. A glow (class 87) stays at the actor itself.
+RE_TEST(an_effect_sits_at_the_point_its_definition_names) {
+    const auto disc = [](int point, int flags, int chain = 0) {
+        return def(89, {{0x15, chain},
+                        {0x1e, point},
+                        {0x22, 1},
+                        {0x32, flags & 0xFF},
+                        {0x33, flags >> 8},
+                        {0x35, 2},
+                        {0x36, 16},
+                        {0x3e, 0xFF}});
+    };
+    fcop::EffectEvent event;
+    event.points.mounts = {{{1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}}};
+    event.points.middle = {5, 0, 0};
+    event.points.turn = {{{0, 0, 1}, {0, 1, 0}, {-1, 0, 0}}, {}};  // a quarter turn: x becomes -z
+    // Where the discs of effect 1 show, in the order they are made.
+    const auto shown = [&event](std::map<int, fcop::EffectDef> defs) {
+        fcop::EffectData data;
+        data.defs[0] = std::move(defs);
+        fcop::Effects effects(data);
+        event.effect = 1;
         effects.play(event);
+        std::vector<fcop::Vec3> out;
+        for (const fcop::Disc& d : effects.discs()) out.push_back(d.centre);
+        return out;
+    };
+    for (int point = 0; point < 4; ++point)
+        check(shown({{1, disc(point, 0)}}).at(0).x == point + 1.0f, "mount " + std::to_string(point));
+    for (const int point : {255, 4}) check(shown({{1, disc(point, 0)}}).at(0).x == 5, "the middle");
+    for (const int flags : {4, 0x100}) {
+        const fcop::Vec3 at = shown({{1, disc(255, flags)}}).at(0);
+        check(at.x == 0 && at.z == -5, "turns with the model, flags " + std::to_string(flags));
     }
-    check(effects.discs().size() == 1 && effects.discs()[0].centre.x == 1, "the disc a cell ahead");
+    // The chain comes first in the list only when it waits, so both are there in the order made.
+    const std::vector<fcop::Vec3> pair = shown({{1, disc(2, 0, 2)}, {2, disc(255, 0)}});
+    check(pair.size() == 2 && pair[0].x == 3 && pair[1].x == 3, "the chain names none and takes that point");
+
+    fcop::EffectData data;
+    data.defs[0][1] = def(87, {{0x1e, 255}, {0x35, 1}, {0x43, 0x10}, {0x49, 1}});
+    fcop::Effects effects(data);
+    event.effect = 1;
+    event.shot = 7;
+    effects.play(event);
     check(effects.trails().size() == 1 && effects.trails()[0].head.x == 0, "the glow at the actor");
 }

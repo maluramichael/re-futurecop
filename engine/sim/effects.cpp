@@ -98,7 +98,7 @@ void Effects::play(const EffectEvent& e) {
     else
         spawn(
             e.bank, e.effect, e.at, e.player, 0,
-            {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body, false, e.anchor});
+            {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body, false, e.points});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -129,8 +129,10 @@ void Effects::show_table(const EffectEvent& e) {
 }
 
 void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
+    using combat_math::operator+;
+    // ponytail: the offset of what follows keeps its direction while the shot turns, at most a quarter cell.
     for (Arc& a : arcs_)
-        if (a.with == shot) a.centre = raised(at, a.look), a.fed = true;
+        if (a.with == shot) a.centre = raised(at + a.off, a.look), a.fed = true;
     for (Later& l : later_)
         if (l.from.shot == shot) l.at = at, l.fed = true;
     for (Halo& h : halos_)
@@ -138,7 +140,8 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     const auto along = [&](auto& list) {
         for (auto& one : list)
             if (one.with == shot) {
-                if (one.look->follows) one.centre = raised(at, one.look);
+                using combat_math::operator+;  // v141 does not look it up in a generic lambda
+                if (one.look->follows) one.centre = raised(at + one.off, one.look);
                 one.fed = true;
             }
     };
@@ -209,7 +212,7 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, anchor] = from;
+    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, points, named] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
@@ -217,8 +220,12 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     if (!hung && !shot && looped(bank, effect)) return;
     const EffectDef& d = *found;
     using combat_math::operator+;
-    // ponytail: an effect that follows its shot loses the anchor when it moves; carry it along when one shows that.
-    const Vec3 at = raised(d.kind == 87 ? place : place + anchor, &d);
+    // Program: a definition that names no point takes that of the effect before it (0x42ca04). A glow stays at the
+    // actor itself.
+    const int point = d.point != 255 ? d.point : named;
+    Vec3 off = point >= 0 && point < 4 ? points.mounts[point] : points.middle;
+    if (d.point_turns) off = apply(points.turn, off);
+    const Vec3 at = raised(d.kind == 87 ? place : place + off, &d);
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
@@ -239,8 +246,10 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             trails_.push_back(t);
         }
     } else if (d.kind == 88) {
-        if (arcs_.size() < kMostArcs)
+        if (arcs_.size() < kMostArcs) {
             arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, size, shape));
+            arcs_.back().off = off;
+        }
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos) halos_.push_back({&d, shot, at, sized(d.start, size), 0, true});
     } else if (d.kind == 89) {
@@ -251,7 +260,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                          discs_.end());
         const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
         if (discs_.size() < kMostDiscs)
-            discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true});
+            discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true, off});
     } else if (d.kind == 92) {
         const float radius = sized(d.start, size);
         // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
@@ -262,7 +271,8 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             turned += std::atan2(-way.z, way.x) * 4096 / kTurnAround;
             tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
         }
-        if (ripples_.size() < kMostRipples) ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped});
+        if (ripples_.size() < kMostRipples)
+            ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped, 0, true, off});
     } else if (d.kind == 90) {
         shatter(bank, d, place, depth, from);
     } else {
@@ -332,7 +342,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                times - 1,
                d.pause,
                d.pause,
-               {shot, false, hung, size, way, shape, true, below, body, landed, anchor},
+               {shot, false, hung, size, way, shape, true, below, body, landed, points, point},
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
@@ -344,11 +354,11 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                1,
                delay,
                0,
-               {shot, false, hung, size, way, shape, false, below, body, landed, anchor},
+               {shot, false, hung, size, way, shape, false, below, body, landed, points, point},
                hung || d.beam.ends});
     else
         spawn(bank, d.chain, place, player, depth + 1,
-              {shot, false, hung, size, way, shape, false, below, body, landed, anchor});
+              {shot, false, hung, size, way, shape, false, below, body, landed, points, point});
 }
 
 void Effects::step() {

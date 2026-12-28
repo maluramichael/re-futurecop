@@ -350,6 +350,8 @@ private:
     void split(const Shot& shot);
     bool roll(Shot& shot, Player& player, World& world);
     void show_hit(const Shot& shot);
+    // The points of the model of a shot, for the effects made on it.
+    ModelPoints points_of(const Shot& shot) const;
     void explode(const Shot& shot, Player& player, World& world);
     void spread(const WeaponStats& stats, const EffectDef& look, const Vec3& from);
     bool spread(Ring& ring, const Player& player, World& world);

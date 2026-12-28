@@ -391,6 +391,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     events_.push_back({from, stats.muzzle, 0, stats.sound});
     events_.back().shot = shot.id;
     events_.back().way = shot.way;
+    events_.back().points = points_of(shot);
     shots_.push_back(shot);
 }
 
@@ -662,11 +663,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         shot.target = target_;
     }
-    // Program: an effect on an actor sits at the middle of its model (0x42ca04, point 255 of its definition), a glow at
-    // the actor itself. ponytail: heavy slot only; hits and enemy muzzles sit there too in the program.
-    if (const auto found = scene_->models.find(stats.model); heavy && found != scene_->models.end())
-        if (const std::vector<FrameBound>& bounds = found->second.bounds; !bounds.empty())
-            events_.back().anchor = apply(shot_place(shot), bounds[0].centre) - from;
+    events_.back().points = points_of(shot);
     // Program: the actors of a step are listed before they are updated (SendMessageToActiveActors 0x43a8c0), so a new
     // shot first flies in the next step and its muzzle effect starts at the gun. ponytail: heavy slot only like the
     // arms above, gun, special and enemy shots join when the routes are retuned for it.

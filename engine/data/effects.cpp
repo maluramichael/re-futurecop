@@ -130,6 +130,9 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
     d.again = (byte(0x28) ^ 0x80) - 0x80;
     d.pause = seconds(word(0x2a));
     if (d.again < 0 || d.pause <= 0) d.again = 1;
+    // Program (ComputeEffectPlacement 0x42c850).
+    d.point = byte(0x1E);
+    d.point_turns = (word(0x32) & 0x104) != 0;
     d.closes = (word(0x32) & 0x800) != 0;
     d.stops = (word(0x32) & 0x1000) != 0;
     switch (a.kind) {

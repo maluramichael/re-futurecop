@@ -16,6 +16,13 @@ constexpr std::uint32_t kCarried = 0x80000000u, kServed = 0xFFFFFFFFu;
 // What an event names besides the four columns of a damage table.
 constexpr int kTorn = 4, kFalls = 5, kShocked = 6;
 
+// The model an effect is made on, for the point its definition names (GetEffectAnchor 0x42c4d0).
+struct ModelPoints {
+    std::array<Vec3, 4> mounts{};  // in model space, zero where the model has none
+    Vec3 middle{};                 // of its box in the frame it shows
+    Transform turn{};              // how it stands, without the place
+};
+
 // Something that shows or sounds, as the combat reports it.
 struct EffectEvent {
     Vec3 at;
@@ -30,7 +37,7 @@ struct EffectEvent {
     bool alone = false;       // without its sound and its chain
     int kinds = 0;            // with a column: the kinds of damage the actor took, they pick the groups of its table
     Vec3 way{};               // where what made it faces, zero none
-    Vec3 anchor{};            // from at to the middle of the model it is on, where all but glows show
+    ModelPoints points{};     // of the model at `at`: all but glows show at one of them
     float half = 0;           // half the height of the actor it is about, 0 unknown
     float radius = 0;         // of its model: the sizes a definition takes from its source count from it, 0 unknown
     std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
@@ -100,6 +107,7 @@ struct Disc {
     float radius = 0;           // at the start
     float age = 0, turned = 0;  // turned: radians
     bool fed = true;            // what it goes with was still there in this step
+    Vec3 off{};                 // from what it goes with to where it shows
 };
 
 // A ring or a ball (class 92) that grows and fades.
@@ -111,6 +119,7 @@ struct Ripple {
     float turned = 0, tipped = 1024;  // of a flat one, as add_flat_ring takes them
     int ticks = 0;
     bool fed = true;
+    Vec3 off{};  // as of a disc
 };
 
 struct SoundStart {
@@ -160,7 +169,8 @@ private:
         float below = 0;    // how far under the place the floor is when the map has none, 0 as far as size
         std::shared_ptr<const PosedBody> body{};  // what debris is thrown off
         bool landed = false;                      // where a piece of it ended, not where it stood
-        Vec3 anchor{};                            // see EffectEvent
+        ModelPoints points{};                     // see EffectEvent
+        int point = 255;                          // the point the effect before it named
     };
     // A chain that waits, or the repeats of an effect.
     struct Later {

@@ -58,6 +58,7 @@ void Combat::split(const Shot& shot) {
                                      (chance() - (n & 2 ? 0 : 1)) * kScatter};
         events_.push_back({shot.at, shot.stats.muzzle, shot.owner ? 0 : 1});
         events_.back().shot = piece.id;
+        events_.back().points = points_of(piece);
         pieces_.push_back(piece);
     }
 }
@@ -66,9 +67,22 @@ void Combat::split(const Shot& shot) {
 // radius of the shot's model (CreateEffectSource 0x42c620), not the half cell of what has no model.
 void Combat::show_hit(const Shot& shot) {
     events_.push_back({shot.at, shot.stats.hit, shot.owner ? 0 : 1});  // program: bank 1 is the walker's
+    events_.back().points = points_of(shot);
     const auto model = scene_->models.find(static_cast<std::uint32_t>(shot.stats.model));
     if (model != scene_->models.end() && !model->second.bounds.empty())
         events_.back().radius = model->second.bounds[0].radius;
+}
+
+// ponytail: of the first frame, the shot models of the CD hardly move.
+ModelPoints Combat::points_of(const Shot& shot) const {
+    ModelPoints out;
+    const auto model = scene_->models.find(static_cast<std::uint32_t>(shot.stats.model));
+    if (model == scene_->models.end()) return out;
+    for (int slot = 0; slot < 4; ++slot) out.mounts[slot] = mount(model->second, slot, 0);
+    if (!model->second.bounds.empty()) out.middle = model->second.bounds[0].centre;
+    out.turn = shot_place(shot);
+    out.turn.t = {};
+    return out;
 }
 
 void Combat::explode(const Shot& shot, Player& player, World& world) {

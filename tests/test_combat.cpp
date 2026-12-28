@@ -311,7 +311,7 @@ RE_TEST(hellfire_flies_and_reloads) {
 }
 
 // Running original (heavy shot at the start of mission 1, step by step): the rocket stays at the gun in the step it is
-// fired, and its muzzle effect is anchored to the middle of its model.
+// fired, and its muzzle effect has the points of its model.
 RE_TEST(a_heavy_shot_starts_at_the_gun_and_flies_a_step_later) {
     Range r;
     fcop::Model rocket = r.scene.models.at(1);
@@ -328,8 +328,9 @@ RE_TEST(a_heavy_shot_starts_at_the_gun_and_flies_a_step_later) {
         if (e.shot != g.combat.shots()[0].id) continue;
         seen = true;
         check(e.at.x == at.x && e.at.y == at.y && e.at.z == at.z, "the event is at the gun, where the shot waits");
-        check(std::abs(e.anchor.x - 0.25f) < 1e-5f && std::abs(e.anchor.y) < 1e-5f && std::abs(e.anchor.z) < 1e-5f,
-              "a quarter cell east of it: " + std::to_string(e.anchor.x));
+        const fcop::Vec3 middle = fcop::apply(e.points.turn, e.points.middle);
+        check(std::abs(middle.x - 0.25f) < 1e-5f && std::abs(middle.y) < 1e-5f && std::abs(middle.z) < 1e-5f,
+              "its middle a quarter cell east: " + std::to_string(middle.x));
     }
     check(seen, "a muzzle effect goes with the shot");
     g.hold(0, 1);
