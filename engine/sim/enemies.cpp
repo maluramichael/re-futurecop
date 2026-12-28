@@ -681,8 +681,10 @@ bool Enemies::load(EnemyWeapon& w) {
     return w.timer >= w.stats.delay;
 }
 
-// A blocked or not yet aimed shot waits.
+// A blocked or not yet aimed shot waits. Program (FireEnemyWeapon 0x44d960): shells that fly in an arc are never
+// blocked, neither by a wall nor by a sector.
 bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
+    if (combat_math::lobbed(w.stats.type)) return true;
     if (!s.clear) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
     return lets_go(w.block.flags, facing(e.nose + w.pitch, wrap(s.bearing - e.aim), s.away, s.rise));
@@ -690,6 +692,15 @@ bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
 
 bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
     return load(w) && aimed(e, w, s);
+}
+
+// Program (0x44d960, 0x44e5e0): a shot that is blocked when it is let go goes back into the burst, unloads the gun and
+// sets its timer back 0 to 255 ticks on top. Loading it again takes the whole delay and turns to the other point:
+// close by, only one of the two may be inside the fire sector.
+void Enemies::hold_back(EnemyWeapon& w) {
+    blocks_ = blocks_ * 1103515245u + 12345u;
+    w.timer -= w.stats.delay + static_cast<int>(blocks_ >> 16 & 255);
+    if (w.block.flags & kInTurn) w.other = !w.other;
 }
 
 void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
@@ -851,7 +862,10 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
                 for (EnemyWeapon& w : e.weapons) {
                     if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
                     const Sight s = sight(e, w, w.target, combat, player, world);
-                    if (s.clear) fire(e, w, s, combat, player, world);
+                    if (aimed(e, w, s))
+                        fire(e, w, s, combat, player, world);
+                    else
+                        hold_back(w);
                 }
             }
             break;
@@ -980,16 +994,15 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         if (w.at_actor >= 0 || w.off || (e.popup.on && !w.seen)) continue;
         if (!load(w) || !w.seen) continue;
         if (!aimed(e, w, see(w))) {
-            // Program (0x44d960, 0x44e5e0): a blocked shot goes back and loading it again turns to the other point.
-            // Close by, only one of the two may be inside the fire sector.
-            if (w.block.flags & kInTurn) w.other = !w.other;
+            hold_back(w);
             continue;
         }
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
-            const Sight s = see(w);
-            const float off = wrap(s.bearing - e.aim);
-            if (!lets_go(w.block.flags, facing(e.nose + w.pitch, off, s.away, s.rise))) continue;
+            if (!aimed(e, w, see(w))) {
+                hold_back(w);
+                continue;
+            }
         }
         fire(e, w, see(w), combat, player, world);
     }

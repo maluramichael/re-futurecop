@@ -240,6 +240,7 @@ private:
     static bool load(EnemyWeapon& weapon);
     static bool aimed(const Enemy& enemy, const EnemyWeapon& weapon, const Sight& sight);
     static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
+    void hold_back(EnemyWeapon& weapon);  // a loaded shot that was blocked
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
                      World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, World& world);
@@ -273,7 +274,8 @@ private:
     unsigned rng_ = 1;
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     unsigned sparks_ = 1;
-    int ticks_ = 0;  // of the mission, for when an animation started
+    unsigned blocks_ = 1;  // of the waits after blocked shots
+    int ticks_ = 0;        // of the mission, for when an animation started
 };
 
 }  // namespace fcop

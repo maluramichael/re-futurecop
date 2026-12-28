@@ -233,6 +233,80 @@ RE_TEST_DATA(enemy_fires_by_sector) {
                                                          std::to_string(static_cast<int>(c.degrees)) + " degrees");
 }
 
+// Program (FireEnemyWeapon 0x44d960): a blocked shot goes back, the gun is unloaded and its timer set back 0 to 255
+// ticks, so the retry comes a delay and that much later, not at once when the way is free. act44 of M2C without its
+// turn speed: 60 degrees off its nose sector flags 6 block it, straight ahead they do not.
+RE_TEST_DATA(enemy_blocked_shot_waits) {
+    const Records m2c(game_dir);
+    int longest = 0;
+    for (int blocked = 200; blocked < 250; blocked += 7) {
+        Range r;
+        check(m2c.range(44, r), "act44 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 40, 0);
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | 6);
+        Game g(r, 2.5f, -32 + 4.33f);
+        g.run(blocked);
+        check(g.combat.shots().empty(), "it holds its fire");
+        g.player.place(25, -32, 0, g.world);
+        int wait = 0;
+        for (; wait < 100 && g.combat.shots().empty(); ++wait) g.step();
+        longest = std::max(longest, wait);
+    }
+    // Its delay is 150 ticks: at most 405 ticks, 51 steps.
+    check(longest > 10 && longest <= 52, "the longest wait: " + std::to_string(longest) + " steps");
+}
+
+// Program (FireEnemyWeapon 0x44d960): the arc types (4 and 20) skip the sector. The gun of act44 with type 4 lobs at a
+// walker 90 degrees off its nose, which sector flags 6 would hold back.
+RE_TEST_DATA(enemy_shell_knows_no_fire_sector) {
+    const Records m2c(game_dir);
+    Range r;
+    check(m2c.range(44, r), "act44 is in M2C");
+    fcop::Actor& a = r.scene.actors.back();
+    put16(a.fields, 40, 0);
+    put16(a.fields, 18, (a.i16(18) & ~0x807) | 6);
+    for (fcop::Actor& w : r.scene.actors)
+        if (w.kind == 98) w.fields[1] = 4;
+    Game g(r, 0, -27);
+    int steps = 0;
+    for (; steps < 200 && g.combat.shots().empty(); ++steps) g.step();
+    check(!g.combat.shots().empty(), "the shell flies");
+}
+
+// Program (UpdateSwingingShooter 0x41d510): marker 2 of the firing animation lets the shot go through
+// FireEnemyWeapon, sector included. act202 without flag 4, so it does not turn: the walker leaves its sector while the
+// animation runs.
+RE_TEST_DATA(enemy_popup_shot_keeps_its_fire_sector) {
+    const Records m2c(game_dir);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", 44);
+    check(cobj != nullptr, "Cobj44 is in M2C");
+    if (!cobj) return;
+    const fcop::Model model = fcop::parse_model(cobj->data);
+    // Whether the shot of the first firing animation leaves, the walker having moved to degrees off the nose.
+    const auto fires = [&](float degrees) {
+        Range r;
+        check(m2c.range(202, r), "act202 is in M2C");
+        r.scene.models[1] = model;
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 32, 0x40);
+        Game g(r, 5);
+        const fcop::Enemy* e = g.enemies.find(202);
+        if (!e || !e->popup.on) return false;
+        for (int i = 0; i < 400 && e->popup.playing != e->popup.fire; ++i) g.step();
+        check(e->popup.playing == e->popup.fire && g.combat.shots().empty(), "the firing animation starts");
+        const float off = degrees * 3.14159265f / 180;
+        g.player.place(20 + 5 * std::cos(off), -32 + 5 * std::sin(off), 0, g.world);
+        for (int i = 0; i < 100 && e->popup.playing == e->popup.fire; ++i) {
+            g.step();
+            if (!g.combat.shots().empty()) return true;
+        }
+        return false;
+    };
+    check(fires(10), "inside the sector the shot leaves");
+    check(!fires(60), "outside it does not");
+}
+
 // The same cosine takes the height along: it is that of the 3D way to the target (FireEnemyWeapon 0x44d960). A turret
 // whose field 44 has 2 pitches its nose after the target, up to 45 degrees (UpdateTurretActor 0x41c3e0). The walker
 // stands 5 cells ahead of act44, high above it. Flag 4 holds the shot back beyond 22.5 degrees off the nose.

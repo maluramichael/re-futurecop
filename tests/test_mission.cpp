@@ -641,7 +641,8 @@ RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent) {
     if (!mission) return check(false, "the map loads");
     bool alive = true, died = false, came_back = false;
     int points = 0;
-    for (int i = 0; i < 120000 && !mission->result(); i += 25) {
+    // Who wins is decided by chance, the time it takes varies widely: the opponent needs up to 135000 steps.
+    for (int i = 0; i < 200000 && !mission->result(); i += 25) {
         mission->hold(0, 25);
         const fcop::Body* lead = sky_captain(*mission);
         if (!lead) continue;

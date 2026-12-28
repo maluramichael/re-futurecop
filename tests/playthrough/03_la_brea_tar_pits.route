@@ -228,7 +228,6 @@ hold none 40
 # The switch in the shrine lets the lift go. It has to be stood on, then it takes the walker up.
 goto 98.4 -88
 goto 97 -88
-clear 30
 kill 346
 hold none 5
 goto 92.2 -88
@@ -268,7 +267,7 @@ goto 170 -72
 # A few steps by hand: without them the way to the door further on fails.
 hold forward 30
 goto 177.5 -71.5
-goto 177.5 -69.4
+goto 177.9 -69.4
 hold forward 12
 hold action 4
 hold none 60
