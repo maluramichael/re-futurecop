@@ -10,6 +10,9 @@ namespace fcop {
 namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
+// Program (UpdateGlows 0x449430): the durations of a glow count 1/4800 s and its speed is word * 300 / (16 * 8192)
+// cells a second, this much faster than the engine reads both. Only the resting emitter runs at that pace so far.
+constexpr float kGlowPace = 4800.0f / 4096;
 constexpr std::size_t kMostParticles = 700, kMostLater = 200;  // program: 700 points of showers
 constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
 // A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
@@ -194,7 +197,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             if (d.rests) {
                 using combat_math::operator*;
                 t.shot = 0, t.lasts = d.lasts, t.floor = at.y;
-                t.jet = combat_math::unit(way) * -d.speed;
+                t.jet = combat_math::unit(way) * -d.speed * kGlowPace;
             }
             t.points.push_back({at, t.jet, 0, random() * kTurnAround});  // the ribbon is there from the start
             t.fed = true;
@@ -340,13 +343,24 @@ void Effects::step() {
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;
-        const float life = t.look->life;
+        const bool rests = t.look->rests;
+        // Program: its emitter counts its time down first and makes a point before the points move, so the backblast has
+        // only one. A point keeps the last colour for one step more (stages without a duration).
+        if (rests) {
+            t.age += kSeconds;
+            const Vec3 newest = t.points.empty() ? t.head : t.points.back().at;
+            if (t.age < t.lasts && !t.points.empty() &&
+                std::hypot(t.head.x - newest.x, t.head.y - newest.y, t.head.z - newest.z) >= t.look->gap)
+                t.points.push_back({t.head, t.jet, 0, random() * kTurnAround});
+        }
+        const float pace = rests ? kGlowPace : 1;
+        const float life = t.look->life + (rests ? kSeconds * kGlowPace : 0);
         for (Trail::Point& p : t.points) {
-            p.age += kSeconds;
+            p.age += kSeconds * pace;
             p.way.y += t.look->lift * kSeconds;
             p.at = moved(p.at, p.way);
         }
-        if (t.age < t.lasts) {
+        if (!rests && t.age < t.lasts) {
             t.age += kSeconds;
             t.way.y -= t.fall * kSeconds;
             t.head = moved(t.head, t.way);
@@ -441,6 +455,11 @@ std::uint32_t twice(std::uint32_t c) {  // the program shows a colour twice as b
     std::uint32_t out = 0xFF000000u;
     for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
     return out;
+}
+
+// The colour of a point of a ribbon; one of a resting emitter ends in the glow's second colour, not in black.
+std::uint32_t point_color(const EffectDef& d, float age) {
+    return glow_color(d, d.rests ? std::min(age, d.life * 0.999f) : age);
 }
 
 // The colour of a point of a shower at its age.
@@ -559,7 +578,7 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
             const Vec3 side = unit(cross(p.at - last, eye - p.at));
             const auto at = [](const Vec3& v, std::uint32_t c) { return TerrainVertex{v.x, v.y, v.z, c, 0, 0}; };
             const float wide_a = d.radius + d.grow * age, wide_b = d.radius + d.grow * p.age;
-            const TerrainVertex a = at(last, glow_color(d, age)), b = at(p.at, glow_color(d, p.age));
+            const TerrainVertex a = at(last, point_color(d, age)), b = at(p.at, point_color(d, p.age));
             if (d.smoke) {
                 const auto edge = [](const TerrainVertex& middle, const Vec3& v, float u, float along) {
                     return TerrainVertex{v.x, v.y, v.z, middle.color, u, along};
@@ -741,12 +760,10 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const auto flame = effects.data().sprites.find(kFlame);
     for (const Trail& t : effects.trails()) {
         const EffectDef& d = *t.look;
-        // Not on the resting one (the backblast): the program draws them there too, but dim and spread out, while the
-        // two points of the engine lie on each other and light up twice as red.
-        if (!d.puffs || d.rests || flame == effects.data().sprites.end()) continue;
+        if (!d.puffs || flame == effects.data().sprites.end()) continue;
         for (const Trail::Point& p : t.points)
             add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
-                        glow_color(d, p.age), &flame->second, right, up);
+                        point_color(d, p.age), &flame->second, right, up);
     }
 }
 

@@ -128,27 +128,56 @@ RE_TEST_DATA(walker_rocket_trail_is_dark_red_smoke) {
     flash.shot = 7;
     flash.way = {1, 0, 0};
     effects.play(flash);
-    for (int i = 1; i <= 6; ++i) {
-        effects.step();
-        effects.follow(7, {0.3f * i, 0, 0}, {1, 0, 0});
-    }
-    fcop::SceneMesh mesh;
     fcop::Camera eye;
     eye.y = 100, eye.pitch = -90;
-    fcop::add_particles(mesh, effects, eye);
+    int i = 0;
+    const auto after = [&](int step) {
+        while (i < step) {
+            effects.step();
+            effects.follow(7, {0.3f * ++i, 0, 0}, {1, 0, 0});
+        }
+        fcop::SceneMesh mesh;
+        fcop::add_particles(mesh, effects, eye);
+        return mesh;
+    };
+    const auto back_of = [](const fcop::SceneMesh& mesh) {
+        float back = 0;
+        for (const fcop::TerrainVertex& v : mesh.add.at(9)) back = std::min(back, v.x);
+        return back;
+    };
+    // The one point of the jet in the running original (oracle step glows): 614 / 8192 cells a step, its red 15 less
+    // each, on the 7th step the olive of the second colour, on the 8th gone.
+    const int measured[] = {113, 98, 83, 68, 53, 38, 32};
+    check(back_of(after(3)) < -0.1f, "a ribbon to the point while the emitter burns");
+    for (int step = 3; step <= 7; ++step) {
+        fcop::SceneMesh now = after(step);
+        const std::vector<fcop::TerrainVertex>& puff = now.sprites[10];
+        check(puff.size() == 6, "one picture at step " + std::to_string(step) + ": " + std::to_string(puff.size()));
+        float x = 0;
+        for (const fcop::TerrainVertex& v : puff) {
+            x += v.x / 6;
+            check(std::abs(static_cast<int>(v.color >> 16 & 0xFF) - measured[step - 1]) <= 1 &&
+                      std::abs(static_cast<int>(v.color >> 8 & 0xFF) - 0x20) <= 1 && (v.color & 0xFF) == 0,
+                  "colour at step " + std::to_string(step) + ": " + std::to_string(v.color));
+        }
+        // The middle of the quad's six corners is its place.
+        check(std::abs(x + step * 614 / 8192.0f) < 0.01f, "place at step " + std::to_string(step));
+        check(step < 4 || back_of(now) > -0.1f, "no ribbon once the emitter stopped, step " + std::to_string(step));
+    }
+    check(after(8).sprites[10].empty(), "gone on the 8th step");
+
+    fcop::SceneMesh mesh = after(8);
     const std::vector<fcop::TerrainVertex>& smoke = mesh.add[9];
-    check(mesh.sprites[10].empty(), "no flame pictures on the jet");
     check(!smoke.empty() && smoke.size() % 6 == 0, "quads on page 10: " + std::to_string(smoke.size()));
-    float back = 0, front = 0, widest = 0;
+    float front = 0, widest = 0;
     for (const fcop::TerrainVertex& v : smoke) {
         const int red = v.color >> 16 & 0xFF, green = v.color >> 8 & 0xFF, blue = v.color & 0xFF;
         check(red >= green && red <= 0x80 && green <= 0x20 && blue == 0, "dark red: " + std::to_string(v.color));
         check(v.u > 144.0f / 256 && v.u < 163.0f / 256 && v.v > 84.0f / 256 && v.v < 148.0f / 256, "the strip");
-        back = std::min(back, v.x), front = std::max(front, v.x);
+        front = std::max(front, v.x);
         if (v.x > 0.5f) widest = std::max(widest, std::abs(v.z));
     }
     check(front > 1.5f, "the trail goes with the shot: " + std::to_string(front));
-    check(back < -0.1f && back > -1, "the jet stays behind the muzzle: " + std::to_string(back));
     // Half as wide as word 0x34 of the definition says at the shot, growing from there: 39 / 512 cells.
     check(widest >= trail.radius && widest < 2 * trail.radius, "width " + std::to_string(widest));
 }
