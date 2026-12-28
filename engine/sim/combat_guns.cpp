@@ -129,16 +129,20 @@ void Combat::touch(Flame& f, Player& player, World& world) {
 void Combat::burn_along(Player& player, World& world) {
     struct Stream {
         std::uint32_t owner = 0;
-        Vec3 from;              // the flame before, at first the gun
-        bool ended = false;     // the rest of it goes
-        bool stopped = false;   // at a wall: the older ones burn nobody any more
+        Vec3 from;             // the flame before, at first the gun
+        bool ended = false;    // the rest of it goes
+        bool stopped = false;  // at a wall: the older ones burn nobody any more
     };
     std::vector<Stream> streams;
     for (std::size_t i = flames_.size(); i-- > 0;) {
         Flame& f = flames_[i];
-        auto stream = std::find_if(streams.begin(), streams.end(), [&f](const Stream& s) { return s.owner == f.owner; });
+        auto stream =
+            std::find_if(streams.begin(), streams.end(), [&f](const Stream& s) { return s.owner == f.owner; });
         if (stream == streams.end()) stream = streams.insert(streams.end(), Stream{f.owner, f.gun});
-        if (f.spent > 0 && !--f.spent) stream->ended = true;
+        if (f.spent > 0) {
+            --f.spent;
+            if (!f.spent) stream->ended = true;
+        }
         f.at = f.at + f.way * kSeconds;
         f.age += kSeconds;
         f.radius += f.grow * kSeconds;
@@ -186,8 +190,21 @@ void Combat::burn(Player& player, World& world) {
     if (before && length(from - before->at) < flame_.gap) return;
     const Vec3 gun = before ? before->gun : from;
     const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
-    flames_.push_back({from, way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace, flame_.radius,
-                       flame_.grow, flame_.life, 0, burns_.damage, burns_.hit, 0, flame_.from, 0, 0, 0, {}, gun});
+    flames_.push_back({from,
+                       way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace,
+                       flame_.radius,
+                       flame_.grow,
+                       flame_.life,
+                       0,
+                       burns_.damage,
+                       burns_.hit,
+                       0,
+                       flame_.from,
+                       0,
+                       0,
+                       0,
+                       {},
+                       gun});
 }
 
 // A press switches the shield on or off, holding on leaves it as it is. Released it stays and uses up its ammunition by
