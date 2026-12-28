@@ -71,7 +71,8 @@ hold none 60
 goto 135 -149.9
 kill 128
 # Armour station 103, it serves only after a while.
-goto 123.6 -137.8
+goto 124.6 -137.8
+goto 123 -137.8
 hold none 200
 hold action 8
 hold none 100
