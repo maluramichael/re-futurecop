@@ -39,7 +39,7 @@ Do you remember how Future Cop felt? Play a mission next to the original and tel
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: music, footstep and engine sounds, two players and network games. Some shots and effects are still drawn as plain shapes.
+Still missing: music, two players and network games. Some shots and effects are still drawn as plain shapes.
 
 ## Screenshots
 
