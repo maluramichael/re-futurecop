@@ -387,7 +387,7 @@ private:
     const EffectData* effects_;
     int target_ = -1;
     std::optional<std::array<Vec3, 2>> arms_;  // see arms()
-    std::array<int, 2> kick_{};               // ticks left of each arm's kick
+    std::array<int, 2> kick_{};                // ticks left of each arm's kick
     unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;

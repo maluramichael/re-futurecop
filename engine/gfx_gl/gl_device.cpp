@@ -75,9 +75,10 @@ GLuint compile(GLenum kind, const char* source) {
 }
 
 GLenum blend_factor(DWORD d3d) {
-    return d3d == D3DBLEND_SRCALPHA ? GL_SRC_ALPHA : d3d == D3DBLEND_INVSRCALPHA ? GL_ONE_MINUS_SRC_ALPHA
-           : d3d == D3DBLEND_ZERO      ? GL_ZERO
-                                       : GL_ONE;
+    return d3d == D3DBLEND_SRCALPHA      ? GL_SRC_ALPHA
+           : d3d == D3DBLEND_INVSRCALPHA ? GL_ONE_MINUS_SRC_ALPHA
+           : d3d == D3DBLEND_ZERO        ? GL_ZERO
+                                         : GL_ONE;
 }
 
 void enable(GLenum what, bool on) {
