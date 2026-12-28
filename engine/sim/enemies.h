@@ -31,6 +31,8 @@ struct EnemyWeapon {
     bool ahead = false;        // a gun that never looks for a target: it fires straight ahead
     bool other = false;        // of a gun with flag 0x20: the next shot leaves the second mount
     float arc = -1;            // of Sky Captain: it fires this far off its nose, below 0 as the flags say
+    bool tilts = false;        // the gun follows its target up and down,
+    float pitch = 0;           // now this far over the body, radians
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -113,6 +115,8 @@ struct Enemy {
     float heading = 0, heading0 = 0;  // of the body, radians from north to east
     float aim = 0, aim0 = 0;          // of the guns
     float turn = 0;                   // radians per second the guns turn
+    float nose = 0;                   // of the body over the level, radians: it goes with the path
+    bool level = false;               // unless its path flags keep it level
     std::uint32_t gun = 0;            // the model that turns with the aim, 0 none
     float turned = 0;                 // the aim its boxes in the World have
     bool deck = false;                // the player can stand on it (World::is_deck)
@@ -214,7 +218,7 @@ private:
     // Where a gun shoots from, the way to its target from there and whether nothing is between.
     struct Sight {
         Vec3 muzzle;
-        float away = 0, bearing = 0;
+        float away = 0, bearing = 0, rise = 0;  // rise: cells the target is over the muzzle
         bool clear = false;
     };
     // target 0: the player.

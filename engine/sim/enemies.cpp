@@ -21,6 +21,7 @@ constexpr int kSpinningShots = 0x2000;  // the shots turn around the way they fl
 constexpr int kOff = 0x100;             // until a script turns it on
 constexpr int kByRank = 0x40;           // the most important target first, then the nearest
 constexpr int kHitsAll = 0x200;         // its shots hit everybody on their way
+constexpr int kLevel = 0x100;           // path flag: the body does not tilt (program 0x424bc0)
 constexpr int kWeakens = 0x1000;        // the splash of its shots gets weaker with the way flown
 constexpr int kLooksAgain = 0x4000;     // before each shot, though it has a target
 constexpr int kInTurn = 0x20;           // the shots leave the two mounts of the model in turn
@@ -189,13 +190,18 @@ void show(const Scene& scene, Instance& i, const PopUp& p, int now) {
 
 // Whether a gun lets a shot go that far off its nose (program, FireEnemyWeapon 0x44d960). The flags 1, 2 and 4 of its
 // block hold it back ahead, behind and to the sides; ahead and behind end at the cosine 0xec83 / 65536, about 22.5
-// degrees. 0x800 asks for 62000 / 65536.
-// ponytail: flat angle. The program takes the height along, pitched by the gun of a turret that tilts.
-bool lets_go(int flags, float off) {
+// degrees. 0x800 asks for 62000 / 65536. The cosine c is that of the whole angle, height included.
+bool lets_go(int flags, float c) {
     constexpr float kSector = 0xec83 / 65536.0f, kNarrow = 62000 / 65536.0f;
-    const float c = sim_math::cos(off);
     if (flags & kNarrowAhead) return c >= kNarrow;
     return !(flags & (c >= kSector ? 1 : c <= -kSector ? 2 : 4));
+}
+
+// Cosine between the nose, raised by pitch, and the way to a target off radians beside it, away cells far and rise up.
+float facing(float pitch, float off, float away, float rise) {
+    const float length = sim_math::hypot(away, rise);
+    if (length <= 0) return sim_math::cos(off);  // no target to measure, it shoots along its nose
+    return (sim_math::cos(pitch) * away * sim_math::cos(off) + sim_math::sin(pitch) * rise) / length;
 }
 
 }  // namespace
@@ -320,6 +326,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             e.gain = path_change(a.i16(at + 8));
             e.loss = path_change(a.i16(at + 10));
             e.never_brakes = a.i16(at) & kNeverBrakes;
+            e.level = a.i16(at) & kLevel;
             e.height = a.i16(at + 4) * 16 / 8192.0f;
             e.may_return = a.i16(at) & 1;
             e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
@@ -351,6 +358,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         if (w.block.flags & kWeakens) w.stats.flags |= combat_math::kWearsOff;
         w.burst = w.stats.burst;
         w.timer = w.stats.delay;
+        // Program (InitTurretPart 0x425530, UpdatePathTurret 0x4258d0): flag 0x10 of a mounted gun's byte.
+        w.tilts = (a.kind == 20 || a.kind == 28) && (a.u8(56 + std::max(part, 0)) & 0x10);
         e.weapons.push_back(w);
     };
     if (a.kind == kForceField) {
@@ -404,6 +413,10 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
         // Field 40 is the turn speed (4096 the full turn, per tick after the program's two shifts), 0 cannot turn.
         e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
         e.limited = a.i16(44) & 0x20;
+        // Program (InitTurretActor 0x41bf90, UpdateTurretActor 0x41c3e0): flag 2 tilts a gun that follows its weapon
+        // (1) or somebody it looked for itself.
+        const bool tilts = (a.i16(44) & 2) && ((a.i16(44) & 1) || ((a.i16(44) & 4) && a.u8(33) != 0));
+        for (EnemyWeapon& w : e.weapons) w.tilts = tilts;
         // It neither follows its weapon (1) nor looks for somebody to turn to (byte 33).
         e.spins = a.kind != 8 && a.kind != kNeutralClass && e.turn != 0 && (a.i16(44) & 5) == 4 && a.u8(33) == 0;
     } else if (a.kind == 27) {
@@ -572,6 +585,12 @@ void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
 
 void Enemies::move(Enemy& e, const World& world) {
     if (!e.path) return;
+    // ponytail: the slope of the path's piece. The program tilts a body that follows the ground with the ground's
+    // normal; take that from World::floor if a fire sector on a slope differs.
+    if (e.to >= 0 && !e.level) {
+        const Vec3 &a = (*e.path)[e.from].at, &b = (*e.path)[e.to].at;
+        if (flat(a, b) > 1e-3f) e.nose = sim_math::atan2(b.y - a.y, flat(a, b));
+    }
     // Walkers stand still to shoot.
     if (e.stopped || e.to < 0 || (e.kind == 26 && e.sees())) {
         e.speed = 0;
@@ -626,6 +645,7 @@ Enemies::Sight Enemies::sight(const Enemy& e, std::uint32_t target, const Combat
     const Vec3 mark = body ? body->centre() : Vec3{player.x, player.y + kEye, player.z};
     s.away = flat(s.muzzle, mark);
     s.bearing = towards(s.muzzle, mark);
+    s.rise = mark.y - s.muzzle.y;
     Vec3 wall;
     s.clear = !world.blocked(s.muzzle, mark, wall);
     return s;
@@ -647,7 +667,7 @@ bool Enemies::load(EnemyWeapon& w) {
 bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
     if (!s.clear) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
-    return lets_go(w.block.flags, wrap(s.bearing - e.aim));
+    return lets_go(w.block.flags, facing(e.nose + w.pitch, wrap(s.bearing - e.aim), s.away, s.rise));
 }
 
 bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
@@ -901,6 +921,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     // What it turns to: the target of its first gun that has one.
     float bearing = 0;
     bool looks = false;
+    const float step = e.halted ? 0 : e.turn * kSeconds;
 
     for (EnemyWeapon& w : e.weapons) {
         if (w.at_actor >= 0 || w.ahead) continue;
@@ -920,13 +941,17 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
             bearing = towards(muzzle, place_of(w));
             looks = true;
         }
+        if (w.tilts) {
+            const Sight s = w.seen ? see(w) : Sight{};  // without a target it goes back level
+            const float goal = std::clamp(sim_math::atan2(s.rise, s.away), -kPi / 4, kPi / 4);  // program: 45 degrees
+            w.pitch += std::clamp(goal - w.pitch, -step, step);
+        }
     }
 
     // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays
     // as it was.
     float goal = looks ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
     if (e.popup.on && !(up && looks && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
-    const float step = e.halted ? 0 : e.turn * kSeconds;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
     if (e.popup.on && up && (e.popup.flags & kSpins)) e.aim = wrap(e.aim + step);
     if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
@@ -943,7 +968,8 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
             const Sight s = see(w);
-            if (!lets_go(w.block.flags, wrap(s.bearing - e.aim))) continue;
+            const float off = wrap(s.bearing - e.aim);
+            if (!lets_go(w.block.flags, facing(e.nose + w.pitch, off, s.away, s.rise))) continue;
         }
         fire(e, w, see(w), combat, player, world);
     }

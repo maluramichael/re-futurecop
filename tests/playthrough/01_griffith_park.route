@@ -39,12 +39,11 @@ goto 117.7 -110
 kill 117
 kill 117
 kill 117
-hold none 160
+hold none 240
 blast 462
 
-# The gunship that comes after the crash, then through the gate into the yard, repair there.
+# Through the gate into the yard, repair there. The mortar is kept for the west tower.
 hold none 30
-kill 81
 goto 121 -100
 goto 115.3 -101.2
 hold none 30
@@ -53,7 +52,7 @@ hold none 60
 clear 60
 
 # Red switch: call the lift down, ride it up.
-goto 117.6 -95.5
+goto 117.2 -95.5
 hold action 1
 hold none 300
 goto 116.6 -95.5
@@ -85,7 +84,7 @@ hold none 60
 
 # Standing before the observatory takes the shields off both towers; the station there repairs.
 goto 131.6 -94.8
-goto 138.2 -95
+goto 139.2 -95
 hold none 120
 hold action 8
 hold none 30

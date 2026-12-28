@@ -203,7 +203,7 @@ goto 171 -87.4
 goto 168 -94
 goto 157.5 -95.8
 hold action 4
-hold none 60
+hold none 150
 
 # The switch of the last fence.
 goto 148 -97

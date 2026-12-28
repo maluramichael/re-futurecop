@@ -233,6 +233,68 @@ RE_TEST_DATA(enemy_fires_by_sector) {
                                                          std::to_string(static_cast<int>(c.degrees)) + " degrees");
 }
 
+// The same cosine takes the height along: it is that of the 3D way to the target (FireEnemyWeapon 0x44d960). A turret
+// whose field 44 has 2 pitches its nose after the target, up to 45 degrees (UpdateTurretActor 0x41c3e0). The walker
+// stands 5 cells ahead of act44, high above it. Flag 4 holds the shot back beyond 22.5 degrees off the nose.
+RE_TEST_DATA(enemy_fire_sector_takes_the_height_along) {
+    const Records m2c(game_dir);
+    const auto fires = [&](int sector, int turret, float degrees) {
+        Range r;
+        check(m2c.range(44, r), "act44 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | sector);
+        put16(a.fields, 40, 500);  // it can turn: act44 itself stands fixed
+        put16(a.fields, 44, turret);
+        a.fields[33] = 1;
+        Game g(r, 5);
+        // The muzzle is at the middle of the box, 0.5 up, the walker is aimed at 0.6 over its feet.
+        const float height = 5 * std::tan(degrees * 3.14159265f / 180) - 0.1f;
+        for (int i = 0; i < 200; ++i) {
+            g.player.y = height;
+            g.enemies.step(g.scene_, g.combat, g.player, g.world);
+            if (!g.combat.shots().empty()) return true;
+            g.combat.step(0, g.player, g.world);
+        }
+        return g.lost() > 0;
+    };
+    check(fires(4, 4, 21) && !fires(4, 4, 24), "the sector ends at 22.5 degrees upwards too");
+    check(!fires(1, 4, 21) && fires(1, 4, 24), "above the sector ahead it is no longer ahead");
+    check(fires(4, 6, 40), "a turret that tilts aims up");
+    check(fires(4, 6, 65) && !fires(4, 6, 70), "up to 45 degrees");
+}
+
+// The nose of a vehicle goes with its path (program 0x424bc0), unless the path flag 0x100 keeps it level. act31 of M2C
+// stands on a piece that climbs 35 degrees to the east, towards the walker above it.
+RE_TEST_DATA(enemy_vehicle_fires_along_its_climbing_path) {
+    const Records m2c(game_dir);
+    const auto fires = [&](int path_flags) {
+        Range r;
+        check(m2c.range(31, r), "act31 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | 4);
+        put16(a.fields, 32, path_flags);
+        put16(a.fields, 34, 0);  // it does not drive
+        a.east = 20;             // at the first node
+        a.south = 32;
+        std::vector<fcop::PathNode> net(2);
+        net[0].at = {20, 0, -32};
+        net[1].at = {30, 7, -32};
+        net[0].link[0] = 1;
+        for (const fcop::ActorSlot& slot : a.slots)
+            if (slot.type == "Cnet") r.scene.paths[slot.number] = net;
+        Game g(r, 5);
+        for (int i = 0; i < 200; ++i) {
+            g.player.y = 3.4f;  // 35 degrees over the middle of the vehicle
+            g.enemies.step(g.scene_, g.combat, g.player, g.world);
+            if (!g.combat.shots().empty()) return true;
+            g.combat.step(0, g.player, g.world);
+        }
+        return g.lost() > 0;
+    };
+    check(fires(0), "it fires up its path");
+    check(!fires(0x100), "level it does not");
+}
+
 // Class 8, gun turret with weapon 8: two shots 3 apart (56 ticks), then the reload of 32 (601) and 3 again.
 RE_TEST_DATA(enemy_gun_turret) {
     behaves(Records(game_dir), {38, 8, 50, 12, 100, 7, 89});
