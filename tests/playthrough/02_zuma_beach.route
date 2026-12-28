@@ -128,8 +128,9 @@ hold none 30
 hold action 8
 hold none 60
 
-# The big tank. The floor it stands on goes with it, and the player on it drops into the tunnel.
+# The big tank, after a short wait. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
+hold none 30
 goto 125 -72
 kill 65
 hold none 60
@@ -140,12 +141,14 @@ hold none 60
 goto 112.5 -72
 kill 198
 hold none 30
-# A few steps by hand toward the upper floor.
-hold forward 36
+# A few steps by hand toward the upper floor, to where the way up the ramp is found.
+hold forward 34
 goto 106 -72
 kill 199
-# The cockpit comes a little later: until then it fights what shoots from around the tower.
+# The cockpit comes a little later: until then it fights what shoots from around the tower, then it goes back down
+# into the tunnel for the cockpit.
 clear 80
+goto 108.6 -72
 kill 288
 hold none 300
 won

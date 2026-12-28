@@ -23,10 +23,10 @@ goto 130.5 -138.8
 goto 115.6 -136
 goto 101 -136.5
 kill 102
+blast 132
+blast 93
 goto 96 -136
 goto 100 -136.7
-kill 93
-kill 132
 goto 128 -138.6
 goto 131.6 -137.7
 hold action 4
@@ -229,6 +229,7 @@ hold none 40
 goto 98.4 -88
 goto 97 -88
 clear 30
+kill 346
 hold none 5
 goto 92.2 -88
 hold action 6

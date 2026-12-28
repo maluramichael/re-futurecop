@@ -186,12 +186,16 @@ constexpr int kRedPoints = 25, kRedTanks = 27, kRedChoppers = 28, kRedOutposts =
 constexpr int kOpponentLevel = 19;
 
 std::unique_ptr<Mission> precinct(const std::string& game_dir, fcop::Window& window, const wchar_t* map,
-                                  bool opponent = false, int level_of_opponent = 0) {
+                                  bool opponent = false, int level_of_opponent = 0, bool turrets = true) {
     fcop::GameData game;
     game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
     Level level;
     if (!load_level(game, map, level).empty()) return nullptr;
     if (!opponent) without_opponent(level);
+    auto& actors = level.scene.actors;
+    if (!turrets)
+        actors.erase(std::remove_if(actors.begin(), actors.end(), [](const fcop::Actor& a) { return a.kind == 8; }),
+                     actors.end());
     said.clear();
     auto mission =
         std::make_unique<Mission>(window, std::move(level), false, say, fcop::kStartLoadout, level_of_opponent);
@@ -256,7 +260,8 @@ RE_TEST_DATA(precinct_blue_tanks_in_the_red_base_lose_confluence) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
-    const auto mission = precinct(game_dir, window, L"ConFt");
+    // Without the turrets: those of the red base stop every tank in the gap before it.
+    const auto mission = precinct(game_dir, window, L"ConFt", false, 0, false);
     if (!mission) return check(false, "the map loads");
     mission->hold(0, 100);
     for (int i = 0; i < 12000 && !mission->result(); i += 100) {

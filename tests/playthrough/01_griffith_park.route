@@ -22,6 +22,9 @@ goto 76.6 -109
 goto 79 -100
 goto 86 -101
 goto 89.5 -101
+goto 85.1 -96.6
+goto 80.9 -96.6
+goto 72.9 -90
 goto 69 -82.6
 goto 68.47 -82.7
 hold none 30
@@ -42,10 +45,10 @@ kill 117
 hold none 240
 blast 462
 
-# Through the gate into the yard, repair there. The mortar is kept for the west tower.
+# Through the gate into the yard, repair there.
 hold none 30
 goto 121 -100
-goto 115.3 -101.2
+goto 115 -101.6
 hold none 30
 hold action 8
 hold none 60
@@ -68,7 +71,7 @@ clear 60
 goto 114.4 -86.5
 hold action 1
 hold none 300
-goto 113.5 -86.5
+goto 113.2 -86.4
 hold action 1
 hold none 300
 goto 127.5 -88
@@ -88,11 +91,9 @@ goto 139.2 -95
 hold none 120
 hold action 8
 hold none 30
-# The mortar left over from the sub boss is enough for the west tower.
-goto 123.5 -108.7
-kill 110
 # Up the stairs onto the terrace (walking straight on: the search finds no rest on the steps), down to the station
-# by the pit, which fills the mortar (once), and back up with a jump.
+# by the pit, which fills the mortar (once): what is left from the sub boss is not enough for the west tower. Down
+# from the pit to the west tower, and up the stairs once more (the pit is not reached back from there).
 goto 131.6 -94.8
 goto 132.5 -95.2
 goto 132.5 -96.4
@@ -103,8 +104,13 @@ goto 128.3 -110.4
 hold none 120
 hold action 8
 hold none 30
-goto 128.4 -107.5
-goto 129.7 -107.5
+goto 123.5 -108.7
+kill 110
+goto 131.6 -94.8
+goto 132.5 -94
+goto 132.5 -96.4
+hold forward 45
+hold none 10
 
 # From the terrace north of the pit: the east tower, then the cannon that comes once both towers are down.
 goto 130 -104

@@ -131,6 +131,8 @@ goto 118 -195
 goto 118 -187.5
 kill 472
 
+# From here the gun only fires with a clear shot: the submarine needs what is left.
+thrift
 # The beach, past the mines to the pier.
 goto 112 -187
 goto 109 -187
@@ -215,6 +217,9 @@ hold none 30
 goto 144.5 -106
 goto 144.5 -111.2
 goto 146 -111.2
+hold forward 6
+hold action 8
+hold forward 6
 hold action 8
 hold none 60
 goto 143.5 -106
@@ -223,7 +228,7 @@ goto 145 -88.5
 goto 155 -84
 goto 155 -76
 
-# The guards of the corridor first, back for the armour at its other end.
+# The guards of the corridor, then those in front of the casino.
 goto 146 -75
 goto 134 -75
 goto 122 -75
@@ -233,6 +238,18 @@ goto 97 -75
 kill 66
 kill 432
 kill 310
+goto 93.5 -80
+goto 93.5 -90
+goto 86.5 -91
+goto 86.5 -97.2
+kill 306
+kill 311
+
+# Back through the corridor for the armour at its other end, kept for the submarine.
+goto 86.5 -91
+goto 93.5 -90
+goto 93.5 -80
+goto 97 -75
 goto 112 -75
 goto 131.5 -74.5
 goto 130.4 -73
@@ -241,14 +258,10 @@ hold none 60
 goto 131.5 -74.5
 goto 112 -75
 goto 97 -75
-
-# The guards in front of the casino.
 goto 93.5 -80
 goto 93.5 -90
 goto 86.5 -91
 goto 86.5 -97.2
-kill 306
-kill 311
 
 # The switch that wakes the submarine, powered rockets and powered flares. The stations are solid: the walker stops in
 # front of them, the second one it walks up against from the west. One station serves at a time,
@@ -278,7 +291,8 @@ hold transform 2
 hold none 60
 drive 86 -113
 drive 88 -121
-drive 88 -133
+# West of the middle of the lap: the hover takes fewer hits there and lasts until it sinks.
+drive 82 -133
 blast 455
 hold none 700
 won

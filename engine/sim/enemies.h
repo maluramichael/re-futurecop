@@ -29,10 +29,12 @@ struct EnemyWeapon {
     int part = -1;             // of a carrier: gone when that one is shot off
     int at_actor = -1;         // a flamethrower that burns towards another actor, not at the player
     bool ahead = false;        // a gun that never looks for a target: it fires straight ahead
-    bool other = false;        // of a gun with flag 0x20: the next shot leaves the second mount
+    bool other = false;        // of a gun with flag 0x20: the next shot leaves the other point
     float arc = -1;            // of Sky Captain: it fires this far off its nose, below 0 as the flags say
     bool tilts = false;        // the gun follows its target up and down,
     float pitch = 0;           // now this far over the body, radians
+    Instance gun{};            // the part it shoots from, as it started
+    const Model* model = nullptr;
 };
 
 // Class 27 waits out of sight, comes out when it would see the player, fires with its animation and hides again. It
@@ -147,7 +149,6 @@ struct Enemy {
     bool halted = false;  // a script has stopped its turning
     bool sees() const;    // anybody
     Vec3 mounts[2];       // of a post of an electric fence, from its feet: where the beams leave
-    Vec3 barrel{};        // point 0 of the gun's model from its feet, zero none: where the muzzle effect shows
     bool sees_player() const;
 };
 
@@ -219,11 +220,15 @@ private:
     struct Sight {
         Vec3 muzzle;
         float away = 0, bearing = 0, rise = 0;  // rise: cells the target is over the muzzle
+        float tilt = 0;                         // of the line from the actor's middle, radians
         bool clear = false;
     };
+    // Hands a part of the actor to the guns that shoot from it.
+    static void mount_guns(Enemy& enemy, const Scene& scene, const Instance& part, std::uint32_t last);
+    Vec3 muzzle(const Enemy& enemy, const EnemyWeapon& weapon, const Combat& combat) const;
     // target 0: the player.
-    static Sight sight(const Enemy& enemy, std::uint32_t target, const Combat& combat, const Player& player,
-                       const World& world);
+    Sight sight(const Enemy& enemy, const EnemyWeapon& weapon, std::uint32_t target, const Combat& combat,
+                const Player& player, const World& world) const;
     // Whether the gun block is meant for the player, or for somebody else.
     bool wants_player(const Enemy& enemy, const GunBlock& block, const Combat& combat) const;
     static bool wants(const GunBlock& block, const Body& body);

@@ -300,25 +300,54 @@ RE_TEST_DATA(enemy_gun_turret) {
     behaves(Records(game_dir), {38, 8, 50, 12, 100, 7, 89});
 }
 
-// Program: a shot leaves point 0 of the gun's model, and its muzzle ring shows there. The shot of the engine still
-// starts in the middle of the turret.
-RE_TEST_DATA(enemy_muzzle_effect_shows_at_the_gun) {
+// Gives the actor added last its own gun model in place of the box.
+fcop::Model own_gun(const Records& m2c, Range& r) {
+    const std::uint32_t number = static_cast<std::uint32_t>(r.scene.actors.back().slots.at(0).number);
+    const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", number);
+    check(cobj != nullptr, "the gun model is in M2C");
+    if (!cobj) return {};
+    const fcop::Model model = fcop::parse_model(cobj->data);
+    r.scene.models.emplace(number, model);
+    r.scene.instances.back().model = number;
+    return model;
+}
+
+// Program (FireEnemyWeapon 0x44d960): a shot leaves point 0 of the gun's model as it stands, and its muzzle ring
+// shows there. Turret 90 of mission 1 with its own gun model.
+RE_TEST_DATA(enemy_shot_starts_at_the_gun) {
+    const Records m2c(game_dir);
     Range r;
-    check(Records(game_dir).range(38, r), "act38 is in M2C");
-    r.scene.models.at(1).mounts[0] = 7;  // the box's corner ahead, right and on top
+    check(m2c.range(90, r), "act90 is in M2C");
+    const fcop::Model model = own_gun(m2c, r);
     Game g(r, 5);
     for (int i = 0; i < 600 && g.combat.shots().empty(); ++i) g.run(1);
     check(!g.combat.shots().empty(), "the turret fires");
     if (g.combat.shots().empty()) return;
     const fcop::Shot shot = g.combat.shots().front();
+    const fcop::Vec3 point = fcop::mount(model, 0, 0);
+    const float x = shot.start.x - 20, z = shot.start.z + 32;
+    check(std::abs(shot.start.y - point.y) < 0.01f && std::abs(std::hypot(x, z) - std::hypot(point.x, point.z)) < 0.01f,
+          "the shot starts at point 0 of the gun: " + std::to_string(std::hypot(x, z)) + " out, " +
+              std::to_string(shot.start.y) + " up");
+    check(std::hypot(x, z) > 0.2f && x > 0, "out at the barrel, towards the walker");
     for (const fcop::EffectEvent& e : g.combat.take_events()) {
         if (e.shot != shot.id) continue;
-        const float x = e.at.x - shot.start.x, z = e.at.z - shot.start.z;
-        check(std::hypot(x, z) > 0.2f && e.at.y > shot.start.y + 0.3f, "the ring is out at the barrel");
-        check(x * shot.way.x + z * shot.way.z > 0 && x * e.way.x + z * e.way.z > 0, "on the side of the walker");
+        check(e.at.x == shot.start.x && e.at.y == shot.start.y && e.at.z == shot.start.z, "the ring is there too");
         return;
     }
     check(false, "the shot has its muzzle effect");
+}
+
+// Program (UpdateEnemyWeapons 0x44e5e0): a blocked gun loads again on its other point. Turret 217 of mission 1 next to
+// the walker: from one of its two points the walker is outside the fire sector.
+RE_TEST_DATA(enemy_turret_close_by_fires_on) {
+    const Records m2c(game_dir);
+    Range r;
+    check(m2c.range(217, r), "act217 is in M2C");
+    own_gun(m2c, r);
+    Game g(r, 1, -33.5f);
+    const std::size_t hits = g.hits(1200).size();
+    check(hits >= 3, "it fires on: " + std::to_string(hits) + " hits");
 }
 
 // Class 20, carrier with a mounted gun, weapon 2.

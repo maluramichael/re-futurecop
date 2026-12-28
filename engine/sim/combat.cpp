@@ -319,7 +319,6 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     const Vec3 to = mark.at      ? *mark.at
                     : target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z}
                                  : bodies_[target].centre();
-    const Vec3 flash = mark.flash ? *mark.flash : from;
     if (stats.type == kShieldType) {
         auto dome = std::find_if(domes_.begin(), domes_.end(), [owner](const Dome& d) { return d.owner == owner; });
         if (dome == domes_.end()) dome = domes_.insert(domes_.end(), Dome{owner, {}, 0, {}});
@@ -350,8 +349,8 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         if (stats.type == kElectric)
             strike(stats, from, stopped ? at : to);
         else {
-            events_.push_back({flash, stats.muzzle, 0, stats.sound});
-            events_.back().way = to - flash;
+            events_.push_back({from, stats.muzzle, 0, stats.sound});
+            events_.back().way = to - from;
         }
         events_.push_back({stopped ? at : to, stats.hit});
         if (stopped || mark.at) return;  // a beam between two posts only shows
@@ -381,9 +380,9 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         if (follows(stats.type)) shot.target = target < 0 ? kAtPlayer : target;
     }
-    events_.push_back({flash, stats.muzzle, 0, stats.sound});
+    events_.push_back({from, stats.muzzle, 0, stats.sound});
     events_.back().shot = shot.id;
-    events_.back().way = mark.flash && shot.gravity == 0 ? to - flash : shot.way;
+    events_.back().way = shot.way;
     shots_.push_back(shot);
 }
 

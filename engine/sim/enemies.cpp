@@ -271,6 +271,7 @@ Enemies::Enemies(Scene& scene) {
             if (p.on) show(scene, i, p, 0);
             i.home = i.place;
             i.moves = moves(enemies_.back(), a, i);
+            mount_guns(enemies_.back(), scene, i, parts.back().model);
             if (i.model == parts.front().model) enemies_.back().hull = i;
             if (enemies_.back().lead.on) enemies_.back().lead.parts.push_back(i);
             if (i.moves == 2) enemies_.back().gun = i.model;
@@ -379,14 +380,6 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             add(68);
             add(84);
         }
-    }
-
-    // Program: every shot leaves point 0 of the gun's model. A carrier has its guns on several parts, and a pop-up
-    // moves: both keep the middle.
-    const Model& gun = scene.models.at(parts.back().model);
-    if (a.kind != 28 && !e.popup.on && (gun.mounts[0] >= 0 || !gun.mount_tracks.empty())) {
-        const Vec3 point = apply(place, mount(gun, 0, 0));
-        e.barrel = {point.x - e.at.x, point.y - e.at.y, point.z - e.at.z};
     }
 
     if (a.kind == 6)
@@ -635,14 +628,39 @@ void Enemies::move(Enemy& e, const World& world) {
     if (length > 1e-3f) e.heading = towards(a, b);
 }
 
-Enemies::Sight Enemies::sight(const Enemy& e, std::uint32_t target, const Combat& combat, const Player& player,
-                              const World& world) {
-    Sight s;
-    s.muzzle = combat.body(e.actor)->centre();
+void Enemies::mount_guns(Enemy& e, const Scene& scene, const Instance& part, std::uint32_t last) {
+    // A carrier has a gun on each mount, else the gun is the last part.
+    for (EnemyWeapon& w : e.weapons)
+        if (w.part < 0 ? part.model == last : part.mount == w.part) {
+            w.gun = part;
+            w.model = &scene.models.at(part.model);
+        }
+}
+
+// Program (FireEnemyWeapon 0x44d960): a shot leaves a point of the firing part's model in the frame it shows
+// (GetPartPoint 0x429830), and aims and looks for walls from there. A gun with flag 0x20 takes points 1 and 0 in turn.
+Vec3 Enemies::muzzle(const Enemy& e, const EnemyWeapon& w, const Combat& combat) const {
+    const Vec3 middle = combat.body(e.actor)->centre();
     // Hidden, it looks from where it would come out to.
-    if (e.popup.on && e.popup.state == Hide::Down) s.muzzle = plus(s.muzzle, e.popup.offset);
+    if (e.popup.on && e.popup.state == Hide::Down) return plus(middle, e.popup.offset);
+    const Model* model = w.model;
+    if (!model || (model->mounts[0] < 0 && model->mount_tracks.empty())) return middle;
+    const int frame = e.popup.on ? frame_at(*model, e.popup.playing, e.popup.elapsed / 300.0f)
+                                 : shown_frame(w.gun, *model, ticks_ / 300.0f);
+    const bool second = (w.block.flags & kInTurn) && !w.other;
+    const int point = second && (model->mounts[1] >= 0 || !model->mount_tracks.empty()) ? 1 : 0;
+    return apply(place_of(e, w.gun), mount(*model, point, frame));
+}
+
+Enemies::Sight Enemies::sight(const Enemy& e, const EnemyWeapon& w, std::uint32_t target, const Combat& combat,
+                              const Player& player, const World& world) const {
+    Sight s;
+    s.muzzle = muzzle(e, w, combat);
     const Body* body = target ? combat.body(target) : nullptr;
     const Vec3 mark = body ? body->centre() : Vec3{player.x, player.y + kEye, player.z};
+    // Program (UpdateTurretActor 0x41c3e0): a gun tilts by the line from the actor, not from the muzzle.
+    const Vec3 middle = combat.body(e.actor)->centre();
+    s.tilt = sim_math::atan2(mark.y - middle.y, flat(middle, mark));
     s.away = flat(s.muzzle, mark);
     s.bearing = towards(s.muzzle, mark);
     s.rise = mark.y - s.muzzle.y;
@@ -677,13 +695,8 @@ bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
 void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& combat, Player& player, World& world) {
     w.timer -= w.stats.delay;
     --w.burst;
-    Mark mark{w.target, (w.block.flags & kHitsAll) != 0};
-    Vec3 barrel;
-    if (e.barrel.x != 0 || e.barrel.y != 0 || e.barrel.z != 0) {
-        barrel = plus(e.at, apply(stand({}, e.aim - e.aim0), e.barrel));
-        mark.flash = &barrel;
-    }
-    combat.shoot(e.actor, w.stats, s.muzzle, player, world, mark);
+    if (w.block.flags & kInTurn) w.other = !w.other;
+    combat.shoot(e.actor, w.stats, s.muzzle, player, world, {w.target, (w.block.flags & kHitsAll) != 0});
 }
 
 bool Enemies::wants_player(const Enemy& e, const GunBlock& b, const Combat& combat) const {
@@ -752,7 +765,7 @@ bool Enemies::look(const Enemy& e, EnemyWeapon& w, const Combat& combat, const P
         });
     std::sort(found.begin(), found.end());
     for (const Choice& c : found) {
-        if (w.block.mode == 3 && !sight(e, c.actor, combat, player, world).clear) continue;
+        if (w.block.mode == 3 && !sight(e, w, c.actor, combat, player, world).clear) continue;
         w.target = c.actor;
         return true;
     }
@@ -776,7 +789,7 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
             // Program (0x41d510): hidden, the sectors of the gun (1, 2, 4) do not count; it comes out for who it sees
             // and turns then.
             if (p.state == Hide::Down) w.block.flags &= ~7;
-            if (w.seen && ready(e, w, sight(e, w.target, combat, player, world))) any = true;
+            if (w.seen && ready(e, w, sight(e, w, w.target, combat, player, world))) any = true;
             w.block.flags = flags;
         }
         return any;
@@ -837,7 +850,7 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
             if (events & kShotNow) {
                 for (EnemyWeapon& w : e.weapons) {
                     if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
-                    const Sight s = sight(e, w.target, combat, player, world);
+                    const Sight s = sight(e, w, w.target, combat, player, world);
                     if (s.clear) fire(e, w, s, combat, player, world);
                 }
             }
@@ -877,7 +890,7 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             if (w.off || !ready(e, w, s)) continue;
             w.timer -= w.stats.delay;
             --w.burst;
-            const Vec3 from = combat.body(e.actor)->centre();
+            const Vec3 from = muzzle(e, w, combat);
             const Vec3 to = plus(from, {w.stats.range * std::sin(e.aim), 0, w.stats.range * std::cos(e.aim)});
             combat.shoot(e.actor, w.stats, from, player, world, {0, false, &to});
         }
@@ -893,10 +906,10 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             continue;
         w.timer -= w.stats.delay;
         --w.burst;
+        s.muzzle = muzzle(e, w, combat);
         Vec3 at = goal->centre();
         if (fence) {
             s.muzzle = plus(e.at, e.mounts[w.other]);
-            if (w.block.flags & kInTurn) w.other = !w.other;
             // Somewhere on a ball around its middle, half as wide as the post.
             const auto turn = [this] {
                 sparks_ = sparks_ * 1103515245u + 12345u;
@@ -907,13 +920,14 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             at = plus(at, {half * sim_math::sin(round) * sim_math::cos(up),
                            half * sim_math::cos(round) * sim_math::cos(up), half * sim_math::sin(up)});
         }
+        if (w.block.flags & kInTurn) w.other = !w.other;
         combat.shoot(e.actor, w.stats, s.muzzle, player, world, {goal->actor, false, &at});
     }
 }
 
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
-    const auto see = [&](const EnemyWeapon& w) { return sight(e, w.target, combat, player, world); };
+    const auto see = [&](const EnemyWeapon& w) { return sight(e, w, w.target, combat, player, world); };
     const Vec3 muzzle = combat.body(e.actor)->centre();
     const auto place_of = [&](const EnemyWeapon& w) {
         return w.target ? combat.body(w.target)->centre() : Vec3{player.x, player.y, player.z};
@@ -942,8 +956,8 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
             looks = true;
         }
         if (w.tilts) {
-            const Sight s = w.seen ? see(w) : Sight{};  // without a target it goes back level
-            const float goal = std::clamp(sim_math::atan2(s.rise, s.away), -kPi / 4, kPi / 4);  // program: 45 degrees
+            const Sight s = w.seen ? see(w) : Sight{};                 // without a target it goes back level
+            const float goal = std::clamp(s.tilt, -kPi / 4, kPi / 4);  // program: 45 degrees
             w.pitch += std::clamp(goal - w.pitch, -step, step);
         }
     }
@@ -964,7 +978,13 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         // Program (UpdateEnemyWeapons 0x44e5e0): a gun loads with or without a target, that of a pop-up only while
         // it is asked. A fence loads in flare().
         if (w.at_actor >= 0 || w.off || (e.popup.on && !w.seen)) continue;
-        if (!load(w) || !w.seen || !aimed(e, w, see(w))) continue;
+        if (!load(w) || !w.seen) continue;
+        if (!aimed(e, w, see(w))) {
+            // Program (0x44d960, 0x44e5e0): a blocked shot goes back and loading it again turns to the other point.
+            // Close by, only one of the two may be inside the fire sector.
+            if (w.block.flags & kInTurn) w.other = !w.other;
+            continue;
+        }
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
             const Sight s = see(w);
@@ -1069,6 +1089,7 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
         i.moves = std::max(1, moves(e, made, i));
         i.place.t = plus(i.place.t, lift);
         i.home = i.place;
+        mount_guns(e, scene, i, parts.back().model);
         if (e.popup.on) show(scene, i, e.popup, ticks_);
     }
     if (World::is_deck(made)) {
