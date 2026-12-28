@@ -53,6 +53,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `combat` | from the next step on, hit points of vehicles, turrets and aircraft to `combat.csv` (vehicles also their place every 25 steps) and every shot of an actor to `shots.csv` |
 | `mute <class> <team>` | after `combat`: actors of this class and team no longer fire |
 | `peek <actor> <offset> <count>` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log` |
+| `glows` | from the next step on, every point of every glow (class 87) to `glows.csv`: place, velocity, size, colour stage, colour |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
 | `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |

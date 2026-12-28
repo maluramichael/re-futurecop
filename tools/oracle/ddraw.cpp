@@ -4,7 +4,7 @@
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
 //   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, ahead,
-//                 set, watch, combat, mute, peek, actors, corners), the process ends after the last one
+//                 set, watch, combat, mute, peek, actors, corners, glows), the process ends after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
 
@@ -222,6 +222,23 @@ void watch_combat() {
     hook_at(0x44D960, reinterpret_cast<const void*>(watched_fire), reinterpret_cast<void**>(&g_fire));
 }
 
+// The glows step: every point of every glow (class 87, list 0x4a1384), newest first: place, velocity, size (512 a
+// cell), colour stage and colour. An emitter with flag 0x2000 makes no more points.
+FILE* g_glows = nullptr;
+
+void record_glows() {
+    if (!g_glows) return;
+    for (DWORD e = at<DWORD>(0x4a1384), n = 0; e && n < 200; e = at<DWORD>(e), ++n) {
+        int i = 0;
+        for (DWORD p = at<DWORD>(e + 0x68); p && i < 40; p = at<DWORD>(p), ++i)
+            std::fprintf(g_glows, "%d,%08lx,%04x,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", g_step, e, at<WORD>(e + 0x8e), i,
+                         at<int>(p + 4), at<int>(p + 8), at<int>(p + 0xc), at<short>(p + 0x1c), at<short>(p + 0x1e),
+                         at<short>(p + 0x20), at<short>(p + 0x10), at<BYTE>(p + 0x14), at<BYTE>(p + 0x15),
+                         at<BYTE>(p + 0x16), at<BYTE>(p + 0x17));
+    }
+    std::fflush(g_glows);
+}
+
 void record() {
     const DWORD p = at<DWORD>(0x511fd0), c = at<DWORD>(0x511f48);
     if (!g_trace) {
@@ -243,6 +260,7 @@ void record() {
     record_soldiers();
     record_watched();
     record_combat();
+    record_glows();
     static bool boxed = false;
     if (boxed) return;
     boxed = true;
@@ -691,6 +709,12 @@ DWORD WINAPI drive(void*) {
         } else if (step == "combat") {
             if (!g_combat) watch_combat();
             say("combat");
+        } else if (step == "glows") {
+            if (!g_glows) {
+                g_glows = std::fopen((g_out + "\\glows.csv").c_str(), "w");
+                std::fputs("step,glow,flags,point,x,y,z,vx,vy,vz,size,stage,red,green,blue\n", g_glows);
+            }
+            say("glows");
         } else if (std::sscanf(step.c_str(), "mute %d %d", &x, &y) == 2) {
             // mute <class> <team>: after combat
             g_mute.push_back({x, y});
