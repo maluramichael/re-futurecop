@@ -164,6 +164,19 @@ void Combat::burn_along(Player& player, World& world) {
 
 // The flames on their way, and a new one while the flamethrower goes on and the last one has left the gun.
 void Combat::burn(Player& player, World& world) {
+    // Program: an actor taken out of play loses its id (DeactivateActor 0x43b170), ClearStaleActorRefs 0x44c520 then
+    // drops the shooter of its stream and FlameHitCallback 0x44b2b0 removes the stream with all its flames. One that
+    // still falls over is there, and the walker's wreck stays one (KillWalker 0x447610).
+    const auto gone = [this](std::uint32_t owner) {
+        bool known = false, there = false;
+        if (owner) each_of(owner, [&](const Body& b) { known = true, there |= b.alive || b.falling; });
+        return known && !there;
+    };
+    flames_.erase(
+        std::remove_if(flames_.begin(), flames_.end(), [&gone](const Flame& f) { return gone(f.owner); }),
+        flames_.end());
+    jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [&gone](const Jet& j) { return gone(j.owner); }),
+                jets_.end());
     burn_along(player, world);
     const auto last = [this](std::uint32_t owner) {
         const auto found =

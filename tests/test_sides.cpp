@@ -463,6 +463,47 @@ RE_TEST(a_flame_that_has_burnt_out_takes_the_older_ones_along) {
     check(farthest() < 27, "those far out are gone with the burnt one: " + std::to_string(farthest()));
 }
 
+// Program: an actor that is taken out of play loses its id (DeactivateActor 0x43b170), and the flames in the air of a
+// shooter that is gone vanish with their stream (FlameHitCallback 0x44b2b0). One that still falls over is there.
+RE_TEST(the_flames_of_a_destroyed_shooter_vanish_with_it) {
+    fcop::EffectData effects;
+    fcop::EffectDef look;
+    look.kind = 87;
+    look.speed = 8;
+    look.life = 2;
+    look.gap = 0.25f;
+    look.radius = 0.25f;
+    effects.defs[0].emplace(40, look);
+    fcop::WeaponStats flame;
+    flame.type = 14;
+    flame.damage = 6;
+    flame.muzzle = 40;
+    for (const bool falls : {false, true}) {
+        Field f;
+        f.turret(20, kBlue, 21, -30);
+        f.tank(30, kRed, 27, -30);
+        const fcop::Actor shooter = f.actor(40, 8, kBlue, 500, 0x40);  // no place yet, add() gives it one
+        fcop::World world(f.terrain, f.scene);
+        fcop::Combat combat(f.scene, fcop::kStartLoadout, &effects);
+        combat.add(shooter, {{20.5f, 0, -30.5f}, {21.5f, 1, -29.5f}}, falls);
+        fcop::Player player;
+        player.place(21, -40, 0, world);
+        const auto run = [&](int steps) {
+            for (int i = 0; i < steps; ++i) combat.step(0, player, world);
+        };
+        combat.shoot(40, flame, {21, 0.5f, -30}, player, world, {30});
+        run(10);
+        check(!combat.flames().empty() && combat.body(30)->vitals.hit_points == 100, "on their way");
+        combat.damage(40, 1000, world);
+        run(1);
+        check(combat.flames().empty() != falls, falls ? "still there while it falls" : "gone with the shooter");
+        if (falls) combat.lies(40);
+        run(60);
+        check(combat.flames().empty(), "none is left, and no new one is made");
+        check(combat.body(30)->vitals.hit_points == 100, "nobody burnt");
+    }
+}
+
 RE_TEST(the_player_takes_a_neutral_turret_with_the_action_key) {
     Field f;
     f.neutral(50, 20, -30);
