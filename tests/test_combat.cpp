@@ -7,6 +7,7 @@
 #include "data/mission_file.h"
 #include "re/test.h"
 #include "sim/combat.h"
+#include "sim/gun_view.h"
 #include "support.h"
 
 using re::test::check;
@@ -683,18 +684,41 @@ RE_TEST_DATA(concussion_beam_goes_through_everybody) {
     r.turret(10, 4, 0, 500);
     r.turret(11, 7, 0, 500);
     r.turret(12, 6, 2, 500);   // beside it
-    r.turret(13, 12, 0, 500);  // too far
+    r.turret(13, 12, 0, 500);  // reached once the beam's tail has left the gun
+    r.turret(14, 15, 0, 500);  // too far
     Game g(r, kConcussion, &effects);
     check(g.ammo(1) == 93, "93 shots");
     g.hold(fcop::kHeavy, 1);
     check(g.ammo(1) == 92 && g.combat.rays().size() == 1 && g.combat.shots().empty(), "a beam, not a shot");
     g.hold(0, 12);
     check(g.points(10) == 450 && g.points(11) == 450, "50 points for both in the way");
-    check(g.combat.rays().size() == 1 && g.combat.rays()[0].far_end > 9.8f && g.combat.rays()[0].far_end < 9.9f,
-          "it stands there, 9.9 cells long");
+    check(g.combat.rays().size() == 1 && std::abs(g.combat.rays()[0].far_end - 13) < 0.01f,
+          "it stands there, its points live for 13 cells");
+    // Program (StrikeAlongBeam): 10 cells or longer it hurts nobody, so not yet what stands 12 cells away.
+    check(g.points(13) == 500, "too long to hurt at its far end");
+    // The blue of its points in the running original (oracle step glows), by the cells behind the gun: 3 more each,
+    // black from the 12th. The beam's middle shows 2.3 times as much.
+    const int blue[] = {64, 67, 70, 73, 76, 79, 82, 85, 88, 91, 94, 96, 0, 0};
+    fcop::SceneMesh mesh;
+    fcop::add_guns(mesh, g.combat, fcop::Camera{0, 10, 0});
+    const fcop::Ray& ray = g.combat.rays()[0];
+    int seen = 0;
+    for (const std::vector<fcop::TerrainVertex>& list : mesh.add)
+        for (const fcop::TerrainVertex& v : list) {
+            if (!(v.color & 0xFFFFFF)) continue;
+            const float along =
+                (v.x - ray.at.x) * ray.way.x + (v.y - ray.at.y) * ray.way.y + (v.z - ray.at.z) * ray.way.z;
+            const int cell = static_cast<int>(std::lround(along));
+            if (cell < 0 || cell > 13 || std::abs(along - cell) > 0.01f) continue;
+            ++seen;
+            check(static_cast<int>(v.color & 0xFF) == static_cast<int>(blue[cell] * 2.3f),
+                  "blue at cell " + std::to_string(cell) + ": " + std::to_string(v.color & 0xFF));
+        }
+    check(seen >= 24, "a colour at every cell: " + std::to_string(seen));
     g.hold(0, 24);
     check(g.points(10) == 450 && g.points(11) == 450 && g.combat.rays().empty(), "once each, then it is gone");
-    check(g.points(12) == 500 && g.points(13) == 500, "nobody beside it or beyond it");
+    check(g.points(13) == 450, "shorter again, it hurts up to its far end");
+    check(g.points(12) == 500 && g.points(14) == 500, "nobody beside it or beyond it");
     g.hold(0, 5);
     g.hold(fcop::kHeavy, 38);
     check(g.ammo(1) == 91, "one shot in 38 steps");

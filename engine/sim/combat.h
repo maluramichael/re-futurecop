@@ -129,8 +129,9 @@ struct Jet {
 struct Ray {
     Vec3 at, way;
     WeaponStats stats;
-    EffectDef look;                     // its light: how fast and how long that flies, how it widens, its colours
+    EffectDef look;                     // its light: how fast its points fly, how it widens, their colours
     float age = 0;                      // seconds
+    float reach = 0;                    // seconds a point of it lives, until its colours have run out
     float near_end = 0, far_end = 0;    // cells from at
     int sparks = 0;                     // steps until the wall shows the hit again
     std::vector<std::uint32_t> struck;  // each of them once

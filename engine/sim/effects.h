@@ -198,6 +198,15 @@ private:
 
 // The colour t (0 to 1) of the way from one to the other, opaque.
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t);
+
+struct Glow {
+    std::uint32_t color;
+    bool over;
+};
+
+// The colour of a point of a glow (class 87) at this age in seconds, and whether it has run out.
+Glow glow_at(const EffectDef& look, float age);
+
 // How a flat ring is cut.
 struct RingCut {
     int pieces = 32;

@@ -36,15 +36,16 @@ TerrainVertex vertex(const Vec3& at, std::uint32_t color) {
 }
 
 // A line of light with a bright middle, pointed: at both ends for a bolt, nowhere for a piece of a ray.
-void ribbon(List& list, const Vec3& from, const Vec3& to, float half, std::uint32_t color, bool bolt, const Vec3& eye) {
+void ribbon(List& list, const Vec3& from, const Vec3& to, float half, std::uint32_t first, std::uint32_t last,
+            bool bolt, const Vec3& eye) {
     const Vec3 middle = (from + to) * 0.5f;
     const Vec3 side = unit(cross(to - from, eye - middle)) * half;
     const std::uint32_t black = 0xFF000000u;
     const Vec3 a = bolt ? middle : from, b = bolt ? middle : to;
     for (const TerrainVertex& v :
-         {vertex(from, color), vertex(a + side, black), vertex(b + side, black), vertex(from, color),
-          vertex(b + side, black), vertex(to, color), vertex(from, color), vertex(to, color), vertex(b - side, black),
-          vertex(from, color), vertex(b - side, black), vertex(a - side, black)})
+         {vertex(from, first), vertex(a + side, black), vertex(b + side, black), vertex(from, first),
+          vertex(b + side, black), vertex(to, last), vertex(from, first), vertex(to, last), vertex(b - side, black),
+          vertex(from, first), vertex(b - side, black), vertex(a - side, black)})
         list.push_back(v);
 }
 
@@ -62,15 +63,16 @@ void ring(List& list, const Ring& r, const Vec3& eye) {
     add_shell(list, r.at, {1, 0, 0}, r.radius, ShellPart::Top, dim(r.look.from, left), dim(r.look.to, left), eye);
 }
 
-// The concussion beam: it widens and changes its colour with the age of its light.
+// The concussion beam: it widens and changes its colour with the age of its light. The program's points leave the gun
+// one a step, each with its colour, and the light runs from point to point.
 void ray(List& list, const Ray& r, const Vec3& eye) {
-    constexpr int kPieces = 16;
-    const float step = (r.far_end - r.near_end) / kPieces;
-    for (int n = 0; n < kPieces; ++n) {
-        const float from = r.near_end + step * n, middle = from + step / 2;
-        const float old = std::min(middle / r.look.speed / r.look.life, 1.0f);
-        ribbon(list, r.at + r.way * from, r.at + r.way * (from + step), r.radius(middle),
-               dim(mix(r.look.from, r.look.to, old), kRayLight), false, eye);
+    const float step = r.look.speed * kSeconds;
+    const auto light = [&r](float along) { return dim(glow_at(r.look, along / r.look.speed).color, kRayLight); };
+    for (float from = r.near_end; from < r.far_end;) {
+        const float to = std::min((std::floor(from / step + 0.001f) + 1) * step, r.far_end);
+        ribbon(list, r.at + r.way * from, r.at + r.way * to, r.radius((from + to) / 2), light(from), light(to), false,
+               eye);
+        from = to;
     }
 }
 
@@ -134,8 +136,10 @@ void add_guns(SceneMesh& out, const Combat& combat, const Camera& eye) {
         const float left = std::max(0.0f, 1 - f.age / f.life);
         add_glow(list, f.at, f.radius, 0.5f, dim(f.color, f.spent ? left / 2 : left), right, up);
     }
-    for (const Tracer& t : combat.tracers())
-        ribbon(list, t.at, t.at + unit(t.way) * t.length, 0.09f, dim(t.powered ? kRedBolt : kGreenBolt, 1), true, from);
+    for (const Tracer& t : combat.tracers()) {
+        const std::uint32_t color = dim(t.powered ? kRedBolt : kGreenBolt, 1);
+        ribbon(list, t.at, t.at + unit(t.way) * t.length, 0.09f, color, color, true, from);
+    }
     for (const Ray& r : combat.rays()) ray(list, r, from);
     for (const Ring& r : combat.rings()) ring(list, r, from);
     for (const Shot& s : combat.shots())

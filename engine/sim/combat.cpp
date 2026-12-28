@@ -600,6 +600,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         ray.way = locked ? unit(locked->centre() - from) : ahead;
         ray.stats = stats;
         ray.look = light;
+        while (!glow_at(light, ray.reach).over) ray.reach += kSeconds;
         rays_.push_back(ray);
         return;
     }

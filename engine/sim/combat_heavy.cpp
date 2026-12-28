@@ -16,6 +16,7 @@ namespace {
 constexpr float kShines = 150 / 300.0f;  // seconds the gun goes on feeding the beam
 constexpr std::size_t kMostStruck = 10;  // by one beam
 constexpr int kSparkSteps = 6;           // between two hits shown at the wall
+constexpr float kReachesNobody = 10;     // cells on an axis
 
 // The drone keeps this far above the ground, gains that much a step when it is lower, unless its target is this near.
 constexpr float kLow = 0x800 / 8192.0f, kRise = 0x200 / 8192.0f, kThere = 0x300 / 8192.0f;
@@ -27,7 +28,7 @@ constexpr float kFreshSpeed = 16;  // it sets out for the next one with that par
 // One step of a beam. false when it has ended.
 bool Combat::shine(Ray& ray, World& world) {
     ray.age += kSeconds;
-    ray.far_end = std::min(ray.age, ray.look.life) * ray.look.speed;
+    ray.far_end = std::min(ray.age, ray.reach) * ray.look.speed;
     ray.near_end = std::max(0.0f, ray.age - kShines) * ray.look.speed;
     const Vec3 end = ray.at + ray.way * ray.far_end;
     Vec3 wall;
@@ -39,6 +40,10 @@ bool Combat::shine(Ray& ray, World& world) {
         }
     }
     if (ray.near_end >= ray.far_end) return false;
+    // Program (StrikeAlongBeam 0x44b880): measured from the newest point to the farthest, a beam this long on an axis
+    // hurts nobody.
+    const Vec3 span = ray.way * (ray.far_end - std::max(ray.near_end, ray.look.speed * kSeconds));
+    if (std::max({std::abs(span.x), std::abs(span.y), std::abs(span.z)}) >= kReachesNobody) return true;
     const Vec3 from = ray.at + ray.way * ray.near_end, to = ray.at + ray.way * ray.far_end;
     const float wide = ray.radius(ray.far_end);
     for (Body& b : bodies_) {

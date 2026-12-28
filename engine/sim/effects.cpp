@@ -34,14 +34,16 @@ void advance(Trail::Point& p, const EffectDef& look) {
     p.at = {p.at.x + p.way.x * kSeconds, p.at.y + p.way.y * kSeconds, p.at.z + p.way.z * kSeconds};
 }
 
-struct Glow {
-    std::uint32_t color;
-    bool over;
-};
+// Where an effect of this definition stands when it is made at a place.
+Vec3 raised(const Vec3& at, const EffectDef* look) {
+    return {at.x, at.y + look->raise, at.z};
+}
 
-// The colour of a point of a glow at this age, and whether it has run out. Program (UpdateGlows 0x449430, stepping
-// 0x4498d0): each step a channel gains (end - start) * 4096 / duration * 8 >> 8 up to its end, the next colour begins
-// once all three are there; a stage shorter than 16 changes nothing and lasts one step. After the third it is gone.
+}  // namespace
+
+// Program (UpdateGlows 0x449430, stepping 0x4498d0): each step a channel gains (end - start) * 4096 / duration * 8 >> 8
+// up to its end, the next colour begins once all three are there; a stage shorter than 16 changes nothing and lasts one
+// step. After the third it is gone.
 Glow glow_at(const EffectDef& d, float age) {
     const std::uint32_t colors[4] = {d.from, d.to, d.last, 0};
     std::uint32_t color = d.from;
@@ -65,13 +67,6 @@ Glow glow_at(const EffectDef& d, float age) {
     }
     return {0xFF000000u | color, stage >= 3};
 }
-
-// Where an effect of this definition stands when it is made at a place.
-Vec3 raised(const Vec3& at, const EffectDef* look) {
-    return {at.x, at.y + look->raise, at.z};
-}
-
-}  // namespace
 
 std::uint32_t mix(std::uint32_t from, std::uint32_t to, float t) {
     std::uint32_t out = 0xFF000000u;
