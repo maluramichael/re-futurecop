@@ -20,7 +20,7 @@ Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, fr
 
 ## In the game
 
-The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in `futurecop.sav` next to the program.
+The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in `futurecop.sav` next to the program. In the main menu the button "map" switches between Crime War and Precinct Assault.
 
 The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2C -play -weapons 0 0 3` (here the shockwave). The hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version (F10 with F1 to F5) work as in the original.
 

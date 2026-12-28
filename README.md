@@ -108,7 +108,7 @@ The pictures are from the engine itself and show data of the original game.
 2. Point it to your game: the CD or an installed copy.
 3. Start re-futurecop and press Play.
 
-It is made for Windows XP SP3 and later with Direct3D 9, and developed against the English US CD; other releases are not tested. An XP machine has not been tried yet. Release 0.3.0 can win missions 1 to 4, the rest needs a [build from source](docs/building.md). Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP SP3 and later with Direct3D 9, and developed against the English US CD; other releases are not tested. An XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 
