@@ -344,8 +344,8 @@ void Effects::step() {
         if (!t.fed) t.shot = 0;
         t.fed = false;
         const bool rests = t.look->rests;
-        // Program: its emitter counts its time down first and makes a point before the points move, so the backblast has
-        // only one. A point keeps the last colour for one step more (stages without a duration).
+        // Program: its emitter counts its time down first and makes a point before the points move, so the backblast
+        // has only one. A point keeps the last colour for one step more (stages without a duration).
         if (rests) {
             t.age += kSeconds;
             const Vec3 newest = t.points.empty() ? t.head : t.points.back().at;
