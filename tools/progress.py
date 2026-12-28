@@ -252,8 +252,8 @@ def run_tests() -> None:
     game = REPO / ".local" / "game"
     if not game.exists():  # Worktree: Spieldaten des Hauptarbeitsbaums
         game = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent / ".local" / "game"
-    r = subprocess.run([str(exe), str(game)], cwd=REPO, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+    r = subprocess.run([sys.executable, "-I", str(REPO / "tools" / "test.py"), str(exe), str(game)], cwd=REPO, env=env,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(r.stdout.strip().splitlines()[-2] if r.stdout.strip() else f"{TEST_EXE} ohne Ausgabe")
 
 

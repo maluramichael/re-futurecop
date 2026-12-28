@@ -39,7 +39,7 @@ endif()
 
 # Shared code of the rebuilds, always on a fixed tag. Local checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.9.3)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.9.4)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
 

@@ -106,6 +106,9 @@ function Invoke-Tests([string]$mode) {
 	$data = $DataDir
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
 	foreach ($name in $TestEnv.Keys) { Set-Item "env:$name" $TestEnv[$name] }
+	# One case per process, several at a time (tools/test.py).
+	$python = if (Get-Command uv -ErrorAction SilentlyContinue) { @("uv", "run", "--no-project", "python") } else { @("python") }
+	$python += @("-I", (Join-Path $PSScriptRoot "test.py"))
 	foreach ($exe in @($TestExe)) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
 	# Fremde ASAN_OPTIONS nie übernehmen: continue_on_error=1 listet Funde und endet trotzdem mit 0.
@@ -116,7 +119,7 @@ function Invoke-Tests([string]$mode) {
 		Remove-Item "env:$DataEnv" -ErrorAction SilentlyContinue
 		if ($Full -and (Test-Path $DataDir)) { Set-Item "env:$DataEnv" ([IO.Path]::GetFullPath($DataDir, $repo)) }
 	}
-	& (Join-Path $repo ($exe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
+	& $python[0] @($python | Select-Object -Skip 1) (Join-Path $repo ($exe -f $mode)) @($TestArgs | ForEach-Object { $_.Replace("{data}", $data) }) | Tee-Object -Variable output | Out-Host
 	$code = $LASTEXITCODE
 	Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 	if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }

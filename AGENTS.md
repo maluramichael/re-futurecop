@@ -55,6 +55,7 @@ Tools, in Python with `uv run --no-project python -I <tool>`:
 
 | Tool | For |
 |---|---|
+| `tools/test.py <test exe> <game folder> [name]` | the test cases in several processes, what build.ps1 and check.ps1 run |
 | `tools/oracle/run.py <script>` | the running original for comparison, Windows ([docs/oracle.md](docs/oracle.md)) |
 | `tools/shots.py` | takes the gallery again, list in `docs/images/shots.txt`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | takes a full test run over into `progress/`, chart and README |

@@ -1,5 +1,6 @@
 # Builds futurecop.exe, the launcher, the setup, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp)
-# into .local/bin, checks what a player gets for Windows XP and runs the tests in background mode.
+# into .local/bin, checks what a player gets for Windows XP and runs the tests in background mode
+# and in several processes (tools/test.py).
 #   pwsh -File tools/build.ps1 [-NoTest] [-Version <x.y.z>] [-Data <game folder>] [-Filter <part of a test name>]
 param([switch]$NoTest, [string]$Version = "", [string]$Data = "", [string]$Filter = "")
 $ErrorActionPreference = "Stop"
@@ -41,7 +42,8 @@ Write-Host "gebaut: $bin/futurecop.exe, $bin/futurecop_test.exe"
 
 if (-not $NoTest) {
 	$env:FUTURECOP_BACKGROUND = "1"
-	if ($Filter) { & (Join-Path $bin "futurecop_test.exe") $Data $Filter }
-	else { & (Join-Path $bin "futurecop_test.exe") $Data }
+	$tests = @("-I", (Join-Path $PSScriptRoot "test.py"), (Join-Path $bin "futurecop_test.exe"), $Data)
+	if ($Filter) { $tests += $Filter }
+	if (Get-Command uv -ErrorAction SilentlyContinue) { uv run --no-project python @tests } else { python @tests }
 	if ($LASTEXITCODE -ne 0) { throw "futurecop_test fehlgeschlagen" }
 }
