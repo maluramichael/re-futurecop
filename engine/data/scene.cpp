@@ -554,7 +554,7 @@ Vec3 Ground::normal(float x, float z, float y) const {
 }
 
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
-                               int legs_frame, int cockpit_frame) {
+                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back) {
     std::vector<Part> out;
     const auto find = [&](std::size_t slot, std::uint32_t& number) -> const Model* {
         if (slot >= player.slots.size() || player.slots[slot].type != "Cobj") return nullptr;
@@ -573,7 +573,12 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
     // Bones 2 and 4 of the cockpit carry no vertices of their own: the pods hang there.
     const std::vector<Transform> bones = bone_transforms(*cockpit, cockpit_frame);
     for (const std::size_t side : {2u, 4u})
-        if (side < bones.size() && find(3, number)) out.push_back({number, combine(on_legs, bones[side]), 0});
+        if (side < bones.size() && find(3, number)) {
+            Transform pod = combine(on_legs, bones[side]);
+            const float by = back[side == 4 ? 0 : 1];
+            pod.t = {pod.t.x - pod.m[0][2] * by, pod.t.y - pod.m[1][2] * by, pod.t.z - pod.m[2][2] * by};
+            out.push_back({number, pod, 0});
+        }
     const Transform on_top = stand(apply(on_legs, top_of(*cockpit, 2, cockpit_frame)), heading);
     for (const std::size_t slot : {4u, 5u})
         if (find(slot, number)) out.push_back({number, on_top, 0});
@@ -882,6 +887,35 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
     const std::vector<float>& radii = model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
     for (const ModelEffect& effect : model.effects)
         if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye, shift);
+}
+
+void add_walker(SceneMesh& out, const Scene& scene, const std::vector<Part>& parts, float time, const Camera& eye) {
+    static constexpr float kNearer = 0.5f;  // cells, the bias 0x100 of 512 a cell
+    SceneMesh walker;
+    for (const Part& part : parts)
+        add_frame(walker, scene.models.at(part.model), part.place, part.frame, time, eye, part.shift);
+    // Along the ray to the eye, so nothing moves on the screen.
+    const auto pull = [&eye](std::vector<TerrainVertex> list) {
+        for (TerrainVertex& v : list) {
+            const float x = eye.x - v.x, y = eye.y - v.y, z = eye.z - v.z;
+            const float by = kNearer / std::max(kNearer, std::sqrt(x * x + y * y + z * z));
+            v.x += x * by;
+            v.y += y * by;
+            v.z += z * by;
+        }
+        return list;
+    };
+    const auto append = [](std::vector<TerrainVertex>& to, const std::vector<TerrainVertex>& from) {
+        to.insert(to.end(), from.begin(), from.end());
+    };
+    for (int page = 0; page < kModelPages; ++page) {
+        append(out.pages[page].solid, walker.pages[page].solid);
+        append(out.cover[page], pull(walker.pages[page].solid));
+        append(out.pages[page].translucent, pull(walker.pages[page].translucent));
+        append(out.add[page], pull(walker.add[page]));
+    }
+    for (const auto& [id, list] : walker.sprites) append(out.sprites[id], pull(list));
+    for (const auto& [id, list] : walker.dark) append(out.dark[id], pull(list));
 }
 
 namespace {

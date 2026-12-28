@@ -783,6 +783,26 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
     check(g.combat.shots().back().start.z == -15.75f, "then the left one");
 }
 
+// Program (0x447329): the arm that shot stands back further for 44 ticks, then comes home, 132 ticks in all.
+RE_TEST(heavy_shot_kicks_its_arm_back) {
+    Range r;
+    r.scene.actors.push_back(weapon(5, kFusion));
+    Game g(r, kFusion);
+    const auto back = [&g](float right) { return g.combat.kick()[0] == right && g.combat.kick()[1] == 0; };
+    const auto settle = [&g](int steps) {
+        while (steps--) g.combat.settle_arms();
+    };
+    check(back(0), "at rest");
+    g.hold(fcop::kHeavy, 1);
+    check(back(0), "the shot leaves the arm where it was");
+    settle(1);
+    check(back(8 / 512.0f), "a step later it gives way");
+    settle(5);
+    check(back(84 / 1024.0f), "furthest, then slower home");
+    settle(11);
+    check(back(0), "at rest again, the other one never moved");
+}
+
 // Damage 150 a bite, 25 drones and a quarter more, reload 48 * 4096 / 218 = 901 ticks: every 113th step. A drone has 40
 // points and pays each bite with the hit points of the bitten one, then it goes for the nearest other one (program).
 RE_TEST(drone_bites_its_way_on) {

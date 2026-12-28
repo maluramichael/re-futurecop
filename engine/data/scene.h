@@ -153,8 +153,9 @@ struct Part {
     int frame = 0;
     Shift shift;
 };
+// back: how far each gun pod stands back along its axis, in cells, the right one first.
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
-                               int legs_frame, int cockpit_frame);
+                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back = {});
 // Point 0 of the guns of the two arm pods among these parts of the walker, the right one first. nullopt without pods.
 std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& player, const std::vector<Part>& parts);
 
@@ -171,6 +172,8 @@ struct SceneMesh {
     // Both are taken off what lies behind: untextured shadows, and dark smoke by Cpyr sprite id.
     std::vector<TerrainVertex> shadows;
     std::map<int, std::vector<TerrainVertex>> dark;
+    // Written to the depth only, before what mixes and adds: see add_walker.
+    std::array<std::vector<TerrainVertex>, kModelPages> cover;
 };
 
 // A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.
@@ -185,6 +188,10 @@ void add_model(SceneMesh& out, const Model& model, const Transform& place, float
 void add_shadow(SceneMesh& out, const Model& model, const Transform& place, int frame, float ground);
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
                const Shift& shift = {});
+// The walker's parts. The program sorts a model's faces half a cell nearer than they are (EmitModelFace 0x428690), so
+// the walker covers the glows and the smoke just before it: the solid faces stay where they are and go into cover that
+// much nearer, what mixes or adds moves there.
+void add_walker(SceneMesh& out, const Scene& scene, const std::vector<Part>& parts, float time, const Camera& eye);
 // The shift of an actor's own record, none for the classes that keep something else there.
 Shift texture_shift(const Actor& actor);
 // Clockwise on the screen it shows, two_sided from behind as well.

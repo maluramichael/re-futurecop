@@ -634,7 +634,7 @@ void add_flat_ring(std::vector<TerrainVertex>& list, const Vec3& centre, float r
                    float tipped, std::uint32_t edge, std::uint32_t color, const Vec3& eye, const RingCut& cut) {
     using namespace combat_math;
     constexpr float kBam = kTurnAround / 4096;
-    constexpr float kNearer = 1;  // cells the ring is drawn towards the eye, vermutet
+    constexpr float kNearer = 0.5f;  // cells, the sorting bias 0x100 of its faces (DrawFlatRing 0x419410)
     const float a = turned * kBam, b = (1024 - tipped) * kBam;
     // One axis level and turned about the vertical, the other one tipped.
     const Vec3 level{-std::sin(a), 0, -std::cos(a)},

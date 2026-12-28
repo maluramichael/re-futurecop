@@ -59,6 +59,10 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `heavy_weapons_in_ev
 
 **Abschusspunkt** (am Programm abgelesen und an Aufnahmen des Originals geprüft): jeder Schuss des Walkers verlässt Punkt 0 eines der beiden Armgeschütze, rechts 0,25 Zellen neben der Mitte, links ebenso weit, etwa 0,75 Zellen über den Füßen. Der rechte Arm ist dran, wenn das, was die Waffe noch hat (verstärkte Schüsse vor der Munition), vor dem Schuss gerade ist, sonst der linke. Das entscheidet, was ein Schuss streift: auf der Rampe in Mission 1 geht der Torpedo vom rechten Arm am Schild in die Seitenwand, der vom linken kommt vorbei (Tests `heavy_shots_leave_the_arms_in_turn` und `scene_pictures_from_fixed_camera_points`). Die Engine macht das bisher nur bei den Heavy-Waffen. Mit dem Cheat der Unverwundbarkeit verbraucht sie keine Munition und bleibt darum bei einem Arm.
 
+**Kick of the arm** (program: `FireWeapon`, 0x459179, `UpdateWalkerAim`, 0x447329): a heavy shot starts 132 ticks in which the arm that shot stands back along its axis, 8 ticks a step. It goes 1/512 of a cell a tick for 44 ticks and comes home at 1/1024, after the walker's arms are placed and before it fires, so the next shot can leave from a kicked arm. Measured in the running program, mission 1: the muzzle moves on the screen as in the engine, within a pixel (test `heavy_shot_kicks_its_arm_back`).
+
+**The walker and its glows** (program: `EmitModelFace`, 0x428690, `FlushDrawCommands`, 0x40ca10): the program sorts everything by one depth a polygon, a model's face half a cell (0x100) nearer than the mean of its corners, a flat ring and a ball the same from their own, the disc of class 89 a whole cell. So the walker covers the balls, pictures and smoke at its guns and the muzzle disc still lies over the arm. The engine draws the walker's solid faces a second time into the depth only, half a cell towards the eye (`add_walker`). Simplified: only the walker, the other models are covered by their true depth.
+
 | | Concussion Beam (18) | Hypervelocity Rockets (19) | Fusion Torpedo (20) | K-9 Drone (21) | Quelle |
 |---|---|---|---|---|---|
 | Art | 17 | 2 | 3 | 21 | Block +0 |

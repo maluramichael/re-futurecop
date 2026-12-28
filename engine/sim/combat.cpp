@@ -17,6 +17,9 @@ constexpr int kPlayerClass = 1, kNeutralClass = 36, kWeaponClass = 99;
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBurnTicks = 50;
+// Program (FireWeapon 0x459179, UpdateWalkerAim 0x447329): a heavy shot starts this long a kick of the arm that shot,
+// back for the first 44 ticks and slowly home for the rest.
+constexpr int kKickTicks = 132, kKickHome = 88;
 constexpr int kDomeTicks = 120;              // program: an actor's shield, from its last shot
 constexpr int kHoming = 3;                   // the type of a homing shot
 constexpr int kLeadType = 2;                 // of the shot of an actor that leads its target
@@ -555,14 +558,25 @@ bool Combat::clear_shot(const Player& player, const World& world) const {
     return locked && !world.blocked(gun_point(player), locked->centre(), at);
 }
 
+void Combat::settle_arms() {
+    for (int& ticks : kick_) ticks = std::max(0, ticks - kStepTicks);
+}
+
+std::array<float, 2> Combat::kick() const {
+    const auto back = [](int t) { return t > kKickHome ? (kKickTicks - t) / 512.0f : t / 1024.0f; };
+    return {back(kick_[0]), back(kick_[1])};
+}
+
 void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const WeaponStats& stats = weapon.used();
     const bool powered = weapon.power > 0;
     const Vec3 ahead = forward_of(player);
     // Program: a shot leaves the right arm when what the weapon has left (boosted shots before ammunition) is even,
     // else the left one. ponytail: heavy slot only, gun and special join when the routes are retuned for it.
-    const Vec3 from =
-        arms_ && &weapon == &weapons_[1] ? (*arms_)[(powered ? weapon.power : weapon.ammo) & 1] : gun_point(player);
+    const int arm = (powered ? weapon.power : weapon.ammo) & 1;
+    const bool heavy = &weapon == &weapons_[1];
+    const Vec3 from = arms_ && heavy ? (*arms_)[arm] : gun_point(player);
+    if (heavy) kick_[arm] = kKickTicks;
     const Body* locked = target();
     // What these show at the gun is their own picture, not an effect that is played.
     const bool own =

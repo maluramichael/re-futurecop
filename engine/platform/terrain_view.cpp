@@ -327,6 +327,17 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
         draw_list(d, moving->shadows);
+        // Into the depth only, so that what follows is hidden there (add_walker).
+        d->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+        d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+        for (int page = 0; page < kModelPages; ++page) {
+            d->SetTexture(0, page < kPages ? textures_[page] : nullptr);
+            d->SetTextureStageState(0, D3DTSS_ALPHAARG1, page < kPages ? D3DTA_TEXTURE : D3DTA_DIFFUSE);
+            draw_list(d, moving->cover[page]);
+        }
+        take_off(true);
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
         for (const auto& [id, vertices] : moving->dark) {

@@ -318,6 +318,27 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
             return std::abs(p.x - x) < 0.03f && std::abs(p.y + 0.755f) < 0.04f && std::abs(p.z + 132.22f) < 0.06f;
         };
         check(arms && near_to((*arms)[0], 141.69f) && near_to((*arms)[1], 141.2f), "the guns of the arm pods");
+        const std::vector<fcop::Part> kicked =
+            fcop::walker_parts(scene, a, fcop::stand(at, 0), 0, 0, 0, {0.0625f, 0});
+        const auto stood = fcop::walker_arms(scene, a, kicked);
+        check(arms && stood && std::abs((*arms)[0].z - (*stood)[0].z - 0.0625f) < 0.005f && (*stood)[1].z == (*arms)[1].z,
+              "a kicked arm stands back along its axis, the other one stays");
+        // The solid faces once more into the depth, half a cell towards the eye.
+        const fcop::Camera eye{at.x, at.y + 6, at.z - 10};
+        fcop::SceneMesh mesh;
+        fcop::add_walker(mesh, scene, kicked, 0, eye);
+        const auto away = [&eye](const fcop::TerrainVertex& v) {
+            return std::sqrt((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) +
+                             (v.z - eye.z) * (v.z - eye.z));
+        };
+        std::size_t covered = 0;
+        for (int page = 0; page < fcop::kModelPages; ++page) {
+            const auto &solid = mesh.pages[page].solid, &cover = mesh.cover[page];
+            check(solid.size() == cover.size(), "as many faces cover as show");
+            for (std::size_t i = 0; i < std::min(solid.size(), cover.size()); ++i, ++covered)
+                if (std::abs(away(solid[i]) - away(cover[i]) - 0.5f) > 0.001f) return check(false, "the cover's depth");
+        }
+        check(covered > 0, "the walker covers");
         break;
     }
 

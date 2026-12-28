@@ -211,6 +211,10 @@ public:
     // Where the two arm guns of the walker let a shot go in this step, the right one first: the heavy shots leave from
     // there, everything else (and all without it) from gun_point().
     void arms(const std::array<Vec3, 2>& guns) { arms_ = guns; }
+    // The arms settle by one step, before they are placed for it (program: before the triggers, 0x447329).
+    void settle_arms();
+    // How far each arm stands back along its axis after its heavy shot, in cells, the right one first.
+    std::array<float, 2> kick() const;
     // What a station or an item gives (bits of Effect). amount < 0 fills up, else adds that much.
     void give(unsigned effects, int amount, Player& player);
     // Cheat: the armour holds 0x7FFF points and is full.
@@ -383,6 +387,7 @@ private:
     const EffectData* effects_;
     int target_ = -1;
     std::optional<std::array<Vec3, 2>> arms_;  // see arms()
+    std::array<int, 2> kick_{};               // ticks left of each arm's kick
     unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;
