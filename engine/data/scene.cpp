@@ -888,14 +888,54 @@ TerrainVertex nearer(TerrainVertex v, const Camera& eye) {
     return v;
 }
 
+void append_nearer(std::vector<TerrainVertex>& to, const std::vector<TerrainVertex>& from, std::size_t first,
+                   const Camera& eye) {
+    to.reserve(to.size() + from.size() - first);
+    for (std::size_t i = first; i < from.size(); ++i) to.push_back(nearer(from[i], eye));
+}
+
+// Of the standing model added since had: a copy of its faces to sorted.cover, its light out of mesh into sorted.add.
+void take_sorted(SceneMesh& mesh, const ListSizes& had, SceneMesh& sorted) {
+    const auto copy = [](std::vector<TerrainVertex>& to, const std::vector<TerrainVertex>& from, std::size_t first) {
+        to.insert(to.end(), from.begin() + first, from.end());
+    };
+    for (int page = 0; page < kModelPages; ++page) {
+        copy(sorted.cover[page].solid, mesh.pages[page].solid, had[page][0]);
+        copy(sorted.cover[page].translucent, mesh.pages[page].translucent, had[page][1]);
+        copy(sorted.add[page], mesh.add[page], had[page][2]);
+        mesh.add[page].resize(had[page][2]);
+    }
+}
+
 }  // namespace
+
+ListSizes list_sizes(const SceneMesh& mesh) {
+    ListSizes sizes;
+    for (int page = 0; page < kModelPages; ++page)
+        sizes[page] = {mesh.pages[page].solid.size(), mesh.pages[page].translucent.size(), mesh.add[page].size()};
+    return sizes;
+}
+
+void sort_nearer(SceneMesh& out, const ListSizes& had, const Camera& eye) {
+    for (int page = 0; page < kModelPages; ++page) {
+        append_nearer(out.cover[page].solid, out.pages[page].solid, had[page][0], eye);
+        append_nearer(out.cover[page].translucent, out.pages[page].translucent, had[page][1], eye);
+        std::vector<TerrainVertex>& added = out.add[page];
+        for (std::size_t i = had[page][2]; i < added.size(); ++i) added[i] = nearer(added[i], eye);
+    }
+}
+
+void cover_standing(SceneMesh& out, const SceneMesh& sorted, const Camera& eye) {
+    for (int page = 0; page < kModelPages; ++page) {
+        append_nearer(out.cover[page].solid, sorted.cover[page].solid, 0, eye);
+        append_nearer(out.cover[page].translucent, sorted.cover[page].translucent, 0, eye);
+        append_nearer(out.add[page], sorted.add[page], 0, eye);
+    }
+}
 
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
                const Shift& shift, bool sorted_nearer) {
-    // How much of each list was there before this model.
-    std::array<std::array<std::size_t, 3>, kModelPages> had;
-    for (int page = 0; page < kModelPages; ++page)
-        had[page] = {out.pages[page].solid.size(), out.pages[page].translucent.size(), out.add[page].size()};
+    const ListSizes had = list_sizes(out);
     std::vector<Vec3> points, normals;
     pose_at(model, place, frame, points, normals);
     for (const ModelFace& face : model.faces) {
@@ -910,17 +950,7 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
         for (const ModelEffect& effect : model.effects)
             if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye, shift);
     }
-    if (!sorted_nearer) return;
-    const auto cover = [&eye](const std::vector<TerrainVertex>& from, std::size_t first,
-                              std::vector<TerrainVertex>& to) {
-        for (std::size_t i = first; i < from.size(); ++i) to.push_back(nearer(from[i], eye));
-    };
-    for (int page = 0; page < kModelPages; ++page) {
-        cover(out.pages[page].solid, had[page][0], out.cover[page].solid);
-        cover(out.pages[page].translucent, had[page][1], out.cover[page].translucent);
-        std::vector<TerrainVertex>& added = out.add[page];
-        for (std::size_t i = had[page][2]; i < added.size(); ++i) added[i] = nearer(added[i], eye);
-    }
+    if (sorted_nearer) sort_nearer(out, had, eye);
 }
 
 namespace {
@@ -952,7 +982,7 @@ int shown_frame(const Instance& i, const Model& model, float time) {
     return i.still >= 0 ? std::min(i.still, model.frames - 1) : frame_at(model, i.track, time - i.since);
 }
 
-SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye) {
+SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye, SceneMesh* sorted) {
     SceneMesh out;
     for (const Instance& i : scene.instances) {
         if (i.hidden) continue;
@@ -967,7 +997,9 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
             const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
             place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
         }
+        const ListSizes had = list_sizes(out);
         add_frame(out, model, place, shown_frame(i, model, time), time, eye, i.shift, animated && !i.flat);
+        if (sorted && !animated && !i.flat) take_sorted(out, had, *sorted);
     }
     if (animated) return out;
     for (const Decal& d : scene.decals) {

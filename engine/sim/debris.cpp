@@ -123,7 +123,9 @@ void Effects::step_pieces() {
     }
 }
 
-void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces) {
+// Program: a piece is sorted half a cell nearer too (AddPolygonCommand 0x427dd0).
+void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces, const Camera& eye) {
+    const ListSizes had = list_sizes(out);
     for (const Piece& p : pieces) {
         const float st = std::sin(p.turn), ct = std::cos(p.turn), sp = std::sin(p.tip), cp = std::cos(p.tip);
         for (std::size_t f = p.first; f < p.first + p.count; ++f) {
@@ -140,6 +142,7 @@ void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces) {
             add_face(out, face.face, v, true);
         }
     }
+    sort_nearer(out, had, eye);
 }
 
 }  // namespace fcop

@@ -185,6 +185,7 @@ private:
     std::unique_ptr<fcop::Triggers> script_;
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
+    fcop::SceneMesh sorted_;  // of still_, for its cover: see cover_standing
     bool original_;
     fcop::Loadout weapons_;
     int difficulty_;

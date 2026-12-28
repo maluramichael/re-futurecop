@@ -226,7 +226,7 @@ void add_shell(std::vector<TerrainVertex>& list, const Vec3& middle, const Vec3&
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);
 // The pieces of what broke, lit and textured as they were.
-void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces);
+void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces, const Camera& eye);
 // The particles as they look from eye: sprites into out.sprites, points into the untextured light.
 void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye);
 

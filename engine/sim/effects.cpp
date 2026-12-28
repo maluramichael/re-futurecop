@@ -739,7 +739,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     for (int pass = 0; pass < 2; ++pass)
         out.add[kModelPages - 1].insert(out.add[kModelPages - 1].end(), discs.begin(), discs.end());
     for (const Ripple& w : effects.ripples()) add_ripple(out.add[kModelPages - 1], w, {eye.x, eye.y, eye.z});
-    add_pieces(out, effects.pieces());
+    add_pieces(out, effects.pieces(), eye);
     const float tall = std::tan(eye.fov * kDegrees / 2) / 480;
     for (const Particle& p : effects.particles()) {
         if (p.dots) {

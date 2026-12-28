@@ -469,19 +469,20 @@ int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     const fcop::TerrainView view_of_level(window.device(), o.model >= 0 ? bare : terrain);
-    fcop::SceneMesh still, moving;
+    fcop::SceneMesh still, moving, sorted;
     const DWORD start = GetTickCount();
     const auto animate = [&] {
         const float time = o.time + (o.script.empty() && o.shot.empty() ? (GetTickCount() - start) / 1000.0f : 0);
         if (o.model < 0) {
             fcop::animate_terrain(terrain, time);
             moving = fcop::scene_mesh(scene, true, time, camera);
+            fcop::cover_standing(moving, sorted, camera);
         } else {
             moving = {};
             fcop::add_model(moving, shown->second, {}, time, camera);
         }
     };
-    if (o.model < 0) still = fcop::scene_mesh(scene, false, 0, camera);
+    if (o.model < 0) still = fcop::scene_mesh(scene, false, 0, camera, &sorted);
     animate();
     window.set_scene([&](int width, int height) { return view_of_level.draw(width, height, camera, &still, &moving); });
 

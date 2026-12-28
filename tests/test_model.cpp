@@ -13,6 +13,7 @@
 #include "platform/terrain_view.h"
 #include "platform/window.h"
 #include "re/test.h"
+#include "sim/effects.h"
 #include "support.h"
 
 using re::test::check;
@@ -234,6 +235,53 @@ RE_TEST(model_covers_what_is_just_before_it) {
         check(solid[i].z == flat.pages[kPlain].solid[i].z && half_a_cell_nearer(solid[i], mesh.cover[kPlain].solid[i]),
               "the face stays, its cover is nearer");
     check(half_a_cell_nearer(flat.add[kPlain][0], mesh.add[kPlain][0]), "its glow moves");
+}
+
+// Program: what stands still sorts the same way (DrawModelFaces 0x4284b0), a flying piece too (AddPolygonCommand
+// 0x427dd0).
+RE_TEST(standing_models_and_pieces_cover_too) {
+    fcop::Model m = fcop::parse_model(small_model());
+    check(m.error.empty(), "loads: " + m.error);
+    if (!m.error.empty()) return;
+    m.frames = 1;  // stands still
+    fcop::Scene scene;
+    scene.models[1] = m;
+    m.faces[0].blend = fcop::Blend::Add;
+    scene.models[2] = m;
+    scene.instances.resize(3);
+    scene.instances[0].model = 1;
+    scene.instances[1].model = 2;
+    scene.instances[2].model = 1;
+    scene.instances[2].flat = true;
+
+    const fcop::Camera eye{0, 0, -5, 0, 0};
+    constexpr int kPlain = fcop::kPages;
+    const auto away = [&eye](const fcop::TerrainVertex& v) {
+        return std::sqrt((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) + (v.z - eye.z) * (v.z - eye.z));
+    };
+    const auto half_a_cell_nearer = [&away](const fcop::TerrainVertex& from, const fcop::TerrainVertex& to) {
+        return std::abs(away(from) - away(to) - 0.5f) < 0.001f;
+    };
+    fcop::SceneMesh sorted, moving;
+    const fcop::SceneMesh still = fcop::scene_mesh(scene, false, 0, eye, &sorted);
+    check(still.pages[kPlain].solid.size() == 6 && still.cover[kPlain].solid.empty() && still.add[kPlain].empty() &&
+              sorted.cover[kPlain].solid.size() == 3 && sorted.add[kPlain].size() == 3,
+          "the flat one covers nothing, the light of the others waits in sorted");
+    fcop::cover_standing(moving, sorted, eye);
+    const bool moved = moving.cover[kPlain].solid.size() == 3 && moving.add[kPlain].size() == 3;
+    check(moved && half_a_cell_nearer(sorted.cover[kPlain].solid[0], moving.cover[kPlain].solid[0]) &&
+              half_a_cell_nearer(sorted.add[kPlain][0], moving.add[kPlain][0]),
+          "a face's cover and a light, nearer to this eye");
+
+    const auto body = std::make_shared<fcop::PosedBody>();
+    body->faces = {{scene.models[1].faces[0], {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}}};
+    fcop::Piece piece;
+    piece.body = body;
+    piece.count = 1;
+    fcop::SceneMesh flying;
+    fcop::add_pieces(flying, {piece}, eye);
+    const auto &solid = flying.pages[kPlain].solid, &cover = flying.cover[kPlain].solid;
+    check(solid.size() == 6 && cover.size() == 6 && half_a_cell_nearer(solid[0], cover[0]), "both sides of a piece");
 }
 
 RE_TEST(every_known_actor_class_has_a_name) {

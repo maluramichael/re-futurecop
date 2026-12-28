@@ -188,9 +188,14 @@ void add_model(SceneMesh& out, const Model& model, const Transform& place, float
 // The shadow of a model standing at place, on the ground at this height: an octagon from the box of the frame, darkest
 // in the middle, gone 8 cells up.
 void add_shadow(SceneMesh& out, const Model& model, const Transform& place, int frame, float ground);
+// What the model lists of a mesh hold, and then: sorts what came in since half a cell nearer, as add_frame does.
+using ListSizes = std::array<std::array<std::size_t, 3>, kModelPages>;
+ListSizes list_sizes(const SceneMesh& mesh);
+void sort_nearer(SceneMesh& out, const ListSizes& had, const Camera& eye);
 // A model that moves. The program sorts a model's faces half a cell nearer than they are (EmitModelFace 0x428690), so
 // it covers the glows and the smoke just before it: the faces stay where they are and go into cover that much nearer,
-// the added light of the model itself moves there. sorted_nearer false for what stands still and for Instance::flat.
+// the added light of the model itself moves there. sorted_nearer false for Instance::flat, and for what stands still
+// (cover_standing).
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
                const Shift& shift = {}, bool sorted_nearer = true);
 // The shift of an actor's own record, none for the classes that keep something else there.
@@ -211,7 +216,10 @@ struct PosedBody {
 std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time);
 // The video screens, only for the time a radio picture is on show (TerrainView::set_video).
 void add_screens(SceneMesh& out, const Scene& scene);
-// The instances that move (animated) or the ones that stand still, as they look from eye after time seconds.
-SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye);
+// The instances that move (animated) or the ones that stand still, as they look from eye after time seconds. The
+// standing ones are built once: sorted gets their faces and their own light where they are, for cover_standing.
+SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera& eye, SceneMesh* sorted = nullptr);
+// Every picture: what add_frame does for a model that moves, for the standing ones in sorted, towards this eye.
+void cover_standing(SceneMesh& out, const SceneMesh& sorted, const Camera& eye);
 
 }  // namespace fcop

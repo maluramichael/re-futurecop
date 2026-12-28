@@ -302,10 +302,14 @@ int Mission::legs_frame(const fcop::Model& legs) const {
 void Mission::animate() {
     const float time = ticks_ / 300.0f;
     fcop::animate_terrain(level_.terrain, time);
-    if (destroyed_) still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera());
+    if (destroyed_) {
+        sorted_ = {};
+        still_ = fcop::scene_mesh(level_.scene, false, 0, camera_.camera(), &sorted_);
+    }
     destroyed_ = false;
     enemies_->pose(level_.scene);
     moving_ = fcop::scene_mesh(level_.scene, true, time, camera_.camera());
+    fcop::cover_standing(moving_, sorted_, camera_.camera());
     fcop::add_shots(moving_, level_.scene, *combat_, time, camera_.camera());
     fcop::add_guns(moving_, *combat_, camera_.camera());
     for (const fcop::Station& s : supplies_->stations())
