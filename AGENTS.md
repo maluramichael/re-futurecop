@@ -15,7 +15,7 @@ re-futurecop is a new engine in C++ for Future Cop: L.A.P.D. (PC, 1998). It read
 
 ## Git
 
-Base branch `master`, straight history, no merge commits. Commit only your own files, by path. Switch the hooks on in every clone, with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
+Base branch `master`, straight history, no merge commits. The one exception is a contributor's pull request: its commits keep their SHAs, and if `master` moved on, `master` is merged into the pull request's branch. Commit only your own files, by path. Switch the hooks on in every clone, with the absolute path of the main work tree: `git config core.hooksPath "<main tree>/.githooks"`.
 
 ## Build and test
 
