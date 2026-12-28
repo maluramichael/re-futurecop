@@ -447,8 +447,10 @@ std::optional<bool> World::in_solid(std::uint32_t actor, const Body& body) const
     return std::nullopt;
 }
 
-// Whether the way from last to at crosses a wall of the cell at a height between its edges.
-bool World::crosses_wall(const Cell& c, const Vec3& last, const Vec3& at) const {
+// How far along the way from last to at the first wall of the cell stands, at a height between its edges.
+// Above 1: none.
+float World::wall_on_the_way(const Cell& c, const Vec3& last, const Vec3& at) const {
+    float first = 2;
     for (const std::uint32_t k : c.walls) {
         const Wall& w = walls_[k];
         const float dx = at.x - last.x, dz = at.z - last.z, wx = w.bx - w.ax, wz = w.bz - w.az;
@@ -456,10 +458,11 @@ bool World::crosses_wall(const Cell& c, const Vec3& last, const Vec3& at) const 
         if (std::abs(across) < 1e-9f) continue;
         const float s = ((w.ax - last.x) * wz - (w.az - last.z) * wx) / across;
         const float u = ((w.ax - last.x) * dz - (w.az - last.z) * dx) / across;
-        if (s < 0 || s > 1 || u < 0 || u > 1) continue;
-        if (at.y < w.a_high + (w.b_high - w.a_high) * u && at.y > w.a_low + (w.b_low - w.a_low) * u) return true;
+        if (s < 0 || s > 1 || s >= first || u < 0 || u > 1) continue;
+        const float y = last.y + (at.y - last.y) * s;
+        if (y < w.a_high + (w.b_high - w.a_high) * u && y > w.a_low + (w.b_low - w.a_low) * u) first = s;
     }
-    return false;
+    return first;
 }
 
 bool World::hidden(const Vec3& from, const Vec3& to) const {
@@ -478,7 +481,7 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
         const float t = static_cast<float>(i) / pieces;
         const Vec3 at{from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t};
         const Cell* c = cell(at.x, at.z);
-        if (c && crosses_wall(*c, last, at)) return true;
+        if (c && wall_on_the_way(*c, last, at) <= 1) return true;
         last = at;
     }
     return false;
@@ -493,10 +496,16 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at, bool floors) con
         at = {from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, from.z + (to.z - from.z) * t};
         const Cell* c = cell(at.x, at.z);
         if (!c) return true;  // off the map
+        // The wall first: the floor behind it may be a raised one.
+        const float wall = wall_on_the_way(*c, last, at);
+        if (wall <= 1) {
+            // The program stops a shot right at the wall (RaycastWorld 0x454790).
+            at = {last.x + (at.x - last.x) * wall, last.y + (at.y - last.y) * wall, last.z + (at.z - last.z) * wall};
+            return true;
+        }
         // A floor between the height before and the one now; bridges further up do not count.
         Floor f;
         if (floors && floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
-        if (crosses_wall(*c, last, at)) return true;
         last = at;
     }
     return false;

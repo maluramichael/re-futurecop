@@ -123,7 +123,7 @@ private:
     const Cell* cell(float x, float z) const;
     void add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor = 0);
     void add_wall(const GroundFace& face);
-    bool crosses_wall(const Cell& cell, const Vec3& last, const Vec3& at) const;
+    float wall_on_the_way(const Cell& cell, const Vec3& last, const Vec3& at) const;
     // The plane of the first wall the way from a to b crosses, at is where; 0 none.
     int crossed(const Vec3& a, const Vec3& b, Vec3& at) const;
     // The cells a rectangle touches.

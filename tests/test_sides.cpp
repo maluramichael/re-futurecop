@@ -378,6 +378,23 @@ RE_TEST(walls_stop_flames_but_neither_splash_nor_a_shield_ball) {
     }
 }
 
+// Program: a shot dies right at the wall, not where a step behind it ends (UpdateProjectile 0x4231d0).
+RE_TEST(a_shot_hits_a_wall_at_the_wall) {
+    Field f;
+    fcop::GroundFace wall;
+    wall.corners = 4;
+    wall.plane = 1;
+    wall.v[0] = {23, 0, -40};
+    wall.v[1] = {23, 0, -20};
+    wall.v[2] = {23, 100, -20};
+    wall.v[3] = {23, 100, -40};
+    f.terrain.ground.push_back(wall);
+    const fcop::World world(f.terrain, f.scene);
+    fcop::Vec3 at;
+    check(world.blocked({21, 0.5f, -30}, {25.05f, 0.9f, -30}, at), "the wall is in the way");
+    check(std::abs(at.x - 23) < 0.001f && std::abs(at.y - (0.5f + 0.4f * 2 / 4.05f)) < 0.001f, "it hits the face");
+}
+
 // Program: the walls are looked for from where the stream began, on to the newest flame and from flame to flame
 // (FlameHitCallback 0x44b2b0), and a flame that ends takes the older ones along (UpdateGlows 0x449430). A wall at
 // x = 23 from z = -30 to -20, the stream passes south of it.
