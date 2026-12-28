@@ -107,7 +107,7 @@ function Invoke-Tests([string]$mode) {
 	if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
 	foreach ($name in $TestEnv.Keys) { Set-Item "env:$name" $TestEnv[$name] }
 	# One case per process, several at a time (tools/test.py).
-	$python = if (Get-Command uv -ErrorAction SilentlyContinue) { @("uv", "run", "--no-project", "python") } else { @("python") }
+	$python = @(if (Get-Command uv -ErrorAction SilentlyContinue) { "uv", "run", "--no-project", "python" } else { "python" })
 	$python += @("-I", (Join-Path $PSScriptRoot "test.py"))
 	foreach ($exe in @($TestExe)) {
 	$watch = [Diagnostics.Stopwatch]::StartNew()
