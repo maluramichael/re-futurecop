@@ -626,6 +626,8 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
         builder.place(a, ground);
         if (a.kind < 87 && a.fields.size() > 3 && (vitals(a).flags & kShadow) && scene.instances.size() > first)
             scene.instances[first].shadow = true;
+        if (a.fields.size() > 3 && (vitals(a).flags & kFlat))
+            for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].flat = true;
         // Scenery and effects keep other things where an actor has its flags.
         if (a.kind < 90 && a.fields.size() > 3 && (vitals(a).flags & kUnseen))
             for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].hidden = true;
@@ -873,8 +875,27 @@ Shift texture_shift(const Actor& a) {
     return {a.u8(14), a.u8(15)};
 }
 
+namespace {
+
+// Along the ray to the eye, so nothing moves on the screen.
+TerrainVertex nearer(TerrainVertex v, const Camera& eye) {
+    static constexpr float kNearer = 0.5f;  // cells, the bias 0x100 of 512 a cell
+    const float x = eye.x - v.x, y = eye.y - v.y, z = eye.z - v.z;
+    const float by = kNearer / std::max(kNearer, std::sqrt(x * x + y * y + z * z));
+    v.x += x * by;
+    v.y += y * by;
+    v.z += z * by;
+    return v;
+}
+
+}  // namespace
+
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
-               const Shift& shift) {
+               const Shift& shift, bool sorted_nearer) {
+    // How much of each list was there before this model.
+    std::array<std::array<std::size_t, 3>, kModelPages> had;
+    for (int page = 0; page < kModelPages; ++page)
+        had[page] = {out.pages[page].solid.size(), out.pages[page].translucent.size(), out.add[page].size()};
     std::vector<Vec3> points, normals;
     pose_at(model, place, frame, points, normals);
     for (const ModelFace& face : model.faces) {
@@ -883,39 +904,23 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
         pose_face(model, face, points, normals, time, shift, v);
         add_face(out, face, v);
     }
-    if (model.effects.empty()) return;
-    const std::vector<float>& radii = model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
-    for (const ModelEffect& effect : model.effects)
-        if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye, shift);
-}
-
-void add_walker(SceneMesh& out, const Scene& scene, const std::vector<Part>& parts, float time, const Camera& eye) {
-    static constexpr float kNearer = 0.5f;  // cells, the bias 0x100 of 512 a cell
-    SceneMesh walker;
-    for (const Part& part : parts)
-        add_frame(walker, scene.models.at(part.model), part.place, part.frame, time, eye, part.shift);
-    // Along the ray to the eye, so nothing moves on the screen.
-    const auto pull = [&eye](std::vector<TerrainVertex> list) {
-        for (TerrainVertex& v : list) {
-            const float x = eye.x - v.x, y = eye.y - v.y, z = eye.z - v.z;
-            const float by = kNearer / std::max(kNearer, std::sqrt(x * x + y * y + z * z));
-            v.x += x * by;
-            v.y += y * by;
-            v.z += z * by;
-        }
-        return list;
-    };
-    const auto append = [](std::vector<TerrainVertex>& to, const std::vector<TerrainVertex>& from) {
-        to.insert(to.end(), from.begin(), from.end());
+    if (!model.effects.empty()) {
+        const std::vector<float>& radii =
+            model.radii[std::min<std::size_t>(std::max(frame, 0), model.radii.size() - 1)];
+        for (const ModelEffect& effect : model.effects)
+            if (effect.face.group == 0) add_effect(out, model, effect, points, radii, time, eye, shift);
+    }
+    if (!sorted_nearer) return;
+    const auto cover = [&eye](const std::vector<TerrainVertex>& from, std::size_t first,
+                              std::vector<TerrainVertex>& to) {
+        for (std::size_t i = first; i < from.size(); ++i) to.push_back(nearer(from[i], eye));
     };
     for (int page = 0; page < kModelPages; ++page) {
-        append(out.pages[page].solid, walker.pages[page].solid);
-        append(out.cover[page], pull(walker.pages[page].solid));
-        append(out.pages[page].translucent, pull(walker.pages[page].translucent));
-        append(out.add[page], pull(walker.add[page]));
+        cover(out.pages[page].solid, had[page][0], out.cover[page].solid);
+        cover(out.pages[page].translucent, had[page][1], out.cover[page].translucent);
+        std::vector<TerrainVertex>& added = out.add[page];
+        for (std::size_t i = had[page][2]; i < added.size(); ++i) added[i] = nearer(added[i], eye);
     }
-    for (const auto& [id, list] : walker.sprites) append(out.sprites[id], pull(list));
-    for (const auto& [id, list] : walker.dark) append(out.dark[id], pull(list));
 }
 
 namespace {
@@ -962,7 +967,7 @@ SceneMesh scene_mesh(const Scene& scene, bool animated, float time, const Camera
             const Vec3 to = apply(place, top_of(*under, i.mount, frame_at(*under, 0, time)));
             place.t = {place.t.x + to.x - from.x, place.t.y + to.y - from.y, place.t.z + to.z - from.z};
         }
-        add_frame(out, model, place, shown_frame(i, model, time), time, eye, i.shift);
+        add_frame(out, model, place, shown_frame(i, model, time), time, eye, i.shift, animated && !i.flat);
     }
     if (animated) return out;
     for (const Decal& d : scene.decals) {

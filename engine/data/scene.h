@@ -52,6 +52,7 @@ struct Instance {
     int still = -1;       // the frame a script has stopped it at, -1 it runs
     bool hidden = false;  // there, but not drawn (actor flag 0x20)
     bool shadow = false;  // the actor's main model, its flags ask for a shadow
+    bool flat = false;    // sorted where it is, not nearer (see add_frame)
     Shift shift;
 };
 // The frame an instance shows at this second of the mission.
@@ -172,8 +173,9 @@ struct SceneMesh {
     // Both are taken off what lies behind: untextured shadows, and dark smoke by Cpyr sprite id.
     std::vector<TerrainVertex> shadows;
     std::map<int, std::vector<TerrainVertex>> dark;
-    // Written to the depth only, before what mixes and adds: see add_walker.
-    std::array<std::vector<TerrainVertex>, kModelPages> cover;
+    // Written to the depth only, before dark smoke and what adds: see add_frame. Of the translucent faces only the
+    // solid texels count.
+    std::array<TerrainMesh, kModelPages> cover;
 };
 
 // A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.
@@ -186,12 +188,11 @@ void add_model(SceneMesh& out, const Model& model, const Transform& place, float
 // The shadow of a model standing at place, on the ground at this height: an octagon from the box of the frame, darkest
 // in the middle, gone 8 cells up.
 void add_shadow(SceneMesh& out, const Model& model, const Transform& place, int frame, float ground);
+// A model that moves. The program sorts a model's faces half a cell nearer than they are (EmitModelFace 0x428690), so
+// it covers the glows and the smoke just before it: the faces stay where they are and go into cover that much nearer,
+// the added light of the model itself moves there. sorted_nearer false for what stands still and for Instance::flat.
 void add_frame(SceneMesh& out, const Model& model, const Transform& place, int frame, float time, const Camera& eye,
-               const Shift& shift = {});
-// The walker's parts. The program sorts a model's faces half a cell nearer than they are (EmitModelFace 0x428690), so
-// the walker covers the glows and the smoke just before it: the solid faces stay where they are and go into cover that
-// much nearer, what mixes or adds moves there.
-void add_walker(SceneMesh& out, const Scene& scene, const std::vector<Part>& parts, float time, const Camera& eye);
+               const Shift& shift = {}, bool sorted_nearer = true);
 // The shift of an actor's own record, none for the classes that keep something else there.
 Shift texture_shift(const Actor& actor);
 // Clockwise on the screen it shows, two_sided from behind as well.

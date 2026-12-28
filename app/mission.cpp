@@ -319,7 +319,9 @@ void Mission::animate() {
         fcop::add_screens(moving_, level_.scene);
     }
     const std::vector<fcop::Part> walker = walker_parts();
-    fcop::add_walker(moving_, level_.scene, walker, time, camera_.camera());
+    for (const fcop::Part& part : walker)
+        fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera(),
+                        part.shift);
     cast_shadows(walker, time);
 }
 

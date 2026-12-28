@@ -45,6 +45,8 @@ ActorList load_actors(const MissionFile& mission);
 constexpr std::uint32_t kUntouched = 0x4, kUnlisted = 0x10, kUnseen = 0x20;
 // It casts the dark octagon on the ground (program: SetModelInstance).
 constexpr std::uint32_t kShadow = 0x80000;
+// Its models are sorted where they are, the others half a cell nearer (program: SetModelInstance).
+constexpr std::uint32_t kFlat = 0x8000;
 struct Vitals {
     std::uint32_t flags = 0;
     int hit_points = 0;

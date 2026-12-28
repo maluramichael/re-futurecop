@@ -327,17 +327,28 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
         draw_list(d, moving->shadows);
-        // Into the depth only, so that what follows is hidden there (add_walker).
-        d->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+        take_off(false);
+        d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+        d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    }
+    pass(D3DCMP_LESS, 0xFF, true, true);  // and the mixing ones on top
+    models(D3DCMP_LESS, 0xFF, true, Part::Translucent);
+    if (moving) {
+        // Into the depth only, so that the smoke and the light that follow are hidden there (add_frame).
         d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+        d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
         d->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-        d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
+        d->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
         for (int page = 0; page < kModelPages; ++page) {
             d->SetTexture(0, page < kPages ? textures_[page] : nullptr);
             d->SetTextureStageState(0, D3DTSS_ALPHAARG1, page < kPages ? D3DTA_TEXTURE : D3DTA_DIFFUSE);
-            draw_list(d, moving->cover[page]);
+            d->SetRenderState(D3DRS_ALPHAREF, 1);
+            draw_list(d, moving->cover[page].solid);
+            d->SetRenderState(D3DRS_ALPHAREF, 0xFF);
+            draw_list(d, moving->cover[page].translucent);
         }
         take_off(true);
+        d->SetRenderState(D3DRS_ALPHAREF, 1);
         d->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
         d->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
         for (const auto& [id, vertices] : moving->dark) {
@@ -348,8 +359,6 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         }
         take_off(false);
     }
-    pass(D3DCMP_LESS, 0xFF, true, true);  // and the mixing ones on top
-    models(D3DCMP_LESS, 0xFF, true, Part::Translucent);
     d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);  // light: beams and glows
     d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);   // the whole colour, whatever the texel's mixing bit
     models(D3DCMP_GREATEREQUAL, 1, true, Part::Add);

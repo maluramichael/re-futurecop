@@ -167,8 +167,8 @@ RE_TEST(model_light_and_effects) {
     check(m.faces.size() == 2 && m.effects.size() == 3 && fcop::is_animated(m), "two faces and three effects");
 
     fcop::SceneMesh mesh;
-    const fcop::Camera south{0.5f, 0, -5, 0, 0};  // looks north
-    fcop::add_frame(mesh, m, {}, 0, 0, south);
+    const fcop::Camera south{0.5f, 0, -5, 0, 0};           // looks north
+    fcop::add_frame(mesh, m, {}, 0, 0, south, {}, false);  // the shapes, not where they sort
     check(mesh.pages[fcop::kPages].solid.size() == 3, "only the faces of group 0");
     const auto& fan = mesh.add[fcop::kPages];
     // Four triangles, and four more for what is past white.
@@ -204,6 +204,36 @@ RE_TEST(model_glow_swings_between_two_colors) {
     check(middle(64.5f) == 0xFF420040, "half way");
     check(middle(128.5f) == 0xFF040080, "turns at the second colour");
     check(middle(256.5f) == 0xFF800000, "and is back after a round");
+}
+
+// Program: a model's faces are sorted half a cell nearer than they are (EmitModelFace 0x428690).
+RE_TEST(model_covers_what_is_just_before_it) {
+    const Bytes glow = {0x0B, 8, 4, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0};
+    const fcop::Model m = fcop::parse_model(small_model({glow}));
+    check(m.error.empty(), "loads: " + m.error);
+    if (!m.error.empty()) return;
+    const fcop::Camera eye{0, 0, -5, 0, 0};
+    fcop::SceneMesh flat, mesh;
+    fcop::add_frame(flat, m, {}, 0, 0, eye, {}, false);
+    fcop::add_frame(mesh, m, {}, 0, 0, eye);
+    constexpr int kPlain = fcop::kPages;
+    const auto& solid = mesh.pages[kPlain].solid;
+    check(flat.cover[kPlain].solid.empty() && flat.pages[kPlain].solid.size() == solid.size(),
+          "a flat one covers nothing");
+    check(solid.size() == 3 && mesh.cover[kPlain].solid.size() == 3 && !flat.add[kPlain].empty() &&
+              flat.add[kPlain].size() == mesh.add[kPlain].size(),
+          "a face, its cover and a glow");
+    if (mesh.cover[kPlain].solid.size() != 3 || mesh.add[kPlain].size() != flat.add[kPlain].size()) return;
+    const auto away = [&eye](const fcop::TerrainVertex& v) {
+        return std::sqrt((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) + (v.z - eye.z) * (v.z - eye.z));
+    };
+    const auto half_a_cell_nearer = [&away](const fcop::TerrainVertex& from, const fcop::TerrainVertex& to) {
+        return std::abs(away(from) - away(to) - 0.5f) < 0.001f;
+    };
+    for (std::size_t i = 0; i < 3; ++i)
+        check(solid[i].z == flat.pages[kPlain].solid[i].z && half_a_cell_nearer(solid[i], mesh.cover[kPlain].solid[i]),
+              "the face stays, its cover is nearer");
+    check(half_a_cell_nearer(flat.add[kPlain][0], mesh.add[kPlain][0]), "its glow moves");
 }
 
 RE_TEST(every_known_actor_class_has_a_name) {
@@ -326,14 +356,15 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
         // The solid faces once more into the depth, half a cell towards the eye.
         const fcop::Camera eye{at.x, at.y + 6, at.z - 10};
         fcop::SceneMesh mesh;
-        fcop::add_walker(mesh, scene, kicked, 0, eye);
+        for (const fcop::Part& part : kicked)
+            fcop::add_frame(mesh, scene.models.at(part.model), part.place, part.frame, 0, eye, part.shift);
         const auto away = [&eye](const fcop::TerrainVertex& v) {
             return std::sqrt((v.x - eye.x) * (v.x - eye.x) + (v.y - eye.y) * (v.y - eye.y) +
                              (v.z - eye.z) * (v.z - eye.z));
         };
         std::size_t covered = 0;
         for (int page = 0; page < fcop::kModelPages; ++page) {
-            const auto &solid = mesh.pages[page].solid, &cover = mesh.cover[page];
+            const auto &solid = mesh.pages[page].solid, &cover = mesh.cover[page].solid;
             check(solid.size() == cover.size(), "as many faces cover as show");
             for (std::size_t i = 0; i < std::min(solid.size(), cover.size()); ++i, ++covered)
                 if (std::abs(away(solid[i]) - away(cover[i]) - 0.5f) > 0.001f) return check(false, "the cover's depth");
