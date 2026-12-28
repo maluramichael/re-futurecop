@@ -133,7 +133,7 @@ Vec3 Body::centre() const {
 }
 
 Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects, int difficulty)
-    : effects_(effects), difficulty_(difficulty) {
+    : scene_(&scene), effects_(effects), difficulty_(difficulty) {
     const auto flame = [effects](const WeaponStats& s) {
         const bool flies = lobbed(s.type) || s.type == kGrenadeType;
         if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
@@ -716,7 +716,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         explode(shot, player, world);
         return false;
     }
-    events_.push_back({shot.at, stats.hit, shot.owner ? 0 : 1});  // program: bank 1 is the walker's
+    show_hit(shot);
     if ((shot.owner ? struck != nullptr : stats.type == kHoming) && stats.radius > 0) {
         // Whom it strikes takes the whole damage and then its share of the splash, which wears off along the way.
         WeaponStats splash = stats;

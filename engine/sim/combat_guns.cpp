@@ -310,7 +310,7 @@ void Combat::push_shield(const Player& player, World& world) {
             ++i;
             continue;
         }
-        events_.push_back({shot.at, shot.stats.hit});
+        show_hit(shot);
         shots_.erase(shots_.begin() + i);
     }
 }
@@ -359,7 +359,7 @@ void Combat::push_domes(Player& player, World& world) {
                 ++i;
                 continue;
             }
-            events_.push_back({shots_[i].at, shots_[i].stats.hit});
+            show_hit(shots_[i]);
             shots_.erase(shots_.begin() + i);
         }
     }

@@ -270,6 +270,25 @@ RE_TEST(the_players_hits_show_the_weapons_bank) {
     }
 }
 
+// Program: a shot dies where it strikes and its hit effect is made at it, so a size of 0 there (the disc of the
+// Hypervelocity Rocket's hit) is the radius of the shot's model and not the half cell of what has none.
+RE_TEST(a_shot_hit_is_sized_by_the_shot) {
+    Range r;
+    for (fcop::Actor& a : r.scene.actors)
+        if (a.number == 3) a.fields[4 + 26] = 22, a.slots = {{"Cobj", 1}};  // the rocket is the box, radius 0.9
+    r.turret(10, 8, 0, 50);
+    Game g(r);
+    g.hold(fcop::kHeavy, 1);
+    g.combat.take_events();
+    float radius = -1;
+    for (int i = 0; i < 80; ++i) {
+        g.hold(0, 1);
+        for (const fcop::EffectEvent& e : g.combat.take_events())
+            if (e.effect == 22) radius = e.radius;
+    }
+    check(std::abs(radius - 0.9f) < 1e-5f, "radius of the rocket: " + std::to_string(radius));
+}
+
 // Damage 25 (block+12), 145 rockets (block+2) and a quarter more, reload 8 (block+8) * 4096 / 218 = 150 ticks of
 // 1/300 s (program): every 19th step of 8 ticks.
 RE_TEST(hellfire_flies_and_reloads) {

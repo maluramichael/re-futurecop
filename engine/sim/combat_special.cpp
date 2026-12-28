@@ -62,8 +62,17 @@ void Combat::split(const Shot& shot) {
     }
 }
 
+// Program: a shot dies where it strikes and its hit effect is made at that dying actor, so a size of 0 there is the
+// radius of the shot's model (CreateEffectSource 0x42c620), not the half cell of what has no model.
+void Combat::show_hit(const Shot& shot) {
+    events_.push_back({shot.at, shot.stats.hit, shot.owner ? 0 : 1});  // program: bank 1 is the walker's
+    const auto model = scene_->models.find(static_cast<std::uint32_t>(shot.stats.model));
+    if (model != scene_->models.end() && !model->second.bounds.empty())
+        events_.back().radius = model->second.bounds[0].radius;
+}
+
 void Combat::explode(const Shot& shot, Player& player, World& world) {
-    events_.push_back({shot.at, shot.stats.hit, shot.owner ? 0 : 1});
+    show_hit(shot);
     burst(shot.at, shot.stats, shot.owner, player, world);
 }
 

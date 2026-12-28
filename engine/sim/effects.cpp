@@ -607,20 +607,21 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
 }
 
 // One picture that faces the eye, turned in the picture plane.
+// Program (DrawDecal 0x4373e0): a picture is sorted 0x100, half a cell, nearer than its middle, so that the flame of a
+// hit shows in front of the wall the shot struck. Same place and size on the screen. Plain points stay where they are.
 void add_picture(std::vector<TerrainVertex>& list, const Vec3& at, float half, float turned, std::uint32_t color,
-                 const Sprite* sprite, const Vec3& right, const Vec3& up) {
+                 const Sprite* sprite, const Vec3& right, const Vec3& up, const Vec3& eye) {
+    using namespace combat_math;
+    constexpr float kNearer = 0.5f;
     if (sprite) color = picture_color(color);
     const float u = sprite ? static_cast<float>(sprite->width) / sprite->side : 0;
     const float v = sprite ? static_cast<float>(sprite->height) / sprite->side : 0;
     const float s = std::sin(turned), c = std::cos(turned);
     const auto corner = [&](float x, float y) {
         const float a = x * c - y * s, b = x * s + y * c;
-        return TerrainVertex{at.x + (right.x * a + up.x * b) * half,
-                             at.y + (right.y * a + up.y * b) * half,
-                             at.z + (right.z * a + up.z * b) * half,
-                             color,
-                             x < 0 ? 0 : u,
-                             y > 0 ? 0 : v};
+        Vec3 p = at + right * (a * half) + up * (b * half);
+        if (sprite) p = p + unit(eye - p) * kNearer;
+        return TerrainVertex{p.x, p.y, p.z, color, x < 0 ? 0 : u, y > 0 ? 0 : v};
     };
     for (const TerrainVertex& w :
          {corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, 1), corner(1, -1), corner(-1, -1)})
@@ -738,7 +739,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
                                         (p.at.z - eye.z) * (p.at.z - eye.z));
             const float half = eye.ortho > 0 ? p.dots / eye.ortho / 2 : p.dots * far * tall;
             add_picture(p.glows ? out.add[kModelPages - 1] : out.pages[kModelPages - 1].solid, p.at, half, 0,
-                        dot_color(p), nullptr, right, up);
+                        dot_color(p), nullptr, right, up, {eye.x, eye.y, eye.z});
             continue;
         }
         const auto sprite = effects.data().sprites.find(p.sprite);
@@ -753,7 +754,8 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         std::vector<TerrainVertex>& list = !textured ? out.add[kModelPages - 1]
                                            : p.dark  ? out.dark[p.sprite]
                                                      : out.sprites[p.sprite];
-        add_picture(list, p.at, half, p.angle, color, textured ? &sprite->second : nullptr, right, up);
+        add_picture(list, p.at, half, p.angle, color, textured ? &sprite->second : nullptr, right, up,
+                    {eye.x, eye.y, eye.z});
     }
     // Program: a glow with that flag shows picture 10 on every point, as wide as its ribbon is there.
     constexpr int kFlame = 10;
@@ -763,7 +765,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         if (!d.puffs || flame == effects.data().sprites.end()) continue;
         for (const Trail::Point& p : t.points)
             add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
-                        point_color(d, p.age), &flame->second, right, up);
+                        point_color(d, p.age), &flame->second, right, up, {eye.x, eye.y, eye.z});
     }
 }
 

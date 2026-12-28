@@ -315,8 +315,10 @@ RE_TEST(pictures_face_the_camera_and_stop_at_half_colour) {
         check(quad.size() == 6, "one quad: " + std::to_string(quad.size()));
         for (const fcop::TerrainVertex& v : quad) {
             check(v.color == 0xFF7F7F20u, "colour of effect " + std::to_string(effect));
-            check(std::abs(v.y - 1) < 0.001f, "it faces the camera above");
-            if (effect == 1) check(std::abs(std::hypot(v.x, v.z) - 0.5f * std::sqrt(2.0f)) < 0.001f, "as wide as it");
+            // Program: drawn half a cell nearer than it is, over the wall a shot struck, as large on the screen.
+            check(std::abs(v.y - 1.5f) < 0.01f, "it faces the camera above: " + std::to_string(v.y));
+            const float across = std::hypot(v.x, v.z) / (100 - v.y);
+            if (effect == 1) check(std::abs(across - 0.5f * std::sqrt(2.0f) / 99) < 0.0001f, "as wide as it");
         }
     }
 }

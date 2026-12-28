@@ -338,6 +338,7 @@ private:
     bool set_off();
     void split(const Shot& shot);
     bool roll(Shot& shot, Player& player, World& world);
+    void show_hit(const Shot& shot);
     void explode(const Shot& shot, Player& player, World& world);
     void spread(const WeaponStats& stats, const EffectDef& look, const Vec3& from);
     bool spread(Ring& ring, const Player& player, World& world);
@@ -366,7 +367,8 @@ private:
     std::vector<Shot> pieces_;               // of a shell that split in this step
     unsigned shots_fired_ = 0, remote_ = 0;  // the shot the button sets off, 0 none
     unsigned steps_ = 0;
-    float walker_half_;  // the height of the walker
+    float walker_half_;   // the height of the walker
+    const Scene* scene_;  // for the models of the shots
     Shield shield_;
     int burning_ = 0;  // ticks the flamethrower goes on after its last shot
     EffectDef flame_;  // it burns with, and the shot it belongs to
