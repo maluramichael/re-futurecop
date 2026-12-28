@@ -382,8 +382,8 @@ RE_TEST_DATA(the_films_of_the_start_have_sound) {
     FILE* f = _wfopen(script.c_str(), L"w");
     check(f != nullptr, "script written");
     if (!f) return;
-    // Legal notice 3 s, then the logo; Escape goes on to the intro.
-    std::fputs("wait 6000\nkey escape\nwait 3000\nquit\n", f);
+    // Legal notice, then the logo; Escape goes on to the intro. Waits for the sound, not for the clock.
+    std::fputs("heard ea_logo 1.5\nkey escape\nheard intro 1.5\nquit\n", f);
     std::fclose(f);
     std::string text;
     check(run_app(L"-data \"" + fcop::test::full_path(fcop::test::wide(game_dir)) + L"\" -script \"" + script + L"\"",

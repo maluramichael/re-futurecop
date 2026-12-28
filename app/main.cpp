@@ -20,7 +20,8 @@
 //   -menukey <F1-F12>  the key of that menu (menu_key= in futurecop.ini)
 //   -background        window off all screens, no focus, no sound, no message boxes, futurecop.ini not read but for
 //   data= -script <file>     play the inputs in the file and end (implies -background), one command per line:
-//                      wait <ms> | click <x> <y> | key <name> (down and up) | keydown <name> | keyrepeat <name> |
+//                      wait <ms> | heard <film> <seconds> (waits for so much sound of that film, or the
+//                      menu) | click <x> <y> | key <name> (down and up) | keydown <name> | keyrepeat <name> |
 //                      keyup <name>, name one of escape enter space tab up down left right pageup pagedown f1 to f12,
 //                      | shot <file.bmp> | quit |
 //                      litshot <file.bmp> (as shot, but waits for a picture that is not black), # begins a
@@ -49,6 +50,7 @@
 #include <cstring>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -126,6 +128,7 @@ struct Script {
     bool part_won = false;           // without the menu: the first part of mission 7 was won, the second one runs
     bool part_two = false;           // of mission 7, its second map is being loaded
     DWORD wait_until = 0;
+    std::function<bool(const std::string&, float)> heard;  // only where films play
 
     bool load(const std::wstring& path) {
         FILE* f = _wfopen(path.c_str(), L"rb");
@@ -169,6 +172,11 @@ struct Script {
         float east = 0, north = 0;
         int heading = -1;
         if (line == "quit") return 1;
+        // A loaded machine gets to a film late, so a fixed wait would end before its sound.
+        if (heard && std::sscanf(line.c_str(), "heard %63s %f", word, &east) == 2) {
+            if (!heard(word, east)) lines.push_front(line);
+            return 0;
+        }
         // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
         // route asks for it.
         // The lines after the first part of mission 7 are for the second one.
@@ -594,6 +602,10 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
                       sound.peak);
         say(line);
         film.reset();
+    };
+    script.heard = [&](const std::string& name, float seconds) {
+        // The menu: every film is over, with or without sound.
+        return flow.screen() == fcop::Screen::Menu || (film && film_name == name && film->sound().seconds >= seconds);
     };
     // The menu behind F10. Unseen it stays shut, as nobody could close it; a test may ask for it.
     std::unique_ptr<InternalMenu> internal;
