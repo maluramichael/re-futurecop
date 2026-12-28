@@ -6,6 +6,7 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location("runner", Path(__file__).with_name("test.py"))
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+testmap = runner.testmap  # test.py has put tools/ on the path
 
 
 class Runner(unittest.TestCase):
@@ -30,6 +31,44 @@ class Runner(unittest.TestCase):
         self.assertEqual(runner.next_case(pending, long, 2, 3), "autopilot_a")
         self.assertEqual(runner.next_case(pending, long, 3, 3), "quick")
         self.assertIsNone(runner.next_case(pending[:2], long, 3, 3))
+
+
+class Map(unittest.TestCase):
+    missions = {f"the_autopilot_wins_mission_{n}" for n in range(1, 9)}
+
+    def picked(self, *files):
+        return set(testmap.select(list(files), list(testmap.cases())))
+
+    def test_every_case_is_in_a_group(self):
+        lost = {name: groups for name, groups in testmap.cases().items() if not groups <= set(testmap.GROUPS)}
+        self.assertEqual(lost, {}, "add the group of the new test file to tools/testmap.py")
+        self.assertLessEqual(self.missions, set(testmap.cases()))
+        for pattern, groups in testmap.RULES:
+            self.assertLessEqual({g.replace("{n}", "1") for g in groups}, set(testmap.GROUPS), pattern)
+
+    def test_drawing_hud_and_menus_play_no_mission(self):
+        for path in ("engine/sim/effects.cpp", "engine/sim/debris.cpp", "engine/hud/hud.cpp", "engine/menu/menu.cpp"):
+            picked = self.picked(path)
+            self.assertTrue(picked, path)
+            self.assertFalse(picked & self.missions, path)
+            self.assertNotIn("the_secret_weapons_are_found_and_the_saved_game_keeps_them", picked, path)
+
+    def test_play_runs_the_missions(self):
+        for path in ("engine/sim/player.cpp", "engine/sim/combat_guns.cpp", "engine/sim/enemies.cpp",
+                     "engine/sim/script.cpp", "app/mission.cpp"):
+            self.assertLessEqual(self.missions, self.picked(path), path)
+
+    def test_a_route_runs_its_mission(self):
+        picked = self.picked("tests/playthrough/07_lax_spaceport_2.route")
+        self.assertEqual(picked & self.missions, {"the_autopilot_wins_mission_7"})
+        secrets = "the_secret_weapons_are_found_and_the_saved_game_keeps_them"
+        self.assertNotIn(secrets, picked)
+        self.assertIn(secrets, self.picked("tests/playthrough/04_venice_beach.route"))
+
+    def test_unknown_runs_everything_and_docs_nothing(self):
+        for files in (["engine/data/terrain.cpp"], ["CMakeLists.txt"], ["tools/build.ps1"], ["new/thing"], None):
+            self.assertEqual(set(testmap.select(files, list(testmap.cases()))), set(testmap.cases()), files)
+        self.assertEqual(self.picked("docs/progress.md", "README.md", "tools/test.py"), set())
 
 
 if __name__ == "__main__":

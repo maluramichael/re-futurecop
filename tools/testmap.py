@@ -1,0 +1,120 @@
+"""Which test cases a changed file can break: the map behind `tools/test.py --changed`.
+
+uv run --no-project python -I tools/testmap.py        prints the cases the changes against origin/master pick
+
+A case belongs to the group of its file (tests/test_<group>.cpp), except the long ones: every autopilot mission is a
+group of its own, the Precinct Assault matches of test_mission.cpp are "matches" and its secret weapons hunt, which
+plays three maps, is "secrets". tools/test_test.py fails when a case is in no group. A file no rule names picks
+everything.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+MISSIONS = [f"mission{n}" for n in range(1, 9)]
+GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "launcher", "menu", "mission",
+          "mission_file", "model", "movers", "opponent", "picture", "precinct", "radio", "script", "settings",
+          "showcase", "sides", "sim", "supplies", "terrain", "matches", "secrets", *MISSIONS]
+
+# What only shows. No autopilot mission, no Precinct Assault match.
+DRAWING = ["broken_files", "effects", "mission", "model", "picture", "showcase", "terrain"]
+HUD = ["broken_files", "mission", "picture", "showcase", "supplies"]
+MENU = ["broken_files", "menu", "mission", "picture", "settings"]
+DESKTOP = ["launcher", "menu", "picture", "settings"]  # dialogs, windows beside the game
+PLATFORM = ["broken_files", "effects", "menu", "model", "picture", "radio", "showcase", "terrain"]
+# Movement, fire, enemies, mission scripts: whatever plays the game.
+PLAY = [g for g in GROUPS if g not in ("formats", "game_data", "launcher", "menu", "mission_file", "settings",
+                                       "terrain")]
+
+# The first pattern that matches wins, * matches / too. {n} is the mission number of a route file.
+RULES: list[tuple[str, list[str]]] = [
+    ("docs/*", []), ("*.md", []), ("progress/*", []), ("LICENSE", []), ("NOTICE", []),
+    (".github/*", []), (".githooks/*", []), (".claude/*", []), (".gitignore", []), (".gitattributes", []),
+    (".editorconfig", []), (".clang-format", []), (".clang-tidy", []), (".recomp.json", []),
+    (".sauber-basis.json", []),
+    # Tools that build no test and run none; build.ps1 and check.ps1 are not here on purpose.
+    ("tools/oracle/*", []), ("tools/*.py", []), ("tools/*.md", []), ("tools/release.ps1", []),
+    ("app/fcdump.cpp", []),
+    # The secret weapons hunt drives along the routes of missions 2 and 4.
+    ("tests/playthrough/02_*.route", ["mission2", "mission", "secrets", "showcase"]),
+    ("tests/playthrough/04_*.route", ["mission4", "mission", "secrets", "showcase"]),
+    ("tests/playthrough/0{n}_*.route", ["mission{n}", "mission", "showcase"]),
+    ("tests/test_mission.cpp", ["mission", "matches", "secrets", *MISSIONS]),
+    *((f"tests/test_{g}.cpp", [g]) for g in GROUPS),
+    ("engine/sim/effects.*", DRAWING), ("engine/sim/debris.cpp", DRAWING), ("engine/sim/gun_view.*", DRAWING),
+    ("engine/gfx/*", DRAWING), ("engine/gfx_gl/*", DRAWING), ("engine/platform/terrain_view.*", DRAWING),
+    ("engine/sim/chase_camera.*", ["mission", "picture", "sim"]),
+    ("engine/sim/*", PLAY), ("app/mission.*", PLAY), ("engine/data/effects.*", PLAY),
+    ("engine/data/speech.*", PLAY),
+    ("engine/hud/*", HUD), ("engine/data/font.*", HUD), ("engine/data/program_text.*", HUD),
+    ("engine/menu/*", MENU), ("engine/flow/*", MENU), ("engine/data/menu_art.*", MENU),
+    ("app/internal_menu.*", MENU), ("engine/core/settings.*", [*MENU, "launcher"]),
+    ("app/main.cpp", [*DESKTOP, "showcase"]), ("app/settings_*", DESKTOP), ("app/dialog.*", DESKTOP),
+    ("app/system*", DESKTOP), ("launcher/*", ["launcher", "settings"]), ("setup/*", ["launcher", "settings"]),
+    ("app/showcase.*", ["mission", "showcase"]), ("app/stages.h", ["mission", "showcase"]),
+    ("engine/platform/controls*", ["menu", "mission", "picture", "sim"]),
+    ("engine/platform/*", PLATFORM),
+]
+
+
+def groups_of_file(path: str) -> list[str]:
+    for pattern, groups in RULES:
+        for n in range(1, 9):
+            if fnmatchcase(path, pattern.replace("{n}", str(n))):
+                return [g.replace("{n}", str(n)) for g in groups]
+    return GROUPS
+
+
+def group_of_case(file: str, name: str) -> str:
+    """file: the stem of the test file, test_combat."""
+    mission = re.fullmatch(r"the_autopilot_wins_mission_(\d)", name)
+    if mission:
+        return f"mission{mission[1]}"
+    if file == "test_mission" and name.startswith("precinct_"):
+        return "matches"
+    if name == "the_secret_weapons_are_found_and_the_saved_game_keeps_them":
+        return "secrets"
+    return file.removeprefix("test_")
+
+
+def cases(tests: Path = REPO / "tests") -> dict[str, set[str]]:
+    """Case name to its groups. Two files may use one name, the exe then runs both."""
+    out: dict[str, set[str]] = {}
+    for source in sorted(tests.glob("*.cpp")):
+        for name in re.findall(r"^RE_TEST\w*\(\s*(\w+)", source.read_text(encoding="utf-8"), re.MULTILINE):
+            out.setdefault(name, set()).add(group_of_case(source.stem, name))
+    return out
+
+
+def changed_files(base: str = "origin/master") -> list[str] | None:
+    """Committed, staged, unstaged and new files against where the branch left base. None without that base."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=REPO, capture_output=True, check=True,
+                              encoding="utf-8").stdout
+
+    try:
+        start = git("merge-base", "HEAD", base).strip()
+        out = git("diff", "--name-only", "--no-renames", start) + git("ls-files", "--others", "--exclude-standard")
+    except subprocess.CalledProcessError:
+        return None
+    return sorted(set(out.splitlines()))
+
+
+def select(files: list[str] | None, names: list[str], known: dict[str, set[str]] | None = None) -> list[str]:
+    """The cases of names that a change of files can break, in the order of names."""
+    known = cases() if known is None else known
+    wanted = set(GROUPS) if files is None else {g for f in files for g in groups_of_file(f)}
+    if not wanted:
+        return []
+    # A name the sources do not show runs: better too much.
+    return [n for n in names if wanted == set(GROUPS) or n not in known or known[n] & wanted]
+
+
+if __name__ == "__main__":
+    print("\n".join(select(changed_files(), list(cases()))))

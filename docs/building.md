@@ -12,6 +12,8 @@ Tests that need game data look for it in `.local/game` of the main work tree (th
 
 Both scripts run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
 
+`tools/build.ps1 -Changed` runs only the cases the files changed against `origin/master` can break, chosen by the map in `tools/testmap.py`. Such a run writes no `test-results.json`, so the progress chart takes only full runs.
+
 `pwsh -File tools/check.ps1` checks format and lint and runs the tests with AddressSanitizer, `-Full` adds the leak check and the game data. `pwsh -File tools/slice.ps1` (needs the game data) checks the whole way unattended: setup into an empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
 
 ## macOS and Linux

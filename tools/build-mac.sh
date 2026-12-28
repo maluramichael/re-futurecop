@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the engine natively on macOS (Apple Silicon) with clang and SDL2 into .local/bin-mac (docs/macos.md).
 #   sh tools/build-mac.sh [-t [<part of a test name>]]      -t also runs the tests, unseen and without sound
+#   sh tools/build-mac.sh -t --changed      only what the changes against origin/master can break (tools/testmap.py)
 # Game data: FUTURECOP_GAME_DIR, else .local/game of this or the main work tree, else ~/Games/futurecop.
 # FUTURECOP_JOBS: compilers and test programs at once, default 4. ANVIL_DIR: a local checkout of anvil.
 # Needs: brew install cmake sdl2; ffmpeg for the films.
@@ -24,4 +25,13 @@ if [ -z "$game" ]; then
   done
 fi
 export FUTURECOP_BACKGROUND=1 SDL_AUDIODRIVER=dummy
+if [ "${2:-}" = "--changed" ]; then
+  names=$(uv run --no-project python -I "$root/tools/testmap.py")
+  failed=0
+  # ponytail: one case after the other, tools/test.py (parallel) is Windows only
+  for name in $names; do
+    nice "$bin/futurecop_test" "${game:-$root/.local/no-game}" "=$name" || failed=1
+  done
+  exit $failed
+fi
 nice "$bin/futurecop_test" "${game:-$root/.local/no-game}" ${2:+"$2"}

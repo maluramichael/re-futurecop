@@ -1,13 +1,21 @@
 # Builds futurecop.exe, the launcher, the setup, fcdump.exe and futurecop_test.exe (Release, Win32, toolset v141_xp)
 # into .local/bin, checks what a player gets for Windows XP and runs the tests in background mode
 # and in several processes (tools/test.py).
-#   pwsh -File tools/build.ps1 [-NoTest] [-Version <x.y.z>] [-Data <game folder>] [-Filter <part of a test name>]
-param([switch]$NoTest, [string]$Version = "", [string]$Data = "", [string]$Filter = "")
+#   pwsh -File tools/build.ps1 [-NoTest] [-Version <x.y.z>] [-Data <game folder>] [-Filter <part of a test name>] [-Changed]
+#   -Changed runs only the cases the changes against origin/master can break (tools/testmap.py), and builds nothing
+#   when they can break none.
+param([switch]$NoTest, [string]$Version = "", [string]$Data = "", [string]$Filter = "", [switch]$Changed)
 $ErrorActionPreference = "Stop"
 # Throttled: the machine is used on the side. Child processes inherit the priority.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot "machine.ps1")
+if ($Changed -and -not $NoTest) {
+	$map = @("-I", (Join-Path $PSScriptRoot "testmap.py"))
+	$picked = if (Get-Command uv -ErrorAction SilentlyContinue) { uv run --no-project python @map } else { python @map }
+	if ($LASTEXITCODE -ne 0) { throw "tools/testmap.py fehlgeschlagen" }
+	if (-not $picked) { Write-Host "nothing changed that a test case covers: no build, no test"; exit 0 }
+}
 # Worktrees have no game data of their own: take the one of the main work tree.
 if (-not $Data) {
 	$Data = Join-Path $repo ".local/game"
@@ -44,6 +52,7 @@ if (-not $NoTest) {
 	$env:FUTURECOP_BACKGROUND = "1"
 	$tests = @("-I", (Join-Path $PSScriptRoot "test.py"), (Join-Path $bin "futurecop_test.exe"), $Data)
 	if ($Filter) { $tests += $Filter }
+	if ($Changed) { $tests += "--changed" }
 	if (Get-Command uv -ErrorAction SilentlyContinue) { uv run --no-project python @tests } else { python @tests }
 	if ($LASTEXITCODE -ne 0) { throw "futurecop_test fehlgeschlagen" }
 }

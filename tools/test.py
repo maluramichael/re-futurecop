@@ -1,9 +1,12 @@
 """Runs the cases of futurecop_test in several processes, one case per process, and merges what they say.
 
-uv run --no-project python -I tools/test.py <test exe> <game folder> [part of a case name] [--jobs N] [--missions N]
+uv run --no-project python -I tools/test.py <test exe> <game folder> [part of a case name] [--changed] [--jobs N]
+                                           [--missions N]
+
+--changed runs only the cases the changes against origin/master can break (tools/testmap.py).
 
 Every worker has its own copy of the programs in <exe folder>/test-workers/<n>: the cases write their files next to
-the exe. A full run (no filter) writes <exe folder>/test-results.json, as the exe does on its own.
+the exe. A full run (no filter, no --changed) writes <exe folder>/test-results.json, as the exe does on its own.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard  # noqa: E402
+import testmap  # noqa: E402
 
 LEAKS = re.compile(r"^leaks: (\d+) bytes in (\d+) measurements")
 PROGRESS = re.compile(r"^\s+Fortschritt (.+): (\d+) von (\d+)")
@@ -98,6 +102,7 @@ def main() -> int:
     ap.add_argument("exe", type=Path)
     ap.add_argument("data")
     ap.add_argument("filter", nargs="?", default="")
+    ap.add_argument("--changed", action="store_true", help="only what the changes against origin/master can break")
     # Half the machine: it is used on the side.
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     ap.add_argument("--missions", type=int, default=3, help="long cases running at the same time")
@@ -105,8 +110,6 @@ def main() -> int:
     exe = a.exe.resolve()
     data = os.path.abspath(a.data)
     results = exe.parent / "test-results.json"
-    if not a.filter:
-        results.unlink(missing_ok=True)  # after a crash no old result may be recorded
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     # A 32 bit process ends at 4 GB anyway. The job also ends whatever a case leaves running.
     guard.limit(4, max(8, 2 * a.jobs + 4))
@@ -116,6 +119,17 @@ def main() -> int:
     if listed.returncode or not names:
         print(f"FAIL no test case (filter '{a.filter}', --list exit code {listed.returncode})")
         return 1
+    if a.changed:
+        files = testmap.changed_files()
+        picked = testmap.select(files, names)
+        print(f"--changed: {len(picked)} of {len(names)} cases for "
+              f"{'an unknown base' if files is None else f'{len(files)} changed files'}")
+        names = picked
+        if not names:
+            return 0
+    full = not a.filter and not a.changed
+    if full:
+        results.unlink(missing_ok=True)  # after a crash no old result may be recorded
 
     times_file = exe.parent / "test-times.json"
     times = read_times(times_file)
@@ -185,7 +199,7 @@ def main() -> int:
     print(f"{len(names)} cases in {time.monotonic() - start:.0f} s with {jobs} processes")
     print(f"{'FEHLGESCHLAGEN' if merged['failures'] else 'BESTANDEN'} "
           f"({merged['failures']} Fehler, {len(merged['skipped'])} übersprungen)")
-    if not a.filter:
+    if full:
         results.write_text(json.dumps(merged, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"Ergebnisse: {results}")
     return 1 if merged["failures"] else 0
