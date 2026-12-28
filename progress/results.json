@@ -20,6 +20,7 @@
   "a_rough_test_and_then_the_boxes_of_the_parts",
   "a_run_that_dies_begins_mission_1_again_as_it_was",
   "a_script_switches_a_box_on_and_loads_only_what_its_condition_allows",
+  "a_search_blocked_at_the_goal_gives_up",
   "a_shot_soldier_falls_before_it_is_destroyed",
   "a_shot_vehicle_plays_its_death_track_before_it_is_destroyed",
   "a_smoke_that_loops_ends_with_what_made_it",
