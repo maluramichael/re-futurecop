@@ -1,12 +1,16 @@
 """uv run --no-project python -I tools/test_test.py"""
 import importlib.util
+import json
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("runner", Path(__file__).with_name("test.py"))
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 testmap = runner.testmap  # test.py has put tools/ on the path
+import progress  # noqa: E402
 
 
 class Runner(unittest.TestCase):
@@ -31,6 +35,21 @@ class Runner(unittest.TestCase):
         self.assertEqual(runner.next_case(pending, long, 2, 3), "autopilot_a")
         self.assertEqual(runner.next_case(pending, long, 3, 3), "quick")
         self.assertIsNone(runner.next_case(pending[:2], long, 3, 3))
+
+
+class Record(unittest.TestCase):
+    def record(self, names):
+        with tempfile.TemporaryDirectory() as folder:
+            results = Path(folder) / "test-results.json"
+            results.write_text(json.dumps({"failures": 0, "cases": dict.fromkeys(names, True), "skipped": []}))
+            with mock.patch.object(progress, "TEST_RESULTS", results), mock.patch("sys.platform", "win32"):
+                return progress.record([], [])
+
+    def test_a_run_of_an_older_build_is_not_taken(self):
+        cases = sorted(progress.source_cases())
+        self.assertEqual(set(cases), set(testmap.cases()))
+        self.assertIsNone(self.record(cases[1:]))  # built before a rebase that added cases[0]
+        self.assertEqual(self.record(cases)[0]["cases"], cases)
 
 
 class Map(unittest.TestCase):

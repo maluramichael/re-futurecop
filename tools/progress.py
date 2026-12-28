@@ -17,7 +17,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
 Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
-is not taken either.
+is not taken either, nor one that lacks a case of tests/ (an older build, for example from before a rebase).
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {"schluessel": [erledigt, gesamt]}}
 
 Aufruf:
@@ -210,6 +210,12 @@ def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
     return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: place_status(read_text(README), block)}
 
 
+def source_cases() -> set[str]:
+    sources = "\n".join(read_text(f) for f in (REPO / "tests").glob("*.cpp"))
+    # Only at the start of a line: a case that is commented out is not one.
+    return set(re.findall(rf"^(?:{'|'.join(TEST_MACROS)})\((\w+)\)", sources, re.M))
+
+
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
         print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
@@ -227,12 +233,18 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
         return None
     if raw.get("failures", 1):
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
+    in_source = source_cases()
+    # The age check above misses a build from before a rebase that ran after the last row. The native macOS build
+    # lacks some cases by design and keeps their last result instead (below).
+    lacking = sorted(in_source - set(raw.get("cases", {})))
+    if lacking and sys.platform != "darwin":
+        print(f"test-results.json lacks {len(lacking)} cases of tests/ ({', '.join(lacking[:3])}), not taken: "
+              "build and run the tests again (or --run)")
+        return None
     passed = {k for k, v in raw.get("cases", {}).items() if v is True}
     if sys.platform == "darwin" and RESULTS.exists():
         # The native build leaves out the cases of launcher and setup: those keep their last result from Windows.
-        sources = "\n".join(read_text(f) for f in (REPO / "tests").glob("*.cpp"))
-        known = set(json.loads(read_text(RESULTS)).get("cases", [])) - set(raw.get("cases", {}))
-        passed |= {k for k in known if re.search(rf"\b(?:{'|'.join(TEST_MACROS)})\({k}\)", sources)}
+        passed |= (set(json.loads(read_text(RESULTS)).get("cases", [])) - set(raw.get("cases", {}))) & in_source
     results = {"cases": sorted(passed),
                "progress": {k: raw["progress"][k] for k in sorted(raw.get("progress", {}))}}
     m = measure(features, results)
