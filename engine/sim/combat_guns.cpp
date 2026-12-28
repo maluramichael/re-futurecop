@@ -98,23 +98,8 @@ void Combat::fade() {
                    tracers_.end());
 }
 
-// One step of a flame. false when it has ended.
-bool Combat::fly(Flame& f, Player& player, World& world) {
-    if (f.spent > 0) {
-        --f.spent;
-        if (!f.spent) return false;
-    }
-    const Vec3 next = f.at + f.way * kSeconds;
-    Vec3 wall;
-    if (world.blocked(f.at, next, wall)) {
-        events_.push_back({wall, f.hit, f.owner ? 0 : 1});
-        return false;
-    }
-    f.at = next;
-    f.age += kSeconds;
-    f.radius += f.grow * kSeconds;
-    if (f.age >= f.life) return false;
-    if (f.spent > 0) return true;
+// What a flame burns where it is now.
+void Combat::touch(Flame& f, Player& player, World& world) {
     // Program: the target of the one who burns, and whoever of another side is near it. Whether shots of actors can
     // hit them (kHitByActors) does not matter.
     const Vec3 walker{player.x, player.y, player.z};
@@ -135,17 +120,47 @@ bool Combat::fly(Flame& f, Player& player, World& world) {
         hurt(b, f.damage, world, kBurning, f.owner);
         f.spent = kFlameFades;
     }
-    return true;
+}
+
+// One step of all flames, newest first, the order of the program's list: each moves, burns what it touches and looks
+// for a wall on the way from its gun to the newest of its stream, from that to the next older one and so on
+// (FlameHitCallback 0x44b2b0). The one behind a wall, or ten steps after it has burnt somebody, goes in the next step
+// and takes the older ones of its stream with it (UpdateGlows 0x449430).
+void Combat::burn_along(Player& player, World& world) {
+    struct Stream {
+        std::uint32_t owner = 0;
+        Vec3 from;              // the flame before, at first the gun
+        bool ended = false;     // the rest of it goes
+        bool stopped = false;   // at a wall: the older ones burn nobody any more
+    };
+    std::vector<Stream> streams;
+    for (std::size_t i = flames_.size(); i-- > 0;) {
+        Flame& f = flames_[i];
+        auto stream = std::find_if(streams.begin(), streams.end(), [&f](const Stream& s) { return s.owner == f.owner; });
+        if (stream == streams.end()) stream = streams.insert(streams.end(), Stream{f.owner, f.gun});
+        if (f.spent > 0 && !--f.spent) stream->ended = true;
+        f.at = f.at + f.way * kSeconds;
+        f.age += kSeconds;
+        f.radius += f.grow * kSeconds;
+        if (stream->ended || f.age >= f.life) {
+            flames_.erase(flames_.begin() + i);
+            continue;
+        }
+        if (stream->stopped) continue;
+        if (!f.spent) touch(f, player, world);
+        Vec3 wall;
+        if (world.blocked(stream->from, f.at, wall)) {
+            events_.push_back({wall, f.hit, f.owner ? 0 : 1});
+            f.spent = 1;
+            stream->stopped = true;
+        }
+        stream->from = f.at;
+    }
 }
 
 // The flames on their way, and a new one while the flamethrower goes on and the last one has left the gun.
 void Combat::burn(Player& player, World& world) {
-    for (std::size_t i = 0; i < flames_.size();) {
-        if (fly(flames_[i], player, world))
-            ++i;
-        else
-            flames_.erase(flames_.begin() + i);
-    }
+    burn_along(player, world);
     const auto last = [this](std::uint32_t owner) {
         const auto found =
             std::find_if(flames_.rbegin(), flames_.rend(), [owner](const Flame& f) { return f.owner == owner; });
@@ -157,8 +172,9 @@ void Combat::burn(Player& player, World& world) {
         if (look.life <= 0 || length(j.from - Vec3{player.x, player.y, player.z}) > kJetSeen) continue;
         const Flame* before = last(j.owner);
         if (before && length(j.from - before->at) < look.gap) continue;
+        const Vec3 gun = before ? before->gun : j.from;
         flames_.push_back({j.from, unit(j.to - j.from) * look.speed, look.radius, look.grow, look.life, 0,
-                           j.stats.damage, j.stats.hit, 0, look.from, j.owner, j.target, j.team, j.from});
+                           j.stats.damage, j.stats.hit, 0, look.from, j.owner, j.target, j.team, j.from, gun});
     }
     jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [](const Jet& j) { return j.ticks <= 0; }), jets_.end());
     burning_ = std::max(0, burning_ - kStepTicks);
@@ -166,10 +182,12 @@ void Combat::burn(Player& player, World& world) {
         std::count_if(flames_.begin(), flames_.end(), [](const Flame& f) { return !f.owner; }));
     if (!burning_ || player.state == State::Dead || flame_.life <= 0 || own >= kMostFlames) return;
     const Vec3 from = gun_point(player);
-    if (const Flame* before = last(0); before && length(from - before->at) < flame_.gap) return;
+    const Flame* before = last(0);
+    if (before && length(from - before->at) < flame_.gap) return;
+    const Vec3 gun = before ? before->gun : from;
     const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
     flames_.push_back({from, way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace, flame_.radius,
-                       flame_.grow, flame_.life, 0, burns_.damage, burns_.hit, 0, flame_.from});
+                       flame_.grow, flame_.life, 0, burns_.damage, burns_.hit, 0, flame_.from, 0, 0, 0, {}, gun});
 }
 
 // A press switches the shield on or off, holding on leaves it as it is. Released it stays and uses up its ammunition by

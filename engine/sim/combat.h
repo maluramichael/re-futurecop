@@ -110,6 +110,8 @@ struct Flame {
     std::uint32_t target = 0;
     int team = 0;
     Vec3 home;
+    // Where its stream began: the walls are looked for from there, not from where the gun is now.
+    Vec3 gun;
 };
 
 // The flamethrower of an enemy: it goes on for a while after each shot.
@@ -323,7 +325,8 @@ private:
     // The bolt of the player's electric gun.
     const EffectDef& bolt_look(const WeaponStats& stats) const;
     void chain(const Vec3& at, const WeaponStats& stats, World& world);
-    bool fly(Flame& flame, Player& player, World& world);
+    void touch(Flame& flame, Player& player, World& world);
+    void burn_along(Player& player, World& world);
     void burn(Player& player, World& world);
     void hold_shield(Weapon& weapon, bool held);
     void push_shield(const Player& player, World& world);

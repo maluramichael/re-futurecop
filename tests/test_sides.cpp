@@ -376,6 +376,93 @@ RE_TEST(walls_stop_flames_but_neither_splash_nor_a_shield_ball) {
     }
 }
 
+// Program: the walls are looked for from where the stream began, on to the newest flame and from flame to flame
+// (FlameHitCallback 0x44b2b0), and a flame that ends takes the older ones along (UpdateGlows 0x449430). A wall at
+// x = 23 from z = -30 to -20, the stream passes south of it.
+RE_TEST(a_flame_stream_ends_when_its_gun_steps_behind_a_wall) {
+    fcop::EffectData effects;
+    fcop::EffectDef look;
+    look.kind = 87;
+    look.speed = 8;
+    look.life = 2;
+    look.gap = 0.25f;
+    look.radius = 0.25f;
+    effects.defs[0].emplace(40, look);
+    fcop::WeaponStats flame;
+    flame.type = 14;
+    flame.damage = 6;
+    flame.muzzle = 40;
+    Field f;
+    fcop::GroundFace wall;
+    wall.corners = 4;
+    wall.plane = 1;
+    wall.v[0] = {23, 0, -30};
+    wall.v[1] = {23, 0, -20};
+    wall.v[2] = {23, 100, -20};
+    wall.v[3] = {23, 100, -30};
+    f.terrain.ground.push_back(wall);
+    f.turret(20, kBlue, 21, -35);
+    f.tank(30, kRed, 29, -35);
+    fcop::World world(f.terrain, f.scene);
+    fcop::Combat combat(f.scene, fcop::kStartLoadout, &effects);
+    fcop::Player player;
+    player.place(18, -30, 0, world);  // flames are made within 16 cells of the walker
+    const auto run = [&](const fcop::Vec3& gun, int steps) {
+        combat.shoot(20, flame, gun, player, world, {30});
+        for (int i = 0; i < steps; ++i) combat.step(0, player, world);
+    };
+    const auto past = [&] {
+        return std::count_if(combat.flames().begin(), combat.flames().end(),
+                             [](const fcop::Flame& it) { return it.at.z < -34 && it.at.x > 23; });
+    };
+    run({21, 0.5f, -35}, 12);
+    check(past() > 0, "the stream is on its way");
+    run({24.5f, 0.5f, -22}, 4);
+    check(past() == 0, "cut: its gun is behind the wall from where it began");
+    check(!combat.flames().empty(), "a new one from the new place");
+}
+
+// The same release for a flame that has burnt somebody: ten steps later it goes and the older ones with it.
+RE_TEST(a_flame_that_has_burnt_out_takes_the_older_ones_along) {
+    fcop::EffectData effects;
+    fcop::EffectDef look;
+    look.kind = 87;
+    look.speed = 8;
+    look.life = 2;
+    look.gap = 0.25f;
+    look.radius = 0.25f;
+    effects.defs[0].emplace(40, look);
+    fcop::WeaponStats flame;
+    flame.type = 14;
+    flame.damage = 1;
+    flame.muzzle = 40;
+    Field f;
+    f.turret(20, kBlue, 21, -30);
+    f.tank(30, kRed, 35, -30);  // what it aims at, out of reach
+    f.tank(31, kRed, 23, -36);  // beside the stream
+    fcop::World world(f.terrain, f.scene);
+    fcop::Combat combat(f.scene, fcop::kStartLoadout, &effects);
+    fcop::Player player;
+    player.place(21, -40, 0, world);
+    const auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            combat.shoot(20, flame, {21, 0.5f, -30}, player, world, {30});
+            combat.step(0, player, world);
+        }
+    };
+    const auto farthest = [&] {
+        float x = 0;
+        for (const fcop::Flame& it : combat.flames()) x = std::max(x, it.at.x);
+        return x;
+    };
+    run(30);
+    check(farthest() > 27, "far out: " + std::to_string(farthest()));
+    combat.move(31, {0, 0, 6});  // into it
+    run(14);
+    check(combat.body(31)->vitals.hit_points < 100, "it burns");
+    check(farthest() < 27, "those far out are gone with the burnt one: " + std::to_string(farthest()));
+}
+
 RE_TEST(the_player_takes_a_neutral_turret_with_the_action_key) {
     Field f;
     f.neutral(50, 20, -30);
