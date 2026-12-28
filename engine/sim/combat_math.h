@@ -20,7 +20,7 @@ constexpr int kFlamethrower = 14, kBeamType = 17, kDroneType = 21;
 // Of the special weapons: a shell that flies in an arc, one that splits up where it is highest, the bouncing mine, the
 // grenade and the shockwave.
 constexpr float kMineGravity = 8;  // cells per second squared, program
-constexpr int kShellType = 4, kSplitType = 20, kMineType = 5, kGrenadeType = 9, kRingType = 15;
+constexpr int kShellType = 4, kSplitType = 20, kMineType = 5, kSpreadType = 8, kGrenadeType = 9, kRingType = 15;
 
 inline bool lobbed(int type) {
     return type == kShellType || type == kSplitType;

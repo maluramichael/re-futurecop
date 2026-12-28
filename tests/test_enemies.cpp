@@ -257,21 +257,84 @@ RE_TEST_DATA(enemy_blocked_shot_waits) {
     check(longest > 10 && longest <= 52, "the longest wait: " + std::to_string(longest) + " steps");
 }
 
-// Program (FireEnemyWeapon 0x44d960): the arc types (4 and 20) skip the sector. The gun of act44 with type 4 lobs at a
-// walker 90 degrees off its nose, which sector flags 6 would hold back.
+// Program (FireEnemyWeapon 0x44d960): the types 4, 5, 6 and 20 leave before the sector check. The gun of act44 with
+// one of them fires at a walker 90 degrees off its nose, which sector flags 6 would hold back.
 RE_TEST_DATA(enemy_shell_knows_no_fire_sector) {
     const Records m2c(game_dir);
-    Range r;
-    check(m2c.range(44, r), "act44 is in M2C");
-    fcop::Actor& a = r.scene.actors.back();
-    put16(a.fields, 40, 0);
-    put16(a.fields, 18, (a.i16(18) & ~0x807) | 6);
-    for (fcop::Actor& w : r.scene.actors)
-        if (w.kind == 98) w.fields[1] = 4;
-    Game g(r, 0, -27);
-    int steps = 0;
-    for (; steps < 200 && g.combat.shots().empty(); ++steps) g.step();
-    check(!g.combat.shots().empty(), "the shell flies");
+    for (const int type : {4, 5, 6, 20}) {
+        Range r;
+        check(m2c.range(44, r), "act44 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 40, 0);
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | 6);
+        for (fcop::Actor& w : r.scene.actors)
+            if (w.kind == 98) w.fields[1] = static_cast<std::uint8_t>(type);
+        Game g(r, 0, -27);
+        int steps = 0;
+        for (; steps < 200 && g.combat.shots().empty(); ++steps) g.step();
+        check(!g.combat.shots().empty(), "type " + std::to_string(type) + " flies");
+    }
+}
+
+// Program (FireEnemyWeapon 0x44d960): only the types 1 to 3, 7, 15, 16, 18, 19 and 21 are held back by a wall. The
+// others are let go and end at it on their own: act44 with every type in turn, a wall between it and the walker.
+RE_TEST_DATA(enemy_wall_holds_back_only_the_checked_types) {
+    const Records m2c(game_dir);
+    for (int type = 1; type <= 21; ++type) {
+        Range r;
+        check(m2c.range(44, r), "act44 is in M2C");
+        for (fcop::Actor& w : r.scene.actors)
+            if (w.kind == 98) w.fields[1] = static_cast<std::uint8_t>(type);
+        fcop::GroundFace wall;
+        wall.corners = 4;
+        wall.plane = 1;
+        wall.v[0] = {23, 0, -40};
+        wall.v[1] = {23, 0, -24};
+        wall.v[2] = {23, 100, -24};
+        wall.v[3] = {23, 100, -40};
+        r.terrain.ground.push_back(wall);
+        Game g(r, 7);
+        bool fired = false;
+        for (int i = 0; i < 300; ++i) {
+            g.step();
+            if (!g.combat.take_fired().empty()) fired = true;
+        }
+        const bool checked =
+            type <= 3 || type == 7 || type == 15 || type == 16 || type == 18 || type == 19 || type == 21;
+        check(fired != checked, "type " + std::to_string(type) + (checked ? " waits at the wall" : " is let go"));
+        check(g.lost() == 0, "type " + std::to_string(type) + " hurts nobody behind the wall");
+    }
+}
+
+// Program (FireEnemyWeapon 0x44d960, LaunchProjectileSpread 0x44d7c0): a type 8 gun of an actor on the move is let go
+// whatever its sector says, and its grenade leaves with the actor's way instead of towards the target. Standing, it
+// keeps its sector. act31 of M2C drives east, the walker stands north of it, behind the sectors 2 and 4.
+RE_TEST_DATA(enemy_moving_type_8_knows_no_sector) {
+    const Records m2c(game_dir);
+    const auto shot = [&](bool drives) {
+        Range r;
+        check(m2c.range(31, r), "act31 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | 7);
+        put16(a.fields, 32, 0);
+        put16(a.fields, 34, drives ? 300 : 0);  // its cruise speed
+        a.east = 20;
+        a.south = 32;
+        for (fcop::Actor& w : r.scene.actors)
+            if (w.kind == 98) w.fields[1] = 8;
+        std::vector<fcop::PathNode> net(2);
+        net[0].at = {20, 0, -32};
+        net[1].at = {60, 0, -32};
+        net[0].link[0] = 1;
+        for (const fcop::ActorSlot& slot : a.slots)
+            if (slot.type == "Cnet") r.scene.paths[slot.number] = net;
+        Game g(r, 0, -27);
+        for (int i = 0; i < 200 && g.combat.shots().empty(); ++i) g.step();
+        return g.combat.shots().empty() ? fcop::Vec3{} : g.combat.shots().front().way;
+    };
+    const fcop::Vec3 moving = shot(true), standing = shot(false);
+    check(moving.x > 0.1f && std::abs(moving.z) < 0.1f, "it leaves the way the shooter drives");
+    check(standing.x == 0 && standing.z == 0, "standing it is held back");
 }
 
 // Program (UpdateSwingingShooter 0x41d510): marker 2 of the firing animation lets the shot go through

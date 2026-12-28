@@ -366,7 +366,12 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     shot.owner = owner;
     shot.all = mark.all;
     shot.at = shot.start = from;
-    if (lobbed(stats.type) || stats.type == kGrenadeType) {
+    if (mark.carried) {
+        shot.stats.type = kGrenadeType;
+        shot.way = *mark.carried;
+        shot.gravity = stats.range;
+        shot.fuse = stats.fuse;
+    } else if (lobbed(stats.type) || stats.type == kGrenadeType) {
         shot.way = lob(from, to, stats.speed, stats.range);
         shot.gravity = stats.range;
         shot.fuse = stats.fuse;

@@ -192,9 +192,10 @@ struct Hit {
 
 // Whom an actor shoots at.
 struct Mark {
-    std::uint32_t actor = 0;   // 0 the player
-    bool all = false;          // the shot hits everybody on its way (flag 0x200 of the gun block)
-    const Vec3* at = nullptr;  // of a flamethrower: a place instead
+    std::uint32_t actor = 0;        // 0 the player
+    bool all = false;               // the shot hits everybody on its way (flag 0x200 of the gun block)
+    const Vec3* at = nullptr;       // of a flamethrower: a place instead
+    const Vec3* carried = nullptr;  // not aimed: a grenade with this velocity, dropped by a moving actor
 };
 
 class Combat {

@@ -904,8 +904,9 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         lines = detour(lines, "goto 124.1 -81.8",
                        {"place 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
                         "hold none 90", "hold special 30", "hold none 90", "place 124.1 -81.8"});
-        lines = detour(lines, "kill 65",
-                       {"hold none 60", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
+        lines = detour(
+            lines, "kill 65",
+            {"hold none 60", "goto 125 -72", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
         lines.insert(lines.begin(), kInvulnerable);
         // "place" ends the cheat, and the last fight needs it again.
         lines = detour(lines, "clear 80", {kInvulnerable});

@@ -240,7 +240,8 @@ private:
     static bool load(EnemyWeapon& weapon);
     static bool aimed(const Enemy& enemy, const EnemyWeapon& weapon, const Sight& sight);
     static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
-    void hold_back(EnemyWeapon& weapon);  // a loaded shot that was blocked
+    static bool dropped(const Enemy& enemy, const EnemyWeapon& weapon);  // type 8 on the move
+    void hold_back(EnemyWeapon& weapon);                                 // a loaded shot that was blocked
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
                      World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, World& world);

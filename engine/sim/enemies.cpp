@@ -681,13 +681,20 @@ bool Enemies::load(EnemyWeapon& w) {
     return w.timer >= w.stats.delay;
 }
 
-// A blocked or not yet aimed shot waits. Program (FireEnemyWeapon 0x44d960): shells that fly in an arc are never
-// blocked, neither by a wall nor by a sector.
+// A blocked or not yet aimed shot waits. Program (FireEnemyWeapon 0x44d960): the types 4, 5, 6 and 20 are never
+// blocked, and type 8 not while its actor moves. A wall holds back only the types 1 to 3, 7, 15, 16, 18, 19 and 21,
+// the shots of the others end at it on their own.
 bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
-    if (combat_math::lobbed(w.stats.type)) return true;
-    if (!s.clear) return false;
+    const int type = w.stats.type;
+    if (combat_math::lobbed(type) || type == 5 || type == 6 || dropped(e, w)) return true;
+    const bool past_walls = (type >= 8 && type <= 14) || type == 17;
+    if (!s.clear && !past_walls) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
     return lets_go(w.block.flags, facing(e.nose + w.pitch, wrap(s.bearing - e.aim), s.away, s.rise));
+}
+
+bool Enemies::dropped(const Enemy& e, const EnemyWeapon& w) {
+    return w.stats.type == combat_math::kSpreadType && e.speed > 0;
 }
 
 bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
@@ -707,7 +714,12 @@ void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& comba
     w.timer -= w.stats.delay;
     --w.burst;
     if (w.block.flags & kInTurn) w.other = !w.other;
-    combat.shoot(e.actor, w.stats, s.muzzle, player, world, {w.target, (w.block.flags & kHitsAll) != 0});
+    // Program (LaunchProjectileSpread 0x44d7c0): type 8 of a moving actor is not aimed, it takes the actor's way.
+    // assumption: at the actor's own speed, as the grenade of type 9 falls; no map has such a gun.
+    const Vec3 way{e.speed * sim_math::cos(e.nose) * sim_math::sin(e.heading), e.speed * sim_math::sin(e.nose),
+                   e.speed * sim_math::cos(e.nose) * sim_math::cos(e.heading)};
+    combat.shoot(e.actor, w.stats, s.muzzle, player, world,
+                 {w.target, (w.block.flags & kHitsAll) != 0, nullptr, dropped(e, w) ? &way : nullptr});
 }
 
 bool Enemies::wants_player(const Enemy& e, const GunBlock& b, const Combat& combat) const {

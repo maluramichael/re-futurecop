@@ -131,7 +131,7 @@ hold none 60
 # The big tank, after a short wait. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
 hold none 30
-goto 125 -72
+goto 128 -72
 kill 65
 hold none 60
 goto 108.7 -72.7
