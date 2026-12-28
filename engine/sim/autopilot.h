@@ -28,6 +28,7 @@ void perform(const Move& move, const Player& player, const Stepper& step);
 
 // The moves that bring a walker standing at from within reach of (x, z), at any height. Empty when there is no way
 // without falling hurt, water or a lift that has to run, or when from is there already.
-std::vector<Move> find_way(const World& world, const Player& from, float x, float z, float reach);
+std::vector<Move> find_way(const World& world, const Player& from, float x, float z, float reach,
+                           std::size_t* tried = nullptr);
 
 }  // namespace fcop

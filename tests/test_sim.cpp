@@ -800,6 +800,19 @@ RE_TEST(walls_throw_twice_as_hard_while_an_actor_is_touched) {
     check(p.vx < -1.9f * kOne && p.vx > -2.2f * kOne, "off the wall with twice the push: " + std::to_string(p.vx));
 }
 
+// The goal lies against the actor. The first place the search finds in its half cell is a little short of it, a later
+// one is in reach and dropped: no way, and the search gives up instead of trying all 4000 places of the map.
+RE_TEST(a_search_blocked_at_the_goal_gives_up) {
+    const fcop::Terrain t = flat();
+    const fcop::World w(t, parked(16, -16, 0x40, {kCube}));
+    fcop::Player p;
+    p.place(12, -16, 0, w);
+    p.step(0, w);
+    std::size_t tried = 0;
+    check(fcop::find_way(w, p, 15.9f, -15.8f, 0.75f, &tried).empty(), "no way");
+    check(tried < 2500, "given up after " + std::to_string(tried) + " places");
+}
+
 // Recorded in the original with keys and one picture a step: where the body was when the first push came, ten and
 // twenty five steps later.
 RE_TEST_DATA(the_contact_with_actors_as_recorded_in_the_original) {

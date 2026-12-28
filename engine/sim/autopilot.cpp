@@ -16,6 +16,9 @@ constexpr float kShort = 0.45f, kLong = 1.8f;  // cells a walk move holds forwar
 constexpr int kMostSteps = 160;                // a move that has not come to rest by then is no use
 constexpr int kRunUp = 12;                     // steps of running before the jump button
 constexpr std::size_t kMostTried = 30000;      // places
+// Places still tried once a move has ended at the goal and was dropped, see find_way. No search of the tests that got
+// there took more than 1600 after that.
+constexpr std::size_t kMostAfterDropped = 2000;
 // What a place costs: the steps to get there plus this much per cell still to go. More than the walker needs (about
 // eight), so it heads for the goal and only looks around when something is in the way.
 constexpr float kPerCellLeft = 30;
@@ -63,7 +66,7 @@ void perform(const Move& move, const Player& player, const Stepper& step) {
     }
 }
 
-std::vector<Move> find_way(const World& world, const Player& from, float x, float z, float reach) {
+std::vector<Move> find_way(const World& world, const Player& from, float x, float z, float reach, std::size_t* tried) {
     struct Place {
         Player player;
         Move move;  // that led here
@@ -78,7 +81,12 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
     std::priority_queue<std::pair<float, int>> open;  // cheapest first: the cost is negative
     open.push({0.f, 0});
     std::vector<Move> way;
-    while (!open.empty() && places.size() < kMostTried) {
+    // A half cell is taken by the first place in it. A later move there that ends at the goal is dropped: the spot is
+    // beside an actor, and the first one is just short of it. The search then rarely gets there at all and would run
+    // over the whole map, so from here on it gives up soon.
+    std::size_t dropped_at_goal = 0;
+    while (!open.empty() && places.size() < kMostTried &&
+           (!dropped_at_goal || places.size() - dropped_at_goal < kMostAfterDropped)) {
         const int at = -open.top().second;
         open.pop();
         if (sim_math::hypot(places[at].player.x - x, places[at].player.z - z) < reach) {
@@ -109,7 +117,10 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
                 if (kind == kWalk &&
                     sim_math::hypot(p.x - places[at].player.x, p.z - places[at].player.z) > kLong - 0.1f)
                     clear[direction] = true;
-                if (!seen.insert(key(p)).second) continue;
+                if (!seen.insert(key(p)).second) {
+                    if (!dropped_at_goal && sim_math::hypot(p.x - x, p.z - z) < reach) dropped_at_goal = places.size();
+                    continue;
+                }
                 move.end = {p.x, p.y, p.z};
                 const int cost = places[at].cost + steps + (kind >= kJumpStanding ? kJumpCost : 0);
                 const float total = cost + kPerCellLeft * sim_math::hypot(p.x - x, p.z - z);
@@ -117,6 +128,7 @@ std::vector<Move> find_way(const World& world, const Player& from, float x, floa
                 places.push_back({p, move, at, cost});
             }
     }
+    if (tried) *tried = places.size();
     return way;
 }
 
