@@ -259,6 +259,39 @@ RE_TEST(effect_class_93_without_a_picture_is_round) {
     check(glow[0].color == 0xFF800000u && glow[4].color == 0xFF000000u, "bright middle, black rim");
 }
 
+// The flame pictures of a glow and the sprites of class 93: the program counts a channel over 127 as 127.
+RE_TEST(pictures_face_the_camera_and_stop_at_half_colour) {
+    fcop::EffectData data;
+    data.sprites[10] = {8, 8, 8, std::vector<std::uint32_t>(64, 0xFFFFFFFFu)};
+    data.defs[0][1] = def(87, {{0x35, 1},
+                               {0x38, 0xFF},
+                               {0x39, 0x80},
+                               {0x3a, 0x20},
+                               {0x43, 0x10},
+                               {0x49, 1},
+                               {0x56, 0x06}});  // half a cell wide, lives 1 s, gap half a cell, with pictures
+    data.defs[0][2] = def(93, {{0x34, 10}, {0x37, 2}, {0x41, 0xFF}, {0x42, 0x80}, {0x43, 0x20}, {0x49, 0x10}});
+
+    for (int effect : {1, 2}) {
+        fcop::Effects effects(data);
+        fcop::EffectEvent event{{0, 1, 0}, effect};
+        event.shot = 7;
+        event.way = {1, 0, 0};
+        effects.play(event);
+        fcop::SceneMesh mesh;
+        fcop::Camera eye;
+        eye.y = 100, eye.pitch = -90;
+        fcop::add_particles(mesh, effects, eye);
+        const std::vector<fcop::TerrainVertex>& quad = mesh.sprites[10];
+        check(quad.size() == 6, "one quad: " + std::to_string(quad.size()));
+        for (const fcop::TerrainVertex& v : quad) {
+            check(v.color == 0xFF7F7F20u, "colour of effect " + std::to_string(effect));
+            check(std::abs(v.y - 1) < 0.001f, "it faces the camera above");
+            if (effect == 1) check(std::abs(std::hypot(v.x, v.z) - 0.5f * std::sqrt(2.0f)) < 0.001f, "as wide as it");
+        }
+    }
+}
+
 // 88 as the program reads it: life 0x20, repeats 0x28, every 0x2a, flags 0x32, range 0x34, pieces, lines, colour 0x3b,
 // fade 0x3e, spread, drift, hold, width 0x48, flags 0x4a.
 RE_TEST(effect_class_88_is_a_beam) {

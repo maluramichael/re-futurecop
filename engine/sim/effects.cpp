@@ -419,6 +419,14 @@ std::vector<SoundStart> Effects::take_sounds() {
 
 namespace {
 
+// Program: a picture adds texel * colour / 128, and a channel over 127 counts as 127 (software polygon setup,
+// FCopLAPD.exe 0x40d911). The engine's pass doubles the colour, so without this it goes up to twice as bright.
+std::uint32_t picture_color(std::uint32_t c) {
+    std::uint32_t out = c & 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift) & 0xFFu, 127u) << shift;
+    return out;
+}
+
 // The colour of a glow at this age.
 std::uint32_t glow_color(const EffectDef& d, float age) {
     const std::uint32_t colors[4] = {d.from, d.to, d.last, 0};
@@ -582,6 +590,7 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
 // One picture that faces the eye, turned in the picture plane.
 void add_picture(std::vector<TerrainVertex>& list, const Vec3& at, float half, float turned, std::uint32_t color,
                  const Sprite* sprite, const Vec3& right, const Vec3& up) {
+    if (sprite) color = picture_color(color);
     const float u = sprite ? static_cast<float>(sprite->width) / sprite->side : 0;
     const float v = sprite ? static_cast<float>(sprite->height) / sprite->side : 0;
     const float s = std::sin(turned), c = std::cos(turned);
@@ -732,7 +741,8 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const auto flame = effects.data().sprites.find(kFlame);
     for (const Trail& t : effects.trails()) {
         const EffectDef& d = *t.look;
-        // Not on the resting one (the backblast): the running program shows a dim puff there, these lit up bright.
+        // Not on the resting one (the backblast): the program draws them there too, but dim and spread out, while the
+        // two points of the engine lie on each other and light up twice as red.
         if (!d.puffs || d.rests || flame == effects.data().sprites.end()) continue;
         for (const Trail::Point& p : t.points)
             add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
