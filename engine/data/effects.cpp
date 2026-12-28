@@ -137,6 +137,9 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.gap = cells(word(0x48));
             d.speed = cells(word(0x4e));
             d.puffs = (word(0x56) & 2) != 0;
+            d.rests = (word(0x56) & 0x10) != 0;
+            // Program: which strip is byte 0x41, every definition with a textured ribbon has 0.
+            d.smoke = (word(0x56) & 4) == 0;
             d.lift = lift(word(0x52));
             d.lasts = a.i32(0x20 - kActorHeader) / 65536.0f;
             break;

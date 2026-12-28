@@ -111,6 +111,48 @@ std::string list(const std::vector<int>& numbers) {
 
 }  // namespace
 
+// The walker's heavy shot (weapon 16, muzzle effect 79): behind the shot the strip of smoke of Cbmp 10 in dark red
+// (glow 80), behind the muzzle a short jet of the same that stays there (glow 79, bit 0x10 of word 0x56).
+RE_TEST_DATA(walker_rocket_trail_is_dark_red_smoke) {
+    const Loaded m = load(game_dir);
+    const fcop::EffectDef &jet = m.data.defs[1].at(79), &trail = m.data.defs[1].at(80);
+    check(jet.kind == 87 && jet.smoke && jet.rests, "effect 79");
+    check(trail.kind == 87 && trail.smoke && !trail.rests && trail.from == 0x802000 && trail.to == 0x401000,
+          "effect 80");
+    check(!m.data.defs[1].at(110).smoke, "effect 110 is plain");
+
+    fcop::Effects effects(m.data);
+    fcop::EffectEvent flash;
+    flash.effect = 79;
+    flash.bank = 1;
+    flash.shot = 7;
+    flash.way = {1, 0, 0};
+    effects.play(flash);
+    for (int i = 1; i <= 6; ++i) {
+        effects.step();
+        effects.follow(7, {0.3f * i, 0, 0}, {1, 0, 0});
+    }
+    fcop::SceneMesh mesh;
+    fcop::Camera eye;
+    eye.y = 100, eye.pitch = -90;
+    fcop::add_particles(mesh, effects, eye);
+    const std::vector<fcop::TerrainVertex>& smoke = mesh.add[9];
+    check(mesh.sprites[10].empty(), "no flame pictures on the jet");
+    check(!smoke.empty() && smoke.size() % 6 == 0, "quads on page 10: " + std::to_string(smoke.size()));
+    float back = 0, front = 0, widest = 0;
+    for (const fcop::TerrainVertex& v : smoke) {
+        const int red = v.color >> 16 & 0xFF, green = v.color >> 8 & 0xFF, blue = v.color & 0xFF;
+        check(red >= green && red <= 0x80 && green <= 0x20 && blue == 0, "dark red: " + std::to_string(v.color));
+        check(v.u > 144.0f / 256 && v.u < 163.0f / 256 && v.v > 84.0f / 256 && v.v < 148.0f / 256, "the strip");
+        back = std::min(back, v.x), front = std::max(front, v.x);
+        if (v.x > 0.5f) widest = std::max(widest, std::abs(v.z));
+    }
+    check(front > 1.5f, "the trail goes with the shot: " + std::to_string(front));
+    check(back < -0.1f && back > -1, "the jet stays behind the muzzle: " + std::to_string(back));
+    // Half as wide as word 0x34 of the definition says at the shot, growing from there: 39 / 512 cells.
+    check(widest >= trail.radius && widest < 2 * trail.radius, "width " + std::to_string(widest));
+}
+
 RE_TEST(effect_definition_reads_the_fields_of_its_class) {
     const fcop::EffectDef sprite = def(
         93,

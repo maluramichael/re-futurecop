@@ -33,7 +33,9 @@ struct EffectDef {
     float spin = 0;             // class 93: radians per second
     bool dark = false;          // class 93: taken off what is behind instead of added
     bool puffs = false;         // class 87: a flame picture on every point of the ribbon
-    float lasts = 0;            // class 87 on a piece of debris: how long it burns
+    bool rests = false;         // class 87: bit 4 of word 0x56, the emitter stays where it started
+    bool smoke = false;         // class 87: the ribbon is a strip of smoke of Cbmp 10, else a plain gradient
+    float lasts = 0;            // class 87 on a piece of debris or resting: how long its emitter burns
     int trail = 0, trails = 0;  // class 90: the effect so many of the pieces drag along, below 0 all
     // Class 87 as the flame of a weapon: its radius at the start and what that gains per second, and how far the last
     // one has to be away for the next.

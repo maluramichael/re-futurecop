@@ -189,7 +189,14 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             t.shot = shot;
             t.look = &d;
             t.head = t.last = at;
-            t.points.push_back({at, {}, 0, random() * kTurnAround});  // the ribbon is there from the start
+            // Program (UpdateGlows 0x449430): a resting emitter does not go with the shot. The only one is the walker's
+            // backblast (glow 79), whose definition turns its points half a turn, against the shot.
+            if (d.rests) {
+                using combat_math::operator*;
+                t.shot = 0, t.lasts = d.lasts, t.floor = at.y;
+                t.jet = combat_math::unit(way) * -d.speed;
+            }
+            t.points.push_back({at, t.jet, 0, random() * kTurnAround});  // the ribbon is there from the start
             t.fed = true;
             trails_.push_back(t);
         }
@@ -348,7 +355,7 @@ void Effects::step() {
             const Vec3 newest = t.points.empty() ? t.head : t.points.back().at;
             if (t.points.empty() ||
                 std::hypot(t.head.x - newest.x, t.head.y - newest.y, t.head.z - newest.z) >= t.look->gap)
-                t.points.push_back({t.head, {}, 0, random() * kTurnAround});
+                t.points.push_back({t.head, t.jet, 0, random() * kTurnAround});
         }
         t.points.erase(
             std::remove_if(t.points.begin(), t.points.end(), [life](const Trail::Point& p) { return p.age >= life; }),
@@ -525,7 +532,13 @@ void add_ripple(std::vector<TerrainVertex>& list, const Ripple& w, const Vec3& e
                   {d.sides, (d.shape & 0x10) == 0, (d.shape & 0x200) != 0});
 }
 
-// A ribbon from the shot back along its points: added light, its colour in the middle and black at the edges.
+// Program (DrawGlows 0x448970): the strip of smoke, 19x64 texels of Cbmp 10, one quad from point to point.
+constexpr int kSmokePage = 9;
+constexpr float kSmokeLeft = 144.5f / kTextureSize, kSmokeRight = 162.5f / kTextureSize;
+constexpr float kSmokeNew = 84.5f / kTextureSize, kSmokeOld = 147.5f / kTextureSize;
+
+// A ribbon from the shot back along its points: added light, either the smoke in its colour or its colour in the
+// middle and black at the edges.
 void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye) {
     using namespace combat_math;
     const EffectDef& d = *t.look;
@@ -539,15 +552,26 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
             const auto at = [](const Vec3& v, std::uint32_t c) { return TerrainVertex{v.x, v.y, v.z, c, 0, 0}; };
             const float wide_a = d.radius + d.grow * age, wide_b = d.radius + d.grow * p.age;
             const TerrainVertex a = at(last, glow_color(d, age)), b = at(p.at, glow_color(d, p.age));
-            for (const float to : {1.0f, -1.0f}) {
-                const TerrainVertex c = at(last + side * (wide_a * to), 0xFF000000u);
-                const TerrainVertex e = at(p.at + side * (wide_b * to), 0xFF000000u);
-                // Both halves wound the same way round: the pass shows fronts only.
-                if (to > 0)
-                    for (const TerrainVertex& v : {a, c, e, a, e, b}) list.push_back(v);
-                else
-                    for (const TerrainVertex& v : {a, e, c, a, b, e}) list.push_back(v);
-            }
+            if (d.smoke) {
+                const auto edge = [](const TerrainVertex& middle, const Vec3& v, float u, float along) {
+                    return TerrainVertex{v.x, v.y, v.z, middle.color, u, along};
+                };
+                const TerrainVertex near_left = edge(a, last - side * wide_a, kSmokeLeft, kSmokeNew),
+                                    near_right = edge(a, last + side * wide_a, kSmokeRight, kSmokeNew),
+                                    far_right = edge(b, p.at + side * wide_b, kSmokeRight, kSmokeOld),
+                                    far_left = edge(b, p.at - side * wide_b, kSmokeLeft, kSmokeOld);
+                for (const TerrainVertex& v : {near_left, near_right, far_right, near_left, far_right, far_left})
+                    list.push_back(v);
+            } else
+                for (const float to : {1.0f, -1.0f}) {
+                    const TerrainVertex c = at(last + side * (wide_a * to), 0xFF000000u);
+                    const TerrainVertex e = at(p.at + side * (wide_b * to), 0xFF000000u);
+                    // Both halves wound the same way round: the pass shows fronts only.
+                    if (to > 0)
+                        for (const TerrainVertex& v : {a, c, e, a, e, b}) list.push_back(v);
+                    else
+                        for (const TerrainVertex& v : {a, e, c, a, b, e}) list.push_back(v);
+                }
         }
         begun = true;
         last = p.at;
@@ -662,7 +686,8 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const float sy = std::sin(eye.yaw * kDegrees), cy = std::cos(eye.yaw * kDegrees);
     const float sp = std::sin(eye.pitch * kDegrees), cp = std::cos(eye.pitch * kDegrees);
     const Vec3 right{cy, 0, -sy}, up{-sy * sp, cp, -cy * sp};
-    for (const Trail& t : effects.trails()) add_trail(out.add[kModelPages - 1], t, {eye.x, eye.y, eye.z});
+    for (const Trail& t : effects.trails())
+        add_trail(out.add[t.look->smoke ? kSmokePage : kModelPages - 1], t, {eye.x, eye.y, eye.z});
     for (const Arc& a : effects.arcs()) add_arc(out.add[kModelPages - 1], a, {eye.x, eye.y, eye.z});
     for (const Halo& h : effects.halos())
         add_flat_ring(out.add[kModelPages - 1], h.centre, h.radius, h.look->width,
@@ -707,7 +732,8 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
     const auto flame = effects.data().sprites.find(kFlame);
     for (const Trail& t : effects.trails()) {
         const EffectDef& d = *t.look;
-        if (!d.puffs || flame == effects.data().sprites.end()) continue;
+        // Not on the resting one (the backblast): the running program shows a dim puff there, these lit up bright.
+        if (!d.puffs || d.rests || flame == effects.data().sprites.end()) continue;
         for (const Trail::Point& p : t.points)
             add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
                         glow_color(d, p.age), &flame->second, right, up);

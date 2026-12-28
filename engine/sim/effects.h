@@ -73,9 +73,10 @@ struct Trail {
     std::uint32_t shot = 0;  // 0 the shot has ended
     const EffectDef* look = nullptr;
     Vec3 head, last;            // where the shot is, and where the newest point was made
+    Vec3 jet{};                 // of a resting emitter: the way its points fly
     bool fed = false;           // follow() was called since the last step
     std::vector<Point> points;  // oldest first
-    // Of one that a piece of debris drags: where the piece flies, and how long it burns.
+    // Of one that goes by itself (debris, a resting emitter): where it flies, and how long it burns.
     Vec3 way{};
     float fall = 0, floor = 0, age = 0, lasts = 0;
 };
