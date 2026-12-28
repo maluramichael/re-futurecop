@@ -29,6 +29,8 @@ While you work, test with `-Changed` (macOS: `sh tools/build-mac.sh -t --changed
 
 Requirements: [docs/building.md](docs/building.md). The game data belong in `.local/game` of the main work tree. Tests that need them skip themselves without it, so "passed" with many skipped cases says little about the game: report the number of skipped cases. The full run with data plays whole missions and takes long; only it records progress (`tools/progress.py --record`).
 
+Working on one place of a mission route: `FUTURECOP_PART=08:105-118` with the mission's case runs only that part, with the ways of the run before (see [docs/building.md](docs/building.md#testing-a-part-of-a-mission)).
+
 A long search, build or parallel run gets a hard memory limit (`guard.limit()` from `tools/guard.py`) and a time limit.
 
 See a change without opening a window (needs game data):

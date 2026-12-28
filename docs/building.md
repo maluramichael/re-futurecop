@@ -14,6 +14,17 @@ Both scripts run the tests with `tools/test.py`: one case per process, half of t
 
 `tools/build.ps1 -Changed` runs only the cases the files changed against `origin/master` can break, chosen by the map in `tools/testmap.py`. Such a run writes no `test-results.json`, so the progress chart takes only full runs.
 
+### Testing a part of a mission
+
+Over 90 % of the time of an autopilot mission is the path search. Every run of a mission case notes the ways it found next to the program (`<route>.ways`). `FUTURECOP_PART=<start of a route's name>:<from>[-<to>]`, in lines of the route file in `tests/playthrough`, takes those ways up to line `from` without searching, searches as always from there on and stops after line `to`:
+
+    $env:FUTURECOP_PART = "08:105-118"
+    .local/bin/futurecop_test.exe .local/game the_autopilot_wins_mission_8
+
+The first run has nothing noted and searches everything, so make one full run of the case before. Mission 8 takes about 20 s from its notes instead of 270 s, and ends in the same state tick for tick. The walker takes a noted way only where it stands exactly as it did then; after a change that moves it, it searches. The checks after the run are made only when the route ran to its end, and `tools/test.py` ignores the variable: a part is never the result of the case.
+
+Every mission run ends with a line `end: <ticks>, state <hash>, <lines> said <hash>`. It is the same in every run of the same build, so two runs can be compared by it.
+
 `pwsh -File tools/check.ps1` checks format and lint and runs the tests with AddressSanitizer, `-Full` adds the leak check and the game data. `pwsh -File tools/slice.ps1` (needs the game data) checks the whole way unattended: setup into an empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
 
 ## macOS and Linux

@@ -46,6 +46,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("tests/playthrough/04_*.route", ["mission4", "mission", "secrets", "showcase"]),
     ("tests/playthrough/0{n}_*.route", ["mission{n}", "mission", "showcase"]),
     ("tests/test_mission.cpp", ["mission", "matches", "secrets", *MISSIONS]),
+    ("tests/way_book.h", ["mission", *MISSIONS]),
     *((f"tests/test_{g}.cpp", [g]) for g in GROUPS),
     ("engine/sim/effects.*", DRAWING), ("engine/sim/debris.cpp", DRAWING), ("engine/sim/gun_view.*", DRAWING),
     ("engine/gfx/*", DRAWING), ("engine/gfx_gl/*", DRAWING), ("engine/platform/terrain_view.*", DRAWING),

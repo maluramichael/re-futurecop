@@ -1,8 +1,10 @@
 // The mission as the program runs it (app/mission.h): what a death takes back. In an invisible window.
 #include <algorithm>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -15,6 +17,7 @@
 #include "re/test.h"
 #include "stages.h"
 #include "support.h"
+#include "way_book.h"
 
 using re::test::check;
 
@@ -39,13 +42,17 @@ bool heard(const char* line) {
     return false;
 }
 
-// The route of mission 1, read when the test runs, without its comments and empty lines.
-std::vector<std::string> route(const char* name) {
+// A route, read when the test runs, without its comments and empty lines; numbers takes the line of each in the file.
+std::vector<std::string> route(const char* name, std::vector<int>* numbers = nullptr) {
     std::ifstream in(std::string(FUTURECOP_ROUTES "/") + name);
     std::vector<std::string> lines;
+    int number = 0;
     for (std::string line; std::getline(in, line);) {
+        ++number;
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (!line.empty() && line[0] != '#') lines.push_back(line);
+        if (line.empty() || line[0] == '#') continue;
+        lines.push_back(line);
+        if (numbers) numbers->push_back(number);
     }
     return lines;
 }
@@ -93,19 +100,76 @@ bool follows(Mission& mission, const std::vector<std::string>& lines) {
     return true;
 }
 
-// The map, route and weapons of a stage are those the video records (app/stages.h).
-void plays_to_the_victory(const std::string& game_dir, const fcop::Stage& stage) {
+// Where a run ended, the same in every run of the same build: tools/test.py shows it, so two runs can be compared.
+void report(const Mission& mission) {
+    std::string lines;
+    for (const std::string& line : said) lines += line + '\n';
+    const std::hash<std::string> hash;
+    std::printf("     end: %d ticks, state %08x, %zu lines said %08x\n", mission.ticks(),
+                static_cast<unsigned>(hash(mission.state())), said.size(), static_cast<unsigned>(hash(lines)));
+}
+
+// FUTURECOP_PART=<start of a route's name>:<from>[-<to>] tests a part of a mission, in lines of the route file: up to
+// `from` the ways come from the run before (a mission then takes a tenth of the time), from there on they are searched,
+// and after `to` it ends. tools/test.py never passes it on: a part is not the case.
+struct Part {
+    bool wanted = true;  // false: the variable names another route
+    int from = 0, to = INT_MAX;
+};
+Part part_of(const char* route_name) {
+    Part part;
+    const char* text = std::getenv("FUTURECOP_PART");
+    if (!text) return part;
+    const std::string_view asked(text);
+    const std::size_t colon = asked.find(':');
+    part.wanted =
+        colon != std::string_view::npos && std::string_view(route_name).substr(0, colon) == asked.substr(0, colon);
+    if (part.wanted && std::sscanf(text + colon + 1, "%d-%d", &part.from, &part.to) < 1) part.wanted = false;
+    return part;
+}
+
+// The map, route and weapons of a stage are those the video records (app/stages.h). false when only a part of the
+// route was asked for and its end was not reached: then there is nothing to say about the whole mission.
+bool plays_to_the_victory(const std::string& game_dir, const fcop::Stage& stage) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;
     game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const Part part = part_of(stage.route);
+    if (!part.wanted) return false;
     Level level;
-    if (!load_level(game, stage.map, level).empty()) return check(false, "the mission loads");
+    if (!load_level(game, stage.map, level).empty()) {
+        check(false, "the mission loads");
+        return false;
+    }
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     said.clear();
     Mission mission(window, std::move(level), false, say, fcop::loadout(stage.weapons));
-    if (!follows(mission, route(stage.route))) return;
+    // Every run notes its ways next to the program, a part run takes those of the run before.
+    const std::wstring notes = fcop::test::exe_folder() + L"\\" + fcop::test::wide(stage.route) + L".ways";
+    fcop::test::WayBook book;
+    if (part.from) book.load(notes);
+    mission.search_with([&](const fcop::World& world, const fcop::Player& from, float x, float z, float reach) {
+        return book.way(world, from, x, z, reach);
+    });
+    std::vector<int> numbers;
+    const std::vector<std::string> lines = route(stage.route, &numbers);
+    bool to_the_end = true, followed = true;
+    for (std::size_t i = 0; i < lines.size() && followed; ++i) {
+        if (numbers[i] > part.to) {
+            to_the_end = false;
+            break;
+        }
+        book.taking = numbers[i] < part.from;
+        followed = follows(mission, {lines[i]});
+    }
+    check(book.save(notes), "the ways are noted");
+    if (part.from)
+        std::printf("     part: %d ways taken from the run before, %s\n", book.taken, mission.where().c_str());
+    report(mission);
+    if (!followed || !to_the_end) return false;
     check(mission.won() && !heard("mission restarted"), "won without dying once: " + mission.where());
+    return true;
 }
 
 void nothing_unknown() {
@@ -184,6 +248,7 @@ RE_TEST_DATA(precinct_bought_units_and_an_outpost_win_confluence) {
         for (int i = 0; i < 2500 && !mission->won(); i += 100) mission->hold(0, 100);
     }
     check(mission->won() && !heard("mission restarted"), "the blue base is reached");
+    report(*mission);
     nothing_unknown();
 }
 
@@ -426,31 +491,63 @@ RE_TEST(the_routes_hold_only_what_a_player_can_do) {
 // Not in the leak build: there a case runs twice without optimisation and takes over five minutes. The builds with
 // optimisation run them, the one with AddressSanitizer too.
 #ifndef _DEBUG
+// What the part runs rest on: the same commands with the ways of the run before end in the same state, tick for tick.
+RE_TEST_DATA(a_run_with_the_noted_ways_is_the_same_run) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    const std::wstring notes = fcop::test::exe_folder() + L"\\test-replay.ways";
+    std::vector<std::string> lines = route(kRoute1);
+    lines.resize(std::min<std::size_t>(lines.size(), 8));
+    const auto run = [&](fcop::test::WayBook& book) {
+        Level level;
+        if (!load_level(game, L"M2C", level).empty()) return std::string("mission 1 does not load");
+        said.clear();
+        Mission mission(window, std::move(level), false, say);
+        mission.search_with([&](const fcop::World& world, const fcop::Player& from, float x, float z, float reach) {
+            return book.way(world, from, x, z, reach);
+        });
+        check(follows(mission, lines), "the first lines of the route");
+        report(mission);
+        return std::to_string(mission.ticks()) + ' ' + mission.state();
+    };
+    fcop::test::WayBook first, again;
+    const std::string searched = run(first);
+    check(first.save(notes), "noted");
+    again.load(notes);
+    again.taking = true;
+    check(run(again) == searched, "the same state");
+    check(again.taken > 0, "from the notes: " + std::to_string(again.taken));
+    DeleteFileW(notes.c_str());
+}
+
 // The way a player goes: the sub boss opens the gate, then the red, blue and green switch.
 RE_TEST_DATA(the_autopilot_wins_mission_1) {
-    plays_to_the_victory(game_dir, fcop::kStages[0]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[0])) return;
     for (const char* line :
          {"destroyed actor 178", "message 46 value 1 to 435", "message 46 value 1 to 448", "message 46 value 1 to 475"})
         check(heard(line), line);
 }
 RE_TEST_DATA(the_autopilot_wins_mission_2) {
-    plays_to_the_victory(game_dir, fcop::kStages[1]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[1])) return;
     nothing_unknown();
 }
 // With the Fusion Torpedo as the heavy weapon, as picked in the menu.
 RE_TEST_DATA(the_autopilot_wins_mission_3) {
-    plays_to_the_victory(game_dir, fcop::kStages[2]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[2])) return;
     nothing_unknown();
 }
 // With the Hypervelocity Rockets and the Plasma Flare.
 RE_TEST_DATA(the_autopilot_wins_mission_4) {
-    plays_to_the_victory(game_dir, fcop::kStages[3]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[3])) return;
     nothing_unknown();
 }
 // With the Gatling Laser. The warden walks to the lift once the figures around him are shot; message 91 to him is the
 // one the docs list as open.
 RE_TEST_DATA(the_autopilot_wins_mission_5) {
-    plays_to_the_victory(game_dir, fcop::kStages[4]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[4])) return;
     for (const char* line : {"contact trigger 297 entered by 65819", "message 83 value 1 to 237"})
         check(heard(line), line);
     said.erase(std::remove(said.begin(), said.end(), "unhandled message 91 value 1 to 283"), said.end());
@@ -458,25 +555,27 @@ RE_TEST_DATA(the_autopilot_wins_mission_5) {
 }
 // Teleporters over the lava, the two golems and the giant that wades; messages 30 to the posts at the castle.
 RE_TEST_DATA(the_autopilot_wins_mission_6) {
-    plays_to_the_victory(game_dir, fcop::kStages[5]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[5])) return;
     for (const char* line : {"teleported", "destroyed actor 65986", "destroyed actor 65997"}) check(heard(line), line);
     nothing_unknown();
 }
 // Both parts, each from its start: the switches and the catapult, then the lock that fills with water, the lift and
 // the flying restaurant.
 RE_TEST_DATA(the_autopilot_wins_mission_7) {
-    plays_to_the_victory(game_dir, fcop::kStages[6]);
-    for (const char* line : {"destroyed actor 128", "spawner message 71 value 0 to 139", "trigger box 6 entered by 28"})
-        check(heard(line), line);
-    nothing_unknown();
-    plays_to_the_victory(game_dir, fcop::kStages[7]);
+    if (plays_to_the_victory(game_dir, fcop::kStages[6])) {
+        for (const char* line :
+             {"destroyed actor 128", "spawner message 71 value 0 to 139", "trigger box 6 entered by 28"})
+            check(heard(line), line);
+        nothing_unknown();
+    }
+    if (!plays_to_the_victory(game_dir, fcop::kStages[7])) return;
     for (const char* line : {"trigger box 344 entered by 20", "destroyed actor 38", "destroyed actor 255"})
         check(heard(line), line);
     nothing_unknown();
 }
 // The five control centres take away the cones, the consoles of the computer are the last.
 RE_TEST_DATA(the_autopilot_wins_mission_8) {
-    plays_to_the_victory(game_dir, fcop::kStages[8]);
+    if (!plays_to_the_victory(game_dir, fcop::kStages[8])) return;
     for (const char* line : {"destroyed actor 65935", "destroyed actor 162", "message 60 value 1 to group 5",
                              "destroyed actor 203", "destroyed actor 412", "destroyed actor 400"})
         check(heard(line), line);
@@ -633,6 +732,7 @@ void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     // The map key goes on to the next level, the camera key leaves.
     mission->hold(fcop::kMapKey, 1);
     check(!mission->result() && value(kOpponentLevel) == 1, name + "the next level begins");
+    report(*mission);
 }
 
 // The player does nothing, or where that is not enough goes up to the opponent again and again.
@@ -665,6 +765,7 @@ void lose(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
     mission->hold(0, 1);
     mission->hold(fcop::kView, 1);
     check(mission->leaving(), name + "the camera key leaves");
+    report(*mission);
 }
 
 }  // namespace
@@ -768,6 +869,7 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         Mission mission(window, std::move(level), false, say, weapons);
         mission.secrets(choice.secret);
         play(mission);
+        report(mission);
         for (int i = 0; i < 3; ++i) choice.secret[i] = mission.found(i);  // as app/main.cpp on leaving
     };
 

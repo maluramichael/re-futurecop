@@ -827,7 +827,7 @@ bool Mission::walk_to(float x, float z) {
     // It fires at whatever gets locked on along the way, as a player would.
     const fcop::Stepper step = [this](unsigned buttons, int turn) { act(buttons | arms(), turn); };
     for (int tries = 0, lost = 0; tries < 40 && lost < 5 && !there() && restarts == restarts_ && !over(); ++tries) {
-        const std::vector<fcop::Move> way = fcop::find_way(*world_, player_, x, z, kArrived);
+        const std::vector<fcop::Move> way = search_(*world_, player_, x, z, kArrived);
         // Somebody may stand in the way for a moment. And some jumps are only found from the right spot (the search
         // goes in half cells from where it stands), so it takes a step to each side before it gives up.
         if (way.empty()) {

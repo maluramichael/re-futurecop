@@ -135,6 +135,7 @@ def main() -> int:
     times = read_times(times_file)
     limit = int(os.environ.get("FUTURECOP_TEST_TIMEOUT_S") or 1800)
     env = dict(os.environ, FUTURECOP_BACKGROUND="1")
+    env.pop("FUTURECOP_PART", None)  # a part of a mission is not its case
     jobs = min(a.jobs, len(names))
     workers = [exe.parent / "test-workers" / str(i) for i in range(jobs)]
     for worker in workers:

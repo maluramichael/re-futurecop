@@ -88,7 +88,12 @@ public:
     // One step of the cheat keys: F1 to F6 as bits 0 to 5, and F10. update() reads them from the keyboard.
     // true when this step applied a cheat.
     bool cheat_keys(unsigned keys, bool f10);
+    // Where walk_to gets a way from: a test hands out those of an earlier run (tests/way_book.h).
+    using Search =
+        std::function<std::vector<fcop::Move>(const fcop::World&, const fcop::Player&, float x, float z, float reach)>;
+    void search_with(Search search) { search_ = std::move(search); }
     // For tests.
+    int ticks() const { return ticks_; }
     const fcop::Combat& combat() const { return *combat_; }
     const fcop::Effects& effects() const { return *effects_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }
@@ -211,5 +216,8 @@ private:
     int win_ = -1;
     int walking_ = 0, hovering_ = 0;  // ticks the walker was one or the other
     std::function<void()> picture_;
+    Search search_ = [](const fcop::World& world, const fcop::Player& from, float x, float z, float reach) {
+        return fcop::find_way(world, from, x, z, reach);
+    };
     int every_ = 1, filmed_ = 0;
 };
