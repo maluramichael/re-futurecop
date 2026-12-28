@@ -146,10 +146,10 @@ RE_TEST_DATA(walker_rocket_trail_is_dark_red_smoke) {
         return back;
     };
     // The one point of the jet in the running original (oracle step glows): 614 / 8192 cells a step, its red 15 less
-    // each, on the 7th step the olive of the second colour, on the 8th gone.
-    const int measured[] = {113, 98, 83, 68, 53, 38, 32};
+    // each, on the 7th step the olive of the second colour, on the 8th black, then gone.
+    const int measured[] = {113, 98, 83, 68, 53, 38, 32, 0};
     check(back_of(after(3)) < -0.1f, "a ribbon to the point while the emitter burns");
-    for (int step = 3; step <= 7; ++step) {
+    for (int step = 3; step <= 8; ++step) {
         fcop::SceneMesh now = after(step);
         const std::vector<fcop::TerrainVertex>& puff = now.sprites[10];
         check(puff.size() == 6, "one picture at step " + std::to_string(step) + ": " + std::to_string(puff.size()));
@@ -157,16 +157,17 @@ RE_TEST_DATA(walker_rocket_trail_is_dark_red_smoke) {
         for (const fcop::TerrainVertex& v : puff) {
             x += v.x / 6;
             check(std::abs(static_cast<int>(v.color >> 16 & 0xFF) - measured[step - 1]) <= 1 &&
-                      std::abs(static_cast<int>(v.color >> 8 & 0xFF) - 0x20) <= 1 && (v.color & 0xFF) == 0,
+                      std::abs(static_cast<int>(v.color >> 8 & 0xFF) - (step < 8 ? 0x20 : 0)) <= 1 &&
+                      (v.color & 0xFF) == 0,
                   "colour at step " + std::to_string(step) + ": " + std::to_string(v.color));
         }
         // The middle of the quad's six corners is its place.
         check(std::abs(x + step * 614 / 8192.0f) < 0.01f, "place at step " + std::to_string(step));
         check(step < 4 || back_of(now) > -0.1f, "no ribbon once the emitter stopped, step " + std::to_string(step));
     }
-    check(after(8).sprites[10].empty(), "gone on the 8th step");
+    check(after(9).sprites[10].empty(), "gone after the black one");
 
-    fcop::SceneMesh mesh = after(8);
+    fcop::SceneMesh mesh = after(9);
     const std::vector<fcop::TerrainVertex>& smoke = mesh.add[9];
     check(!smoke.empty() && smoke.size() % 6 == 0, "quads on page 10: " + std::to_string(smoke.size()));
     float front = 0, widest = 0;
@@ -900,12 +901,56 @@ RE_TEST(debris_is_the_faces_of_what_broke) {
     check(effects.pieces().size() == 1 && effects.pieces()[0].count == 8, "or the model in one piece");
 }
 
+// Two ribbons step by step as the running original colours them (oracle step glows, glows.csv), from the first step
+// to the last one drawn: the walker's rocket trail (glow 80) and an enemy's trail of Zuma Beach (glow 227).
+RE_TEST_DATA(glow_ribbons_fade_at_the_programs_pace) {
+    struct Ribbon {
+        const wchar_t* map;
+        int bank, effect, steps;
+        int red, green, blue;                 // at the start
+        int less_red, less_green, less_blue;  // each step
+    };
+    // Black on the 16th and on the 13th step.
+    for (const Ribbon& r :
+         {Ribbon{L"M2C", 1, 80, 17, 128, 32, 0, 8, 2, 0}, Ribbon{L"M3A", 0, 227, 15, 0, 96, 128, 0, 8, 10}}) {
+        const Loaded m = load(game_dir, r.map);
+        fcop::Effects effects(m.data);
+        fcop::EffectEvent shot;
+        shot.effect = r.effect;
+        shot.bank = r.bank;
+        shot.shot = 7;
+        shot.way = {1, 0, 0};
+        effects.play(shot);
+        const std::string name = "glow " + std::to_string(r.effect);
+        for (int step = 0; step < r.steps; ++step) {
+            check(effects.trails().size() == 1 && effects.trails()[0].points.size() == 1,
+                  name + " has one point at step " + std::to_string(step));
+            fcop::SceneMesh mesh;
+            fcop::add_particles(mesh, effects, fcop::Camera{});
+            const auto left = [step](int from, int less) { return std::max(from - less * step, 0); };
+            const std::uint32_t want =
+                0xFF000000u | static_cast<std::uint32_t>(left(r.red, r.less_red) << 16 |
+                                                         left(r.green, r.less_green) << 8 | left(r.blue, r.less_blue));
+            // The third corner of the quad is at the point, the first at the shot.
+            check(mesh.add.at(9).size() == 6 && mesh.add.at(9)[2].color == want,
+                  name + " at step " + std::to_string(step) + ": " + std::to_string(mesh.add.at(9)[2].color));
+            effects.step();
+            effects.follow(7, {0, 0, 0}, {1, 0, 0});
+        }
+        check(effects.trails()[0].points.empty(), name + " is gone then");
+        effects.step();
+        effects.follow(7, {1.5f * m.data.defs[r.bank].at(r.effect).gap, 0, 0}, {1, 0, 0});
+        check(effects.trails()[0].points.size() == 1 && effects.trails()[0].points[0].age > 0,
+              name + ": a new point has had its first step");
+    }
+}
+
 // The turret's death (M3A): effect 59 throws the pieces, two of them drag effect 117.
 RE_TEST_DATA(a_broken_turret_burns_where_its_pieces_land) {
     const Loaded m = load(game_dir, L"M3A");
     const fcop::EffectDef& flame = m.data.defs[0].at(117);
     check(flame.kind == 87 && flame.puffs && flame.lasts == 5 && std::abs(flame.lift - 5.493f) < 0.01f &&
-              flame.life == 0.75f && flame.gap > 0.39f,
+              flame.life == 3072 / 4800.0f && flame.gap > 0.39f,
           "the flame's fields");
     const fcop::EffectDef& pieces = m.data.defs[0].at(59);
     check(pieces.kind == 90 && pieces.count == 10 && pieces.trail == 117 && pieces.trails == 2, "the debris' fields");

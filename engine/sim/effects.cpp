@@ -10,9 +10,6 @@ namespace fcop {
 namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
-// Program (UpdateGlows 0x449430): the durations of a glow count 1/4800 s and its speed is word * 300 / (16 * 8192)
-// cells a second, this much faster than the engine reads both. Only the resting emitter runs at that pace so far.
-constexpr float kGlowPace = 4800.0f / 4096;
 constexpr std::size_t kMostParticles = 700, kMostLater = 200;  // program: 700 points of showers
 constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
 // A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
@@ -28,6 +25,45 @@ constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite nar
 // Program: a size of 0 is the radius of the model of whoever it is about, below 0 that many times it.
 float sized(float size, float source) {
     return size > 0 ? size : (size < 0 ? -size : 1) * (source > 0 ? source : kHalfBody);
+}
+
+// One step of a point of a ribbon.
+void advance(Trail::Point& p, const EffectDef& look) {
+    p.age += kSeconds;
+    p.way.y += look.lift * kSeconds;
+    p.at = {p.at.x + p.way.x * kSeconds, p.at.y + p.way.y * kSeconds, p.at.z + p.way.z * kSeconds};
+}
+
+struct Glow {
+    std::uint32_t color;
+    bool over;
+};
+
+// The colour of a point of a glow at this age, and whether it has run out. Program (UpdateGlows 0x449430, stepping
+// 0x4498d0): each step a channel gains (end - start) * 4096 / duration * 8 >> 8 up to its end, the next colour begins
+// once all three are there; a stage shorter than 16 changes nothing and lasts one step. After the third it is gone.
+Glow glow_at(const EffectDef& d, float age) {
+    const std::uint32_t colors[4] = {d.from, d.to, d.last, 0};
+    std::uint32_t color = d.from;
+    int stage = 0;
+    for (long steps = std::lround(age / kSeconds); steps > 0 && stage < 3; --steps) {
+        const int duration = static_cast<int>(std::lround(d.stages[stage] * 4800));
+        std::uint32_t next = 0;
+        bool there = true;
+        for (int shift = 0; shift < 24; shift += 8) {
+            const int start = colors[stage] >> shift & 255, end = colors[stage + 1] >> shift & 255;
+            int now = color >> shift & 255;
+            const int gain = duration < 16 ? 0 : ((end - start) * 4096 / duration * kStepTicks) >> 8;
+            if (gain) {
+                now = gain > 0 ? std::min(now + gain, end) : std::max(now + gain, end);
+                there = there && now == end;
+            }
+            next |= static_cast<std::uint32_t>(now) << shift;
+        }
+        color = next;
+        if (there && ++stage < 3) color = colors[stage];
+    }
+    return {0xFF000000u | color, stage >= 3};
 }
 
 // Where an effect of this definition stands when it is made at a place.
@@ -124,6 +160,7 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
             const float part = gap * n / far;
             const Vec3 point{t.last.x + step.x * part, t.last.y + step.y * part, t.last.z + step.z * part};
             t.points.push_back({point, back, 0});
+            advance(t.points.back(), *t.look);
         }
         const float made = far >= gap ? std::floor(far / gap) * gap / far : 0;
         t.last = {t.last.x + step.x * made, t.last.y + step.y * made, t.last.z + step.z * made};
@@ -197,7 +234,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             if (d.rests) {
                 using combat_math::operator*;
                 t.shot = 0, t.lasts = d.lasts, t.floor = at.y;
-                t.jet = combat_math::unit(way) * -d.speed * kGlowPace;
+                t.jet = combat_math::unit(way) * -d.speed;
             }
             t.points.push_back({at, t.jet, 0, random() * kTurnAround});  // the ribbon is there from the start
             t.fed = true;
@@ -343,24 +380,15 @@ void Effects::step() {
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;
-        const bool rests = t.look->rests;
-        // Program: its emitter counts its time down first and makes a point before the points move, so the backblast
-        // has only one. A point keeps the last colour for one step more (stages without a duration).
-        if (rests) {
+        // Program: points are made before they all move. The resting emitter counts its time down first, so the
+        // backblast has only one.
+        if (t.look->rests) {
             t.age += kSeconds;
             const Vec3 newest = t.points.empty() ? t.head : t.points.back().at;
             if (t.age < t.lasts && !t.points.empty() &&
                 std::hypot(t.head.x - newest.x, t.head.y - newest.y, t.head.z - newest.z) >= t.look->gap)
                 t.points.push_back({t.head, t.jet, 0, random() * kTurnAround});
-        }
-        const float pace = rests ? kGlowPace : 1;
-        const float life = t.look->life + (rests ? kSeconds * kGlowPace : 0);
-        for (Trail::Point& p : t.points) {
-            p.age += kSeconds * pace;
-            p.way.y += t.look->lift * kSeconds;
-            p.at = moved(p.at, p.way);
-        }
-        if (!rests && t.age < t.lasts) {
+        } else if (t.age < t.lasts) {
             t.age += kSeconds;
             t.way.y -= t.fall * kSeconds;
             t.head = moved(t.head, t.way);
@@ -371,9 +399,10 @@ void Effects::step() {
                 std::hypot(t.head.x - newest.x, t.head.y - newest.y, t.head.z - newest.z) >= t.look->gap)
                 t.points.push_back({t.head, t.jet, 0, random() * kTurnAround});
         }
-        t.points.erase(
-            std::remove_if(t.points.begin(), t.points.end(), [life](const Trail::Point& p) { return p.age >= life; }),
-            t.points.end());
+        for (Trail::Point& p : t.points) advance(p, *t.look);
+        t.points.erase(std::remove_if(t.points.begin(), t.points.end(),
+                                      [&t](const Trail::Point& p) { return glow_at(*t.look, p.age).over; }),
+                       t.points.end());
     }
     trails_.erase(std::remove_if(trails_.begin(), trails_.end(),
                                  [](const Trail& t) { return !t.shot && t.points.empty() && t.age >= t.lasts; }),
@@ -441,25 +470,10 @@ std::uint32_t picture_color(std::uint32_t c) {
     return out;
 }
 
-// The colour of a glow at this age.
-std::uint32_t glow_color(const EffectDef& d, float age) {
-    const std::uint32_t colors[4] = {d.from, d.to, d.last, 0};
-    for (int i = 0; i < 3; ++i) {
-        if (age < d.stages[i]) return mix(colors[i], colors[i + 1], age / d.stages[i]);
-        age -= d.stages[i];
-    }
-    return 0xFF000000u;
-}
-
 std::uint32_t twice(std::uint32_t c) {  // the program shows a colour twice as bright
     std::uint32_t out = 0xFF000000u;
     for (int shift = 0; shift < 24; shift += 8) out |= std::min((c >> shift & 255) * 2, 255u) << shift;
     return out;
-}
-
-// The colour of a point of a ribbon; one of a resting emitter ends in the glow's second colour, not in black.
-std::uint32_t point_color(const EffectDef& d, float age) {
-    return glow_color(d, d.rests ? std::min(age, d.life * 0.999f) : age);
 }
 
 // The colour of a point of a shower at its age.
@@ -578,7 +592,7 @@ void add_trail(std::vector<TerrainVertex>& list, const Trail& t, const Vec3& eye
             const Vec3 side = unit(cross(p.at - last, eye - p.at));
             const auto at = [](const Vec3& v, std::uint32_t c) { return TerrainVertex{v.x, v.y, v.z, c, 0, 0}; };
             const float wide_a = d.radius + d.grow * age, wide_b = d.radius + d.grow * p.age;
-            const TerrainVertex a = at(last, point_color(d, age)), b = at(p.at, point_color(d, p.age));
+            const TerrainVertex a = at(last, glow_at(d, age).color), b = at(p.at, glow_at(d, p.age).color);
             if (d.smoke) {
                 const auto edge = [](const TerrainVertex& middle, const Vec3& v, float u, float along) {
                     return TerrainVertex{v.x, v.y, v.z, middle.color, u, along};
@@ -765,7 +779,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         if (!d.puffs || flame == effects.data().sprites.end()) continue;
         for (const Trail::Point& p : t.points)
             add_picture(out.sprites[kFlame], p.at, std::max(d.radius + d.grow * p.age, kThinnest / 2), p.turned,
-                        point_color(d, p.age), &flame->second, right, up, {eye.x, eye.y, eye.z});
+                        glow_at(d, p.age).color, &flame->second, right, up, {eye.x, eye.y, eye.z});
     }
 }
 

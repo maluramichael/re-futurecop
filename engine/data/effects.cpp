@@ -18,6 +18,14 @@ float seconds(int v) {
 float cells(int v) {
     return v / 512.0f;
 }
+// Program (UpdateGlows 0x449430): the durations of a glow count 1/16 tick.
+float glow_seconds(int v) {
+    return v / 4800.0f;
+}
+// Program: a velocity of a glow or of a sprite moves w / 16 a tick, in 8192ths of a cell.
+float drift(int w) {
+    return w * (300.0f / (16 * 8192));
+}
 // Program: a velocity gains w / 256 a tick and a place gains a sixteenth of it, in 8192ths of a cell.
 float lift(int w) {
     return w * (300.0f * 300.0f / (4096.0f * 8192.0f));
@@ -129,13 +137,13 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.size = cells(word(0x34)) * 4;
             d.from = rgb(0x38);
             d.to = rgb(0x3b);
-            d.life = seconds(word(0x42) + word(0x44) + word(0x46));
+            d.life = glow_seconds(word(0x42) + word(0x44) + word(0x46));
             d.last = rgb(0x3e);
-            for (int i = 0; i < 3; ++i) d.stages[i] = seconds(word(0x42 + i * 2));
+            for (int i = 0; i < 3; ++i) d.stages[i] = glow_seconds(word(0x42 + i * 2));
             d.radius = cells(word(0x34));
             d.grow = d.life > 0 ? cells(word(0x36)) / d.life : 0;
             d.gap = cells(word(0x48));
-            d.speed = cells(word(0x4e));
+            d.speed = drift(word(0x4e));
             d.puffs = (word(0x56) & 2) != 0;
             d.rests = (word(0x56) & 0x10) != 0;
             // Program: which strip is byte 0x41, every definition with a textured ribbon has 0.
@@ -235,7 +243,7 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             const int size = word(0x36);
             d.size = size > 0 ? cells(std::max(size, 0x28)) * 2 : size < 0 ? size / 2048.0f : -2;
             d.angle[1] = word(0x3a);  // vermutet: how steeply it leaves, 4096 a turn
-            d.speed = word(0x3c) * (300.0f / (16 * 8192));
+            d.speed = drift(word(0x3c));
             d.lift = lift(word(0x3e));
             d.from = rgb(0x41);
             d.to = rgb(0x45);

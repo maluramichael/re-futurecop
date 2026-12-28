@@ -484,14 +484,15 @@ RE_TEST_DATA(electric_gun_draws_the_bolt_of_effect_50) {
           "its bolt");
 }
 
-// Damage 6 (block+12) for whoever a flame touches, once per flame. The flames of effect 40: 2048 / 512 = 4 cells a
-// second for 6144 / 4096 = 1.5 s, one every 134 / 512 cells. 3000 shots and a quarter more, one each step.
+// Damage 6 (block+12) for whoever a flame touches, once per flame. The flames of effect 40: 2048 * 300 / (16 * 8192)
+// cells a second for 6144 / 4800 = 1.28 s, 6 cells in all, one every 134 / 512 cells. 3000 shots and a quarter more,
+// one each step.
 RE_TEST_DATA(flamethrower_burns_what_its_flames_touch) {
     const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
     const fcop::EffectData effects =
         fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
     const fcop::EffectDef& flame = effects.defs[1].at(kFlameEffect);
-    check(flame.kind == 87 && flame.speed == 4 && flame.life == 1.5f && flame.gap == 134 / 512.0f &&
+    check(flame.kind == 87 && flame.speed == 4.6875f && flame.life == 1.28f && flame.gap == 134 / 512.0f &&
               flame.radius == 16 / 512.0f,
           "effect 40");
     Range r;
@@ -674,7 +675,7 @@ RE_TEST_DATA(concussion_beam_goes_through_everybody) {
     const fcop::EffectData effects =
         fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
     const fcop::EffectDef& light = effects.defs[1].at(kBeamEffect);
-    check(light.kind == 87 && light.speed == 32 && light.life == 1265 / 4096.0f && light.radius == 38 / 512.0f &&
+    check(light.kind == 87 && light.speed == 37.5f && light.life == 1265 / 4800.0f && light.radius == 38 / 512.0f &&
               light.chain == 101,
           "effect 100");
     Range r;
@@ -1218,7 +1219,7 @@ RE_TEST_DATA(shots_draw_the_trail_of_their_muzzle_effect) {
         fcop::load_effects(fcop::load_mission(missions + L"GlblData"), fcop::load_mission(missions + L"M2C"));
     const fcop::EffectDef& glow = data.defs[1].at(141);
     check(glow.kind == 87 && glow.gap == 614 / 512.0f && glow.from == 0x60407F && glow.to == 0x180040 &&
-              glow.stages[0] == 0.25f,
+              glow.stages[0] == 1024 / 4800.0f,
           "effect 141");
     // The picture before it stays at the gun, that of the flare goes along with the shell.
     check(!data.defs[1].at(140).follows && data.defs[1].at(151).follows, "which picture follows");
