@@ -328,6 +328,54 @@ RE_TEST(flames_of_an_actor_burn_other_actors) {
     check(burns(kBlue, 30, false, 0x40, 24).second, "the player of the other side in the way");
 }
 
+// Program: no damage in a radius and no shield ball asks for a wall (DamageActorsInRadius 0x42f170,
+// UpdateBeamSphere 0x44c5e0), a flame ends at it (FlameHitCallback 0x44b2b0). A wall at x = 23.
+RE_TEST(walls_stop_flames_but_neither_splash_nor_a_shield_ball) {
+    fcop::EffectData effects;
+    fcop::EffectDef look;
+    look.kind = 87;
+    look.speed = 8;
+    look.life = 2;
+    look.gap = 0.25f;
+    look.radius = 0.25f;
+    effects.defs[0].emplace(40, look);
+    fcop::WeaponStats rocket, ball, flame;
+    rocket.type = 2;
+    rocket.damage = 40;
+    rocket.speed = 16;
+    rocket.range = 1;  // it bursts in front of the wall
+    rocket.radius = 6;
+    ball.type = 13;
+    ball.damage = 100;
+    ball.radius = 4;
+    flame.type = 14;
+    flame.damage = 6;
+    flame.muzzle = 40;
+    for (const fcop::WeaponStats* stats : {&rocket, &ball, &flame}) {
+        Field f;
+        fcop::GroundFace wall;
+        wall.corners = 4;
+        wall.plane = 1;
+        wall.v[0] = {23, 0, -40};
+        wall.v[1] = {23, 0, -20};
+        wall.v[2] = {23, 100, -20};
+        wall.v[3] = {23, 100, -40};
+        f.terrain.ground.push_back(wall);
+        f.turret(20, kBlue, 21, -30);
+        f.tank(30, kRed, 24, -30);
+        fcop::World world(f.terrain, f.scene);
+        fcop::Combat combat(f.scene, fcop::kStartLoadout, &effects);
+        fcop::Player player;
+        player.place(24, -31, 0, world);
+        combat.shoot(20, *stats, {21, 0.5f, -30}, player, world, {30});
+        for (int i = 0; i < 90; ++i) combat.step(0, player, world);
+        const bool through = stats != &flame;
+        const std::string weapon = "weapon type " + std::to_string(stats->type);
+        check((combat.body(30)->vitals.hit_points < 100) == through, weapon + ": the actor behind the wall");
+        check((player.health < 1) == through, weapon + ": the walker behind the wall");
+    }
+}
+
 RE_TEST(the_player_takes_a_neutral_turret_with_the_action_key) {
     Field f;
     f.neutral(50, 20, -30);
