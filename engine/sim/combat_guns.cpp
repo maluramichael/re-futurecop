@@ -172,9 +172,8 @@ void Combat::burn(Player& player, World& world) {
         if (owner) each_of(owner, [&](const Body& b) { known = true, there |= b.alive || b.falling; });
         return known && !there;
     };
-    flames_.erase(
-        std::remove_if(flames_.begin(), flames_.end(), [&gone](const Flame& f) { return gone(f.owner); }),
-        flames_.end());
+    flames_.erase(std::remove_if(flames_.begin(), flames_.end(), [&gone](const Flame& f) { return gone(f.owner); }),
+                  flames_.end());
     jets_.erase(std::remove_if(jets_.begin(), jets_.end(), [&gone](const Jet& j) { return gone(j.owner); }),
                 jets_.end());
     burn_along(player, world);
