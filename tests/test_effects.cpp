@@ -1016,3 +1016,19 @@ RE_TEST_DATA(a_smoke_that_loops_ends_with_what_made_it) {
     run(5);
     check(effects.particles().empty(), "until the next band or the death of the actor");
 }
+
+// Program (0x42ca04): on an actor an effect sits at the middle of its model, a glow (class 87) at the actor itself.
+RE_TEST(a_glow_stays_at_the_actor_and_a_disc_at_its_middle) {
+    fcop::EffectData data;
+    data.defs[0][1] = def(89, {{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x3e, 0xFF}});
+    data.defs[0][2] = def(87, {{0x35, 1}, {0x43, 0x10}, {0x49, 1}});
+    fcop::Effects effects(data);
+    for (const int id : {1, 2}) {
+        fcop::EffectEvent event{{}, id};
+        event.shot = 7;
+        event.anchor = {1, 0, 0};
+        effects.play(event);
+    }
+    check(effects.discs().size() == 1 && effects.discs()[0].centre.x == 1, "the disc a cell ahead");
+    check(effects.trails().size() == 1 && effects.trails()[0].head.x == 0, "the glow at the actor");
+}

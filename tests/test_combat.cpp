@@ -310,6 +310,32 @@ RE_TEST(hellfire_flies_and_reloads) {
     check(!g.alive(10), "the third rocket destroys 50 points");
 }
 
+// Running original (heavy shot at the start of mission 1, step by step): the rocket stays at the gun in the step it is
+// fired, and its muzzle effect is anchored to the middle of its model.
+RE_TEST(a_heavy_shot_starts_at_the_gun_and_flies_a_step_later) {
+    Range r;
+    fcop::Model rocket = r.scene.models.at(1);
+    rocket.bounds = {{{0, 0, 0.25f}, 0.3f, {0.1f, 0.1f, 0.25f}, 0}};  // its middle a quarter cell ahead of its origin
+    r.scene.models.emplace(2, rocket);
+    for (fcop::Actor& a : r.scene.actors)
+        if (a.number == 3) a.slots = {{"Cobj", 2}};
+    Game g(r);
+    g.hold(fcop::kHeavy, 1);
+    check(g.combat.shots().size() == 1 && g.combat.shots()[0].ticks == 0, "it has not flown yet");
+    const fcop::Vec3 at = g.combat.shots()[0].at;
+    bool seen = false;
+    for (const fcop::EffectEvent& e : g.combat.take_events()) {
+        if (e.shot != g.combat.shots()[0].id) continue;
+        seen = true;
+        check(e.at.x == at.x && e.at.y == at.y && e.at.z == at.z, "the event is at the gun, where the shot waits");
+        check(std::abs(e.anchor.x - 0.25f) < 1e-5f && std::abs(e.anchor.y) < 1e-5f && std::abs(e.anchor.z) < 1e-5f,
+              "a quarter cell east of it: " + std::to_string(e.anchor.x));
+    }
+    check(seen, "a muzzle effect goes with the shot");
+    g.hold(0, 1);
+    check(g.combat.shots()[0].at.x > at.x, "it flies from the next step on");
+}
+
 // Damage 200 (block+12) falling off to nothing at 1638 (block+14) * 16 / 8192 = 3.2 cells (program), 25 shells
 // (block+2) and a quarter more, reload 32 (block+8) = 601 ticks: every 76th step.
 RE_TEST(mortar_is_lobbed_and_splashes) {

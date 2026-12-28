@@ -552,6 +552,24 @@ Vec3 gun_point(const Player& player) {
     return Vec3{player.x, player.y + kMuzzleUp, player.z} + forward_of(player) * kMuzzleAhead;
 }
 
+Transform shot_place(const Shot& shot) {
+    constexpr float kFullTurn = 2 * 3.14159265f;
+    if (shot.gravity > 0) {  // shells, mines and grenades stay level; a mine that jumps up turns
+        const float turned = shot.armed ? shot.ticks / 40.0f : std::atan2(-shot.way.z, shot.way.x);
+        return stand(shot.at, turned + kFullTurn / 4);
+    }
+    // The front of the model points where the shot flies.
+    const Vec3 ahead = unit(shot.way);
+    Vec3 side = unit(cross({0, 1, 0}, ahead)), up = cross(ahead, side);
+    if (shot.stats.flags & kSpins) {
+        const float a = shot.ticks * (kFullTurn * 64 / 4096), s = std::sin(a), c = std::cos(a);  // 64 of 4096 a tick
+        const Vec3 turned = side * c + up * s;
+        up = up * c - side * s;
+        side = turned;
+    }
+    return {{{side.x, up.x, ahead.x}, {side.y, up.y, ahead.y}, {side.z, up.z, ahead.z}}, shot.at};
+}
+
 bool Combat::clear_shot(const Player& player, const World& world) const {
     const Body* locked = target();
     Vec3 at;
@@ -644,7 +662,15 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         shot.target = target_;
     }
-    shots_.push_back(shot);
+    // Program: an effect on an actor sits at the middle of its model (0x42ca04, point 255 of its definition), a glow at
+    // the actor itself. ponytail: heavy slot only; hits and enemy muzzles sit there too in the program.
+    if (const auto found = scene_->models.find(stats.model); heavy && found != scene_->models.end())
+        if (const std::vector<FrameBound>& bounds = found->second.bounds; !bounds.empty())
+            events_.back().anchor = apply(shot_place(shot), bounds[0].centre) - from;
+    // Program: the actors of a step are listed before they are updated (SendMessageToActiveActors 0x43a8c0), so a new
+    // shot first flies in the next step and its muzzle effect starts at the gun. ponytail: heavy slot only like the
+    // arms above, gun, special and enemy shots join when the routes are retuned for it.
+    (heavy ? pieces_ : shots_).push_back(shot);
 }
 
 Body* Combat::in_the_way(const Shot& shot, const Vec3& to, float& first) {

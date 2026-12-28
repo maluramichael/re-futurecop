@@ -98,6 +98,9 @@ struct Shot {
 
 constexpr int kAtPlayer = -2;
 
+// How the model of a shot lies in the world: what draws it and what sits on it go by this.
+Transform shot_place(const Shot& shot);
+
 // One puff of the flamethrower. It grows as it flies and burns once, at the first touch.
 struct Flame {
     Vec3 at, way;                                   // way in cells per second
@@ -372,7 +375,7 @@ private:
     std::vector<Arc> flashes_;
     std::vector<Ray> rays_;
     std::vector<Ring> rings_;
-    std::vector<Shot> pieces_;               // of a shell that split in this step
+    std::vector<Shot> pieces_;               // new in this step: they first fly in the next
     unsigned shots_fired_ = 0, remote_ = 0;  // the shot the button sets off, 0 none
     unsigned steps_ = 0;
     float walker_half_;   // the height of the walker

@@ -97,7 +97,7 @@ void Effects::play(const EffectEvent& e) {
         show_table(e);
     else
         spawn(e.bank, e.effect, e.at, e.player, 0,
-              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body});
+              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body, false, e.anchor});
 }
 
 // Program: every kind of damage the actor took shows the effect of its group, group 0 steps in when none of them names
@@ -208,14 +208,16 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed] = from;
+    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, anchor] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
     // Program: such a loop stops with what made it. A shot is gone as it strikes, so its hit shows none of it.
     if (!hung && !shot && looped(bank, effect)) return;
     const EffectDef& d = *found;
-    const Vec3 at = raised(place, &d);
+    using combat_math::operator+;
+    // ponytail: an effect that follows its shot drops the anchor, no muzzle effect of a heavy weapon follows.
+    const Vec3 at = raised(d.kind == 87 ? place : place + anchor, &d);
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
@@ -329,7 +331,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                times - 1,
                d.pause,
                d.pause,
-               {shot, false, hung, size, way, shape, true, below, body, landed},
+               {shot, false, hung, size, way, shape, true, below, body, landed, anchor},
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
@@ -341,11 +343,11 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                1,
                delay,
                0,
-               {shot, false, hung, size, way, shape, false, below, body, landed},
+               {shot, false, hung, size, way, shape, false, below, body, landed, anchor},
                hung || d.beam.ends});
     else
         spawn(bank, d.chain, place, player, depth + 1,
-              {shot, false, hung, size, way, shape, false, below, body, landed});
+              {shot, false, hung, size, way, shape, false, below, body, landed, anchor});
 }
 
 void Effects::step() {

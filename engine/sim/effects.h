@@ -30,6 +30,7 @@ struct EffectEvent {
     bool alone = false;       // without its sound and its chain
     int kinds = 0;            // with a column: the kinds of damage the actor took, they pick the groups of its table
     Vec3 way{};               // where what made it faces, zero none
+    Vec3 anchor{};            // from at to the middle of the model it is on, where all but glows show
     float half = 0;           // half the height of the actor it is about, 0 unknown
     float radius = 0;         // of its model: the sizes a definition takes from its source count from it, 0 unknown
     std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
@@ -159,6 +160,7 @@ private:
         float below = 0;    // how far under the place the floor is when the map has none, 0 as far as size
         std::shared_ptr<const PosedBody> body{};  // what debris is thrown off
         bool landed = false;                      // where a piece of it ended, not where it stood
+        Vec3 anchor{};                            // see EffectEvent
     };
     // A chain that waits, or the repeats of an effect.
     struct Later {
