@@ -355,6 +355,7 @@
   "walkers_follow_their_path_and_stop_to_shoot",
   "walking_onto_the_car_park_of_mission_1_switches_to_the_zone_camera",
   "walls_and_edges_hold_the_walker",
+  "walls_stop_flames_but_neither_splash_nor_a_shield_ball",
   "walls_throw_twice_as_hard_while_an_actor_is_touched",
   "water_drowns_the_walker_on_hard_only",
   "ways_soldiers_fall",
