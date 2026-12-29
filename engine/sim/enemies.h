@@ -215,6 +215,8 @@ private:
     void brake_for(Enemy& enemy, const Obstacle& ahead);
     // How the parts of an actor move, as Instance::moves.
     static Transform place_of(const Enemy& e, const Instance& part);  // one of its parts, where it is now
+    // The middle of the model that fires, as it stands: a turret turns and tilts by the line from there.
+    static Vec3 gun_middle(const Enemy& e, const EnemyWeapon& w, const Combat& combat);
     static int moves(const Enemy& enemy, const Actor& actor, const Instance& part);
     // Where a gun shoots from, the way to its target from there and whether nothing is between.
     struct Sight {

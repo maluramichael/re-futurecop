@@ -344,6 +344,37 @@ RE_TEST_DATA(a_run_that_dies_begins_mission_1_again_as_it_was) {
     check(mission.state() == first, "with scripts, gates and enemies as at first");
 }
 
+// Program (UpdateTurretActor 0x41c3e0): turret 217 of mission 1 pitches down to the walker, gun and muzzle together.
+// Where its two rockets appear in the running original (tools/oracle, walker at this spot): a new shot has not moved
+// yet in its first step.
+RE_TEST_DATA(a_tilting_turret_shoots_from_its_pitched_gun) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    mission.hold(0, 20);
+    mission.place(121.841f, -129.341f, 2048);
+    const fcop::Vec3 want[2] = {{119.007f, 0.028f, -128.731f}, {119.473f, 0.028f, -127.675f}};
+    float off[2] = {99, 99};
+    for (int i = 0; i < 200; ++i) {
+        mission.hold(0, 1);
+        for (const fcop::Shot& shot : mission.combat().shots()) {
+            if (shot.owner != 217) continue;
+            for (int gun = 0; gun < 2; ++gun) {
+                const fcop::Vec3 d{shot.start.x - want[gun].x, shot.start.y - want[gun].y, shot.start.z - want[gun].z};
+                off[gun] = std::min(off[gun], std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
+            }
+        }
+    }
+    check(off[0] < 0.01f && off[1] < 0.01f,
+          "both guns start where the original's do: " + std::to_string(off[0]) + " " + std::to_string(off[1]));
+}
+
 RE_TEST_DATA(steps_hover_vehicles_and_the_supply_station_name_their_sounds) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;

@@ -652,15 +652,22 @@ Vec3 Enemies::muzzle(const Enemy& e, const EnemyWeapon& w, const Combat& combat)
     return apply(place_of(e, w.gun), mount(*model, point, frame));
 }
 
+Vec3 Enemies::gun_middle(const Enemy& e, const EnemyWeapon& w, const Combat& combat) {
+    if (!w.model || w.model->bounds.empty()) return combat.body(e.actor)->centre();
+    return apply(place_of(e, w.gun), w.model->bounds[0].centre);
+}
+
 Enemies::Sight Enemies::sight(const Enemy& e, const EnemyWeapon& w, std::uint32_t target, const Combat& combat,
                               const Player& player, const World& world) const {
     Sight s;
     s.muzzle = muzzle(e, w, combat);
     const Body* body = target ? combat.body(target) : nullptr;
     const Vec3 mark = body ? body->centre() : Vec3{player.x, player.y + kEye, player.z};
-    // Program (UpdateTurretActor 0x41c3e0): a gun tilts by the line from the actor, not from the muzzle.
-    const Vec3 middle = combat.body(e.actor)->centre();
-    s.tilt = sim_math::atan2(mark.y - middle.y, flat(middle, mark));
+    // Program (UpdateTurretActor 0x41c3e0): a gun tilts by the line from the middle of its own model, as it stands, to
+    // the middle of the target's, not from the muzzle.
+    const Vec3 middle = gun_middle(e, w, combat);
+    const Vec3 aimed_at = body ? mark : Vec3{player.x, player.y + combat.walker_middle(), player.z};
+    s.tilt = sim_math::atan2(aimed_at.y - middle.y, flat(middle, aimed_at));
     s.away = flat(s.muzzle, mark);
     s.bearing = towards(s.muzzle, mark);
     s.rise = mark.y - s.muzzle.y;
@@ -978,7 +985,9 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
             w.seen = look(e, w, combat, player, world);
         }
         if (w.seen && !looks) {
-            bearing = towards(muzzle, place_of(w));
+            // Program (UpdateTurretActor 0x41c3e0): a turret turns by the line from the middle of its gun.
+            const bool turret = e.kind == 6 || e.kind == 8 || e.kind == 30 || e.kind == kNeutralClass;
+            bearing = towards(turret ? gun_middle(e, w, combat) : muzzle, place_of(w));
             looks = true;
         }
         if (w.tilts) {
@@ -1300,7 +1309,16 @@ void Enemies::pose(Scene& scene) const {
 Transform Enemies::place_of(const Enemy& e, const Instance& i) {
     const Transform body = stand({}, e.heading - e.heading0);
     const Vec3 arm = apply(body, {i.home.t.x - e.start.x, i.home.t.y - e.start.y, i.home.t.z - e.start.z});
-    Transform out = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, i.home);
+    // Program (UpdateTurretActor 0x41c3e0, UpdatePathTurret 0x4258d0): a gun that tilts turns as a whole about its
+    // origin, the shot leaves it as it stands.
+    float pitch = 0;
+    for (const EnemyWeapon& w : e.weapons)
+        if (i.moves == 2 && (w.part < 0 || w.part == i.mount)) pitch = w.pitch;
+    Transform tip;
+    tip.m[1][1] = tip.m[2][2] = sim_math::cos(pitch);
+    tip.m[1][2] = sim_math::sin(pitch);
+    tip.m[2][1] = -tip.m[1][2];
+    Transform out = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, combine(i.home, tip));
     out.t = {e.at.x + arm.x, e.at.y + arm.y, e.at.z + arm.z};
     return out;
 }

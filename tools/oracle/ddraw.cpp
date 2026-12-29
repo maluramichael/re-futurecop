@@ -753,10 +753,11 @@ DWORD WINAPI drive(void*) {
             const DWORD a = actor_of(x);
             if (a) std::memcpy(reinterpret_cast<void*>(a + y), &o, static_cast<size_t>(z));
             say("set %d %x %d: %s", x, y, o, a ? "done" : "no such actor");
-        } else if (std::sscanf(step.c_str(), "peek %d %x %d", &x, &y, &z) == 3) {
-            // peek <actor number> <offset hex> <count>: bytes of that actor's object to oracle.log
+        } else if ((f = 0, std::sscanf(step.c_str(), "peek %d %x %d %d", &x, &y, &z, &f)) >= 3) {
+            // peek <actor number> <offset hex> <count> [<skip>]: bytes of that actor's object to oracle.log. skip
+            // passes over that many actors of the number: a turret is its base and then its gun.
             DWORD a = at<DWORD>(0x50e400);
-            for (int n = 0; a && n < 2000 && at<WORD>(a + 0x14) != x; a = at<DWORD>(a), ++n) {}
+            for (int n = 0; a && n < 2000 && (at<WORD>(a + 0x14) != x || f--); a = at<DWORD>(a), ++n) {}
             std::string bytes;
             char hex[4];
             for (int i = 0; a && i < z && i < 256; ++i) {
