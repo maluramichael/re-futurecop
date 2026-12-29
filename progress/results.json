@@ -29,6 +29,7 @@
   "a_search_blocked_at_the_goal_gives_up",
   "a_shot_hit_is_sized_by_the_shot",
   "a_shot_hits_a_wall_at_the_wall",
+  "a_shot_meets_a_body_where_it_has_turned_and_moved_to",
   "a_shot_soldier_falls_before_it_is_destroyed",
   "a_shot_vehicle_plays_its_death_track_before_it_is_destroyed",
   "a_smoke_that_loops_ends_with_what_made_it",
