@@ -138,7 +138,7 @@ goto 133.5 -106.3
 hold none 100
 goto 130.6 -104.2
 goto 128.5 -103
-goto 121 -102
+goto 121 -103
 clear 30
 goto 110 -100
 clear 30

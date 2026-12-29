@@ -143,7 +143,7 @@ hold action 1
 hold none 9
 hold action 1
 hold none 9
-hold none 1
+hold none 30
 goto 126.5 -102.2
 goto 126.5 -106.5
 hold none 176
@@ -291,7 +291,7 @@ goto 136.5 -101.8
 
 # Around the middle to the main teleporter, to the square before the castle.
 goto 136.6 -104
-goto 134.9 -104.05
+hold none 1
 hold forward 16
 hold none 20
 
@@ -327,9 +327,10 @@ goto 139.5 -78
 kill 461
 kill 151
 
-# As a hover west to the boss. Holding forward fires nothing, the ammunition is for him.
-hold left 4
-hold forward 165
+# As a hover west to the boss. Driving there fires nothing, the ammunition is for him.
+drive 127 -79.5
+drive 121 -79
+hold none 1
 hold none 30
 blast 450
 hold none 300

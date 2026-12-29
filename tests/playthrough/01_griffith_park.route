@@ -24,7 +24,7 @@ goto 79 -100
 clear 40
 goto 86 -101
 goto 89.5 -101
-goto 85.1 -96.6
+goto 85.1 -96
 # It stands in the way west.
 kill 154
 goto 80.9 -96.6
