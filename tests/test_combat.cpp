@@ -1399,8 +1399,10 @@ RE_TEST(a_passing_shot_meets_the_walker_and_the_hover_up_to_their_boxes) {
         Range r;
         Game g(r);
         if (hover) {
-            g.player.legs = {{0, cells(88.f), cells(-168.f)}, 0, {cells(132.f), cells(89.f), cells(168.f)}, cells(214.f)};
-            g.player.cockpit = {{0, cells(119.f), cells(71.f)}, 0, {cells(102.f), cells(98.f), cells(230.f)}, cells(252.f)};
+            g.player.legs = {
+                {0, cells(88.f), cells(-168.f)}, 0, {cells(132.f), cells(89.f), cells(168.f)}, cells(214.f)};
+            g.player.cockpit = {
+                {0, cells(119.f), cells(71.f)}, 0, {cells(102.f), cells(98.f), cells(230.f)}, cells(252.f)};
         }
         const float y = g.player.y + cells(100.f);  // in the legs, the hover's cockpit reaches down here too
         // Whether a shot, a point, that flies the whole line meets the player.
