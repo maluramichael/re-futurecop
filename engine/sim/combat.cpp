@@ -220,7 +220,8 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls, float radius) {
     body.radius = radius;
     body.vitals = vitals(a);
     // The original gives a path turret (class 20) its gun as an actor of its own. With bit 0 or 6 of byte 56 that one
-    // can be locked on, whatever the record says (the cannon of M2C).
+    // can be locked on, whatever the record says (the cannon of M2C). Bit 0 would also give it hit points of its own,
+    // no record of the game has that (test no_path_turret_has_a_gun_with_hit_points_of_its_own).
     if (a.kind == 20 && (a.u8(56) & 0x41)) body.vitals.flags &= ~0x20001u;
     // Program: nobody locks on to a neutral turret until somebody has taken it.
     if (a.kind == kNeutralClass) body.vitals.flags |= kNotLookedFor;

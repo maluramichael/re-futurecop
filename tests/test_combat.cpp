@@ -1316,6 +1316,25 @@ RE_TEST_DATA(special_weapon_effects_and_models) {
     }
 }
 
+// Program: the gun of a path turret (class 20) with bit 0 of byte 56 has hit points of its own, any other hands a hit
+// on to its vehicle (TurretPartHandler 0x4253c0). No record of the game has the bit, so only a carrier's guns get a body
+// of their own in Combat::add_parts.
+RE_TEST_DATA(no_path_turret_has_a_gun_with_hit_points_of_its_own) {
+    const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    int turrets = 0;
+    for (const wchar_t* name : kMaps) {
+        const std::string map = fcop::test::utf8(name);
+        const fcop::ActorList list = fcop::load_actors(fcop::load_mission(missions + name));
+        check(list.error.empty(), map + " actors " + list.error);
+        for (const fcop::Actor& a : list.actors) {
+            if (a.kind != 20) continue;
+            ++turrets;
+            check(!(a.u8(56) & 1), map + " path turret " + std::to_string(a.number));
+        }
+    }
+    check(turrets > 0, "path turrets: " + std::to_string(turrets));
+}
+
 // Every map defines the same fifteen player weapons; the three the walker starts with have the values the tests above
 // use. The weapon definitions of the other actors (class 98) are one such block each.
 RE_TEST_DATA(start_weapons_in_every_map) {
