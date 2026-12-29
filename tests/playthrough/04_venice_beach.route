@@ -215,7 +215,7 @@ hold none 30
 
 # Armour, its station is reached from the west, then up the ramp.
 goto 144.5 -106
-goto 144.5 -111.2
+goto 143.5 -111.2
 goto 146 -111.2
 hold forward 6
 hold action 8

@@ -100,6 +100,7 @@ goto 89 -110.4
 clear 60
 kill 266
 goto 91.8 -110.4
+hold none 130
 goto 83.2 -104.5
 goto 83.2 -101.5
 goto 81.9 -98.6
