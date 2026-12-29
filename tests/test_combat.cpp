@@ -264,7 +264,7 @@ RE_TEST(the_players_hits_show_the_weapons_bank) {
         g.combat.take_events();
         int seen = 0;
         for (int i = 0; i < 100; ++i) {
-            g.hold(i ? 0 : button, 1);
+            g.hold(i ? 0u : unsigned{button}, 1);
             for (const fcop::EffectEvent& e : g.combat.take_events())
                 if (e.effect == hit) check(e.bank == 1, "effect " + std::to_string(hit) + " in bank 1"), ++seen;
         }

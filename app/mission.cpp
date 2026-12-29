@@ -859,7 +859,7 @@ bool Mission::drive_to(float x, float z) {
     const int restarts = restarts_;
     const auto gap = [&] { return std::hypot(player_.x - x, player_.z - z); };
     for (int i = 0; i < 200 && (player_.transforming || player_.form != fcop::Form::Hover); ++i)
-        act(player_.transforming ? 0 : fcop::kTransform, 0);
+        act(player_.transforming ? 0 : int{fcop::kTransform}, 0);
     for (int i = 0; i < kPatience && gap() >= kPassed && restarts == restarts_ && !over(); ++i) {
         // It wants to go straight there at full speed. What is missing to that is where it pushes, with whatever key
         // comes closest, and where it turns.
