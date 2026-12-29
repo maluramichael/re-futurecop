@@ -274,7 +274,6 @@ public:
         });
     }
     const std::vector<Shot>& shots() const { return shots_; }
-    float walker_middle() const { return walker_half_; }  // above its feet: the centre of its model
     const std::vector<Flame>& flames() const { return flames_; }
     const std::vector<Tracer>& tracers() const { return tracers_; }
     const std::vector<Ray>& rays() const { return rays_; }

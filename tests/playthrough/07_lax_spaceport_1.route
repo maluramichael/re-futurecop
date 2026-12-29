@@ -83,7 +83,7 @@ hold none 60
 # Up the ramp to the island above the gap and down into it: a jump from each.
 goto 136.4 -138
 goto 136.4 -142.4
-goto 136.5 -145
+goto 136.9 -145
 hold right 32
 hold forward+jump 26
 hold none 25

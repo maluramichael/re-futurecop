@@ -361,6 +361,9 @@ RE_TEST_DATA(a_tilting_turret_shoots_from_its_pitched_gun) {
     mission.place(121.841f, -129.341f, 2048);
     const fcop::Vec3 want[2] = {{119.007f, 0.028f, -128.731f}, {119.473f, 0.028f, -127.675f}};
     float off[2] = {99, 99};
+    // Down to the middle of the walker, 189/512 above its floor at -1.5: in the original 0.368.
+    const float ahead = 1 / 32.0f, x = 121.841f - ahead, z = -129.341f;
+    float high = 0;
     for (int i = 0; i < 200; ++i) {
         mission.hold(0, 1);
         for (const fcop::Shot& shot : mission.combat().shots()) {
@@ -369,10 +372,13 @@ RE_TEST_DATA(a_tilting_turret_shoots_from_its_pitched_gun) {
                 const fcop::Vec3 d{shot.start.x - want[gun].x, shot.start.y - want[gun].y, shot.start.z - want[gun].z};
                 off[gun] = std::min(off[gun], std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
             }
+            const float away = std::hypot(x - shot.start.x, z - shot.start.z);
+            high = shot.start.y + shot.way.y * away / std::hypot(shot.way.x, shot.way.z) + 1.5f;
         }
     }
     check(off[0] < 0.01f && off[1] < 0.01f,
           "both guns start where the original's do: " + std::to_string(off[0]) + " " + std::to_string(off[1]));
+    check(std::abs(high - 189 / 512.0f) < 0.02f, "and aim at the walker's middle: " + std::to_string(high));
 }
 
 RE_TEST_DATA(steps_hover_vehicles_and_the_supply_station_name_their_sounds) {
@@ -934,7 +940,7 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
                     "hold none 60", "hold special 30", "hold none 60", "goto 117 -117", "goto 88 -117"});
         lines = detour(lines, "goto 124.1 -81.8",
                        {"place 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
-                        "hold none 90", "hold special 30", "hold none 90", "place 124.1 -81.8"});
+                        "hold none 90", "hold special 30", "hold none 90", "place 124.1 -81.8", kInvulnerable});
         lines = detour(
             lines, "kill 65",
             {"hold none 60", "goto 125 -72", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
@@ -943,8 +949,6 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         check(round != lines.end(), "the route still goes round the tank");
         if (round != lines.end()) lines.erase(round);
         lines.insert(lines.begin(), kInvulnerable);
-        // "place" ends the cheat, and the last fight needs it again.
-        lines = detour(lines, "clear 80", {kInvulnerable});
         if (go(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());
     });
     check(!choice.secret[0] && !choice.secret[1] && choice.secret[2], "the Grenade Launcher");

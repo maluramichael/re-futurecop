@@ -701,6 +701,32 @@ RE_TEST(riot_shield_stops_enemy_shots) {
     check(health(true) == 1, "and not through it");
 }
 
+// Program (FireEnemyWeapon 0x44d960): an actor aims at the player's +0x5c, the middle of its legs' box. Recorded in the
+// running original: the walker's lies 189/512 over its feet, the hover's 88/512 over them and 168/512 behind it.
+RE_TEST(an_enemy_aims_at_the_middle_of_the_walker_and_the_hover) {
+    fcop::WeaponStats rocket;
+    rocket.type = 3;
+    rocket.damage = 100;
+    rocket.speed = 8;
+    rocket.range = 20;
+    for (const fcop::Vec3 middle : {fcop::Vec3{0, 189 / 512.0f, 16 / 512.0f}, {0, 88 / 512.0f, -168 / 512.0f}}) {
+        Range r;
+        Game g(r);
+        g.player.middle = middle;
+        const fcop::Vec3 aim = g.player.model_middle();
+        check(std::abs(aim.x - (4 + middle.z)) < 0.001f && std::abs(aim.y - middle.y) < 0.001f, "in the world");
+        // From its side: a box round the feet alone would let the shot past behind a hover.
+        const fcop::Vec3 from{aim.x, 1, aim.z - 8};
+        g.combat.shoot(99, rocket, from, g.player, g.world);
+        g.hold(0, 1);  // a new shot is on the list from the next step on
+        const std::vector<fcop::Shot>& shots = g.combat.shots();
+        check(shots.size() == 1 && std::abs(shots[0].way.y * 8 - shots[0].way.z * (aim.y - from.y)) < 0.001f,
+              "down to the middle");
+        g.hold(0, 80);
+        check(g.player.health < 1, "and it hits: " + std::to_string(g.player.health));
+    }
+}
+
 // An actor's gun of type 13 shoots nothing: it keeps a ball around its owner, 2 cells here, that hurts whom it
 // touches and goes out 120 ticks after the gun last fired (program, FireBeamSphere 0x44c1f0).
 RE_TEST(an_enemy_shield_hurts_only_what_it_touches) {

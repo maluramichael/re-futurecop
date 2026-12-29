@@ -81,6 +81,8 @@ struct Player {
     void ride(const Vec3& from, const Vec3& to, float turned);
     // As if it had transformed already.
     void start_as_hover();
+    // The program's actor +0x5c, the middle of the legs' box in the world: actors aim and home there.
+    Vec3 model_middle() const { return contact_body().middle; }
     // One step. turn: extra heading change asked for by the mouse or a stick.
     void step(unsigned buttons, const World& world, int turn = 0);
     // The actors it was in at the end of the last step.

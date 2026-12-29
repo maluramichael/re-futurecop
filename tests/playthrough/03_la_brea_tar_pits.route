@@ -68,7 +68,8 @@ goto 91.8 -110.4
 goto 107.4 -111.7
 goto 125.6 -109.8
 # The switch and the station beside it are solid: the walker presses from next to them.
-goto 138.45 -105.9
+goto 138.45 -106.1
+hold none 10
 hold action 4
 hold none 90
 goto 139.2 -110

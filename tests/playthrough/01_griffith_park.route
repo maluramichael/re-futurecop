@@ -34,6 +34,7 @@ hold action 8
 hold none 60
 kill 90
 kill 548
+goto 93 -86
 goto 99.3 -79.4
 
 # The sub boss: the way down wakes the tanks, the third one destroyed brings the saucer a few seconds later.

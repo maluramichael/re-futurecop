@@ -149,7 +149,7 @@ goto 112.5 -72
 kill 198
 hold none 30
 # A few steps by hand toward the upper floor, to where the way up the ramp is found.
-hold forward 34
+hold forward 30
 goto 106 -72
 kill 199
 # The cockpit comes a little later: until then it fights what shoots from around the tower, then it goes back down

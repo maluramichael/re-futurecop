@@ -13,7 +13,6 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kPlayerClass = 1, kTankClass = 5, kAircraftClass = 9, kNeutralClass = 36, kOpponentClass = 37;
-constexpr float kEye = 0.6f;  // vermutet: the height at which the player is aimed at, as its own shots leave
 
 // Flags of a gun block.
 constexpr int kNarrowAhead = 0x800;     // fires only almost straight ahead, the flags 1 to 4 then count nothing
@@ -662,12 +661,11 @@ Enemies::Sight Enemies::sight(const Enemy& e, const EnemyWeapon& w, std::uint32_
     Sight s;
     s.muzzle = muzzle(e, w, combat);
     const Body* body = target ? combat.body(target) : nullptr;
-    const Vec3 mark = body ? body->centre() : Vec3{player.x, player.y + kEye, player.z};
+    const Vec3 mark = body ? body->centre() : player.model_middle();
     // Program (UpdateTurretActor 0x41c3e0): a gun tilts by the line from the middle of its own model, as it stands, to
     // the middle of the target's, not from the muzzle.
     const Vec3 middle = gun_middle(e, w, combat);
-    const Vec3 aimed_at = body ? mark : Vec3{player.x, player.y + combat.walker_middle(), player.z};
-    s.tilt = sim_math::atan2(aimed_at.y - middle.y, flat(middle, aimed_at));
+    s.tilt = sim_math::atan2(mark.y - middle.y, flat(middle, mark));
     s.away = flat(s.muzzle, mark);
     s.bearing = towards(s.muzzle, mark);
     s.rise = mark.y - s.muzzle.y;
@@ -787,7 +785,7 @@ bool Enemies::look(const Enemy& e, EnemyWeapon& w, const Combat& combat, const P
             found.push_back({by_rank ? rank : 0, away, actor});
     };
     if (player.state != State::Dead && wants_player(e, w.block, combat))
-        consider(0, {player.x, player.y + kEye, player.z}, player_rank_);
+        consider(0, player.model_middle(), player_rank_);
     if (w.block.target_type != 0)
         combat.nearby(muzzle, w.block.range, [&](const Body& b) {
             if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(w.block, b))
@@ -963,7 +961,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const auto see = [&](const EnemyWeapon& w) { return sight(e, w, w.target, combat, player, world); };
     const Vec3 muzzle = combat.body(e.actor)->centre();
     const auto place_of = [&](const EnemyWeapon& w) {
-        return w.target ? combat.body(w.target)->centre() : Vec3{player.x, player.y, player.z};
+        return w.target ? combat.body(w.target)->centre() : player.model_middle();
     };
     // What it turns to: the target of its first gun that has one.
     float bearing = 0;

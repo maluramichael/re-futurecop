@@ -319,9 +319,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
                    const Mark& mark) {
     fired_.push_back(owner);
     const int target = mark.actor ? first_of(mark.actor) : -1;
-    const Vec3 to = mark.at      ? *mark.at
-                    : target < 0 ? Vec3{player.x, player.y + kMuzzleUp, player.z}
-                                 : bodies_[target].centre();
+    const Vec3 to = mark.at ? *mark.at : target < 0 ? player.model_middle() : bodies_[target].centre();
     if (stats.type == kShieldType) {
         auto dome = std::find_if(domes_.begin(), domes_.end(), [owner](const Dome& d) { return d.owner == owner; });
         if (dome == domes_.end()) dome = domes_.insert(domes_.end(), Dome{owner, {}, 0, {}});
@@ -711,14 +709,12 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
         float travel = shot.speed * kSeconds;
         // Program: a shot that homes on a hidden walker loses it for good once it is this near.
-        if (shot.target == kAtPlayer && player.stealth > 0 &&
-            length(Vec3{player.x, player.y + kMuzzleUp, player.z} - shot.at) < kLosesHidden)
+        if (shot.target == kAtPlayer && player.stealth > 0 && length(player.model_middle() - shot.at) < kLosesHidden)
             shot.target = -1;
         const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
         if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
             // Follows its target: a quarter of the way towards it each step, straight once it is that close.
-            const Vec3 to =
-                (at_player ? Vec3{player.x, player.y + kMuzzleUp, player.z} : bodies_[shot.target].centre()) - shot.at;
+            const Vec3 to = (at_player ? player.model_middle() : bodies_[shot.target].centre()) - shot.at;
             if (shot.rising) {
                 shot.way = unit(shot.way * 3 + unit(unit(to) + Vec3{0, kClimb, 0}));
             } else if (length(to) <= travel) {
@@ -738,7 +734,14 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     Body* struck = in_the_way(shot, end, first);
     bool on_player = false;
     if (shot.owner && player.state != State::Dead) {
-        const float at_player = enters(shot.at, end, player_box(player));
+        // A shot's box reaches round the point aimed at too, which lies behind a hover.
+        Bounds box = player_box(player);
+        const Vec3 m = player.model_middle();
+        box.low.x = std::min(box.low.x, m.x - kPlayerRadius);
+        box.low.z = std::min(box.low.z, m.z - kPlayerRadius);
+        box.high.x = std::max(box.high.x, m.x + kPlayerRadius);
+        box.high.z = std::max(box.high.z, m.z + kPlayerRadius);
+        const float at_player = enters(shot.at, end, box);
         on_player = at_player <= 1 && at_player <= first;
         if (on_player) {
             first = at_player;

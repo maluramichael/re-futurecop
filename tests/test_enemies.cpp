@@ -384,8 +384,8 @@ RE_TEST_DATA(enemy_fire_sector_takes_the_height_along) {
         put16(a.fields, 44, turret);
         a.fields[33] = 1;
         Game g(r, 5);
-        // The muzzle is at the middle of the box, 0.5 up, the walker is aimed at 0.6 over its feet.
-        const float height = 5 * std::tan(degrees * 3.14159265f / 180) - 0.1f;
+        // The muzzle is at the middle of the box, 0.5 up, the walker is aimed at its middle, 189/512 over its feet.
+        const float height = 5 * std::tan(degrees * 3.14159265f / 180) + 0.5f - 189 / 512.0f;
         for (int i = 0; i < 200; ++i) {
             g.player.y = height;
             g.enemies.step(g.scene_, g.combat, g.player, g.world);
@@ -421,7 +421,7 @@ RE_TEST_DATA(enemy_vehicle_fires_along_its_climbing_path) {
             if (slot.type == "Cnet") r.scene.paths[slot.number] = net;
         Game g(r, 5);
         for (int i = 0; i < 200; ++i) {
-            g.player.y = 3.4f;  // 35 degrees over the middle of the vehicle
+            g.player.y = 3.63f;  // 35 degrees over the middle of the vehicle
             g.enemies.step(g.scene_, g.combat, g.player, g.world);
             if (!g.combat.shots().empty()) return true;
             g.combat.step(0, g.player, g.world);
@@ -476,13 +476,14 @@ RE_TEST_DATA(enemy_shot_starts_at_the_gun) {
 }
 
 // Program (UpdateEnemyWeapons 0x44e5e0): a blocked gun loads again on its other point. Turret 217 of mission 1 next to
-// the walker: from one of its two points the walker is outside the fire sector.
+// the walker, held from turning: from one of its two points the walker is outside the fire sector.
 RE_TEST_DATA(enemy_turret_close_by_fires_on) {
     const Records m2c(game_dir);
     Range r;
     check(m2c.range(217, r), "act217 is in M2C");
+    put16(r.scene.actors.back().fields, 40, 0);
     own_gun(m2c, r);
-    Game g(r, 1, -33.5f);
+    Game g(r, 2, -31);
     const std::size_t hits = g.hits(1200).size();
     check(hits >= 3, "it fires on: " + std::to_string(hits) + " hits");
 }

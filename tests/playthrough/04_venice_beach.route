@@ -286,7 +286,7 @@ hold none 20
 hold none 30
 goto 82 -102
 hold gun+heavy 60
-goto 84 -108.8
+goto 84 -108
 hold transform 2
 hold none 60
 drive 86 -113
