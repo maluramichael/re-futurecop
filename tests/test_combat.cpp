@@ -1317,8 +1317,8 @@ RE_TEST_DATA(special_weapon_effects_and_models) {
 }
 
 // Program: the gun of a path turret (class 20) with bit 0 of byte 56 has hit points of its own, any other hands a hit
-// on to its vehicle (TurretPartHandler 0x4253c0). No record of the game has the bit, so only a carrier's guns get a body
-// of their own in Combat::add_parts.
+// on to its vehicle (TurretPartHandler 0x4253c0). No record of the game has the bit, so only a carrier's guns get a
+// body of their own in Combat::add_parts.
 RE_TEST_DATA(no_path_turret_has_a_gun_with_hit_points_of_its_own) {
     const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
     int turrets = 0;
