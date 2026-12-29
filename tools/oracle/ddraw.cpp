@@ -274,10 +274,11 @@ void record() {
 // Called once per presented picture.
 void presented() {
     if (!g_lockstep || g_left <= 0) return;
-    record();
-    ++g_step;
     g_calls = 0;
     g_now += 8 * kTick;
+    if (!at<DWORD>(0x511fd0)) return;  // a loading screen is no step: the run goes on with the next part of the mission
+    record();
+    ++g_step;
     InterlockedDecrement(&g_left);
     // Hold the game until the next keys are there, so that they count from the very next step.
     for (int i = 0; g_left <= 0 && i < 5000; ++i) Sleep(1);
@@ -631,6 +632,7 @@ DWORD WINAPI drive(void*) {
     const char* steps = std::getenv("ORACLE_STEPS");
     std::string all = steps ? steps : "wait 10000;shot end";
     all += ';';
+    int mission = 0;
     for (size_t from = 0, to; (to = all.find(';', from)) != std::string::npos; from = to + 1) {
         const std::string step = all.substr(from, to - from);
         int x = 0, y = 0, z = 0, w = 0, f = 0, s = 0, o = 0;
@@ -648,15 +650,20 @@ DWORD WINAPI drive(void*) {
             PostMessageA(g_window, WM_LBUTTONUP, 0, at);
             say("click %d %d", x, y);
         } else if (step.compare(0, 4, "lock") == 0) {
+            // On a busy machine a mission, or the second part of one, takes long to load.
+            for (int i = 0; i < 600 && !at<DWORD>(0x511fd0); ++i) Sleep(100);
             if (!at<DWORD>(0x511fd0)) {
                 say("no mission");
                 TerminateProcess(GetCurrentProcess(), 4);
             }
+            // The picked entry, now that the menu cannot reset it any more: only with entry 6 does the win of LAX1 go on
+            // to LAX2 (0x40a670).
+            if (mission) *reinterpret_cast<BYTE*>(0x511e01) = static_cast<BYTE>(mission - 1);
             LARGE_INTEGER c, f;
             QueryPerformanceCounter(&c);
             QueryPerformanceFrequency(&f);
             kTick = f.QuadPart / 300;
-            g_now = c.QuadPart;
+            if (!g_lockstep) g_now = c.QuadPart;
             g_lockstep = true;
             // Sound is refused, so releasing a sound that was never made must do nothing.
             DWORD old = 0;
@@ -667,8 +674,8 @@ DWORD WINAPI drive(void*) {
             for (int i = 0; i < 14; ++i)
                 say("key %d: player0 type %d code %d", i, at<int>(0x511c20 + i * 8), at<int>(0x511c24 + i * 8));
             const DWORD p = at<DWORD>(0x511fd0);
-            say("player %08lx at %d %d %d heading %d", p, at<int>(p + 0x50), at<int>(p + 0x54), at<int>(p + 0x58),
-                at<short>(p + 0xb0));
+            say("%s, player %08lx at %d %d %d heading %d", reinterpret_cast<const char*>(0x4cdb00), p, at<int>(p + 0x50),
+                at<int>(p + 0x54), at<int>(p + 0x58), at<short>(p + 0xb0));
         } else if (step.compare(0, 4, "run ") == 0) {
             // run <steps> [vk vk ...]: that many steps with these keys held
             std::memset(g_held, 0, sizeof(g_held));
@@ -681,7 +688,8 @@ DWORD WINAPI drive(void*) {
                 g_held[vk & 255] = true;
             }
             g_left = n;
-            for (int i = 0; g_left > 0 && i < 3000; ++i) Sleep(1);
+            for (int i = 0, loading = 0; g_left > 0 && i < 3000 && loading < 60000; Sleep(1))
+                ++(at<DWORD>(0x511fd0) ? i : loading);
             if (g_left > 0) say("run stalled, %ld steps left, now %lld calls %d", g_left, g_now, g_calls);
         } else if (std::sscanf(step.c_str(), "place %d %d %d", &x, &y, &z) == 3) {
             const DWORD p = at<DWORD>(0x511fd0);
@@ -809,6 +817,7 @@ DWORD WINAPI drive(void*) {
             DWORD old = 0;
             VirtualProtect(reinterpret_cast<void*>(table), 24, PAGE_READWRITE, &old);
             std::memcpy(reinterpret_cast<void*>(table), reinterpret_cast<const void*>(table + (x - 1) * 24), 24);
+            mission = x;
             say("mission %d", x);
         } else if (std::sscanf(step.c_str(), "weapons %d %d %d", &x, &y, &z) == 3) {
             // weapons <gun> <heavy> <special>: 0 to 4 in the order of the menu, also the locked ones. The menu reads
@@ -862,6 +871,11 @@ LONG CALLBACK crashed(EXCEPTION_POINTERS* e) {
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     if (const char* out = std::getenv("ORACLE_OUT")) g_out = out;
+    // On several cores loading a mission sometimes spins for ever. Assumed cause: the game's file reader (0x415f30) is
+    // a thread that shares its state with the game without a lock.
+    DWORD_PTR cores = 0, all = 0;
+    if (GetProcessAffinityMask(GetCurrentProcess(), &cores, &all))
+        SetProcessAffinityMask(GetCurrentProcess(), cores & ~(cores >> 1));
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     AddVectoredExceptionHandler(1, crashed);
     char self[MAX_PATH] = {};

@@ -118,7 +118,7 @@ Teil von [spielablauf.md](../spielablauf.md).
 
 **Offen:**
 - Kampfschaden auf dem Weg ist im Durchspiel von Teil 2 ausgeschaltet.
-- Die Bilder von `LAX2` sind nicht am Original verglichen: nach dem Wechsel der Karte greift im Orakel `place` nicht mehr (der Spielerzeiger gilt noch für `LAX1`), und der Anfang von `LAX2` zeigt dort eine andere Blickrichtung als die Engine. Ob die Startrichtung des Hovers stimmt, ist nicht geklärt.
+- **Start von `LAX2`, am Original verglichen** (Orakel, `spaceport.txt`, ab dem ersten Schritt): die Blickrichtung stimmt. Hover bei 92,63 / -176,38 in Höhe 0,5, Drehung 1 von 4096, Kamera 29,0 Grad nach unten und ab dem 16. Schritt hinauf auf 46,6 Grad, alles gleich. **Abweichung:** das Auge steht im Original bei 82,87 Ost und 6,75 hoch, in der Engine bei 83,32 und 7,00, nach dem Anstieg bei 78,21 und 15,64 gegen 78,44 und 15,89. Grund: die nachgeführte Kamerahöhe beginnt im Original bei 0, in der Engine auf der Höhe des Walkers (0,5). Das Programm übernimmt sie aus dem Aktor (`0x4464ac`), bevor es ihn auf seinen Boden stellt (`0x446b94`). In der Engine noch nicht umgesetzt. Die übrigen Bilder von `LAX2` sind nicht verglichen.
 - Der Countdown am Katapult und die Waffen an den Generatoren sind nicht einzeln gemessen.
 
 **Teil 2: Hafen, Förderbänder, Boss**

@@ -27,9 +27,11 @@ Every run gets its own folder `<work>/runs/<name>-<time>/`. The exit code is tha
 
 | File | Job |
 |---|---|
-| `tools/oracle/run.py` | builds the DLL, copies the game, starts it on its own desktop under `tools/guard.py` with a time limit, waits while another `FCopLAPD.exe` runs (two at once hang while loading) |
+| `tools/oracle/run.py` | builds the DLL, copies the game, starts it on its own desktop under `tools/guard.py` with a time limit and below normal priority, waits while another `FCopLAPD.exe` runs (two at once hang while loading) |
 | `tools/oracle/ddraw.cpp`, `ddraw.def` | stand-in `ddraw.dll` beside the exe: DirectDraw in memory, inputs, clock, recording |
 | `tools/oracle/scenarios/` | scripts as text files |
+
+The DLL keeps the game on one processor core. On several cores of a busy machine about every third start never finished loading a mission, on one core none of eleven did. Assumed cause: the file reader (`0x415f30`) is a thread that shares its state with the game without a lock.
 
 The DLL patches the import table of the exe: no sound (`PlaySound`, DirectSound), no DirectShow, no message boxes, no cursor capture, no registry writes. The disc question (CD drive with the label of the disc) is answered in the process, because the run plays from a copy of the files of your own disc.
 
@@ -42,11 +44,11 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `wait <ms>` | real time passes |
 | `shot <name>` | writes `<name>-<n>.bmp` for every surface of 640x480 or more |
 | `click <x> <y>` | left click by window message |
-| `mission <n>` | START loads mission n (1 to 8), also a locked one; before the click on START |
+| `mission <n>` | START loads mission n (1 to 8), also a locked one; before the click on START. The win of mission 7 goes on to its second part |
 | `weapons <gun> <heavy> <special>` | the weapons of the next mission, 0 to 4 in the order of the menu, also locked ones; before the click on START |
 | `key <vk>` | key by window message (virtual-key code, decimal) |
-| `lock` | from here on the game runs in steps, see below; needs a loaded mission |
-| `run <n> [vk ...]` | n simulation steps with these keys held |
+| `lock` | from here on the game runs in steps, see below; needs a loaded mission, whose file and walker it writes to `oracle.log`. Once more after a change of the part it checks that the new one is there |
+| `run <n> [vk ...]` | n simulation steps with these keys held; loading screens do not count, so a run over a change of the part ends in the new one |
 | `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
 | `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
 | `actors <name>` | writes `<name>.csv`: every actor of the active list with class, health, flags, radar byte and position |
@@ -71,7 +73,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
 | `hell.txt` | mission 5: pictures of three spots, then the walker shoots in the warden's yard |
 | `studio.txt` | mission 6: teleporter 31 and switch 81 with their white flash |
-| `spaceport.txt` | mission 7: the start and the switch yard of the first part, then the second part (its `place` steps do not take effect there, see spielablauf.md) |
+| `spaceport.txt` | mission 7: the start and the switch yard of the first part, then the second part from its first step on: the start, the floor list and the lock that fills with water |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
 | `beach.txt` | mission 8: the start, the pit of the barrels and the yard of the computer |
 

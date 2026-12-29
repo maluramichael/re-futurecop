@@ -12,18 +12,21 @@ shot start
 place 913408 929792 3072
 run 90
 shot yard
-# into the box of the win (152.4, -191.6)
+# into the box of the win (152.4, -191.6): four steps later the second part loads, the other
+# two are its first ones, in the first the walker is not on the water yet
 place 1569587 1248461 0
-run 2
-wait 45000
-shot between
+run 6
 lock
-run 30
+shot second_first
+run 60
 shot second
+corners
+floors
 # into the box that fills the lock (115.6, -138.9), facing east
 place 1137869 946995 0
 run 5
 shot lock_empty
 run 240
 shot lock_full
+floors
 actors done

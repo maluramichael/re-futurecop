@@ -27,6 +27,7 @@ import guard  # noqa: E402
 # The only build the addresses in ddraw.cpp are valid for (FCopLAPD.exe of the CD of 1998-10-29).
 EXE_SHA256 = "2dcdd1e78b99947d125712e1a159548e6f5f3929020c29af9e156314ed1c7e5e"
 NO_MISSION = 4  # "lock" came before the mission was loaded
+BELOW_NORMAL = 0x4000  # not the idle priority of guard.limit(): on its one core the game would starve beside a build
 
 
 class Startup(ctypes.Structure):
@@ -52,8 +53,8 @@ def run_hidden(exe, folder, seconds):
         raise ctypes.WinError(ctypes.get_last_error())
     startup, process = Startup(cb=ctypes.sizeof(Startup), desktop=name), Process()
     command = ctypes.create_unicode_buffer(f'"{exe}"')
-    if not kernel.CreateProcessW(str(exe), command, None, None, False, 0, None, str(folder), ctypes.byref(startup),
-                                 ctypes.byref(process)):
+    if not kernel.CreateProcessW(str(exe), command, None, None, False, BELOW_NORMAL, None, str(folder),
+                                 ctypes.byref(startup), ctypes.byref(process)):
         raise ctypes.WinError(ctypes.get_last_error())
     if kernel.WaitForSingleObject(process.process, int(seconds * 1000)) != 0:
         kernel.TerminateProcess(process.process, 1)  # only the process started here
