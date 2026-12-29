@@ -368,7 +368,7 @@ void World::meet(const Solid& s, const Body& body, Fn hit) {
     if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + whole.ground) return;
     if (std::abs(middle.y - mid.y) >= body.tall + whole.half.y) return;
     const Vec3 box = apply(body.place, body.centre);  // only past the rough test: the path search runs through here
-    float both[3][3];  // body model space to actor model space
+    float both[3][3];                                 // body model space to actor model space
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             both[i][j] = s.place.m[0][i] * body.place.m[0][j] + s.place.m[1][i] * body.place.m[1][j] +

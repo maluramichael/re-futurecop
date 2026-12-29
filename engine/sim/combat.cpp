@@ -677,7 +677,7 @@ Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, f
         if (const std::vector<FrameBound>& bounds = found->second.bounds; !bounds.empty()) {
             Transform place = shot_place(shot);
             place.t = to;
-            own = {place, apply(place, bounds[0].centre), bounds[0].centre, bounds[0].half, bounds[0].ground,
+            own = {place,           apply(place, bounds[0].centre), bounds[0].centre, bounds[0].half, bounds[0].ground,
                    bounds[0].half.y};
             boxed = true;
         }
