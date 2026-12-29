@@ -95,7 +95,7 @@ hold none 30
 goto 108.7 -111.2
 goto 105.6 -111.2
 goto 102 -111
-hold none 60
+hold none 90
 goto 89 -110.4
 clear 60
 kill 266

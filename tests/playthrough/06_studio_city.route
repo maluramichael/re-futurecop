@@ -291,6 +291,7 @@ goto 136.5 -101.8
 
 # Around the middle to the main teleporter, to the square before the castle.
 goto 136.6 -104
+goto 135.8 -104.05
 goto 134.9 -104.05
 hold forward 16
 hold none 20
@@ -329,7 +330,8 @@ kill 151
 
 # As a hover west to the boss. Driving there fires nothing, the ammunition is for him.
 drive 127 -79.5
-drive 121 -79
+drive 124 -79.3
+drive 121.5 -78.5
 hold none 1
 hold none 30
 blast 450
