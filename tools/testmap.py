@@ -1,6 +1,8 @@
 """Which test cases a changed file can break: the map behind `tools/test.py --changed`.
 
 uv run --no-project python -I tools/testmap.py        prints the cases the changes against origin/master pick
+uv run --no-project python -I tools/testmap.py --since <commit or tree>
+                                                      the same for the changes against exactly that state
 
 A case belongs to the group of its file (tests/test_<group>.cpp), except the long ones: every autopilot mission is a
 group of its own, the Precinct Assault matches of test_mission.cpp are "matches" and its secret weapons hunt, which
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -119,14 +122,15 @@ def only_comments_changed(start: str, path: str) -> bool:
     return b'R"' not in old + new and code_lines(old) == code_lines(new)
 
 
-def changed_files(base: str = "origin/master") -> list[str] | None:
-    """Committed, staged, unstaged and new files against where the branch left base. None without that base."""
+def changed_files(base: str = "origin/master", since: bool = False) -> list[str] | None:
+    """Committed, staged, unstaged and new files against where the branch left base, with since against base itself
+    (which may be a tree). None without that base."""
     def git(*args: str) -> str:
         return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=REPO, capture_output=True, check=True,
                               encoding="utf-8").stdout
 
     try:
-        start = git("merge-base", "HEAD", base).strip()
+        start = base if since else git("merge-base", "HEAD", base).strip()
         out = git("diff", "--name-only", "--no-renames", start) + git("ls-files", "--others", "--exclude-standard")
     except subprocess.CalledProcessError:
         return None
@@ -144,4 +148,5 @@ def select(files: list[str] | None, names: list[str], known: dict[str, set[str]]
 
 
 if __name__ == "__main__":
-    print("\n".join(select(changed_files(), list(cases()))))
+    files = changed_files(sys.argv[2], since=True) if sys.argv[1:2] == ["--since"] else changed_files()
+    print("\n".join(select(files, list(cases()))))

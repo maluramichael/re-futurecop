@@ -106,6 +106,16 @@ def mutex(names: tuple[str, ...], seconds: float, busy: str):
                 kernel.CloseHandle(handle)
 
 
+MISSION_SLOTS = ("re-mission-slot-1", "re-mission-slot-2", "re-mission-slot-3")
+# Longer than any run takes: a waiting case is not a failed one.
+MISSION_WAIT_S = 6 * 3600
+
+
+def mission_slot():
+    """At most three mission runs at once on a Windows machine, over all test runs: more run into their time limit."""
+    return mutex(MISSION_SLOTS, MISSION_WAIT_S, "no mission run got free in 6 hours")
+
+
 def build_slot():
     """At most two heavy builds on a Windows machine, over all work trees and projects (handbook 1)."""
     return mutex(SLOTS, BUILD_WAIT_S, "two other builds are still running after 30 minutes, try again later")

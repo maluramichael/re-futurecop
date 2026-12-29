@@ -10,7 +10,7 @@ The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`. The
 
 Tests that need game data look for it in `.local/game` of the main work tree (the folder with `FCopLAPD` and `Video`) and are skipped without it.
 
-Both scripts run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
+Both scripts run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`), and on Windows also only three over all test runs on the machine: the others wait. A case may take an hour (`FUTURECOP_TEST_TIMEOUT_S`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
 
 `tools/build.py --changed` runs only the cases the files changed against `origin/master` can break, chosen by the map in `tools/testmap.py`. Such a run writes no `test-results.json`, so the progress chart takes only full runs.
 

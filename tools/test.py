@@ -6,12 +6,13 @@ uv run --no-project python -I tools/test.py <test exe> <game folder> [part of a 
 --changed runs only the cases the changes against origin/master can break (tools/testmap.py).
 
 Every worker has its own copy of the programs in <exe folder>/test-workers/<n>: the cases write their files next to
-the exe. A full run (no filter, no --changed) writes <exe folder>/test-results.json, as the exe does on its own.
+the exe. Long cases also share machine.mission_slot() with every other test run on the machine. A full run (no filter, no --changed) writes <exe folder>/test-results.json, as the exe does on its own.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -24,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard  # noqa: E402
+import machine  # noqa: E402
 import testmap  # noqa: E402
 
 LEAKS = re.compile(r"^leaks: (\d+) bytes in (\d+) measurements")
@@ -133,8 +135,8 @@ def main() -> int:
 
     times_file = exe.parent / "test-times.json"
     times = read_times(times_file)
-    limit = int(os.environ.get("FUTURECOP_TEST_TIMEOUT_S") or 1800)
-    env = dict(os.environ, FUTURECOP_BACKGROUND="1")
+    limit = int(os.environ.get("FUTURECOP_TEST_TIMEOUT_S") or 3600)  # a busy machine plays a mission much slower
+    env = dict(os.environ, FUTURECOP_BACKGROUND="1", FUTURECOP_TEST_TIMEOUT_S=str(limit))
     env.pop("FUTURECOP_PART", None)  # a part of a mission is not its case
     jobs = min(a.jobs, len(names))
     workers = [exe.parent / "test-workers" / str(i) for i in range(jobs)]
@@ -170,8 +172,9 @@ def main() -> int:
                     return
                 pending.remove(name)
                 running += name in long
-            begin = time.monotonic()
-            case = run_case(name, worker)
+            with machine.mission_slot() if name in long else contextlib.nullcontext():
+                begin = time.monotonic()
+                case = run_case(name, worker)
             with free:
                 running -= name in long
                 done[name] = case

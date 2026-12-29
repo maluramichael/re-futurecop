@@ -24,7 +24,8 @@
 # files, tests with AddressSanitizer), then tools/build-mac.sh -t (native build and its tests with game data,
 # docs/macos.md). RE_CHECK_SKIP=1 skips both.
 # On Windows check.py runs only format and the lint of the changed files here, then tools/build.py --changed the
-# cases these changes can break (tools/testmap.py; macOS: build-mac.sh -t --changed). Everything, with
+# cases these changes can break (tools/testmap.py; macOS: build-mac.sh -t --changed), and none when nothing a case
+# covers changed since the last run that passed (testmap.py --since). Everything, with
 # AddressSanitizer, runs on GitHub after the push (build.yml: check.py --full), a release is built only after it.
 # The whole check by hand: uv run --no-project python -I tools/check.py
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
@@ -83,9 +84,17 @@ if { [ $windows = 0 ] || [ -f tools/check.py ]; } && [ "${RE_CHECK_SKIP:-0}" != 
   tree=""
   # Inhalt vergleichen, nicht den Status (siehe oben: progress.py hat eben Dateien neu geschrieben).
   git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
-  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+  passed=$(cat .local/check-passed.txt 2>/dev/null)
+  if [ -n "$tree" ] && [ "$passed" = "$tree" ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
+    # A rebase over commits no test case depends on (docs, progress) needs no second test run.
+    tests=1
+    if [ -n "$tree" ] && [ -n "$passed" ] &&
+      picked=$(uv run --no-project python -I tools/testmap.py --since "$passed" < /dev/null) && [ -z "$picked" ]; then
+      tests=0
+      echo "pre-push: seit dem letzten Lauf hat sich nichts geändert, das ein Testfall abdeckt: keine Tests" >&2
+    fi
     if [ $windows = 0 ]; then
       if [ -f tools/check.sh ]; then
         sh tools/check.sh < /dev/null >&2 || { echo "pre-push: tools/check.sh failed" >&2; exit 1; }
@@ -93,7 +102,7 @@ if { [ $windows = 0 ] || [ -f tools/check.py ]; } && [ "${RE_CHECK_SKIP:-0}" != 
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate --only text < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate --only text: fix the findings above" >&2; exit 1; }
       fi
-      if [ "$(uname -s)" = Darwin ] && [ -f tools/build-mac.sh ]; then
+      if [ $tests = 1 ] && [ "$(uname -s)" = Darwin ] && [ -f tools/build-mac.sh ]; then
         mkdir -p .local
         sh tools/build-mac.sh -t --changed < /dev/null > .local/pre-push-mac.log 2>&1 || { grep -E "error:|^FAIL|FEHL" .local/pre-push-mac.log >&2; echo "pre-push: tools/build-mac.sh -t --changed failed (.local/pre-push-mac.log)" >&2; exit 1; }
         tail -2 .local/pre-push-mac.log >&2
@@ -103,7 +112,9 @@ if { [ $windows = 0 ] || [ -f tools/check.py ]; } && [ "${RE_CHECK_SKIP:-0}" != 
       if [ -f tools/sauber.py ]; then
         uv run --no-project python -I tools/sauber.py --gate < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde oben abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
       fi
-      uv run --no-project python -I tools/build.py --changed < /dev/null >&2 || { echo "pre-push: tools/build.py --changed failed" >&2; exit 1; }
+      if [ $tests = 1 ]; then
+        uv run --no-project python -I tools/build.py --changed < /dev/null >&2 || { echo "pre-push: tools/build.py --changed failed" >&2; exit 1; }
+      fi
     fi
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi

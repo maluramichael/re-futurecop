@@ -92,6 +92,26 @@ class Map(unittest.TestCase):
             self.assertEqual(set(testmap.select(files, list(testmap.cases()))), set(testmap.cases()), files)
         self.assertEqual(self.picked("docs/progress.md", "README.md", "tools/test.py"), set())
 
+    def test_since_the_passed_tree_a_docs_commit_picks_nothing(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(testmap, "REPO", Path(folder)):
+            def git(*args):
+                return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder,
+                                      check=True, capture_output=True, text=True).stdout.strip()
+
+            def commit(path):
+                Path(folder, path).write_text("x", encoding="utf-8")
+                git("add", path)
+                git("commit", "-q", "-m", path)
+
+            git("init", "-q")
+            commit("start")
+            passed = git("rev-parse", "HEAD^{tree}")
+            commit("README.md")
+            self.assertEqual(testmap.changed_files(passed, since=True), ["README.md"])
+            commit("CMakeLists.txt")
+            self.assertIn("CMakeLists.txt", testmap.changed_files(passed, since=True))
+            self.assertIsNone(testmap.changed_files("0" * 40, since=True))
+
     def test_comments_and_blank_lines_play_no_mission(self):
         path = "engine/sim/combat.cpp"
         with tempfile.TemporaryDirectory() as folder:
