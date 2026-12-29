@@ -1,6 +1,7 @@
 """uv run --no-project python -I tools/test_test.py"""
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -90,6 +91,33 @@ class Map(unittest.TestCase):
         for files in (["engine/data/terrain.cpp"], ["CMakeLists.txt"], ["tools/build.py"], ["new/thing"], None):
             self.assertEqual(set(testmap.select(files, list(testmap.cases()))), set(testmap.cases()), files)
         self.assertEqual(self.picked("docs/progress.md", "README.md", "tools/test.py"), set())
+
+    def test_comments_and_blank_lines_play_no_mission(self):
+        path = "engine/sim/combat.cpp"
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, path)
+            source.parent.mkdir(parents=True)
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder, check=True,
+                               capture_output=True)
+
+            def changed(text):
+                source.write_text(text, encoding="utf-8")
+                with mock.patch.object(testmap, "REPO", Path(folder)):
+                    return testmap.changed_files("HEAD")
+
+            before = "// old\nint a = 1;\n#define B a \\\n// in the macro\n"
+            source.write_text(before, encoding="utf-8")
+            git("init", "-q")
+            git("add", path)
+            git("commit", "-q", "-m", "start")
+            self.assertEqual(changed(before.replace("// old\n", "  // new\n// more\n\n")), [])
+            for old, new in (("a = 1", "a = 2"), ("a = 1;", "a = 1;  // trailing"), ("// old", "/* old */"),
+                             ("// old", "// */ int c;"), ("// old", "// old \\"), ("in the macro", "other"),
+                             ("// old", 'auto r = R"(\n// text\n)";')):
+                self.assertEqual(changed(before.replace(old, new)), [path], new)
+        self.assertLessEqual(self.missions, self.picked(path))
 
 
 if __name__ == "__main__":

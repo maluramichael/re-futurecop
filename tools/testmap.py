@@ -5,7 +5,8 @@ uv run --no-project python -I tools/testmap.py        prints the cases the chang
 A case belongs to the group of its file (tests/test_<group>.cpp), except the long ones: every autopilot mission is a
 group of its own, the Precinct Assault matches of test_mission.cpp are "matches" and its secret weapons hunt, which
 plays three maps, is "secrets". tools/test_test.py fails when a case is in no group. A file no rule names picks
-everything.
+everything. A C++ file whose changes
+are only // comment lines and blank lines counts as unchanged.
 """
 
 from __future__ import annotations
@@ -94,6 +95,30 @@ def cases(tests: Path = REPO / "tests") -> dict[str, set[str]]:
     return out
 
 
+def code_lines(text: bytes) -> list[bytes]:
+    """A C++ file without its blank lines and // comment lines. What could be more than that stays: a line that ends
+    in a backslash or follows one, and a comment with the end of a block comment."""
+    kept, spliced = [], False
+    for line in text.splitlines():
+        bare = line.strip()
+        splices = bare.endswith(b"\\")
+        if spliced or splices or bare and (not bare.startswith(b"//") or b"*/" in bare):
+            kept.append(line)
+        spliced = splices
+    return kept
+
+
+def only_comments_changed(start: str, path: str) -> bool:
+    """False for whatever is unclear: another language, a new or deleted file, a raw string."""
+    if not path.endswith((".cpp", ".h", ".mm")):
+        return False
+    shown = subprocess.run(["git", "show", f"{start}:{path}"], cwd=REPO, capture_output=True, check=False)
+    if shown.returncode or not (REPO / path).is_file():
+        return False
+    old, new = shown.stdout, (REPO / path).read_bytes()
+    return b'R"' not in old + new and code_lines(old) == code_lines(new)
+
+
 def changed_files(base: str = "origin/master") -> list[str] | None:
     """Committed, staged, unstaged and new files against where the branch left base. None without that base."""
     def git(*args: str) -> str:
@@ -105,7 +130,7 @@ def changed_files(base: str = "origin/master") -> list[str] | None:
         out = git("diff", "--name-only", "--no-renames", start) + git("ls-files", "--others", "--exclude-standard")
     except subprocess.CalledProcessError:
         return None
-    return sorted(set(out.splitlines()))
+    return sorted(f for f in set(out.splitlines()) if not only_comments_changed(start, f))
 
 
 def select(files: list[str] | None, names: list[str], known: dict[str, set[str]] | None = None) -> list[str]:
