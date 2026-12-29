@@ -27,6 +27,9 @@ fi
 export FUTURECOP_BACKGROUND=1 SDL_AUDIODRIVER=dummy
 if [ "${2:-}" = "--changed" ]; then
   names=$(uv run --no-project python -I "$root/tools/testmap.py")
+  # The map reads the sources, some of their cases are only in the Windows program.
+  "$bin/futurecop_test" --list > "$root/.local/cases-mac.txt"
+  names=$(printf '%s\n' "$names" | grep -xFf "$root/.local/cases-mac.txt" || true)
   failed=0
   # ponytail: one case after the other, tools/test.py (parallel) is Windows only
   for name in $names; do
