@@ -72,7 +72,7 @@ void Combat::shine(World& world) {
 void Combat::keep_up(Shot& shot, Vec3& next, const World& world) const {
     shot.rising = false;
     if (shot.target < 0 || !bodies_[shot.target].alive) return;
-    const Vec3 to = bodies_[shot.target].centre() - next;
+    const Vec3 to = bodies_[shot.target].middle() - next;
     World::Floor ground;
     if (sim_math::hypot(to.x, to.z) <= kThere || !world.floor(next.x, next.z, next.y + kLow, ground)) return;
     if (next.y - ground.height >= kLow) return;

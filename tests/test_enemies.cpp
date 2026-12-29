@@ -488,6 +488,29 @@ RE_TEST_DATA(enemy_turret_close_by_fires_on) {
     check(hits >= 3, "it fires on: " + std::to_string(hits) + " hits");
 }
 
+// Running original, mission 1, the walker at (106.341, -127.441) looking west: its lock on turret 75 is the gun, an
+// actor of its own, and a shot homes on that one's middle (actor+0x5c), not on the middle of base and gun.
+RE_TEST_DATA(a_turret_is_aimed_at_the_middle_of_its_gun) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const Records m2c(game_dir);
+    fcop::TileShapes shapes;
+    fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes);
+    const fcop::Terrain terrain = fcop::build_terrain(m2c.file, shapes);
+    fcop::Scene scene = fcop::build_scene(m2c.file, terrain);
+    fcop::Enemies enemies(scene);
+    fcop::World world(terrain, scene);
+    fcop::Combat combat(scene);
+    fcop::Player player;
+    player.place(106.341f, -127.441f, 0, world);
+    enemies.step(scene, combat, player, world);
+    const fcop::Body* turret = combat.body(75);
+    check(turret != nullptr, "turret 75 is in M2C");
+    if (!turret) return;
+    const fcop::Vec3 at = turret->middle();
+    check(std::hypot(at.x - 100.566f, at.z + 127.64f) < 0.02f && std::abs(at.y - 0.055f) < 0.02f,
+          "the gun's middle: " + std::to_string(at.x) + " " + std::to_string(at.y) + " " + std::to_string(at.z));
+}
+
 // Class 20, carrier with a mounted gun, weapon 2.
 RE_TEST_DATA(enemy_carrier) {
     behaves(Records(game_dir), {112, 20, 30, 8, 100, 94, 188});

@@ -655,12 +655,16 @@ Vec3 Enemies::gun_middle(const Enemy& e, const EnemyWeapon& w, const Combat& com
     return apply(place_of(e, w.gun), w.model->bounds[0].centre);
 }
 
+bool Enemies::turret(const Enemy& e) {
+    return e.kind == 6 || e.kind == 8 || e.kind == 30 || e.kind == kNeutralClass;
+}
+
 Enemies::Sight Enemies::sight(const Enemy& e, const EnemyWeapon& w, std::uint32_t target, const Combat& combat,
                               const Player& player, const World& world) const {
     Sight s;
     s.muzzle = muzzle(e, w, combat);
     const Body* body = target ? combat.body(target) : nullptr;
-    const Vec3 mark = body ? body->centre() : player.model_middle();
+    const Vec3 mark = body ? body->middle() : player.model_middle();
     // Program (UpdateTurretActor 0x41c3e0): a gun tilts by the line from the middle of its own model, as it stands, to
     // the middle of the target's, not from the muzzle.
     const Vec3 middle = gun_middle(e, w, combat);
@@ -937,7 +941,7 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
         w.timer -= w.stats.delay;
         --w.burst;
         s.muzzle = muzzle(e, w, combat);
-        Vec3 at = goal->centre();
+        Vec3 at = goal->middle();
         if (fence) {
             s.muzzle = plus(e.at, e.mounts[w.other]);
             // Somewhere on a ball around its middle, half as wide as the post.
@@ -960,7 +964,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const auto see = [&](const EnemyWeapon& w) { return sight(e, w, w.target, combat, player, world); };
     const Vec3 muzzle = combat.body(e.actor)->centre();
     const auto place_of = [&](const EnemyWeapon& w) {
-        return w.target ? combat.body(w.target)->centre() : player.model_middle();
+        return w.target ? combat.body(w.target)->middle() : player.model_middle();
     };
     // What it turns to: the target of its first gun that has one.
     float bearing = 0;
@@ -983,8 +987,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         }
         if (w.seen && !looks) {
             // Program (UpdateTurretActor 0x41c3e0): a turret turns by the line from the middle of its gun.
-            const bool turret = e.kind == 6 || e.kind == 8 || e.kind == 30 || e.kind == kNeutralClass;
-            bearing = towards(turret ? gun_middle(e, w, combat) : muzzle, place_of(w));
+            bearing = towards(turret(e) ? gun_middle(e, w, combat) : muzzle, place_of(w));
             looks = true;
         }
         if (w.tilts) {
@@ -1214,6 +1217,9 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         shoot(e, combat, player, world);
     }
     brake(combat, player);
+    // Program: the gun of a turret is an actor of its own, and it is the one that is locked and aimed at.
+    for (const Enemy& g : enemies_)
+        if (turret(g) && !g.weapons.empty()) combat.set_gun(g.actor, gun_middle(g, g.weapons.front(), combat));
     place_solids(scene, world);
 }
 

@@ -247,6 +247,10 @@ void Combat::move(std::uint32_t actor, const Vec3& by) {
     });
 }
 
+void Combat::set_gun(std::uint32_t actor, const Vec3& middle) {
+    if (Body* b = edit(actor)) b->gun = middle;
+}
+
 void Combat::reshape(std::uint32_t actor, const Bounds& box) {
     if (Body* b = edit(actor)) b->box = box;
 }
@@ -319,7 +323,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
                    const Mark& mark) {
     fired_.push_back(owner);
     const int target = mark.actor ? first_of(mark.actor) : -1;
-    const Vec3 to = mark.at ? *mark.at : target < 0 ? player.model_middle() : bodies_[target].centre();
+    const Vec3 to = mark.at ? *mark.at : target < 0 ? player.model_middle() : bodies_[target].middle();
     if (stats.type == kShieldType) {
         auto dome = std::find_if(domes_.begin(), domes_.end(), [owner](const Dome& d) { return d.owner == owner; });
         if (dome == domes_.end()) dome = domes_.insert(domes_.end(), Dome{owner, {}, 0, {}});
@@ -572,7 +576,7 @@ Transform shot_place(const Shot& shot) {
 bool Combat::clear_shot(const Player& player, const World& world) const {
     const Body* locked = target();
     Vec3 at;
-    return locked && !world.blocked(gun_point(player), locked->centre(), at);
+    return locked && !world.blocked(gun_point(player), locked->middle(), at);
 }
 
 void Combat::settle_arms() {
@@ -601,7 +605,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const EffectDef& light = powered ? weapon.powered_flame : weapon.flame;
     const int flash = stats.type == kBeamType ? light.chain : own ? 0 : stats.muzzle;
     events_.push_back({from, flash, 1, stats.sound, true});
-    events_.back().way = locked ? locked->centre() - from : ahead;
+    events_.back().way = locked ? locked->middle() - from : ahead;
     if (stats.type == kShieldType) return;
     if (stats.type == kFlamethrower) {
         burning_ = kBurnTicks;
@@ -614,7 +618,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         if (light.speed <= 0) return;
         Ray ray;
         ray.at = from;
-        ray.way = locked ? unit(locked->centre() - from) : ahead;
+        ray.way = locked ? unit(locked->middle() - from) : ahead;
         ray.stats = stats;
         ray.look = light;
         while (!glow_at(light, ray.reach).over) ray.reach += kSeconds;
@@ -622,7 +626,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         return;
     }
     if (hits_at_once(stats.type)) {
-        const Vec3 end = locked ? locked->centre() : from + ahead * stats.range;
+        const Vec3 end = locked ? locked->middle() : from + ahead * stats.range;
         Vec3 at;
         const bool stopped = world.blocked(from, end, at);
         if (!stopped) at = end;
@@ -652,12 +656,12 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
         shot.gravity = stats.range;
         // Up to half as long again.
         if (stats.type == kGrenadeType) shot.fuse += (random() & 31) * stats.fuse / 64;
-        Vec3 aim_at = locked ? locked->centre() : from + ahead * kLobAhead;
+        Vec3 aim_at = locked ? locked->middle() : from + ahead * kLobAhead;
         World::Floor f;
         if (!locked && world.floor(aim_at.x, aim_at.z, from.y + 1, f)) aim_at.y = f.height;
         shot.way = lob(from, aim_at, stats.speed, stats.range);
     } else {
-        shot.way = locked ? unit(locked->centre() - from) : ahead;
+        shot.way = locked ? unit(locked->middle() - from) : ahead;
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         shot.target = target_;
     }
@@ -739,7 +743,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
         if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
             // Follows its target: a quarter of the way towards it each step, straight once it is that close.
-            const Vec3 to = (at_player ? player.model_middle() : bodies_[shot.target].centre()) - shot.at;
+            const Vec3 to = (at_player ? player.model_middle() : bodies_[shot.target].middle()) - shot.at;
             if (shot.rising) {
                 shot.way = unit(shot.way * 3 + unit(unit(to) + Vec3{0, kClimb, 0}));
             } else if (length(to) <= travel) {

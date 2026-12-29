@@ -201,7 +201,7 @@ void Combat::burn(Player& player, World& world) {
     const Flame* before = last(0);
     if (before && length(from - before->at) < flame_.gap) return;
     const Vec3 gun = before ? before->gun : from;
-    const Vec3 way = target() ? unit(target()->centre() - from) : forward_of(player);
+    const Vec3 way = target() ? unit(target()->middle() - from) : forward_of(player);
     flames_.push_back({from,
                        way * flame_.speed + Vec3{player.vx, player.vy, player.vz} * kPace,
                        flame_.radius,

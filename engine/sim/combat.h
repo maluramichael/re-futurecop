@@ -72,6 +72,9 @@ struct Body {
     Vec3 way;        // cells per second, of the last step it was moved in
     std::uint32_t struck_by = 0;  // who hurt it last, 0 the player or a script
     Vec3 centre() const;
+    // What a shot is aimed at, the original's actor+0x5c: of a turret the middle of its gun, else the centre.
+    Vec3 middle() const { return gun ? *gun : centre(); }
+    std::optional<Vec3> gun;
 };
 
 struct Shot {
@@ -242,6 +245,8 @@ public:
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
     void reshape(std::uint32_t actor, const Bounds& box);
+    // Where the gun of a turret is aimed at (Body::middle).
+    void set_gun(std::uint32_t actor, const Vec3& middle);
     bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     // Whether nothing of the map stands between the gun and what it is locked on: only then a gun that hits at once
     // hurts.
