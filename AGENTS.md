@@ -23,6 +23,7 @@ Base branch `master`, straight history, no merge commits. The one exception is a
 |---|---|
 | Windows | `uv run --no-project python -I tools/build.py` builds, checks Windows XP and tests; `--changed`, `--filter <part of a test name>`, `--no-test` |
 | macOS | `sh tools/build-mac.sh -t [part of a test name]`, does not replace the Windows check ([docs/macos.md](docs/macos.md)) |
+| Linux | `sh tools/build-linux.sh -t [part of a test name]`, the same for Linux ([docs/linux.md](docs/linux.md)) |
 | Before a pull request | `uv run --no-project python -I tools/check.py` (format, lint, AddressSanitizer), with `--full` also leaks and the tests with game data; `uv run --no-project python -I tools/check_files.py` |
 
 While you work, test with `--changed` (macOS: `sh tools/build-mac.sh -t --changed`): it runs only the cases the files changed against `origin/master` can break. The map is `tools/testmap.py`: effects, drawing, HUD and menus play no autopilot mission, movement, fire, enemies and scripts play all of them, a route plays its mission, a file the map does not name runs everything, a C++ file with only `//` comment lines and blank lines changed runs nothing. The pre-push hook uses the same selection; CI and a release run everything. A new test file needs its group in the map (`tools/test_test.py` fails otherwise).

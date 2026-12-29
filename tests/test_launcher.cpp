@@ -175,6 +175,16 @@ RE_TEST(launcher_passes_what_the_workshop_says) {
     check(rig.passes("-play") && !rig.passes("-camera"), "a played mission has no free camera");
 }
 
+// No data= and no -data: the folder of the launcher is the game folder, as a player on Linux puts it together.
+RE_TEST(launcher_takes_the_data_beside_it) {
+    const Folder folder;
+    ui::BoxView view{fcop::launcher::theme()};
+    fcop::launcher::Launcher own{fcop::launcher::info(), view};
+    view.attach(own);
+    own.start(folder.game, {"-background", "-ini", join_path(folder.dir, "futurecop.ini")});
+    check(own.folder_state().ok, own.folder_state().text);
+}
+
 RE_TEST(launcher_says_what_is_wrong) {
     Rig rig;
     const std::pair<const char*, const char*> wrong[] = {
@@ -215,16 +225,16 @@ RE_TEST(launcher_box_has_the_pictures_of_the_game) {
 
 RE_TEST_DATA(launcher_starts_the_game_with_the_chosen_settings) {
     const Folder folder;
-    const std::wstring dir = fcop::wide(folder.dir), shot = dir + L"\\menu.bmp", route = dir + L"\\menu.route";
-    check(write_file(fcop::utf8(route), "wait 500\nshot " + fcop::utf8(shot) + "\nquit\n"), "write the route");
-    const std::wstring args = L"-background -ini \"" + dir + L"\\futurecop.ini\" -data \"" +
-                              fcop::test::full_path(fcop::test::wide(game_dir)) +
-                              L"\" -set size=1280x960 -set \"launcher_args=-script \\\"" + route + L"\\\"\" -play";
+    const std::string shot = join_path(folder.dir, "menu.bmp"), route = join_path(folder.dir, "menu.route");
+    check(write_file(route, "wait 500\nshot " + shot + "\nquit\n"), "write the route");
+    const std::wstring args = L"-background -ini \"" + fcop::wide(join_path(folder.dir, "futurecop.ini")) +
+                              L"\" -data \"" + fcop::test::full_path(fcop::test::wide(game_dir)) +
+                              L"\" -set size=1280x960 -set \"-script=" + fcop::wide(route) + L"\" -play";
     std::string text;
     check(fcop::test::run_program(fcop::test::exe_folder() + L"\\re-futurecop-launcher.exe", args, text) == 0,
           "Play waits for the game and returns its code: " + text);
     fcop::Image frame;
-    const bool taken = fcop::load_bmp(shot, frame);
+    const bool taken = fcop::load_bmp(fcop::wide(shot), frame);
     check(taken && frame.width == 1280 && frame.height == 960,
           "a window of the chosen size: " + std::to_string(frame.width) + "x" + std::to_string(frame.height));
 }

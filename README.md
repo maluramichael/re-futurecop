@@ -131,6 +131,8 @@ The pictures are from the engine itself and show data of the original game.
 
 It is made for Windows XP SP3 and later with Direct3D 9, and developed against the English US CD; other releases are not tested. An XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
+On Linux there is no download yet: you build game and launcher yourself, see [docs/linux.md](docs/linux.md).
+
 ## Documentation
 
 | Document | What is in it |
@@ -138,7 +140,7 @@ It is made for Windows XP SP3 and later with Direct3D 9, and developed against t
 | [Manual](docs/manual.md) | setup, launcher, keys, saves |
 | [Building](docs/building.md) | tools, build, tests |
 | [Architecture](docs/architecture.md) | how the engine is built, every switch (German) |
-| [Installer](docs/installer.md), [macOS](docs/macos.md) | setup and release (German), native Mac build |
+| [Installer](docs/installer.md), [Linux](docs/linux.md), [macOS](docs/macos.md) | setup and release (German), native builds |
 | [Formats](docs/formate.md), [Gameplay](docs/spielablauf.md), [Plan](docs/plan.md) | file formats, how the original plays (German) |
 | [All documents](docs/README.md) | the index |
 

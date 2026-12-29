@@ -29,8 +29,9 @@ Every mission run ends with a line `end: <ticks>, state <hash>, <lines> said <ha
 
 ## macOS and Linux
 
-For work on the engine it also builds natively on macOS (Apple Silicon, `brew install cmake sdl2 ffmpeg`), without launcher and setup, see [macos.md](macos.md):
+Engine and launcher also build natively on Linux ([linux.md](linux.md)) and on macOS (Apple Silicon, `brew install cmake sdl2 ffmpeg`, [macos.md](macos.md)), without the setup:
 
+    sh tools/build-linux.sh -t
     sh tools/build-mac.sh -t
 
 GitHub builds Linux on every push (`.github/workflows/platforms.yml`). A second job builds it with AddressSanitizer and UndefinedBehaviorSanitizer of clang and runs the tests without game data. `tests/test_broken_files.cpp` damages files with a fixed seed: a new file reader gets a case there, and `FUTURECOP_TEST_BROKEN_ROUNDS=<n>` runs each case longer.

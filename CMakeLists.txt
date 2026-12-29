@@ -1,6 +1,7 @@
 # Own engine for Future Cop: L.A.P.D. (engine/, app/, tests/). Build: uv run --no-project python -I tools/build.py
 # Windows XP SP3 (32 bit) and later: Visual Studio 2022 with toolset v141_xp, Win32, C++17, static runtime.
 # macOS on Apple Silicon: clang and SDL2, sh tools/build-mac.sh (docs/macos.md).
+# Linux: clang or gcc and SDL2, sh tools/build-linux.sh (docs/linux.md).
 cmake_minimum_required(VERSION 3.20)
 project(futurecop LANGUAGES CXX)
 
@@ -59,8 +60,8 @@ set(FUTURECOP_VERSION "0.0.0-dev" CACHE STRING "version of launcher and setup, t
 
 add_subdirectory(engine)
 add_subdirectory(app)
+add_subdirectory(launcher)
 if(WIN32)
-  add_subdirectory(launcher)  # no launcher program on macOS (docs/macos.md)
   add_subdirectory(setup)
 endif()
 add_subdirectory(tests)
