@@ -171,7 +171,7 @@ RE_TEST(mission_file_rejects_broken_sizes) {
     const Bytes good = container(sample_chunks());
     for (std::size_t n = 0; n < good.size(); ++n)
         check(!parse(Bytes(good.begin(), good.begin() + n)).error.empty(), "every cut file is rejected");
-    // Any byte may be wrong: no crash and no read outside the buffer (AddressSanitizer in tools/check.ps1).
+    // Any byte may be wrong: no crash and no read outside the buffer (AddressSanitizer in tools/check.py).
     for (std::size_t i = 0; i < good.size(); ++i)
         for (const int value : {0x00, 0x07, 0x7F, 0xFF}) {
             Bytes bad = good;

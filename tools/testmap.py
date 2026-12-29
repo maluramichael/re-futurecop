@@ -38,8 +38,9 @@ RULES: list[tuple[str, list[str]]] = [
     (".github/*", []), (".githooks/*", []), (".claude/*", []), (".gitignore", []), (".gitattributes", []),
     (".editorconfig", []), (".clang-format", []), (".clang-tidy", []), (".recomp.json", []),
     (".sauber-basis.json", []),
-    # Tools that build no test and run none; build.ps1 and check.ps1 are not here on purpose.
-    ("tools/oracle/*", []), ("tools/*.py", []), ("tools/*.md", []), ("tools/release.ps1", []),
+    # What builds and runs the tests can break all of them, the other tools build no test and run none.
+    ("tools/build.py", GROUPS), ("tools/check.py", GROUPS), ("tools/machine.py", GROUPS),
+    ("tools/oracle/*", []), ("tools/*.py", []), ("tools/*.md", []),
     ("app/fcdump.cpp", []),
     # The secret weapons hunt drives along the routes of missions 2 and 4.
     ("tests/playthrough/02_*.route", ["mission2", "mission", "secrets", "showcase"]),

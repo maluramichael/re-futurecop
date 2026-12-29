@@ -35,7 +35,7 @@ Der Dialog "Preferences" im Hauptbild ist ein eigener, kleiner Windows-Dialog de
 
 ## Der ganze Weg in einem Lauf
 
-`pwsh -File tools/slice.ps1` geht den Weg eines Spielers ohne Spieler: Setup aus diesem Stand bauen, in den leeren Ordner `.local/slice` installieren (`/testroot`), im installierten Launcher "Play" drücken (`re-futurecop-launcher.exe -ini <Datei> -play` wartet unsichtbar auf das Spiel und gibt dessen Rückgabewert zurück), im Hauptbild auf Start klicken, den Autopiloten den ersten Einsatz gewinnen lassen und wieder deinstallieren. Unsichtbar, ohne Ton, unter der Speichergrenze aus `tools/guard.py`, Protokoll in `.local/slice/slice.log`. Braucht Spieldaten, etwa zwei Minuten.
+`uv run --no-project python -I tools/slice.py` geht den Weg eines Spielers ohne Spieler: Setup aus diesem Stand bauen, in den leeren Ordner `.local/slice` installieren (`/testroot`), im installierten Launcher "Play" drücken (`re-futurecop-launcher.exe -ini <Datei> -play` wartet unsichtbar auf das Spiel und gibt dessen Rückgabewert zurück), im Hauptbild auf Start klicken, den Autopiloten den ersten Einsatz gewinnen lassen und wieder deinstallieren. Unsichtbar, ohne Ton, unter der Speichergrenze aus `tools/guard.py`, Protokoll in `.local/slice/slice.log`. Braucht Spieldaten, etwa zwei Minuten.
 
 **Belegt** durch diesen Lauf am 22.12.2026. Nicht abgedeckt: die Fenster von Setup und Launcher mit der Maus, die Filme vor dem Hauptbild (`-skipintro`), Ton und die SmartScreen-Warnung.
 
@@ -45,4 +45,4 @@ Der Dialog "Preferences" im Hauptbild ist ein eigener, kleiner Windows-Dialog de
 
 ## Release
 
-`pwsh -File tools/build-setup.ps1 -Version x.y.z` baut das Setup und lässt die Tests ohne Spieldaten laufen. `pwsh -File tools/release.ps1 -Version x.y.z` setzt das Tag `v<Version>`, der Workflow `.github/workflows/build.yml` baut daraus und legt das GitHub-Release an (Text in `tools/release-notes.md`).
+`uv run --no-project python -I tools/build_setup.py --version x.y.z` baut das Setup und lässt die Tests ohne Spieldaten laufen. `uv run --no-project python -I tools/release.py --version x.y.z` setzt das Tag `v<Version>`, der Workflow `.github/workflows/build.yml` baut daraus und legt das GitHub-Release an (Text in `tools/release-notes.md`).

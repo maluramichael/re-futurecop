@@ -1,6 +1,6 @@
 # Native macOS build
 
-The engine, the game and the tests build natively on macOS (Apple Silicon) with clang, SDL2 and OpenGL, without Wine. It is a build for working on the engine. What players get is still the Windows build, and only `tools/build.ps1` and `tools/check.ps1` on Windows say whether that one is right (Windows XP, format, lint, AddressSanitizer, leaks).
+The engine, the game and the tests build natively on macOS (Apple Silicon) with clang, SDL2 and OpenGL, without Wine. It is a build for working on the engine. What players get is still the Windows build, and only `tools/build.py` and `tools/check.py` on Windows say whether that one is right (Windows XP, format, lint, AddressSanitizer, leaks).
 
 ## Build, test, run
 
@@ -22,7 +22,7 @@ The autopilot through the first mission:
 FUTURECOP_BACKGROUND=1 .local/bin-mac/futurecop -data ~/Games/futurecop -level M2C -play -script tests/playthrough/01_griffith_park.route
 ```
 
-`.githooks/pre-push` runs `tools/check.sh` on a Mac in place of `tools/check.ps1` (clang-format, clang-tidy over the changed `.cpp`, tests with AddressSanitizer without game data; `--fix` formats), then `tools/build-mac.sh -t --changed` (only the cases the changes can break, `tools/testmap.py`). clang-tidy is 19.1.0.1 here and 19.1.5 in the CI, and a few checks that misfire on macOS are off (`TIDY_OFF` in the script). A tree that passed is not checked twice.
+`.githooks/pre-push` runs `tools/check.sh` on a Mac in place of `tools/check.py` (clang-format, clang-tidy over the changed `.cpp`, tests with AddressSanitizer without game data; `--fix` formats), then `tools/build-mac.sh -t --changed` (only the cases the changes can break, `tools/testmap.py`). clang-tidy is 19.1.0.1 here and 19.1.5 in the CI, and a few checks that misfire on macOS are off (`TIDY_OFF` in the script). A tree that passed is not checked twice.
 
 ## One implementation per system
 
@@ -58,5 +58,5 @@ The mixer was checked by writing its output into a file: a test tone comes out w
 - The Preferences button only names `futurecop.ini`, there is no dialog.
 - No launcher, no setup, no app bundle. Settings and the saved game are next to the program.
 - Not tried yet: the visible window with full screen and a high-DPI screen, sound through speakers, a real gamepad.
-- The comparison with the original program (`tools/slice.ps1`, `tools/oracle/`) and the pictures of the README (`tools/shots.py`) need Windows.
+- The comparison with the original program (`tools/slice.py`, `tools/oracle/`) and the pictures of the README (`tools/shots.py`) need Windows.
 - Results of the tests on the Mac do not count for `progress/results.json`, that file takes the full run on Windows.

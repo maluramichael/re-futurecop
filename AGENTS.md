@@ -21,11 +21,11 @@ Base branch `master`, straight history, no merge commits. The one exception is a
 
 | System | Command |
 |---|---|
-| Windows | `pwsh -File tools/build.ps1` builds, checks Windows XP and tests; `-Changed`, `-Filter <part of a test name>`, `-NoTest` |
+| Windows | `uv run --no-project python -I tools/build.py` builds, checks Windows XP and tests; `--changed`, `--filter <part of a test name>`, `--no-test` |
 | macOS | `sh tools/build-mac.sh -t [part of a test name]`, does not replace the Windows check ([docs/macos.md](docs/macos.md)) |
-| Before a pull request | `pwsh -File tools/check.ps1` (format, lint, AddressSanitizer), with `-Full` also leaks and the tests with game data; `uv run --no-project python -I tools/check_files.py` |
+| Before a pull request | `uv run --no-project python -I tools/check.py` (format, lint, AddressSanitizer), with `--full` also leaks and the tests with game data; `uv run --no-project python -I tools/check_files.py` |
 
-While you work, test with `-Changed` (macOS: `sh tools/build-mac.sh -t --changed`): it runs only the cases the files changed against `origin/master` can break. The map is `tools/testmap.py`: effects, drawing, HUD and menus play no autopilot mission, movement, fire, enemies and scripts play all of them, a route plays its mission, a file the map does not name runs everything. The pre-push hook uses the same selection; CI and a release run everything. A new test file needs its group in the map (`tools/test_test.py` fails otherwise).
+While you work, test with `--changed` (macOS: `sh tools/build-mac.sh -t --changed`): it runs only the cases the files changed against `origin/master` can break. The map is `tools/testmap.py`: effects, drawing, HUD and menus play no autopilot mission, movement, fire, enemies and scripts play all of them, a route plays its mission, a file the map does not name runs everything. The pre-push hook uses the same selection; CI and a release run everything. A new test file needs its group in the map (`tools/test_test.py` fails otherwise).
 
 Requirements: [docs/building.md](docs/building.md). The game data belong in `.local/game` of the main work tree. Tests that need them skip themselves without it, so "passed" with many skipped cases says little about the game: report the number of skipped cases. The full run with data plays whole missions and takes long; only it records progress (`tools/progress.py --record`).
 
@@ -59,7 +59,7 @@ Tools, in Python with `uv run --no-project python -I <tool>`:
 
 | Tool | For |
 |---|---|
-| `tools/test.py <test exe> <game folder> [name]` | the test cases in several processes, what build.ps1 and check.ps1 run |
+| `tools/test.py <test exe> <game folder> [name]` | the test cases in several processes, what build.py and check.py run |
 | `tools/oracle/run.py <script>` | the running original for comparison, Windows ([docs/oracle.md](docs/oracle.md)) |
 | `tools/shots.py` | takes the gallery again, list in `docs/images/shots.txt`; needs `uv run --no-project --with pillow` |
 | `tools/testmap.py` | prints the test cases the current changes pick |

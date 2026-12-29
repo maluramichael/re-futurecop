@@ -5,7 +5,7 @@ Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un
 ## Aufruf
 
 ```
-pwsh -File tools/build.ps1 -Filter the_autopilot_wins
+uv run --no-project python -I tools/build.py --filter the_autopilot_wins
 ```
 
 Oder mit dem fertigen Programm, mit den Spieldaten im Ordner aus `-data`:

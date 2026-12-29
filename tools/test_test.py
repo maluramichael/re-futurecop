@@ -85,7 +85,7 @@ class Map(unittest.TestCase):
         self.assertIn(secrets, self.picked("tests/playthrough/04_venice_beach.route"))
 
     def test_unknown_runs_everything_and_docs_nothing(self):
-        for files in (["engine/data/terrain.cpp"], ["CMakeLists.txt"], ["tools/build.ps1"], ["new/thing"], None):
+        for files in (["engine/data/terrain.cpp"], ["CMakeLists.txt"], ["tools/build.py"], ["new/thing"], None):
             self.assertEqual(set(testmap.select(files, list(testmap.cases()))), set(testmap.cases()), files)
         self.assertEqual(self.picked("docs/progress.md", "README.md", "tools/test.py"), set())
 

@@ -47,7 +47,7 @@ inline std::string ascii(std::string bytes) {
     return bytes;
 }
 
-// How long a started program may take. tools/check.ps1 runs below normal priority, on a saturated machine a run of
+// How long a started program may take. tools/check.py runs below normal priority, on a saturated machine a run of
 // seconds took 83 s. The limit of a whole case (FUTURECOP_TEST_TIMEOUT_S, 1800 s unless set) has to stay above the
 // waits of its programs, else the runner ends the test and leaves the program running: the setup case starts five.
 constexpr DWORD kProgramWaitMs = 5 * 60 * 1000;

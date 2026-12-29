@@ -1,12 +1,12 @@
-# Own engine for Future Cop: L.A.P.D. (engine/, app/, tests/). Build: pwsh -File tools/build.ps1
+# Own engine for Future Cop: L.A.P.D. (engine/, app/, tests/). Build: uv run --no-project python -I tools/build.py
 # Windows XP SP3 (32 bit) and later: Visual Studio 2022 with toolset v141_xp, Win32, C++17, static runtime.
 # macOS on Apple Silicon: clang and SDL2, sh tools/build-mac.sh (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
 project(futurecop LANGUAGES CXX)
 
-# The check builds of tools/check.ps1 (RE_CHECK = asan or leak) run with v143 and Ninja.
+# The check builds of tools/check.py (RE_CHECK = asan or leak) run with v143 and Ninja.
 if(WIN32 AND (NOT MSVC OR (NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))))
-  message(FATAL_ERROR "Configure with Visual Studio 2022, -A Win32 -T v141_xp (tools/build.ps1)")
+  message(FATAL_ERROR "Configure with Visual Studio 2022, -A Win32 -T v141_xp (tools/build.py)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
@@ -55,7 +55,7 @@ endif()
 set(RE_ALLOW_INT_TO_FLOAT ON)  # many old places in arithmetic, MSVC accepts them
 include(cmake/ReWarnings.cmake)
 
-set(FUTURECOP_VERSION "0.0.0-dev" CACHE STRING "version of launcher and setup, tools/build.ps1 -Version")
+set(FUTURECOP_VERSION "0.0.0-dev" CACHE STRING "version of launcher and setup, tools/build.py --version")
 
 add_subdirectory(engine)
 add_subdirectory(app)

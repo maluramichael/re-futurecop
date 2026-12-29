@@ -104,11 +104,11 @@ Rückgabewerte: 0 in Ordnung, 1 Spieldaten unbrauchbar, 2 Fenster, Renderer, Aus
 
 | Befehl | Wirkung |
 |---|---|
-| `pwsh -File tools/build.ps1` | Build mit v141_xp nach `.local/bin`, XP-Prüfung, Tests (`-NoTest` ohne) |
-| `pwsh -File tools/build-setup.ps1` | Setup bauen, Tests ohne Spieldaten, wie in CI (`installer.md`) |
+| `uv run --no-project python -I tools/build.py` | Build mit v141_xp nach `.local/bin`, XP-Prüfung, Tests (`--no-test` ohne) |
+| `uv run --no-project python -I tools/build_setup.py` | Setup bauen, Tests ohne Spieldaten, wie in CI (`installer.md`) |
 | `uv run --no-project python -I tools/progress.py --record` | letzten vollen Testlauf in Kurve, Tabelle und README übernehmen |
-| `pwsh -File tools/check.ps1` | Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, ohne Spieldaten |
-| `pwsh -File tools/check.ps1 -Full` | dazu Leckprüfung, beides mit den Spieldaten aus `.local/game` |
+| `uv run --no-project python -I tools/check.py` | Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, ohne Spieldaten |
+| `uv run --no-project python -I tools/check.py --full` | dazu Leckprüfung, beides mit den Spieldaten aus `.local/game` |
 | `uv run --no-project python -I tools/oracle/run.py <script>` | the original, unattended, for comparison (`oracle.md`) |
 | `uv run --no-project --with pillow python -I tools/shots.py` | Galerie im README neu aufnehmen (`docs/images/shots.txt`, braucht Spieldaten und Build; `--check` prüft nur) |
 
