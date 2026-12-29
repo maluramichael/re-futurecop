@@ -53,7 +53,7 @@ kill 462
 # Through the gate into the yard, repair there.
 hold none 30
 goto 121 -100
-goto 115 -101.6
+goto 114.7 -102
 hold none 30
 hold action 8
 hold none 60

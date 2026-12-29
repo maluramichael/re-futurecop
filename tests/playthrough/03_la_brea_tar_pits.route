@@ -45,6 +45,7 @@ drive 93.5 -121.7
 drive 99 -120.3
 drive 113.9 -120.1
 drive 131.4 -120.4
+drive 125 -120.4
 # The patrol in the corridor, else the guards and the tank that depend on it never come.
 kill 263
 drive 135.63 -116.2
@@ -63,7 +64,7 @@ goto 140.3 -124.6
 goto 130.9 -126.7
 goto 108.7 -127.4
 goto 96.4 -127.4
-hold none 70
+hold none 30
 goto 84.3 -116.4
 goto 82.3 -103.8
 goto 91.8 -110.4
@@ -98,6 +99,7 @@ goto 102 -111
 hold none 90
 goto 89 -110.4
 clear 60
+goto 91.8 -110.4
 kill 266
 goto 91.8 -110.4
 hold none 130
@@ -138,7 +140,7 @@ clear 20
 goto 133.5 -115.5
 goto 133.5 -112
 goto 133.5 -106.3
-hold none 100
+hold none 160
 goto 130.6 -104.2
 goto 128.5 -103
 goto 121 -103
@@ -286,7 +288,7 @@ hold none 60
 # The priestess: first the enemies at the foot of the ramp, then her from the door. From there her statues hardly
 # reach the walker, the gun does reach her.
 goto 179.5 -72
-goto 184 -71.5
+goto 185 -71.5
 goto 191.4 -72
 goto 193.5 -77
 clear 30
