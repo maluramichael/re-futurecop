@@ -25,6 +25,10 @@ FUTURECOP_BACKGROUND=1 .local/bin-mac/futurecop -data ~/Games/futurecop -level M
 
 `.githooks/pre-push` runs `tools/check.sh` on a Mac in place of `tools/check.py` (clang-format, clang-tidy over the changed `.cpp`, tests with AddressSanitizer without game data; `--fix` formats), then `tools/build-mac.sh -t --changed` (only the cases the changes can break, `tools/testmap.py`). clang-tidy is 19.1.0.1 here and 19.1.5 in the CI, and a few checks that misfire on macOS are off (`TIDY_OFF` in the script). A tree that passed is not checked twice.
 
+## Frame time of the OpenGL shim
+
+Measured on 2026-12-30 at commit 84c63fc on an Apple M5 Max (macOS 26.6, Release build), first mission (M2C) at 1920x1080: the whole route `tests/playthrough/01_griffith_park.route`, hidden, with temporary code that built the moving meshes, drew the frame and called `glFinish` after every step of the mission (28,323 steps, as many frames). Time per frame: median 2.4 ms, 95th percentile 3.2 ms, 99th percentile 4.5 ms; about half is the CPU building the meshes (`animate`), half drawing until `glFinish` returns. 33 frames took over 8 ms, the longest 16 ms. Copying the frame into a visible window and the buffer swap are not in these numbers, and the machine was busy with other work (load 13 to 20). Verdict against the threshold of 8 ms: below 8 ms: the shim stays. A slower Mac has not been measured.
+
 ## One implementation per system
 
 CMake picks the files. Only a few headers, tests and entry points carry an `#ifdef _WIN32`.
