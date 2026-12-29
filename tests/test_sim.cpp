@@ -725,9 +725,9 @@ RE_TEST(a_shot_meets_a_body_where_it_has_turned_and_moved_to) {
         shot.ground = shot.tall = 0.05f;
         return w.in_solid(7, shot);
     };
-    check(meets(10.8f, -10) == true && meets(10, -10.8f) == false, "as it stands");
+    check(meets(10.8f, -10) == 1 && meets(10, -10.8f) == 0, "as it stands");
     w.put(7, 1, -1, scene.models.at(1), fcop::stand({12, 0, -10}, 1.5707963f));
-    check(meets(12, -10.8f) == true && meets(12.8f, -10) == false && meets(10.8f, -10) == false, "turned and moved");
+    check(meets(12, -10.8f) == 1 && meets(12.8f, -10) == 0 && meets(10.8f, -10) == 0, "turned and moved");
     check(pushed(w, 12, 0, -10).n == 0, "nobody runs into it");
     w.remove_part(7, -1);
     check(!meets(12, -10.8f).has_value(), "shot off");

@@ -386,6 +386,46 @@ RE_TEST(a_rocket_bursts_where_its_box_meets_a_prop) {
     check(g.points(10) == 975, "and it takes the damage");
 }
 
+// Running original (mission 1, a walker rocket of 25 points): turret 75 lost 50 with its base and its gun in the
+// rocket, carrier 27 lost 50 with its hull and a pod. Every part that is an actor of its own there hands the whole
+// damage on; a pod with hit points of its own keeps it.
+RE_TEST(a_rocket_in_two_parts_of_an_actor_hits_each) {
+    const auto lost = [](int kind, std::initializer_list<int> mounts, int* pod) {
+        Range r;
+        fcop::Model rocket = r.scene.models.at(1);
+        rocket.bounds = {{{0, 0, 0}, 0.3f, {0.1f, 0.1f, 0.1f}, 0.1f}};
+        r.scene.models.emplace(2, rocket);
+        for (fcop::Actor& a : r.scene.actors)
+            if (a.number == 3) a.slots = {{"Cobj", 2}};
+        fcop::Actor a = living(10, kind, kTurretFlags, 1000, kEnemy);
+        a.fields.resize(64);
+        a.fields[57] = 1;  // of a carrier: the pod on mount 1 has hit points of its own
+        r.scene.actors.push_back(a);
+        for (const int mount : mounts) {
+            fcop::Instance i{1, 10, fcop::stand({7, 0, -16}, 0)};
+            i.mount = mount;
+            r.scene.instances.push_back(i);
+        }
+        Game g(r);
+        g.hold(fcop::kHeavy, 1);
+        g.hold(0, 60);
+        if (pod)
+            for (const fcop::Body& b : g.combat.bodies())
+                if (b.part >= 0) *pod = 1000 - b.vitals.hit_points;
+        return 1000 - g.points(10);
+    };
+    const int turret = lost(8, {-1, -1}, nullptr);
+    check(turret == 50, "base and gun: " + std::to_string(turret));
+    const int carrier = lost(28, {-1, 0}, nullptr);
+    check(carrier == 50, "hull and a pod that hands on: " + std::to_string(carrier));
+    int pod = 0;
+    const int hull = lost(28, {-1, 1}, &pod);
+    check(hull == 25 && pod == 25,
+          "hull and a pod of its own: " + std::to_string(hull) + " and " + std::to_string(pod));
+    const int item = lost(11, {-1, -1}, nullptr);
+    check(item == 25, "a prop of two models: " + std::to_string(item));
+}
+
 // Damage 200 (block+12) falling off to nothing at 1638 (block+14) * 16 / 8192 = 3.2 cells (program), 25 shells
 // (block+2) and a quarter more, reload 32 (block+8) = 601 ticks: every 76th step.
 RE_TEST(mortar_is_lobbed_and_splashes) {

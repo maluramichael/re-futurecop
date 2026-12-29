@@ -13,6 +13,9 @@ using namespace combat_math;
 namespace {
 
 constexpr int kPlayerClass = 1, kNeutralClass = 36, kWeaponClass = 99;
+constexpr int kCarrier = 28;
+constexpr std::size_t kPartFlags = 56;  // of a carrier, one byte a mount
+constexpr int kOwnHitPoints = 1;
 // Read from the program, where it turns the choice of the menu into a weapon.
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
 constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
@@ -189,9 +192,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
 }
 
 void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Instance>& instances) {
-    constexpr int kCarrier = 28;
-    constexpr std::size_t kPartFlags = 56, kPartEffects = 60;
-    constexpr int kOwnHitPoints = 1;
+    constexpr std::size_t kPartEffects = 60;
     if (a.kind != kCarrier) return;
     for (const Instance& i : instances) {
         if (i.actor != a.number || i.mount < 0 || !(a.u8(kPartFlags + i.mount) & kOwnHitPoints)) continue;
@@ -223,6 +224,12 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls, float radius) {
     if (a.kind == 20 && (a.u8(56) & 0x41)) body.vitals.flags &= ~0x20001u;
     // Program: nobody locks on to a neutral turret until somebody has taken it.
     if (a.kind == kNeutralClass) body.vitals.flags |= kNotLookedFor;
+    // Program: the gun hands a hit on to its base and the base to the gun (TurretActorHandler 0x41bc60, ItemHandler
+    // 0x41ce30), a part without hit points of its own to its owner (TurretPartHandler 0x4253c0).
+    body.each_part = a.kind == 8 || a.kind == 33 || a.kind == kNeutralClass || a.kind == kCarrier ||
+                     (a.kind == 20 && !(a.u8(kPartFlags) & kOwnHitPoints));
+    for (int mount = 0; a.kind == kCarrier && mount < 4; ++mount)
+        if (a.u8(kPartFlags + mount) & kOwnHitPoints) body.apart |= 1u << mount;
     body.full = body.vitals.hit_points;
     body.contact = a.i16(6);
     body.touches = can_touch(a.kind);
@@ -671,8 +678,8 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     pieces_.push_back(shot);
 }
 
-Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first) {
-    Body* struck = nullptr;
+std::vector<Struck> Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first) {
+    std::vector<Struck> struck;
     first = 2;
     // The shot's own model box where this step ends.
     World::Body own;
@@ -686,25 +693,23 @@ Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, f
             boxed = true;
         }
     const auto test = [&](Body& b) {
-        float t = 2;
-        if (b.alive && !b.open) {
-            // Program: a shot meets an actor where their model boxes overlap at the end of a step, not where the way
-            // between enters.
-            // The upright box is that of the actor as it was added: turned, it reaches further by up to half its
-            // longer side, and the shot's own box comes on top.
-            const float side = 1 + std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
-            const Vec3 rim{side, 1, side};
-            std::optional<bool> in;
-            if (boxed && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
-                in = world.in_solid(b.actor, own, b.part);
-            t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
-        }
-        // A gun of a carrier lies in its box too: the shot is for the gun.
-        const bool its_gun = b.part >= 0 && struck && struck->actor == b.actor && t == first;
-        if (t < first || its_gun) {
-            first = t;
-            struck = &b;
-        }
+        if (!b.alive || b.open) return;
+        // Program: a shot meets an actor where their model boxes overlap at the end of a step, not where the way
+        // between enters, and every actor it is in there takes the hit (TestCrossListPairs 0x4503d0).
+        // The upright box is that of the actor as it was added: turned, it reaches further by up to half its
+        // longer side, and the shot's own box comes on top.
+        const float side = 1 + std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+        const Vec3 rim{side, 1, side};
+        std::optional<int> in;
+        if (boxed && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
+            in = world.in_solid(b.actor, own, b.part, b.apart);
+        const float t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
+        if (t > 1 || t > first) return;
+        if (t < first) struck.clear();
+        first = t;
+        for (const Struck& s : struck)
+            if (s.body == &b) return;  // nearby() names some twice
+        struck.push_back({&b, in && b.each_part ? *in : 1});
     };
     if (!shot.owner) {
         for (Body& b : bodies_) test(b);
@@ -766,7 +771,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     }
     const Vec3 end = stopped ? wall : next;
     float first = 2;
-    Body* struck = in_the_way(shot, end, world, first);
+    std::vector<Struck> struck = in_the_way(shot, end, world, first);
     bool on_player = false;
     if (shot.owner && player.state != State::Dead) {
         // A shot's box reaches round the point aimed at too, which lies behind a hover.
@@ -780,30 +785,35 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         on_player = at_player <= 1 && at_player <= first;
         if (on_player) {
             first = at_player;
-            struck = nullptr;
+            struck.clear();
         }
     }
-    shot.at = struck || on_player ? shot.at + (end - shot.at) * first : end;
+    const bool met = !struck.empty();
+    shot.at = met || on_player ? shot.at + (end - shot.at) * first : end;
     const bool spent = !lobbed(stats.type) && length(shot.at - shot.start) >= stats.range;
-    if (struck && stats.type == kDroneType) return bite(shot, *struck, player, world);
-    if (!struck && !on_player && !stopped && !spent && shot.ticks < kShotTicks) return true;
+    if (met && stats.type == kDroneType) return bite(shot, struck, player, world);
+    if (!met && !on_player && !stopped && !spent && shot.ticks < kShotTicks) return true;
     if (lobbed(stats.type)) {
         explode(shot, player, world);
         return false;
     }
     show_hit(shot);
-    if ((shot.owner ? struck != nullptr : stats.type == kHoming) && stats.radius > 0) {
+    const auto hit = [&] {
+        for (const Struck& s : struck)
+            if (s.body->alive) hurt(*s.body, stats.damage * s.times, world, kStruck, shot.owner);
+    };
+    if ((shot.owner ? met : stats.type == kHoming) && stats.radius > 0) {
         // Whom it strikes takes the whole damage and then its share of the splash, which wears off along the way.
         WeaponStats splash = stats;
         if (stats.flags & kWearsOff)
             splash.damage -=
                 static_cast<int>(stats.damage * std::min(length(shot.at - shot.start) / stats.range, 1.0f));
-        if (struck) hurt(*struck, stats.damage, world, kStruck, shot.owner);
+        hit();
         burst(shot.at, splash, shot.owner, player, world);
     } else if (stats.radius > 0)
         burst(shot.at, stats, shot.owner, player, world);
-    else if (struck)
-        hurt(*struck, stats.damage, world, kStruck, shot.owner);
+    else if (met)
+        hit();
     else if (on_player)
         wound(player, stats.damage, shot.owner);
     return false;

@@ -66,6 +66,10 @@ struct Body {
     int column = 0;  // of its damage table, how badly it is hurt
     int kind = 0;    // class
     int part = -1;   // a gun of a carrier (class 28) with hit points of its own; the carrier comes before its parts
+    // Its further models are actors of their own in the original that hand a hit on to it (turret base and gun, pods
+    // of a carrier): a shot hits it once for each it is in. apart: the mounts with hit points of their own.
+    bool each_part = false;
+    unsigned apart = 0;
     int group = 0;   // field 9
     int rank = 0;    // field 11, for guns that pick the most important target
     int radar = -1;  // its radar byte once it is no longer that of its record
@@ -75,6 +79,12 @@ struct Body {
     // What a shot is aimed at, the original's actor+0x5c: of a turret the middle of its gun, else the centre.
     Vec3 middle() const { return gun ? *gun : centre(); }
     std::optional<Vec3> gun;
+};
+
+// A body a shot is in, and how often it hits it.
+struct Struck {
+    Body* body;
+    int times;
 };
 
 struct Shot {
@@ -319,8 +329,8 @@ private:
         for (int x = tile(box.low.x); x <= tile(box.high.x); ++x)
             for (int z = tile(-box.high.z); z <= tile(-box.low.z); ++z) fn(z * kTiles + x);
     }
-    // The first actor a shot meets on its way to to, null when there is none. first: how far along, 0 to 1.
-    Body* in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first);
+    // Whom a shot meets first on its way to to: every body it is in there. first: how far along, 0 to 1.
+    std::vector<Struck> in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first);
     void aim(unsigned pressed, const Player& player);
     void fire(const Weapon& weapon, Player& player, World& world);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
@@ -349,7 +359,7 @@ private:
     bool shine(Ray& ray, World& world);
     void shine(World& world);
     void keep_up(Shot& shot, Vec3& next, const World& world) const;
-    bool bite(Shot& shot, Body& body, const Player& player, World& world);
+    bool bite(Shot& shot, const std::vector<Struck>& struck, const Player& player, World& world);
     // The special weapons of their own kind, sim/combat_special.cpp.
     bool set_off();
     void split(const Shot& shot);

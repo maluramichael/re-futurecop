@@ -82,11 +82,14 @@ void Combat::keep_up(Shot& shot, Vec3& next, const World& world) const {
 }
 
 // The drone bites whoever it reaches and goes on to the next one, until it has bitten through more than it can.
-bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
-    // vermutet: it pays with the hit points before the bite. The original asks in the order of its lists.
-    shot.strength -= std::max({kLeastCost, body.vitals.hit_points, body.contact});
+bool Combat::bite(Shot& shot, const std::vector<Struck>& struck, const Player& player, World& world) {
     show_hit(shot);
-    hurt(body, shot.stats.damage, world, kStruck);
+    for (const Struck& s : struck) {
+        if (!s.body->alive) continue;
+        // vermutet: it pays with the hit points before the bite. The original asks in the order of its lists.
+        shot.strength -= s.times * std::max({kLeastCost, s.body->vitals.hit_points, s.body->contact});
+        hurt(*s.body, shot.stats.damage * s.times, world, kStruck);
+    }
     if (shot.strength < 0) return false;
     // The nearest one of another side before the walker, not before the drone.
     const Vec3 ahead = forward_of(player);
@@ -95,7 +98,8 @@ bool Combat::bite(Shot& shot, Body& body, const Player& player, World& world) {
     shot.rising = false;
     for (int i = 0; i < static_cast<int>(bodies_.size()); ++i) {
         const Body& b = bodies_[i];
-        if (&b == &body || !foe(b) || (b.vitals.flags & kNoTarget)) continue;
+        const bool bitten = std::any_of(struck.begin(), struck.end(), [&](const Struck& s) { return s.body == &b; });
+        if (bitten || !foe(b) || (b.vitals.flags & kNoTarget)) continue;
         const Vec3 d = b.centre() - Vec3{player.x, player.y, player.z};
         const float away = sim_math::hypot(d.x, d.z);
         if (away >= best || d.x * ahead.x + d.z * ahead.z < 0) continue;

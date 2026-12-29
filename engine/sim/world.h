@@ -64,7 +64,7 @@ public:
     void push(const Body& body, Contact& out) const;
     // Whether the body is in a solid of this actor, nothing when the actor has none. A flying shot is a body too.
     // mount: only the part on that mount, below 0 any.
-    std::optional<bool> in_solid(std::uint32_t actor, const Body& body, int mount = -1) const;
+    std::optional<int> in_solid(std::uint32_t actor, const Body& body, int mount = -1, unsigned apart = 0) const;
     // The box of four corners moving from from to to, as the original tests it: the way of each corner and the four
     // sides against walls. A corner's y is the height that is tested.
     Contact strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const;
