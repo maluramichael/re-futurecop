@@ -753,7 +753,7 @@ RE_TEST(an_enemy_aims_at_the_middle_of_the_walker_and_the_hover) {
     for (const fcop::Vec3 middle : {fcop::Vec3{0, 189 / 512.0f, 16 / 512.0f}, {0, 88 / 512.0f, -168 / 512.0f}}) {
         Range r;
         Game g(r);
-        g.player.middle = middle;
+        g.player.legs.centre = middle;
         const fcop::Vec3 aim = g.player.model_middle();
         check(std::abs(aim.x - (4 + middle.z)) < 0.001f && std::abs(aim.y - middle.y) < 0.001f, "in the world");
         // From its side: a box round the feet alone would let the shot past behind a hover.
@@ -1389,4 +1389,40 @@ RE_TEST_DATA(shots_draw_the_trail_of_their_muzzle_effect) {
     check(t.points.front().age < glow.life && t.points.front().age > t.points.back().age, "the old ones are gone");
     for (int i = 0; i < 40; ++i) effects.step();
     check(effects.trails().empty(), "faded after the shot");
+}
+
+// Program (TestActorPair 0x450190): a shot meets the model boxes of the legs and of the cockpit. The boxes are those of
+// M2C (3DBB, 512 to a cell): standing, and the pose of the hover.
+RE_TEST(a_passing_shot_meets_the_walker_and_the_hover_up_to_their_boxes) {
+    const auto cells = [](float n) { return n / 512; };
+    for (const bool hover : {false, true}) {
+        Range r;
+        Game g(r);
+        if (hover) {
+            g.player.legs = {{0, cells(88.f), cells(-168.f)}, 0, {cells(132.f), cells(89.f), cells(168.f)}, cells(214.f)};
+            g.player.cockpit = {{0, cells(119.f), cells(71.f)}, 0, {cells(102.f), cells(98.f), cells(230.f)}, cells(252.f)};
+        }
+        const float y = g.player.y + cells(100.f);  // in the legs, the hover's cockpit reaches down here too
+        // Whether a shot, a point, that flies the whole line meets the player.
+        const auto passing = [&](fcop::Vec3 at, const fcop::Vec3& step) {
+            fcop::World::Body shot;
+            for (int i = 0; i < 200; ++i) {
+                shot.place.t = shot.middle = at;
+                at.x += step.x;
+                at.z += step.z;
+                if (g.player.met_by(shot)) return true;
+            }
+            return false;
+        };
+        // The walker stands at (4, -16) and looks east: the legs are the wider of the two boxes.
+        const float side = cells(132.f), back = cells(hover ? -336.f : -148.f), front = cells(hover ? 301.f : 180.f);
+        for (const float gap : {-0.02f, 0.02f}) {
+            const bool hits = gap < 0;
+            const std::string what = std::string(hover ? "hover" : "walker") + (hits ? " inside " : " outside ");
+            for (const float z : {-16 - side - gap, -16 + side + gap})
+                check(passing({6, y, z}, {-0.02f, 0, 0}) == hits, what + "from the front");
+            for (const float x : {4 + back - gap, 4 + front + gap})
+                check(passing({x, y, -18}, {0, 0, 0.02f}) == hits, what + "from the side");
+        }
+    }
 }

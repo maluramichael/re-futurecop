@@ -321,6 +321,8 @@ private:
     }
     // The first actor a shot meets on its way to to, null when there is none. first: how far along, 0 to 1.
     Body* in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first);
+    std::optional<World::Body> shot_box(const Shot& shot, const Vec3& at) const;
+    bool meets_player(const Shot& shot, const Vec3& at, const Player& player) const;
     void aim(unsigned pressed, const Player& player);
     void fire(const Weapon& weapon, Player& player, World& world);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.

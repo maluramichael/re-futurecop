@@ -671,20 +671,28 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     pieces_.push_back(shot);
 }
 
+// The shot's own model box at at, nothing for a model without one.
+std::optional<World::Body> Combat::shot_box(const Shot& shot, const Vec3& at) const {
+    const auto found = scene_->models.find(shot.stats.model);
+    if (found == scene_->models.end() || found->second.bounds.empty()) return std::nullopt;
+    const FrameBound& b = found->second.bounds[0];
+    Transform place = shot_place(shot);
+    place.t = at;
+    return World::Body{place, apply(place, b.centre), b.centre, b.half, b.ground, b.half.y};
+}
+
+// Program: the same test as against an actor, at the end of the step. A shot without a model is a point.
+bool Combat::meets_player(const Shot& shot, const Vec3& at, const Player& player) const {
+    if (!shot.owner || player.state == State::Dead) return false;
+    World::Body point;
+    point.place.t = point.middle = at;
+    return player.met_by(shot_box(shot, at).value_or(point));
+}
+
 Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first) {
     Body* struck = nullptr;
     first = 2;
-    // The shot's own model box where this step ends.
-    World::Body own;
-    bool boxed = false;
-    if (const auto found = scene_->models.find(shot.stats.model); found != scene_->models.end())
-        if (const std::vector<FrameBound>& bounds = found->second.bounds; !bounds.empty()) {
-            Transform place = shot_place(shot);
-            place.t = to;
-            own = {place,           apply(place, bounds[0].centre), bounds[0].centre, bounds[0].half, bounds[0].ground,
-                   bounds[0].half.y};
-            boxed = true;
-        }
+    const std::optional<World::Body> own = shot_box(shot, to);
     const auto test = [&](Body& b) {
         float t = 2;
         if (b.alive && !b.open) {
@@ -695,8 +703,8 @@ Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, f
             const float side = 1 + std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
             const Vec3 rim{side, 1, side};
             std::optional<bool> in;
-            if (boxed && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
-                in = world.in_solid(b.actor, own, b.part);
+            if (own && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
+                in = world.in_solid(b.actor, *own, b.part);
             t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
         }
         // A gun of a carrier lies in its box too: the shot is for the gun.
@@ -767,21 +775,11 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     const Vec3 end = stopped ? wall : next;
     float first = 2;
     Body* struck = in_the_way(shot, end, world, first);
-    bool on_player = false;
-    if (shot.owner && player.state != State::Dead) {
-        // A shot's box reaches round the point aimed at too, which lies behind a hover.
-        Bounds box = player_box(player);
-        const Vec3 m = player.model_middle();
-        box.low.x = std::min(box.low.x, m.x - kPlayerRadius);
-        box.low.z = std::min(box.low.z, m.z - kPlayerRadius);
-        box.high.x = std::max(box.high.x, m.x + kPlayerRadius);
-        box.high.z = std::max(box.high.z, m.z + kPlayerRadius);
-        const float at_player = enters(shot.at, end, box);
-        on_player = at_player <= 1 && at_player <= first;
-        if (on_player) {
-            first = at_player;
-            struck = nullptr;
-        }
+    // An actor met where the step ends is as near as the player: the player goes first.
+    const bool on_player = first >= 1 && meets_player(shot, end, player);
+    if (on_player) {
+        first = 1;
+        struck = nullptr;
     }
     shot.at = struck || on_player ? shot.at + (end - shot.at) * first : end;
     const bool spent = !lobbed(stats.type) && length(shot.at - shot.start) >= stats.range;
