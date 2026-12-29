@@ -90,5 +90,5 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - Tests and script runs are unseen and silent (`FUTURECOP_BACKGROUND=1`). A test never opens a visible window.
 - Only `tools/oracle/` touches the running original. The engine has no hooks and loads no original DLL.
 - After a change to movement or fire run all autopilot tests (`autopilot`), the routes may then miss.
-- Code, comments and commit messages in English. `docs/progress.*` and the status block in the README are generated, do not edit them.
+- Code, comments and commit messages in English. `docs/progress*` and the status block in the README are generated, do not edit them.
 - One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.

@@ -53,7 +53,7 @@ case $(uname -s) in MINGW* | MSYS* | CYGWIN*) windows=1 ;; *) windows=0 ;; esac
 unset $(git rev-parse --local-env-vars)
 if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
   uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
-  files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
+  files="README.md docs/progress.md docs/progress.svg docs/progress-dark.svg progress/results.json progress/verlauf.csv"
   # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
   # geändert, auch wenn der Inhalt gleich ist.
   if ! git diff --quiet -- $files; then
@@ -67,6 +67,9 @@ if [ -f tools/test_test.py ]; then
 fi
 if [ -f tools/test_tools.py ]; then
   uv run --no-project python -I tools/test_tools.py < /dev/null > /dev/null 2>&1 || { echo "pre-push: tools/test_tools.py failed" >&2; exit 1; }
+fi
+if [ -f tools/test_progress.py ]; then
+  uv run --no-project python -I tools/test_progress.py < /dev/null > /dev/null 2>&1 || { echo "pre-push: tools/test_progress.py failed" >&2; exit 1; }
 fi
 if [ -f tools/test_check_unused_parameters.py ]; then
   uv run --no-project python -I tools/test_check_unused_parameters.py < /dev/null > /dev/null 2>&1 || { echo "pre-push: tools/test_check_unused_parameters.py failed" >&2; exit 1; }

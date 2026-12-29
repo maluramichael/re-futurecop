@@ -1,3 +1,12 @@
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no music yet, and no two-player mode.
+>
+> **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
+
+All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
+
 The whole Crime War, and Precinct Assault from the main menu.
 
 - All eight Crime War missions can be played from start to end, with radio messages, bosses, briefing films and
