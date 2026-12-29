@@ -329,6 +329,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             e.height = a.i16(at + 4) * 16 / 8192.0f;
             e.may_return = a.i16(at) & 1;
             e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
+            e.seek = {a.u8(at + 18) & 0xF, a.i16(at + 12), a.i16(at + 16), a.i16(at + 14) * 16 / 8192.0f};
+            e.starting = e.to >= 0;
             break;
         }
     };
@@ -452,6 +454,65 @@ int Enemies::next_node(const Enemy& e) {
     if (best >= 0) return best;
     if (count) return choice[(random() >> 16) % count];
     return net[e.from].blocked ? -1 : e.from;
+}
+
+// Program (ChooseNextPathNode 0x440f70), for the start of a path; a later junction goes by next_node.
+// Mode 0 takes any link. 1 to 5 head for the nearest actor in range of a class, number, group, team or mask of teams
+// (the value), 9 to 13 away from it, 6 and 14 for the node of that number. With a chance in 4096, or nobody in range,
+// any link after all. A link weighs by the highest bit of its dot product with the way there, a tie is a coin toss.
+// No map has the modes 7, 8 and 15, here they take any link.
+void Enemies::first_way(Enemy& e, const Combat& combat, const Player& player) {
+    e.starting = false;
+    const std::vector<PathNode>& net = *e.path;
+    const Vec3& here = net[e.from].at;
+    int open = 0;
+    for (const int link : net[e.from].link) open += link >= 0 && !net[link].blocked;
+    if (open > 1) {
+        const Enemy::Seek& s = e.seek;
+        const int kind = s.mode > 8 ? s.mode - 8 : s.mode;
+        const bool by_chance = kind != 0 && s.chance > 0 && static_cast<int>((random() >> 16) & 0xFFF) < s.chance;
+        Vec3 mark;
+        bool heads = false;
+        if (!by_chance && kind == 6 && s.value >= 0 && s.value < static_cast<int>(net.size())) {
+            mark = net[s.value].at;
+            heads = true;
+        } else if (!by_chance && kind >= 1 && kind <= 5) {
+            float nearest = s.range;
+            const auto consider = [&](const Vec3& at) {
+                if (flat(here, at) >= nearest) return;
+                nearest = flat(here, at);
+                mark = at;
+                heads = true;
+            };
+            GunBlock who;
+            who.target_type = kind;
+            who.target = s.value;
+            if (player.state != State::Dead && wants_player(e, who, combat)) consider({player.x, player.y, player.z});
+            combat.nearby(here, s.range, [&](const Body& b) {
+                if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(who, b))
+                    consider(b.centre());
+            });
+        }
+        int most = -1;
+        for (int k = 3; k >= 0; --k) {
+            const int link = net[e.from].link[k];
+            if (link < 0 || net[link].blocked) continue;
+            int score = static_cast<int>(random() >> 16);
+            if (heads) {
+                const Vec3& there = net[link].at;
+                // In the program's units, 32nds of a cell.
+                int dot = static_cast<int>(std::lround(
+                    ((there.x - here.x) * (mark.x - here.x) + (there.z - here.z) * (mark.z - here.z)) * 1024));
+                if (s.mode > 8 && s.mode < 14) dot = -dot;
+                const int bit = dot ? std::ilogb(std::abs(static_cast<double>(dot))) : 0;
+                score = dot < 0 ? 31 - bit : 32 + bit;
+            }
+            if (score < most || (score == most && (random() >> 16) & 1)) continue;
+            most = score;
+            e.to = link;
+        }
+    }
+    e.heading = towards(here, net[e.to].at);
 }
 
 // Somebody in the way of what drives, or what drives itself.
@@ -1192,6 +1253,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             combat.lies(e.actor);
         }
         if (!body || !body->alive) continue;
+        if (e.starting) first_way(e, combat, player);
         const Vec3 before = e.at;
         const float headed = e.heading;
         // The original never brakes for the walker: it drives on into it (docs/kampf.md).

@@ -851,6 +851,31 @@ Drive drive(Road& r, int steps = 300) {
 
 }  // namespace
 
+// Program (ChooseNextPathNode 0x440f70): where the record's mode (byte 50) and value (field 48) point, the path follower
+// sets off and looks. From node 1 the ways lead west (node 0), east (2) and south (3). The walker is within the range
+// of 32 cells (field 46).
+RE_TEST(a_path_follower_sets_off_the_way_its_mode_says) {
+    const auto sets_off = [](int mode, int value, float walker_x, int node, float heading) {
+        Road r;
+        fcop::Actor& a = r.drives(10, 40, 1092);
+        put16(a.fields, 46, 16384);
+        put16(a.fields, 48, value);
+        a.fields[50] = static_cast<std::uint8_t>(mode);
+        Game g(r, walker_x - 20);
+        g.step();
+        check(of(g, 10).to == node && std::abs(of(g, 10).heading - heading) < 0.01f,
+              "mode " + std::to_string(mode) + " value " + std::to_string(value) + " walker " +
+                  std::to_string(walker_x) + ": node " + std::to_string(of(g, 10).to));
+    };
+    constexpr float kSouth = 2 * kEast;
+    sets_off(6, 0, 30, 0, -kEast);
+    sets_off(6, 2, 30, 2, kEast);
+    sets_off(6, 3, 30, 3, kSouth);
+    sets_off(1, 1, 58, 2, kEast);
+    sets_off(1, 1, 22, 0, -kEast);
+    sets_off(9, 1, 58, 0, -kEast);
+}
+
 // Field 40 is what it gets faster a tick, 42 what it gets slower, in the units of the speed.
 RE_TEST(a_vehicle_starts_from_standing) {
     Road r;

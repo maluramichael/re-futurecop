@@ -297,6 +297,20 @@ RE_TEST_DATA(destroying_the_cannon_of_the_observatory_wins_mission_1) {
           "won after six seconds, " + std::to_string(steps));
 }
 
+// The running original (tools/oracle, facing at actor +0x78): the vehicles 111 and 219 look west from the start. The
+// first link of 111's node is shut, its way is the other one.
+RE_TEST_DATA(vehicles_of_mission_1_look_the_way_they_set_off) {
+    const Mission1 m(game_dir, L"M2C");
+    Sim s(m);
+    s.step();
+    s.enemies.step(s.scene, s.combat, s.player, s.world);
+    for (const std::uint32_t number : {111u, 219u}) {
+        const fcop::Enemy* e = s.enemies.find(number);
+        check(e && std::abs(e->heading + 1.5707963f) < 0.02f,
+              std::to_string(number) + " looks " + std::to_string(e ? e->heading : 0));
+    }
+}
+
 // Mission 2, Zuma Beach (M3A).
 
 RE_TEST_DATA(every_message_of_mission_2_has_an_effect) {

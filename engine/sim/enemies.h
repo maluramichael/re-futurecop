@@ -131,6 +131,12 @@ struct Enemy {
     float wanted = 0;             // while it brakes: down to this speed
     int braking = 0;              // ticks left of that
     int next = -1;                // the node after to, once somebody has asked
+    // What the path record says about the way at a junction, see Enemies::first_way.
+    struct Seek {
+        int mode = 0, chance = 0, value = 0;
+        float range = 0;
+    } seek;
+    bool starting = false;  // on its path, the first way not yet chosen
     bool never_brakes = false;
     Extent extent;
     bool follow_ground = false, may_return = false;
@@ -253,6 +259,7 @@ private:
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
     int next_node(const Enemy& enemy);
+    void first_way(Enemy& enemy, const Combat& combat, const Player& player);
     // What an aircraft starts with, and its step (sim/aircraft.cpp).
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);
