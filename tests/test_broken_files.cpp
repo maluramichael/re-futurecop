@@ -508,6 +508,38 @@ RE_TEST(broken_blocks_of_noise) {
     }
 }
 
+// Every group names the same entries.
+RE_TEST(broken_sound_table_of_shared_entries) {
+    constexpr int kGroups = 100, kEntries = 100;
+    Bytes table = halves({4, kGroups});
+    for (int g = 0; g < kGroups; ++g) table = table + halves({g, kEntries, 4 + kGroups * 6});
+    table = table + Bytes(kEntries * 12, 1);
+    std::vector<fcop::SoundEntry> sounds;
+    check(!fcop::read_sound_table(table, sounds), "refused");
+}
+
+// Every cell of every piece of the grid repeats the same faces: 8 x 8 x 256 x 63 is about a million.
+RE_TEST(broken_map_of_one_piece_repeated) {
+    constexpr int kSide = 8, kPerCell = 63;
+    Bytes sect(0x5C8, 0);
+    sect[0] = 4;  // colours
+    sect[2] = 8;  // texture coordinates
+    sect[0x3C2] = kPerCell;
+    for (int cell = 0; cell < 256; ++cell) sect[0x3C4 + cell * 2] = kPerCell;
+    for (int i = 0; i < kPerCell; ++i) put32(sect, 2u << 1);
+    sect = sect + halves({0, 0x0808, 0x1010, 0x1818, 0, 0x0808, 0x1010, 0x1818}) + halves({0x7FFF, 1, 2, 3}) +
+           halves({0xE000, 0x8100, 0x0203});
+    Bytes grid(0x28, 0);
+    grid[8] = kSide;
+    grid[12] = kSide;
+    for (int i = 0; i < kSide * kSide; ++i) put32(grid, 1u << 2);
+    fcop::MissionFile mission = made_mission();
+    mission.resources[1] = resource("Cptc", 1, chunk("GRDB", grid));
+    mission.resources[2] = resource("Ctil", 1, chunk("Sect", sect));
+    const fcop::Terrain terrain = fcop::build_terrain(mission, made_shapes());
+    check(terrain.error.find("too many") != std::string::npos, "refused: " + terrain.error);
+}
+
 // A mission container with a resource, a stream and a block of music.
 RE_TEST(broken_made_container) {
     const auto sub_chunk = [](const char* tag, const char* kind, const Bytes& rest) {

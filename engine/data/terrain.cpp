@@ -77,6 +77,8 @@ struct Piece {
 };
 
 constexpr std::size_t kTileList = 0x5C8;
+// Every cell of the map may repeat the same piece. The real missions have at most about 121,000 faces.
+constexpr int kMostFaces = 500000;
 // Four bytes, the kinds of ground a face of the piece picks with two bits; 0 picks none.
 constexpr std::size_t kSurfaces = 0x368;
 
@@ -182,6 +184,7 @@ int water_corner(std::uint32_t entry, int i) {
 // One face of a piece at cell (x, z) of the piece whose first cell is (east, south). nullptr when understood.
 const char* add_tile(Terrain& out, const TileShapes& shapes, const Piece& p, std::uint32_t tile, int x, int z, int east,
                      int south) {
+    if (out.faces >= kMostFaces) return "is one face too many for a map";
     const std::size_t uv = (tile >> 1) & 0x3FF, shape = (tile >> 15) & 0x7F, texture = tile >> 22;
     if (shape >= TileShapes::kCount) return "uses an unknown face shape";
     if (texture >= p.texture_count) return "uses a texture entry it does not have";

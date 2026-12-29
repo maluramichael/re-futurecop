@@ -293,13 +293,17 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
 // u8 volume, u8 most at once, u8, u8 bank, u8[4] codes.
 bool read_sound_table(const std::vector<std::uint8_t>& data, std::vector<SoundEntry>& out) {
     constexpr std::size_t kEntry = 12;
+    // Groups may share entries, so their sum is bounded on its own. The real missions have at most 94 sounds.
+    constexpr std::size_t kMostEntries = 1024;
+    std::size_t entries = 0;
     if (data.size() < 4 || le16(data.data()) != 4) return false;
     const std::size_t groups = le16(data.data() + 2);
     if (4 + groups * 6 > data.size()) return false;
     for (std::size_t g = 0; g < groups; ++g) {
         const std::uint8_t* group = data.data() + 4 + g * 6;
         const std::size_t count = le16(group + 2), offset = le16(group + 4);
-        if (offset + count * kEntry > data.size()) return false;
+        entries += count;
+        if (entries > kMostEntries || offset + count * kEntry > data.size()) return false;
         for (std::size_t n = 0; n < count; ++n) {
             const std::uint8_t* e = data.data() + offset + n * kEntry;
             for (int i = 0; i < 4; ++i)
