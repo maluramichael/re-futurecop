@@ -288,6 +288,7 @@
   "settings_dialog_shows_and_returns_the_settings",
   "settings_file_is_written_once_and_read_back",
   "settings_keep_a_data_folder_in_any_alphabet",
+  "settings_the_performance_display_stays_out_of_captures",
   "setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_menu",
   "setup_window_opens_off_screen",
   "shockwave_hurts_all_around_but_not_the_walker",
