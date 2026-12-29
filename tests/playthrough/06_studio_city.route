@@ -94,7 +94,7 @@ hold none 5
 
 # The room of the four switches over the moving platforms. The waits are tuned to their round.
 goto 119.1 -104.1
-hold none 250
+hold none 285
 goto 125.2 -104.1
 goto 126.47 -101.3
 hold none 76
