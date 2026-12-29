@@ -851,9 +851,9 @@ Drive drive(Road& r, int steps = 300) {
 
 }  // namespace
 
-// Program (ChooseNextPathNode 0x440f70): where the record's mode (byte 50) and value (field 48) point, the path follower
-// sets off and looks. From node 1 the ways lead west (node 0), east (2) and south (3). The walker is within the range
-// of 32 cells (field 46).
+// Program (ChooseNextPathNode 0x440f70): where the record's mode (byte 50) and value (field 48) point, the path
+// follower sets off and looks. From node 1 the ways lead west (node 0), east (2) and south (3). The walker is within
+// the range of 32 cells (field 46).
 RE_TEST(a_path_follower_sets_off_the_way_its_mode_says) {
     const auto sets_off = [](int mode, int value, float walker_x, int node, float heading) {
         Road r;
