@@ -484,6 +484,30 @@ std::vector<EffectEvent> Combat::take_events() {
     return out;
 }
 
+// Program (UpdateWalkerAim 0x4470d0): the cockpit pitches and turns toward the lock, this far and this much a step at
+// most, and back to level without one. Its length on the ground is the longer axis and some of the shorter one.
+void Combat::lean_to_target(const Player& player) {
+    constexpr int kPitch = 400, kYaw = 0x80, kRate = 0x18;
+    constexpr float kUnits = kTurn / (2 * 3.14159265f);
+    Lean want;
+    if (const Body* locked = target()) {
+        const Vec3 d = locked->centre() - mount_;
+        float longer = std::max(std::fabs(d.x), std::fabs(d.z)), shorter = std::min(std::fabs(d.x), std::fabs(d.z));
+        if (shorter > longer / 2) {
+            const float rest = longer - shorter;
+            longer = (longer * 75 + shorter * 106) / 128;
+            shorter = rest;
+        }
+        const float away = longer + shorter * 15 / 64;
+        const int down = static_cast<int>(std::floor(-sim_math::atan2(d.y, away) * kUnits));
+        int turn = (static_cast<int>(std::floor(sim_math::atan2(-d.z, d.x) * kUnits)) - player.heading) & (kTurn - 1);
+        if (turn > kTurn / 2) turn -= kTurn;
+        want = {std::clamp(down, -kPitch, kPitch), std::clamp(turn, -kYaw, kYaw)};
+    }
+    lean_.pitch += std::clamp(want.pitch - lean_.pitch, -kRate, kRate);
+    lean_.yaw += std::clamp(want.yaw - lean_.yaw, -kRate, kRate);
+}
+
 // Keeps the target while it is roughly ahead, else (or on the button) takes the nearest one straight ahead.
 void Combat::aim(unsigned pressed, const Player& player) {
     const Vec3 ahead = forward_of(player);
@@ -515,6 +539,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     ++steps_;
     const bool able = player.state != State::Dead && !player.transforming;
     if (able) aim(pressed, player);
+    if (arms_ && player.state != State::Dead) lean_to_target(player);
     for (int slot = 0; slot < kWeapons; ++slot) {
         Weapon& w = weapons_[slot];
         // A negative delay is credit: the rockets of a volley leave in steps that follow each other, and the reload
@@ -604,7 +629,8 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     // else the left one. ponytail: heavy slot only, gun and special join when the routes are retuned for it.
     const int arm = (powered ? weapon.power : weapon.ammo) & 1;
     const bool heavy = &weapon == &weapons_[1];
-    const Vec3 from = arms_ && heavy ? (*arms_)[arm] : gun_point(player);
+    const float from_north = (player.heading + kTurn / 4.0f) * (2 * 3.14159265f / kTurn);  // as models are turned
+    const Vec3 from = arms_ && heavy ? lean_point((*arms_)[arm], mount_, from_north, lean_) : gun_point(player);
     if (heavy) kick_[arm] = kKickTicks;
     const Body* locked = target();
     // What these show at the gun is their own picture, not an effect that is played.

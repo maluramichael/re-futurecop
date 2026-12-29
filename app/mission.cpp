@@ -322,7 +322,7 @@ void Mission::animate() {
         view_->set_video(picture);
         fcop::add_screens(moving_, level_.scene);
     }
-    const std::vector<fcop::Part> walker = walker_parts();
+    const std::vector<fcop::Part> walker = walker_parts(combat_->lean());
     for (const fcop::Part& part : walker)
         fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera(),
                         part.shift);
@@ -345,15 +345,15 @@ void Mission::cast_shadows(const std::vector<fcop::Part>& walker, float time) {
         cast(level_.scene.models.at(walker[0].model), walker[0].place, walker[0].frame);
 }
 
-std::vector<fcop::Part> Mission::walker_parts() const {
+std::vector<fcop::Part> Mission::walker_parts(const fcop::Lean& lean) const {
     const fcop::Model *legs = model(0), *cockpit = model(2);
     if (!legs) return {};
     const int cockpit_frame = cockpit ? static_cast<int>((cockpit->frames - 1) * player_.transform) : 0;
     const int from_north = player_.heading + fcop::kTurn / 4;  // as models are turned
     const float heading = static_cast<float>(from_north) * kRadian;
     const fcop::Transform place = fcop::stand({player_.x, player_.y, player_.z}, heading);
-    std::vector<fcop::Part> parts =
-        fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame(*legs), cockpit_frame, combat_->kick());
+    std::vector<fcop::Part> parts = fcop::walker_parts(level_.scene, actor_, place, heading, legs_frame(*legs),
+                                                       cockpit_frame, combat_->kick(), lean);
     // Program: a hidden walker shimmers, its texture runs down.
     if (player_.stealth > 0)
         for (fcop::Part& part : parts) part.shift.v = (ticks_ >> 2) & 63;
@@ -406,7 +406,7 @@ void Mission::hang_effects() {
 }
 
 fcop::Vec3 Mission::cockpit_point() const {
-    const std::vector<fcop::Part> parts = walker_parts();
+    const std::vector<fcop::Part> parts = walker_parts(combat_->lean());
     if (parts.size() < 2) return {player_.x, player_.y + camera_.centre_up, player_.z};
     return fcop::apply(parts[1].place, fcop::top_of(level_.scene.models.at(parts[1].model), 0, parts[1].frame));
 }
@@ -507,7 +507,8 @@ void Mission::step(unsigned buttons, int turn) {
     enemies_->step(level_.scene, *combat_, player_, *world_, script_->spawns());
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->settle_arms();
-    if (const auto arms = fcop::walker_arms(level_.scene, actor_, walker_parts())) combat_->arms(*arms);
+    const std::vector<fcop::Part> level = walker_parts({});  // the fight leans the arms itself, toward its new lock
+    if (const auto arms = fcop::walker_arms(level_.scene, actor_, level)) combat_->arms(*arms, level[1].place.t);
     combat_->step(held, player_, *world_);
     const fcop::Bounds walker = fcop::combat_math::player_box(player_);
     using fcop::combat_math::operator+, fcop::combat_math::operator*;

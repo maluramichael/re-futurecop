@@ -154,9 +154,18 @@ struct Part {
     int frame = 0;
     Shift shift;
 };
+// How the walker's cockpit, with all that hangs on it, leans from its mount, in 4096 a turn: pitch tips the front down,
+// yaw turns it as the heading does.
+struct Lean {
+    int pitch = 0, yaw = 0;
+};
+// Where a point of the level cockpit goes with the lean. mount: where the cockpit sits, heading as of stand().
+Vec3 lean_point(const Vec3& point, const Vec3& mount, float heading, const Lean& lean);
+
 // back: how far each gun pod stands back along its axis, in cells, the right one first.
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
-                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back = {});
+                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back = {},
+                               const Lean& lean = {});
 // Point 0 of the guns of the two arm pods among these parts of the walker, the right one first. nullopt without pods.
 std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& player, const std::vector<Part>& parts);
 

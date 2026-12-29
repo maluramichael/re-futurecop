@@ -146,7 +146,7 @@ private:
     // A model of the player actor, nullptr when the mission has none in that slot.
     const fcop::Model* model(std::size_t slot) const;
     int legs_frame(const fcop::Model& legs) const;
-    std::vector<fcop::Part> walker_parts() const;
+    std::vector<fcop::Part> walker_parts(const fcop::Lean& lean) const;
     fcop::Vec3 cockpit_point() const;
     void hang_effects();
     void scroll_map(unsigned buttons);

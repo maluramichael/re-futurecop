@@ -344,6 +344,31 @@ RE_TEST_DATA(a_run_that_dies_begins_mission_1_again_as_it_was) {
     check(mission.state() == first, "with scripts, gates and enemies as at first");
 }
 
+// Program (UpdateWalkerAim 0x4470d0): locked on vehicle 71 below, the walker leans its cockpit down to it, and its
+// rocket starts lower. Where the rocket appears in the running original (tools/oracle, walker at this spot).
+RE_TEST_DATA(the_walker_leans_its_arm_guns_to_the_locked_target) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M2C", level).empty()) return check(false, "mission 1 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    said.clear();
+    Mission mission(window, std::move(level), false, say);
+    mission.place(103.154f, -87.841f, 3072);
+    mission.hold(0, 40);
+    check(mission.command("hold heavy 1"), "a rocket is fired");
+    check(mission.combat().target() && mission.combat().target()->actor == 71, "locked on vehicle 71");
+    check(mission.combat().lean().pitch > 0, "the cockpit leans down");
+    float off = 99;
+    for (const fcop::Shot& shot : mission.combat().shots()) {
+        const fcop::Vec3 d{shot.start.x - 102.910f, shot.start.y - 1.6835f, shot.start.z + 87.561f};
+        off = std::min(off, std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
+    }
+    check(off < 0.005f, "it starts where the original's does, " + std::to_string(off) + " off");
+}
+
 // Program (UpdateTurretActor 0x41c3e0): turret 217 of mission 1 pitches down to the walker, gun and muzzle together.
 // Where its two rockets appear in the running original (tools/oracle, walker at this spot): a new shot has not moved
 // yet in its first step.

@@ -965,7 +965,7 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
     Range r;
     r.scene.actors.push_back(weapon(5, kFusion));
     Game g(r, kFusion);
-    g.combat.arms({fcop::Vec3{4, 0.75f, -16.25f}, fcop::Vec3{4, 0.75f, -15.75f}});  // looking east
+    g.combat.arms({fcop::Vec3{4, 0.75f, -16.25f}, fcop::Vec3{4, 0.75f, -15.75f}}, {4, 0.75f, -16});  // looking east
     g.hold(fcop::kHeavy, 1);
     check(g.combat.shots().size() == 1 && g.combat.shots()[0].start.z == -16.25f, "the right arm first");
     g.hold(0, 38);

@@ -553,8 +553,30 @@ Vec3 Ground::normal(float x, float z, float y) const {
     return best;
 }
 
+namespace {
+
+Transform leaned(const Vec3& at, float heading, const Lean& lean) {
+    constexpr float kRadian = 2 * 3.14159265f / 4096;
+    const float pitch = lean.pitch * kRadian;
+    Transform tip;
+    tip.m[1][1] = tip.m[2][2] = std::cos(pitch);
+    tip.m[2][1] = std::sin(pitch);
+    tip.m[1][2] = -tip.m[2][1];
+    return combine(stand(at, heading + lean.yaw * kRadian), tip);
+}
+
+}  // namespace
+
+Vec3 lean_point(const Vec3& point, const Vec3& mount, float heading, const Lean& lean) {
+    const Transform level = stand({}, heading);
+    const float x = point.x - mount.x, z = point.z - mount.z;
+    // A level frame only turns, so its transpose takes the point back into it.
+    return apply(leaned(mount, heading, lean),
+                 {level.m[0][0] * x + level.m[2][0] * z, point.y - mount.y, level.m[0][2] * x + level.m[2][2] * z});
+}
+
 std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Transform& legs, float heading,
-                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back) {
+                               int legs_frame, int cockpit_frame, const std::array<float, 2>& back, const Lean& lean) {
     std::vector<Part> out;
     const auto find = [&](std::size_t slot, std::uint32_t& number) -> const Model* {
         if (slot >= player.slots.size() || player.slots[slot].type != "Cobj") return nullptr;
@@ -568,7 +590,7 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
     out.push_back({number, legs, legs_frame});
     const Model* cockpit = find(2, number);
     if (!cockpit) return out;
-    const Transform on_legs = stand(apply(legs, top_of(*body, 0, legs_frame)), heading);
+    const Transform on_legs = leaned(apply(legs, top_of(*body, 0, legs_frame)), heading, lean);
     out.push_back({number, on_legs, cockpit_frame});
     // Bones 2 and 4 of the cockpit carry no vertices of their own: the pods hang there.
     const std::vector<Transform> bones = bone_transforms(*cockpit, cockpit_frame);
@@ -579,7 +601,8 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
             pod.t = {pod.t.x - pod.m[0][2] * by, pod.t.y - pod.m[1][2] * by, pod.t.z - pod.m[2][2] * by};
             out.push_back({number, pod, 0});
         }
-    const Transform on_top = stand(apply(on_legs, top_of(*cockpit, 2, cockpit_frame)), heading);
+    Transform on_top = on_legs;
+    on_top.t = apply(on_legs, top_of(*cockpit, 2, cockpit_frame));
     for (const std::size_t slot : {4u, 5u})
         if (find(slot, number)) out.push_back({number, on_top, 0});
     // Program: all in the colours of the side but the light bar.
