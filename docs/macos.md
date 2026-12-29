@@ -6,10 +6,11 @@ The engine, the game and the tests build natively on macOS (Apple Silicon) with 
 
 ```
 brew install cmake sdl2 ffmpeg
-sh tools/build-mac.sh                     # into .local/bin-mac
+sh tools/build-mac.sh                     # engine and launcher, into .local/bin-mac
 sh tools/build-mac.sh -t                  # and run all tests
 sh tools/build-mac.sh -t autopilot        # only tests with that in their name
 .local/bin-mac/futurecop -data <game folder>
+.local/bin-mac/re-futurecop-launcher     # settings and Play, as on Linux (linux.md)
 ```
 
 - **Game data:** the folder with `FCopLAPD/` and `Video/`. The tests look for `FUTURECOP_GAME_DIR`, then `.local/game` of the work tree and of the main one, then `~/Games/futurecop`. Without it the cases that need it are skipped, and the output says so.
@@ -48,7 +49,7 @@ Proven on 2026-12-22 with the same commit and the same script on both systems (f
 
 - The autopilot wins on both. The logs are **byte for byte the same**: 7346 lines with every sound, every spawned and destroyed actor and 29 positions with camera, ammunition and health.
 - Seven pictures (640x480) along the way: 5 to 17 % of the pixels differ, nearly all by at most 8 of 255 steps. At most 0.03 % differ by more. Assumption: the graphics card rounds colours differently and decides differently at single edges.
-- All tests pass with the game data, on the Mac without the three that only exist on Windows (settings dialog, launcher and setup windows, installation).
+- All tests pass with the game data, on the Mac without those that only exist on Windows (settings dialog, setup, installation).
 
 The mixer was checked by writing its output into a file: a test tone comes out with its pitch and volume, the menu sounds are there.
 
@@ -56,7 +57,8 @@ The mixer was checked by writing its output into a file: a test tone comes out w
 
 - Films have no sound, and without `ffmpeg` in the `PATH` they are skipped.
 - The Preferences button only names `futurecop.ini`, there is no dialog.
-- No launcher, no setup, no app bundle. Settings and the saved game are next to the program.
+- No setup, no app bundle. Settings and the saved game are next to the program.
+- The launcher was only built and tested without a window (GitHub, macOS 15), not used on a real Mac.
 - Not tried yet: the visible window with full screen and a high-DPI screen, sound through speakers, a real gamepad.
 - The comparison with the original program (`tools/slice.py`, `tools/oracle/`) and the pictures of the README (`tools/shots.py`) need Windows.
 - Results of the tests on the Mac do not count for `progress/results.json`, that file takes the full run on Windows.
