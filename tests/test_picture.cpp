@@ -524,7 +524,7 @@ RE_TEST_DATA(menu_takes_its_keys_and_changes_settings_at_once) {
     // chooses, the window size.
     DeleteFileW(shot.c_str());
     code = run_menu(game_dir,
-                    "wait 300;key f10;key pageup;key down;key right;key f11;key f10;key f11;click 184 173;"
+                    "wait 300;key f10;key pageup;key down;key right;key f11;key f10;key f11;click 184 151;"
                     "key right;key right;wait 100;shot " +
                         fcop::utf8(shot) + ";key f11;quit",
                     L"", text);

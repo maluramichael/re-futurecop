@@ -1,6 +1,8 @@
 // futurecop.ini, the saved game, the Preferences dialog and the setup (the launcher is in test_launcher.cpp).
+#include <algorithm>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "core/settings.h"
 #include "data/menu_art.h"
@@ -8,6 +10,7 @@
 #include "flow/save.h"
 #include "gfx/image.h"
 #include "menu/menu.h"
+#include "platform/window.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -260,3 +263,35 @@ RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_men
     for (const wchar_t* dir : {L"\\app", L"\\startmenu", L"\\desktop", L""}) RemoveDirectoryW((root + dir).c_str());
 }
 #endif
+
+// Ctrl+F11 is taken by the window, and what it shows is on the presented picture only.
+RE_TEST(settings_the_performance_display_stays_out_of_captures) {
+    const fcop::Image grey{64, 48, std::vector<std::uint32_t>(64 * 48, 0x404040)};
+    re::perf::Level kept = re::perf::Level::Off;
+    fcop::WindowOptions view;
+    view.performance_changed = [&kept](re::perf::Level level) { kept = level; };
+    fcop::Window window(L"test", 640, 480, grey, view);
+    const auto ctrl_f11 = [&window] {
+        window.post_key(VK_CONTROL, true);
+        window.post_key(VK_F11, true);
+        window.post_key(VK_CONTROL, false);
+        window.pump();
+        const std::vector<fcop::Input> in = window.take_input();
+        return std::none_of(in.begin(), in.end(),
+                            [](const fcop::Input& i) { return i.type == fcop::Input::Key && i.key == VK_F11; });
+    };
+    check(!ctrl_f11() && kept == re::perf::Level::Off, "shut in a test run: the key goes to the game");
+    window.performance().set_allowed(true);
+    fcop::Image off, clean, shown;
+    check(window.capture(off), "captured");
+    for (const re::perf::Level level : {re::perf::Level::Small, re::perf::Level::Detailed}) {
+        check(ctrl_f11() && kept == level && window.performance().level() == level, "the key goes on and is used up");
+        for (int i = 0; i < 30; ++i) {
+            window.present();
+            Sleep(10);
+        }
+        check(window.capture(clean) && clean.pixels == off.pixels, "a capture does not hold the display");
+        check(window.capture(shown, true) && shown.pixels != off.pixels, "the shown picture does");
+    }
+    check(ctrl_f11() && kept == re::perf::Level::Off, "and off again");
+}

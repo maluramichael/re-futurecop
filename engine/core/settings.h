@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+#include "re/perf.h"
+
 namespace fcop {
 
 // futurecop.ini next to the exe, shared by the game, the launcher and the setup. Switches on the command line go
@@ -15,6 +17,8 @@ struct Settings {
     int width = 0, height = 0;       // window client size, 0: the largest whole multiple of 640x480 that fits
     bool cheats = false;             // the menu behind F10 has a teleporter for testers
     int menu_key = 10;               // that menu opens on F1 to F12
+    re::perf::Level performance = re::perf::kDefaultLevel;  // frames per second on the picture, Ctrl+F11
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
 };
 
 // A missing file is written with the defaults, so the player finds the keys. An older ANSI file is rewritten as

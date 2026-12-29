@@ -34,6 +34,10 @@ constexpr wchar_t kDefaults[] =
     "menu_key=F10\r\n"
     "; 1: that menu has a teleporter into every level, for testers\r\n"
     "cheats=0\r\n"
+    "; frames per second on the picture: off, small or detailed (Ctrl+F11 in the game)\r\n"
+    "performance_display=off\r\n"
+    "; top_left, top_right, bottom_left or bottom_right\r\n"
+    "performance_corner=top_right\r\n"
     "; more switches the launcher starts the game with, for developers (docs/architecture.md)\r\n"
     "launcher_args=\r\n";
 
@@ -117,6 +121,8 @@ Settings load_settings(const std::wstring& path) {
     s.blur_borders = !word(L"borders", L"black");
     s.original_controls = word(L"controls", L"original");
     s.cheats = number(L"cheats", 0) != 0;
+    s.performance = re::perf::level_from(utf8(text(path, L"performance_display")));
+    s.performance_corner = re::perf::corner_from(utf8(text(path, L"performance_corner")));
     const std::wstring key = text(path, L"menu_key");
     if (key.size() > 1 && (key[0] == L'F' || key[0] == L'f')) {
         const int f = static_cast<int>(std::wcstol(key.c_str() + 1, nullptr, 10));
@@ -141,6 +147,8 @@ bool save_settings(const std::wstring& path, const Settings& s) {
     put(L"controls", s.original_controls ? L"original" : L"modern");
     put(L"menu_key", L"F" + std::to_wstring(s.menu_key));
     put(L"cheats", s.cheats ? L"1" : L"0");
+    put(L"performance_display", wide(re::perf::kLevelNames[static_cast<int>(s.performance)]));
+    put(L"performance_corner", wide(re::perf::kCornerNames[static_cast<int>(s.performance_corner)]));
     return ok;
 }
 

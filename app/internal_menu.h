@@ -30,6 +30,8 @@ public:
     // settings as they count, read when the menu opens.
     bool input(const fcop::Input& in, bool may_open, const fcop::Settings& now);
     bool is_open() const { return menu_.is_open(); }
+    // A setting was changed past the menu while it is open.
+    void refresh(const fcop::Settings& now);
     // Over the frame that stands behind it; the mouse of input() is in the pixels of that frame.
     void draw(fcop::Image& frame);
     // The level the player chose to go to, once.

@@ -35,6 +35,7 @@ bool fill(IDirect3DSurface9* surface, const Image& image) {
 
 Window::Window(const wchar_t* title, int client_w, int client_h, const Image& picture, const WindowOptions& options)
     : picture_(picture), options_(options) {
+    setup_performance();
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW wc = {};
     wc.lpfnWndProc = proc;
@@ -101,6 +102,7 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
 
 Window::~Window() {
     release_surfaces();
+    release(badge_);
     release(device_);
     release(d3d_);
     if (IsWindow(hwnd_)) DestroyWindow(hwnd_);
@@ -174,11 +176,15 @@ bool Window::draw() {
 }
 
 void Window::present() {
-    if (draw()) device_->Present(nullptr, nullptr, nullptr, nullptr);
+    if (!draw()) return;
+    performance_.frame();
+    draw_performance();
+    device_->Present(nullptr, nullptr, nullptr, nullptr);
 }
 
-bool Window::capture(Image& out) {
+bool Window::capture(Image& out, bool shown) {
     if (!draw()) return false;
+    if (shown) draw_performance();
     IDirect3DSurface9* back = nullptr;
     IDirect3DSurface9* copy = nullptr;
     const int w = static_cast<int>(params_.BackBufferWidth), h = static_cast<int>(params_.BackBufferHeight);

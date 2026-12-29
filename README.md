@@ -31,7 +31,7 @@ Bring your own copy of the game, the engine does the rest.
 - **The original feel**: walking, jumping, transforming and the camera are measured against the original or read from your copy.
 - **All fifteen weapons**, the three hidden ones included, with target lock, supply stations and power-ups.
 - **Precinct Assault** against Sky Captain on all maps, at ten levels each.
-- **Modern screens and controls**: any window size, borderless full screen, modern or original keys.
+- **Modern screens and controls**: any window size, borderless full screen, modern or original keys, a frame rate display on Ctrl+F11.
 - **A launcher** with a control for every setting. No admin rights needed.
 
 ## Status

@@ -39,6 +39,15 @@ std::string label_of(std::string_view id) {
         {"borders", "Blurred borders"},
         {"controls", "Key layout"},
         {"menu_key", "Key of this menu"},
+        {"performance_display", "Performance display (Ctrl+F11)"},
+        {"performance_corner", "Corner of the display"},
+        {"off", "Off"},
+        {"small", "Small"},
+        {"detailed", "Detailed"},
+        {"top_left", "top left"},
+        {"top_right", "top right"},
+        {"bottom_left", "bottom left"},
+        {"bottom_right", "bottom right"},
         {"level", "Level"},
         {"kit", "Weapons there"},
         {"go", "Go there"},
@@ -59,6 +68,7 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
         choice("controls", "Controls", "controls", kControls),
         choice("menu_key", "Controls", "menu_key", kKeys, 9),
     };
+    for (const Entry& entry : re::perf::menu_entries("Picture", "futurecop")) out.push_back(entry);
     if (levels.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
         Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
@@ -99,6 +109,9 @@ re::menu::Store InternalMenu::store() {
         if (k == "borders") return std::string(kBorders[s.blur_borders]);
         if (k == "controls") return std::string(kControls[s.original_controls]);
         if (k == "menu_key") return std::string(kKeys[s.menu_key - 1]);
+        if (k == re::perf::kLevelKey) return std::string(re::perf::kLevelNames[static_cast<int>(s.performance)]);
+        if (k == re::perf::kCornerKey)
+            return std::string(re::perf::kCornerNames[static_cast<int>(s.performance_corner)]);
         return std::nullopt;
     };
     const auto write = [this](const char*, const char* key, const std::string& value) {
@@ -120,6 +133,8 @@ re::menu::Store InternalMenu::store() {
         if (k == "borders") now_.blur_borders = value == kBorders[1];
         if (k == "controls") now_.original_controls = value == kControls[1];
         if (k == "menu_key") now_.menu_key = std::stoi(value.substr(1));
+        if (k == re::perf::kLevelKey) now_.performance = re::perf::level_from(value);
+        if (k == re::perf::kCornerKey) now_.performance_corner = re::perf::corner_from(value);
         put(k, value);
     };
     return {read, write};
@@ -138,6 +153,11 @@ void InternalMenu::open(const fcop::Settings& now) {
     menu_.load(store());
     menu_.set_developer(now_.cheats && !destinations_.empty());
     menu_.open();
+}
+
+void InternalMenu::refresh(const fcop::Settings& now) {
+    now_ = now;
+    menu_.load(store());
 }
 
 bool InternalMenu::input(const fcop::Input& in, bool may_open, const fcop::Settings& now) {

@@ -11,6 +11,7 @@
 
 #include "core/os.h"
 #include "gfx/image.h"
+#include "re/perf.h"
 #include "re/scale.h"
 
 namespace fcop {
@@ -28,6 +29,9 @@ struct WindowOptions {
     bool integer_scale = false;  // whole multiples only, sharp pixels
     bool blur_borders = false;   // borders show the picture blurred and dimmed instead of black
     bool fullscreen = false;     // borderless on the current monitor, Alt+Enter toggles
+    re::perf::Level performance = re::perf::kDefaultLevel;  // the performance display, Ctrl+F11 goes on
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
+    std::function<void(re::perf::Level)> performance_changed;  // by the key, to keep it
 };
 
 constexpr int kBlurW = 32, kBlurH = 24;
@@ -62,8 +66,11 @@ public:
     bool pump();
     std::vector<Input> take_input();
     void present();
-    // What present() would show, read back from the back buffer.
-    bool capture(Image& out);
+    // The picture read back from the back buffer. Without the performance display, so that screenshots, recordings and
+    // comparisons do not hold it; shown: with it, as present() shows it.
+    bool capture(Image& out, bool shown = false);
+    // Off and shut in background mode.
+    re::perf::Display& performance() { return performance_; }
     // Client position of the middle of a picture pixel, the inverse of what take_input() reports.
     POINT to_client(int x, int y) const;
     void set_fullscreen(bool on);
@@ -93,6 +100,8 @@ private:
     const Image& shown() const { return cover_.pixels.empty() ? picture_ : cover_; }
     re::Fit fit() const;
     bool draw();
+    void setup_performance();  // from options_
+    void draw_performance();   // over what draw() put into the back buffer
     void add(Input::Type type, POINT client);
     void key(int virtual_key, bool down, bool repeat);
 #ifdef _WIN32
@@ -110,6 +119,9 @@ private:
     std::array<bool, 256> held_ = {};
     Scene scene_;
     IDirect3DDevice9* device_ = nullptr;
+    re::perf::Display performance_;
+    IDirect3DTexture9* badge_ = nullptr;  // the picture of the display
+    std::uint32_t badge_revision_ = 0;
     bool changed_ = true;  // the device does not hold picture_ yet
     bool fullscreen_ = false;
 #ifdef _WIN32

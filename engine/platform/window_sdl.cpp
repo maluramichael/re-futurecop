@@ -63,6 +63,7 @@ int virtual_key(const SDL_KeyboardEvent& e) {
 
 Window::Window(const wchar_t* title, int client_w, int client_h, const Image& picture, const WindowOptions& options)
     : picture_(picture), options_(options), width_(client_w), height_(client_h) {
+    setup_performance();
     const bool background = background_mode();
     // No Dock icon and no focus; has to be said before SDL starts.
     if (background) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
@@ -99,6 +100,7 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
 }
 
 Window::~Window() {
+    if (badge_) badge_->Release();
     delete device_;
     SDL_GL_DeleteContext(context_);
     SDL_DestroyWindow(sdl(sdl_));
@@ -135,11 +137,17 @@ bool Window::draw() {
 }
 
 void Window::present() {
-    if (draw() && !background_mode()) device_->present(width_, height_);
+    if (!draw()) return;
+    performance_.frame();
+    if (background_mode()) return;
+    draw_performance();
+    device_->present(width_, height_);
 }
 
-bool Window::capture(Image& out) {
-    if (!draw() || FAILED(device_->read(out.pixels))) return false;
+bool Window::capture(Image& out, bool shown) {
+    if (!draw()) return false;
+    if (shown) draw_performance();
+    if (FAILED(device_->read(out.pixels))) return false;
     out.width = width_;
     out.height = height_;
     for (uint32_t& p : out.pixels) p &= 0xFFFFFF;

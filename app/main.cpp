@@ -339,7 +339,16 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
 }
 
 // Window options and size from the command line, else from futurecop.ini.
-SIZE window_setup(const Options& o, const fcop::Settings& settings, fcop::WindowOptions& view) {
+// settings has to outlive the window: the key of the performance display changes it.
+SIZE window_setup(const Options& o, fcop::Settings& settings, fcop::WindowOptions& view) {
+    view.performance = settings.performance;
+    view.performance_corner = settings.performance_corner;
+    view.performance_changed = [&settings](re::perf::Level level) {
+        settings.performance = level;
+        const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
+        const std::wstring name = fcop::wide(re::perf::kLevelNames[static_cast<int>(level)]);
+        if (!fcop::save_value(ini, fcop::wide(re::perf::kLevelKey), name)) say("cannot write " + fcop::utf8(ini));
+    };
     view.integer_scale = o.integer || settings.integer_scale;
     view.blur_borders = o.borders.empty() ? settings.blur_borders : o.borders == L"blur";
     view.fullscreen = o.fullscreen < 0 ? settings.fullscreen : o.fullscreen == 1;
@@ -365,7 +374,7 @@ int difficulty(const Options& o, const fcop::Choice& choice) {
 }
 
 // -level -play: the mission itself, without the menu.
-int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
+int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     Level level;
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
@@ -427,7 +436,7 @@ int run_play(const Options& o, const fcop::GameData& game, const fcop::Settings&
 }
 
 // -level: one mission's ground and actors with a free camera.
-int run_level(const Options& o, const fcop::GameData& game, const fcop::Settings& settings) {
+int run_level(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     Level level;
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
@@ -644,6 +653,8 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
         o.controls.clear();
         o.menu_key = 0;
         window.set_scaling(settings.integer_scale, settings.blur_borders);
+        window.performance().set_level(settings.performance);
+        window.performance().set_corner(settings.performance_corner);
         // Only what was changed: Alt+Enter may have toggled the window while the menu was open.
         if (std::any_of(changes.begin(), changes.end(), [](const auto& c) { return c.first == L"window"; }))
             window.set_fullscreen(settings.fullscreen);
@@ -670,6 +681,9 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             inputs.swap(rest);
             if (const std::string at = internal->selected(); at != row) say("internal menu: " + (row = at));
             apply();
+            // Ctrl+F11 while the menu is open.
+            if (internal->is_open() && internal->settings().performance != settings.performance)
+                internal->refresh(now_set());
             if (const std::optional<Jump> jump = internal->take_jump()) {
                 if (mission) {
                     for (int i = 0; i < 3; ++i) flow.menu.choice.secret[i] = mission->found(i);

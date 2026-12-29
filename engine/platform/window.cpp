@@ -56,6 +56,11 @@ void Window::add(Input::Type type, POINT client) {
 void Window::key(int virtual_key, bool down, bool repeat) {
     held_[virtual_key & 0xFF] = down;
     if (down && repeat) return;
+    // Ctrl+F11 is the display's, the game does not see that press.
+    if (down && performance_.key(virtual_key, held_[VK_CONTROL])) {
+        if (options_.performance_changed) options_.performance_changed(performance_.level());
+        return;
+    }
     Input::Type type = down ? Input::Key : Input::KeyUp;
     if (down && virtual_key == VK_ESCAPE) type = Input::Escape;
     if (down && (virtual_key == VK_RETURN || virtual_key == VK_SPACE)) type = Input::Confirm;

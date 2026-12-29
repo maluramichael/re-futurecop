@@ -8,6 +8,7 @@
 #include "core/settings.h"
 #include "data/game_data.h"
 #include "re/launcher/command.h"
+#include "re/launcher/performance.h"
 
 extern const unsigned char futurecop_title[], futurecop_lettering[], futurecop_spine[], futurecop_icon[];
 extern const unsigned int futurecop_title_size, futurecop_lettering_size, futurecop_spine_size, futurecop_icon_size;
@@ -94,6 +95,7 @@ void Launcher::declare() {
         .with_default("blur")
         .with_help("Beside the 4:3 picture; off is black.")
         .as_flag({"-borders", "blur"}, {"-borders", "black"});
+    add_performance_display(model, "picture", "game", "futurecop");
 
     model.add_page("controls", "Controls");
     setting("controls", Kind::Choice, "controls", "Key layout", "controls")

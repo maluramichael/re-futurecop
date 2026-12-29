@@ -30,6 +30,7 @@ add_library(fcop_engine STATIC
   platform/sound.cpp platform/sound.h
   platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h
+  platform/window_performance.cpp
   sim/autopilot.cpp sim/autopilot.h
   sim/chase_camera.cpp sim/chase_camera.h
   sim/combat.cpp sim/combat.h
