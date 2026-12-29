@@ -45,6 +45,8 @@ drive 93.5 -121.7
 drive 99 -120.3
 drive 113.9 -120.1
 drive 131.4 -120.4
+# The patrol in the corridor, else the guards and the tank that depend on it never come.
+kill 263
 drive 135.63 -116.2
 hold none 60
 hold transform 2
@@ -93,8 +95,10 @@ hold none 30
 goto 108.7 -111.2
 goto 105.6 -111.2
 goto 102 -111
+hold none 60
 goto 91.8 -110.4
 clear 60
+kill 266
 goto 83.2 -104.5
 goto 81.9 -98.6
 hold action 4

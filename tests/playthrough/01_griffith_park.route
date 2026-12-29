@@ -84,6 +84,8 @@ hold action 1
 hold none 60
 
 # Green switch, behind where the blue beams were.
+# Without the guards here the way back costs too much armour.
+clear 40
 goto 138.5 -72
 hold action 1
 hold none 60
