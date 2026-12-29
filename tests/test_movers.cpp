@@ -885,7 +885,8 @@ const fcop::Enemy* first_copy(const Sim& sim, std::uint32_t spawner) {
 }  // namespace
 
 // Class 9 in the campaign. The numbers of actor 187 of LAX1 are those of the original in the oracle (mission 7): it
-// comes in 3.26 cells high and flies 4 cells a second, less the more it climbs.
+// comes in 1.76 cells over the floor under its start point, which is random (3.26 high in the run measured), and
+// flies 4 cells a second, less the more it climbs.
 RE_TEST_DATA(aircraft_of_the_campaign_fly) {
     const Mission1 m(game_dir, L"LAX1");
     Sim sim(m);
@@ -899,7 +900,10 @@ RE_TEST_DATA(aircraft_of_the_campaign_fly) {
     check(found != nullptr, "the spawner 187 made one");
     if (!found) return;
     const std::uint32_t who = found->actor;
-    check(std::abs(found->at.y - 3.26f) < 0.05f, "it starts at " + std::to_string(found->at.y));
+    fcop::World::Floor under;
+    sim.world.floor(found->at.x, found->at.z, 100.0f, under);
+    const float above = found->at.y - under.height;
+    check(std::abs(above - 1.76f) < 0.05f, "it starts " + std::to_string(above) + " over the floor");
     const fcop::Vec3 body = sim.combat.body(who)->centre();
     const float apart[] = {body.x - found->at.x, body.y - found->at.y, body.z - found->at.z};
 

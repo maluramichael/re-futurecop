@@ -152,10 +152,9 @@ hold none 30
 hold forward 30
 goto 106 -72
 kill 199
-# The cockpit comes a little later: until then it fights what shoots from around the tower, then it goes back down
-# into the tunnel for the cockpit.
-clear 80
-goto 109.5 -72
+# The cockpit flies off: the walker takes its hover form and fights it from the ramp.
+hold transform 2
+hold none 60
 kill 288
 hold none 300
 won
