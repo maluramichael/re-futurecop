@@ -59,8 +59,8 @@ struct Player {
     int heading = 0;  // 0 east, a quarter turn further south
     Form form = Form::Walker;
     State state = State::Ground;
-    float transform = 0;                        // 0 walker, 1 hover
-    float radius = kWalkerRadius;               // of the model in this frame, what the trigger boxes are touched with
+    float transform = 0;           // 0 walker, 1 hover
+    float radius = kWalkerRadius;  // of the model in this frame, what the trigger boxes are touched with
     // The model boxes of the legs and of the cockpit in the frame shown, from the player's feet, model space: what a
     // shot meets. The values here are those of the standing walker.
     FrameBound legs{{0, 189 / 512.0f, 16 / 512.0f}, 0, {132 / 512.0f, 189 / 512.0f, 164 / 512.0f}, 211 / 512.0f};
