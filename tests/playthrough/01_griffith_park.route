@@ -48,7 +48,7 @@ kill 117
 kill 117
 kill 117
 hold none 240
-blast 462
+kill 462
 
 # Through the gate into the yard, repair there.
 hold none 30
@@ -109,7 +109,7 @@ goto 132.5 -96.4
 hold forward 45
 hold none 10
 goto 130 -104
-goto 128.3 -110.4
+goto 128.3 -110.6
 hold none 120
 hold action 8
 hold none 30

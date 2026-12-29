@@ -96,9 +96,10 @@ goto 108.7 -111.2
 goto 105.6 -111.2
 goto 102 -111
 hold none 60
-goto 91.8 -110.4
+goto 89 -110.4
 clear 60
 kill 266
+goto 91.8 -110.4
 goto 83.2 -104.5
 goto 81.9 -98.6
 hold action 4
@@ -268,6 +269,7 @@ clear 20
 # Armour on the upper deck.
 goto 160 -88
 goto 160 -84
+clear 40
 goto 162 -80
 goto 162 -72
 goto 170 -72
