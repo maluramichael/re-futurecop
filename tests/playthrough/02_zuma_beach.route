@@ -155,7 +155,7 @@ kill 199
 # The cockpit comes a little later: until then it fights what shoots from around the tower, then it goes back down
 # into the tunnel for the cockpit.
 clear 80
-goto 111 -72
+goto 109.5 -72
 kill 288
 hold none 300
 won

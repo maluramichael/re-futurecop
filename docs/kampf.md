@@ -111,7 +111,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 - Ein erfasstes Ziel bleibt bis 25 Grad. Die Taste "Ziel wechseln" nimmt ein anderes.
 - Kein Ziel sind das eigene Team und Aktoren mit einem der Flags `0x20005` (Kisten, Aufbauten, Lifte).
 - Gelände verdeckt die Erfassung nicht, nur den Schuss.
-- A shot is aimed at the actor's middle (actor+0x5c; homing in `UpdateProjectile`, 0x4231d0). A turret with a base is two actors (`InitTurretActor`, 0x41bf90) and the locked one is its gun, so shots and other turrets aim at the middle of the gun's model box as it stands, not at the middle of base and gun. Measured in the running program, mission 1, a rocket at turret 75: it ends at 100.922, the engine's at 100.932 (test `a_turret_is_aimed_at_the_middle_of_its_gun`).
+- A shot is aimed at the actor's middle (actor+0x5c; homing in `UpdateProjectile`, 0x4231d0). A turret with a base is two actors (`InitTurretActor`, 0x41bf90) and the locked one is its gun, so shots and other turrets aim at the middle of the gun's model box as it stands, not at the middle of base and gun. Measured in the running program, mission 1, a rocket at turret 75: it ends at 100.922, the engine's at 100.912 (test `a_turret_is_aimed_at_the_middle_of_its_gun`).
 - Ein Turmfahrzeug (Klasse 20) bekommt im Original seinen Turm als eigenen Aktor. Hat Byte 56 der Aktorfelder Bit 0 oder 6, ist dieser erfassbar, auch wenn die Aktorflags das verbieten. **Am laufenden Original gemessen** an der Kanone 358 der Sternwarte: die Mini-Gun zieht ihr je Schritt 1 ab. In `M2C` betrifft die Regel außerdem sechs kleine Türme mit 30 Trefferpunkten.
 
 ## Treffer und Schaden

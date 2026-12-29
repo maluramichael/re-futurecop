@@ -56,8 +56,8 @@ hold none 60
 kill 228
 clear 200
 goto 132.6 -140.2
-clear 300
 kill 136
+clear 300
 goto 133.7 -137.5
 kill 246
 goto 136.6 -137.5
@@ -82,7 +82,7 @@ hold none 60
 
 # Up the ramp to the island above the gap and down into it: a jump from each.
 goto 136.4 -138
-goto 136.4 -142.4
+goto 136.6 -142.4
 goto 136.6 -145
 hold right 32
 hold forward+jump 26
