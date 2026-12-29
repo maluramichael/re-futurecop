@@ -70,10 +70,10 @@ struct Body {
     // of a carrier): a shot hits it once for each it is in. apart: the mounts with hit points of their own.
     bool each_part = false;
     unsigned apart = 0;
-    int group = 0;   // field 9
-    int rank = 0;    // field 11, for guns that pick the most important target
-    int radar = -1;  // its radar byte once it is no longer that of its record
-    Vec3 way;        // cells per second, of the last step it was moved in
+    int group = 0;                // field 9
+    int rank = 0;                 // field 11, for guns that pick the most important target
+    int radar = -1;               // its radar byte once it is no longer that of its record
+    Vec3 way;                     // cells per second, of the last step it was moved in
     std::uint32_t struck_by = 0;  // who hurt it last, 0 the player or a script
     Vec3 centre() const;
     // What a shot is aimed at, the original's actor+0x5c: of a turret the middle of its gun, else the centre.
