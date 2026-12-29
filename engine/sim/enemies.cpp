@@ -273,7 +273,6 @@ Enemies::Enemies(Scene& scene) {
             mount_guns(enemies_.back(), scene, i, parts.back().model);
             if (i.model == parts.front().model) enemies_.back().hull = i;
             if (enemies_.back().lead.on) enemies_.back().lead.parts.push_back(i);
-            if (i.moves == 2) enemies_.back().gun = i.model;
         }
     }
 }
@@ -1133,8 +1132,9 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
     const Bounds box{plus(s.box.low, lift), plus(s.box.high, lift)};
     combat.add(made, box, !falls(scene, made).empty(), model_radius(scene, scene.instances, made.number));
     combat.add_parts(scene, made, parts);
-    if (World::stands_in_the_way(made))
-        world.add_solid(made, scene.models.at(parts.front().model), parts.front().place, parts.front().model);
+    if (World::has_body(made.kind))
+        for (const Instance& i : parts)
+            world.add_solid(made, scene.models.at(i.model), i.place, i.model, i.mount, &i == parts.data());
     enemies_.push_back(std::move(e));
     ++s.alive;
     if (script.made) script.made(s.actor.number, made.number);
@@ -1166,6 +1166,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         };
         scene.instances.erase(std::remove_if(scene.instances.begin(), scene.instances.end(), lost),
                               scene.instances.end());
+        world.remove_part(owner, mount);
         for (Enemy& e : enemies_)
             if (e.actor == owner)
                 e.weapons.erase(std::remove_if(e.weapons.begin(), e.weapons.end(),
@@ -1194,10 +1195,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         move(e, world);
         if (e.popup.on) peek(e, scene, combat, player, world);
         if (e.flight.on) fly(e, combat, player, world);
-        if (e.gun && e.aim != e.turned) world.turn(e.actor, e.gun, (e.turned = e.aim) - e.aim0);
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
-        if (e.path || e.flight.on) world.shift(e.actor, by);
         const float turned = std::remainder(e.heading - headed, 6.2831853f);
         if (e.deck && (by.x != 0 || by.y != 0 || by.z != 0 || turned != 0)) {
             world.deck(e.actor, scene.models.at(e.hull.model), place_of(e, e.hull));
@@ -1207,8 +1206,6 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         if (e.spins && !e.halted &&
             std::all_of(e.weapons.begin(), e.weapons.end(), [](const EnemyWeapon& w) { return w.off; })) {
             e.aim = e.heading = wrap(e.aim + e.turn * kSeconds);
-            for (const Instance& i : scene.instances)
-                if (i.actor == e.actor) world.put(e.actor, i.model, scene.models.at(i.model), i.place);
             continue;
         }
         // An aircraft shoots only while it is after its target, Sky Captain always.
@@ -1217,6 +1214,21 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         shoot(e, combat, player, world);
     }
     brake(combat, player);
+    place_solids(scene, world);
+}
+
+// Program: every body is tested with its actor's matrix and the boxes of the frame it shows.
+void Enemies::place_solids(const Scene& scene, World& world) const {
+    std::map<std::uint32_t, const Enemy*> by_actor;
+    for (const Enemy& e : enemies_) by_actor.emplace(e.actor, &e);
+    for (const Instance& i : scene.instances) {
+        const auto found = by_actor.find(i.actor);
+        if (found == by_actor.end()) continue;
+        const Model& model = scene.models.at(i.model);
+        if (!i.moves && model.frames <= 1) continue;
+        world.put(i.actor, i.model, i.mount, model, i.moves ? place_of(*found->second, i) : i.place,
+                  shown_frame(i, model, ticks_ / 300.0f));
+    }
 }
 
 bool Enemies::order(std::uint32_t actor, int message, int value) {

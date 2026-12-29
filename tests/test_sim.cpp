@@ -711,6 +711,28 @@ RE_TEST(only_actors_with_their_flag_are_touched) {
     check(pushed(w, 15.6f, 0, -10).n == 0, "gone with it");
 }
 
+// Program: a shot meets every body by its boxes as the actor stands now (TestActorPair 0x450190), with or without
+// the flag one runs into.
+RE_TEST(a_shot_meets_a_body_where_it_has_turned_and_moved_to) {
+    const fcop::Terrain t = flat();
+    const fcop::Scene scene = parked(10, -10, 0, {{{0, 0.5f, 0}, 1.2f, {1, 0.5f, 0.2f}, 1.1f}});  // long east-west
+    fcop::World w(t, scene);
+    const auto meets = [&](float x, float z) {
+        fcop::World::Body shot;
+        shot.place = fcop::stand({x, 0.5f, z}, 0);
+        shot.middle = {x, 0.5f, z};
+        shot.half = {0.05f, 0.05f, 0.05f};
+        shot.ground = shot.tall = 0.05f;
+        return w.in_solid(7, shot);
+    };
+    check(meets(10.8f, -10) == true && meets(10, -10.8f) == false, "as it stands");
+    w.put(7, 1, -1, scene.models.at(1), fcop::stand({12, 0, -10}, 1.5707963f));
+    check(meets(12, -10.8f) == true && meets(12.8f, -10) == false && meets(10.8f, -10) == false, "turned and moved");
+    check(pushed(w, 12, 0, -10).n == 0, "nobody runs into it");
+    w.remove_part(7, -1);
+    check(!meets(12, -10.8f).has_value(), "shot off");
+}
+
 RE_TEST(an_actor_pushes_along_its_own_axes) {
     const fcop::Terrain t = flat();
     const fcop::World w(t, parked(10, -10, 0x40, {kCube}));

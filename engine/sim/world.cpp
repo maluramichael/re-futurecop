@@ -10,13 +10,6 @@ namespace {
 
 constexpr std::uint8_t kNotSolid = 0x40;
 
-// Actor classes with a body, and those one stands on. Of the first the original takes the ones with the flag.
-bool has_body(int kind) {
-    for (const int k : {5, 6, 8, 9, 11, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
-        if (k == kind) return true;
-    return false;
-}
-
 constexpr float kNowhere = -1e9f;  // the height of a floor that is gone
 constexpr float kOverDeck = 0.5f;
 
@@ -78,12 +71,21 @@ Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {
 
 }  // namespace
 
+bool World::has_body(int kind) {
+    for (const int k : {5, 6, 8, 9, 11, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
+        if (k == kind) return true;
+    return false;
+}
+
+// Of those with a body the original lets one run into the ones with the flag.
 bool World::stands_in_the_way(const Actor& a) {
     return has_body(a.kind) && (vitals(a).flags & kStopsPlayer);
 }
 
-void World::add_solid(const Actor& actor, const Model& model, const Transform& place, std::uint32_t number) {
-    Solid s{actor.number, number, {}, {}, (vitals(actor).flags & kPushesHard) ? kHardPush : kPush, {}};
+void World::add_solid(const Actor& actor, const Model& model, const Transform& place, std::uint32_t number, int mount,
+                      bool first) {
+    const float push = (vitals(actor).flags & kPushesHard) ? kHardPush : kPush;
+    Solid s{actor.number, number, mount, first && stands_in_the_way(actor), {}, push, {}};
     stand_at(s, model, place, 0);
     if (!s.boxes.empty()) solids_.push_back(std::move(s));
 }
@@ -94,17 +96,9 @@ void World::stand_at(Solid& s, const Model& model, const Transform& place, int f
     if (layer == 0) return;
     const std::size_t f = std::min(static_cast<std::size_t>(std::max(frame, 0)), layer - 1);
     for (std::size_t k = 0; k < count; ++k) s.boxes.push_back(model.bounds[k * layer + f]);
-    s.place = s.home = place;
+    s.place = place;
     // The original holds heights in 1/512 cells: items 34 and 37 of M2C end exactly under the hover.
     s.place.t.y = std::floor(s.place.t.y * 512) / 512;
-}
-
-void World::turn(std::uint32_t actor, std::uint32_t model, float angle) {
-    for (Solid& s : solids_) {
-        if (s.actor != actor || s.model != model) continue;
-        const Transform now = combine(stand({}, angle), s.home);
-        std::copy(&now.m[0][0], &now.m[0][0] + 9, &s.place.m[0][0]);
-    }
 }
 
 World::World(const Terrain& terrain, const Scene& scene)
@@ -139,9 +133,9 @@ World::World(const Terrain& terrain, const Scene& scene)
         if (is_deck(owner) && std::exchange(decked, i.actor) != i.actor) deck(i.actor, model, i.place);
         if (is_platform(owner.kind)) {
             add_platform(i.actor, model, i.place);
-        } else if (stands_in_the_way(owner) && std::exchange(solid, i.actor) != i.actor) {
-            // One body per actor, its first object: of turret 217 the original checks the base, not the gun.
-            add_solid(owner, model, i.place, i.model);
+        } else if (has_body(owner.kind)) {
+            // One runs into one object per actor, its first: of turret 217 the original checks the base, not the gun.
+            add_solid(owner, model, i.place, i.model, i.mount, std::exchange(solid, i.actor) != i.actor);
         }
     }
 }
@@ -317,6 +311,7 @@ bool World::touches(float x, float z, float y, float radius, float step, float t
         if (sim_math::hypot(x - (w.ax + dx * t), z - (w.az + dz * t)) < radius) return true;
     }
     for (const Solid& s : solids_) {
+        if (!s.blocks) continue;
         const Vec3 mid = apply(s.place, s.boxes[0].centre), half = spread(s.place.m, s.boxes[0].half);
         if (mid.y + half.y <= y + step || mid.y - half.y >= y + tall) continue;
         if (sim_math::hypot(x - std::clamp(x, mid.x - half.x, mid.x + half.x),
@@ -410,6 +405,7 @@ void World::meet(const Solid& s, const Body& body, Fn hit) {
 void World::push(const Body& body, Contact& out) const {
     if (ghost) return;
     for (const Solid& s : solids_) {
+        if (!s.blocks) continue;
         bool hit = false;
         meet(s, body, [&](const FrameBound& part) {
             hit = true;
@@ -437,14 +433,16 @@ void World::push(const Body& body, Contact& out) const {
     }
 }
 
-std::optional<bool> World::in_solid(std::uint32_t actor, const Body& body) const {
+std::optional<bool> World::in_solid(std::uint32_t actor, const Body& body, int mount) const {
+    std::optional<bool> in;
     for (const Solid& s : solids_) {
-        if (s.actor != actor) continue;
+        if (s.actor != actor || (mount >= 0 && s.mount != mount)) continue;
         bool hit = false;
         meet(s, body, [&](const FrameBound&) { hit = true; });
-        return hit;
+        if (hit) return true;
+        in = false;
     }
-    return std::nullopt;
+    return in;
 }
 
 // How far along the way from last to at the first wall of the cell stands, at a height between its edges.
@@ -533,9 +531,15 @@ void World::shift(std::uint32_t actor, const Vec3& by) {
         if (s.actor == actor) s.place.t = s.place.t + by;
 }
 
-void World::put(std::uint32_t actor, std::uint32_t number, const Model& model, const Transform& place, int frame) {
+void World::remove_part(std::uint32_t actor, int mount) {
+    const auto lost = [&](const Solid& s) { return s.actor == actor && s.mount == mount; };
+    solids_.erase(std::remove_if(solids_.begin(), solids_.end(), lost), solids_.end());
+}
+
+void World::put(std::uint32_t actor, std::uint32_t number, int mount, const Model& model, const Transform& place,
+                int frame) {
     for (Solid& s : solids_)
-        if (s.actor == actor && s.model == number) stand_at(s, model, place, frame);
+        if (s.actor == actor && s.model == number && s.mount == mount) stand_at(s, model, place, frame);
 }
 
 void World::exchange(std::uint32_t actor, std::uint32_t from, std::uint32_t to, const Model& model,

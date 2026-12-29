@@ -26,10 +26,12 @@ public:
     };
     // Whether this actor's boxes are among those one runs into.
     static bool stands_in_the_way(const Actor& actor);
-    // A part of such an actor: the World keeps those of the mission, the others come as they are made.
-    void add_solid(const Actor& actor, const Model& model, const Transform& place, std::uint32_t number = 0);
-    // The part with this model is turned by angle radians from how it was added.
-    void turn(std::uint32_t actor, std::uint32_t model, float angle);
+    // Whether this class has a body: what a shot can meet, and with a flag one runs into.
+    static bool has_body(int kind);
+    // A part of an actor with a body: the World keeps those of the mission, the others come as they are made. Shots
+    // meet every part, one runs into the first one only, and only if the actor stands in the way.
+    void add_solid(const Actor& actor, const Model& model, const Transform& place, std::uint32_t number, int mount,
+                   bool first);
     // What one can stand on of a model that came into the world later.
     void add_platform(std::uint32_t actor, const Model& model, const Transform& place);
     // The same for one that has moved or turned: its floors lie where the model is now.
@@ -60,8 +62,9 @@ public:
     };
     // Adds the actors the body is in to out, and their push.
     void push(const Body& body, Contact& out) const;
-    // Whether the body is in the solid of this actor, nothing when the actor has none. A flying shot is a body too.
-    std::optional<bool> in_solid(std::uint32_t actor, const Body& body) const;
+    // Whether the body is in a solid of this actor, nothing when the actor has none. A flying shot is a body too.
+    // mount: only the part on that mount, below 0 any.
+    std::optional<bool> in_solid(std::uint32_t actor, const Body& body, int mount = -1) const;
     // The box of four corners moving from from to to, as the original tests it: the way of each corner and the four
     // sides against walls. A corner's y is the height that is tested.
     Contact strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const;
@@ -76,11 +79,14 @@ public:
     bool under_ground(const Vec3& at) const;
     // Takes a destroyed actor out: it stands in nobody's way any more.
     void remove(std::uint32_t actor);
+    // The same for one part that was shot off.
+    void remove_part(std::uint32_t actor, int mount);
     // An actor's floors and boxes go along: up by dy, or anywhere with its box.
     void raise(std::uint32_t actor, float dy);
     void shift(std::uint32_t actor, const Vec3& by);
-    // The part with this model stands elsewhere now or shows another frame: a swinging door, a tipping box.
-    void put(std::uint32_t actor, std::uint32_t number, const Model& model, const Transform& place, int frame = 0);
+    // The part with this model and mount stands elsewhere now or shows another frame: a swinging door, a tipping box.
+    void put(std::uint32_t actor, std::uint32_t number, int mount, const Model& model, const Transform& place,
+             int frame = 0);
     // The part added with model `from` shows model `to` from now on and has its boxes: a laser fence that goes out.
     void exchange(std::uint32_t actor, std::uint32_t from, std::uint32_t to, const Model& model,
                   const Transform& place);
@@ -108,8 +114,10 @@ private:
     };
     struct Solid {
         std::uint32_t actor, model;
-        Transform place, home;
-        float push;                     // per axis, in the units of a speed
+        int mount;
+        bool blocks;  // one runs into it, else only shots meet it
+        Transform place;
+        float push;  // per axis, in the units of a speed
         std::vector<FrameBound> boxes;  // of the frame it shows: the whole, then its parts
     };
     static void stand_at(Solid& solid, const Model& model, const Transform& place, int frame);

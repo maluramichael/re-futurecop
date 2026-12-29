@@ -685,15 +685,19 @@ Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, f
         float t = 2;
         if (b.alive && !b.open) {
             // Program: a shot meets an actor where their model boxes overlap at the end of a step, not where the way
-            // between enters. ponytail: props only, which stand still and have one model; turrets and vehicles follow
-            // once their solids move and turn with them.
-            constexpr Vec3 kRim{1, 1, 1};  // wider than a shot's box and a model box beyond its corners
+            // between enters.
+            // The upright box is that of the actor as it was added: turned, it reaches further by up to half its
+            // longer side, and the shot's own box comes on top.
+            const float side = 1 + std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+            const Vec3 rim{side, 1, side};
             std::optional<bool> in;
-            if (boxed && b.kind == kPropClass && enters(shot.at, to, {b.box.low - kRim, b.box.high + kRim}) <= 1)
-                in = world.in_solid(b.actor, own);
+            if (boxed && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
+                in = world.in_solid(b.actor, own, b.part);
             t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
         }
-        if (t < first) {
+        // A gun of a carrier lies in its box too: the shot is for the gun.
+        const bool its_gun = b.part >= 0 && struck && struck->actor == b.actor && t == first;
+        if (t < first || its_gun) {
             first = t;
             struck = &b;
         }
