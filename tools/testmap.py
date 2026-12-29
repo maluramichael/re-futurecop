@@ -41,7 +41,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("docs/*", []), ("*.md", []), ("progress/*", []), ("LICENSE", []), ("NOTICE", []),
     (".github/*", []), (".githooks/*", []), (".claude/*", []), (".gitignore", []), (".gitattributes", []),
     (".editorconfig", []), (".clang-format", []), (".clang-tidy", []), (".recomp.json", []),
-    (".sauber-basis.json", []),
+    (".sauber-basis.json", []), (".clang-tidy-befund", []),
     # What builds and runs the tests can break all of them, the other tools build no test and run none.
     ("tools/build.py", GROUPS), ("tools/check.py", GROUPS), ("tools/machine.py", GROUPS),
     ("tools/oracle/*", []), ("tools/*.py", []), ("tools/*.md", []),
