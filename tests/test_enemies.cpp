@@ -196,7 +196,7 @@ RE_TEST_DATA(enemy_gun_loads_without_a_target) {
     const int loaded = next_hit();
     check(loaded < 60, "the first shot: " + std::to_string(loaded));
     g.player.place(20 + 14, -32, 0, g.world);  // out of its 12 cells
-    g.run(200);
+    g.run(228 - g.steps);  // it looks for a target every 76 steps, in step 229 again
     g.player.place(20 + 5, -32, 0, g.world);
     const int again = next_hit();
     check(again <= loaded + 3, "loaded again: " + std::to_string(again) + ", at first " + std::to_string(loaded));

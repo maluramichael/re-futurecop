@@ -64,6 +64,8 @@ hold none 30
 goto 133.5 -108.5
 kill 85
 kill 36
+# Straight along the trench side, else the steps to the station go off at an angle.
+goto 134.5 -104
 goto 134.5 -100
 # Down into the trench, the gun's station north of it. After each step forward the action key once more, until it
 # serves.
@@ -76,6 +78,9 @@ hold action 8
 hold forward 6
 hold action 8
 hold none 30
+# Back onto the station's spot: with the detours of the secret weapons test the walker ends west of it and has no
+# line to 40 there.
+goto 135.4 -94.6
 kill 40
 hold none 60
 
@@ -133,7 +138,7 @@ hold none 60
 # The big tank, after a short wait. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
 hold none 60
-goto 126 -72
+goto 127 -72
 kill 65
 hold none 60
 goto 108.7 -72.7

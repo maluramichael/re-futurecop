@@ -392,7 +392,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
     events_.back().shot = shot.id;
     events_.back().way = shot.way;
     events_.back().points = points_of(shot);
-    shots_.push_back(shot);
+    pieces_.push_back(shot);  // like the walker's, see fire()
 }
 
 const Body* Combat::body(std::uint32_t actor) const {
@@ -665,9 +665,8 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     }
     events_.back().points = points_of(shot);
     // Program: the actors of a step are listed before they are updated (SendMessageToActiveActors 0x43a8c0), so a new
-    // shot first flies in the next step and its muzzle effect starts at the gun. ponytail: heavy slot only like the
-    // arms above, gun, special and enemy shots join when the routes are retuned for it.
-    (heavy ? pieces_ : shots_).push_back(shot);
+    // shot, whoever fired it, first flies in the next step and its muzzle effect starts at the gun.
+    pieces_.push_back(shot);
 }
 
 Body* Combat::in_the_way(const Shot& shot, const Vec3& to, float& first) {

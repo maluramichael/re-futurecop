@@ -243,6 +243,7 @@ RE_TEST(shots_of_an_actor_hit_who_the_flags_allow) {
         fcop::WeaponStats stats = shot;
         stats.radius = radius;
         g.combat.shoot(20, stats, {20, 0.5f, -30}, g.player, g.world, {30, all});
+        g.combat.step(0, g.player, g.world);
         for (int i = 0; i < 200 && !g.combat.shots().empty(); ++i) g.combat.step(0, g.player, g.world);
         const std::vector<fcop::Hit> hits = g.combat.take_hits();
         check(std::all_of(hits.begin(), hits.end(), [](const fcop::Hit& h) { return h.by == 20; }), "it says who shot");
@@ -275,6 +276,7 @@ RE_TEST(only_weapon_type_2_leads_and_flies_straight) {
         stats.type = type;
         stats.speed = speed;
         g.combat.shoot(20, stats, {20, 0.5f, -30}, g.player, g.world, {target});
+        g.combat.step(0, g.player, g.world);  // a new shot is listed after the next step
         const fcop::Shot& shot = g.combat.shots().back();
         check(shot.target == -1, "it flies straight");
         return -shot.way.z / shot.way.x;

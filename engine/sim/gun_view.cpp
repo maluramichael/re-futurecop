@@ -129,7 +129,7 @@ void add_guns(SceneMesh& out, const Combat& combat, const Camera& eye) {
     for (const Ray& r : combat.rays()) ray(list, r, from);
     for (const Ring& r : combat.rings()) ring(list, r, from);
     for (const Shot& s : combat.shots())
-        if (s.light.kind) add_glow(list, s.at, kShotGlow, 0.3f, dim(s.light.from, 2), right, up);
+        if (s.light.kind && s.ticks > 0) add_glow(list, s.at, kShotGlow, 0.3f, dim(s.light.from, 2), right, up);
     for (const Arc& a : combat.flashes()) add_arc(list, a, from);
     if (combat.riot_shield().on) shield(list, combat.riot_shield(), from);
     for (const Dome& d : combat.domes()) {

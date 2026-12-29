@@ -337,6 +337,32 @@ RE_TEST(a_heavy_shot_starts_at_the_gun_and_flies_a_step_later) {
     check(g.combat.shots()[0].at.x > at.x, "it flies from the next step on");
 }
 
+// Running original (mortar at the start of mission 1 and a turret's shot, step by step): like the rocket a shell and an
+// actor's shot stay where they are fired in that step.
+RE_TEST(special_and_enemy_shots_fly_a_step_later) {
+    Range r;
+    r.turret(10, 8, 0, 50);
+    Game g(r);
+    g.hold(fcop::kSpecial, 1);
+    check(g.combat.shots().size() == 1 && g.combat.shots()[0].ticks == 0, "the shell has not flown yet");
+    const fcop::Vec3 shell = g.combat.shots()[0].at;
+    g.hold(0, 1);
+    check(g.combat.shots()[0].at.y > shell.y, "it flies from the next step on");
+
+    fcop::WeaponStats stats;
+    stats.type = 1;
+    stats.speed = 8;
+    stats.range = 20;
+    const fcop::Vec3 from{12, 1, -16};
+    Game h(r);
+    h.combat.shoot(10, stats, from, h.player, h.world, {});  // the actors are stepped before the walker's weapons
+    h.hold(0, 1);
+    check(h.combat.shots().size() == 1 && h.combat.shots()[0].ticks == 0, "the actor's shot has not flown yet");
+    check(h.combat.shots()[0].at.x == from.x, "it is still at its gun");
+    h.hold(0, 1);
+    check(h.combat.shots()[0].at.x < from.x, "then it flies at the player");
+}
+
 // Damage 200 (block+12) falling off to nothing at 1638 (block+14) * 16 / 8192 = 3.2 cells (program), 25 shells
 // (block+2) and a quarter more, reload 32 (block+8) = 601 ticks: every 76th step.
 RE_TEST(mortar_is_lobbed_and_splashes) {
@@ -996,6 +1022,7 @@ RE_TEST(bouncing_mine_waits_jumps_and_hurts_everybody) {
     n.boost(fcop::kPowerSpecial);
     check(n.power(2) == 18, "18 boosted mines");
     n.hold(fcop::kSpecial, 1);
+    n.hold(0, 1);  // a new mine is first looked at in the next step
     check(n.combat.shots().size() == 1 && n.combat.shots()[0].armed, "somebody is near");
     float highest = 0;
     for (steps = 1; steps < 200 && !n.combat.shots().empty(); ++steps) {
@@ -1117,6 +1144,7 @@ RE_TEST(enemy_grenade_is_lobbed) {
     r.turret(10, 1.5f, 0, 50);
     Game g(r);
     g.combat.shoot(99, grenade, {8, 0.6f, -16}, g.player, g.world);
+    g.hold(0, 1);
     float highest = 0;
     for (int i = 0; i < 200 && !g.combat.shots().empty(); ++i) {
         highest = std::max(highest, g.combat.shots()[0].at.y);

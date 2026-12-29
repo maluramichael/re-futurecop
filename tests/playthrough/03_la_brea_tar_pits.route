@@ -86,7 +86,7 @@ goto 128 -111.3
 hold action 4
 hold none 120
 goto 122.6 -109.8
-hold none 10
+hold none 20
 goto 116.4 -110.2
 hold none 30
 goto 108.7 -111.2
