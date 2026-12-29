@@ -117,7 +117,7 @@ private:
         int mount;
         bool blocks;  // one runs into it, else only shots meet it
         Transform place;
-        float push;  // per axis, in the units of a speed
+        float push;                     // per axis, in the units of a speed
         std::vector<FrameBound> boxes;  // of the frame it shows: the whole, then its parts
     };
     static void stand_at(Solid& solid, const Model& model, const Transform& place, int frame);
