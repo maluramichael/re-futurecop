@@ -411,6 +411,12 @@ def main() -> int:
     inputs = {RESULTS: json.dumps(results, indent=1, ensure_ascii=False) + "\n", HISTORY: history_text(rows)}
 
     if a.check:
+        known = still_in_source({t for _, _, tests in features for t in tests})
+        missing = [(name, t) for _, name, tests in features for t in tests if t not in known]
+        for name, t in missing:
+            print(f"progress/features.txt: row '{name}' names the case {t}, which tests/ does not define")
+        if missing:
+            return 1
         stale = [p.relative_to(REPO).as_posix() for p, text in outputs.items() if read_text(p) != text]
         if stale:
             print("Fortschritt veraltet, bitte tools/progress.py laufen lassen und committen: " + ", ".join(stale))

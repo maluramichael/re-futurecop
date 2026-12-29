@@ -182,6 +182,13 @@ class RecordTest(unittest.TestCase):
             after = self.state()
             self.assertEqual({k for k in after if after[k] != before.get(k)}, {"progress/verlauf.csv"})
 
+    def test_check_names_a_row_with_an_unknown_case(self):
+        (self.repo / "progress/features.txt").write_text("Area | One | case_one,case_nowhere\n", encoding="utf-8")
+        self.write()
+        r = self.write("--check")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("row 'One' names the case case_nowhere", r.stdout)
+
     def test_check_covers_both_charts(self):
         self.write()
         self.assertEqual(self.write("--check").returncode, 0)
