@@ -200,6 +200,7 @@
   "launcher_saves_a_game_folder_in_any_alphabet",
   "launcher_says_what_is_wrong",
   "launcher_starts_the_game_with_the_chosen_settings",
+  "launcher_takes_the_data_beside_it",
   "launcher_writes_a_new_ini_with_its_comments",
   "level_switch_jumps_to_the_ground_of_a_mission",
   "loading_picture_decodes_like_the_file",
