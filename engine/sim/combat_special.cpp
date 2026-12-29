@@ -125,9 +125,9 @@ bool Combat::roll(Shot& shot, Player& player, World& world) {
         if (over) next = wall;
         float first = 2;
         in_the_way(shot, next, world, first);
-        if (shot.owner && player.state != State::Dead)
-            first = std::min(first, enters(shot.at, next, player_box(player)));
-        if (first <= 1) {
+        if (first >= 1 && meets_player(shot, next, player)) {
+            over = true;
+        } else if (first <= 1) {
             over = true;
             next = shot.at + (next - shot.at) * first;
         }

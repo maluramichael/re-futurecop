@@ -60,6 +60,8 @@ public:
         Vec3 centre, half;           // the box it collides with, model space
         float ground = 0, tall = 0;  // radius and half height of the rough test before the boxes
     };
+    // Whether the body overlaps this one model box, as two actors are tested.
+    static bool meets(const FrameBound& box, const Transform& place, const Body& body);
     // Adds the actors the body is in to out, and their push.
     void push(const Body& body, Contact& out) const;
     // Whether the body is in a solid of this actor, nothing when the actor has none. A flying shot is a body too.

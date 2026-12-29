@@ -61,7 +61,10 @@ struct Player {
     State state = State::Ground;
     float transform = 0;                        // 0 walker, 1 hover
     float radius = kWalkerRadius;               // of the model in this frame, what the trigger boxes are touched with
-    Vec3 middle{0, 189 / 512.0f, 16 / 512.0f};  // of the legs' box in this frame, model space
+    // The model boxes of the legs and of the cockpit in the frame shown, from the player's feet, model space: what a
+    // shot meets. The values here are those of the standing walker.
+    FrameBound legs{{0, 189 / 512.0f, 16 / 512.0f}, 0, {132 / 512.0f, 189 / 512.0f, 164 / 512.0f}, 211 / 512.0f};
+    FrameBound cockpit{{0, 389 / 512.0f, 64 / 512.0f}, 0, {102 / 512.0f, 85 / 512.0f, 198 / 512.0f}, 223 / 512.0f};
     bool transforming = false;
     float health = 1;
     int anim = 0;              // animation track of the legs
@@ -81,6 +84,8 @@ struct Player {
     void ride(const Vec3& from, const Vec3& to, float turned);
     // As if it had transformed already.
     void start_as_hover();
+    // Whether this body, a shot, overlaps the walker or the hover.
+    bool met_by(const World::Body& shot) const;
     // The program's actor +0x5c, the middle of the legs' box in the world: actors aim and home there.
     Vec3 model_middle() const { return contact_body().middle; }
     // One step. turn: extra heading change asked for by the mouse or a stick.

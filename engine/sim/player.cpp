@@ -263,12 +263,20 @@ World::Body Player::contact_body() const {
     World::Body b;
     b.place = stand({x, y, z},
                     (static_cast<float>(heading) + static_cast<float>(kTurn) / 4) * kRadian);  // as models are turned
-    b.middle = apply(b.place, middle);
+    b.middle = apply(b.place, legs.centre);
     b.centre = {0, at(kWalkerBody.middle, kHoverBody.middle), (front - back) / 2};
     b.half = {at(kWalkerBody.side, kHoverBody.side), at(kWalkerBody.half, kHoverBody.half), (front + back) / 2};
     b.ground = at(kWalkerBody.ground, kHoverBody.ground);
     b.tall = at(kWalkerBody.tall, kHoverBody.tall);
     return b;
+}
+
+// Program: the shot is tested against the model box of the walker's actor, the legs (TestActorPair 0x450190), and of
+// the cockpit, an actor of its own that hands its hits on (WalkerTurretHandler 0x4479f0), not against the box of
+// UpdateWalkerBodyBox that walls and actors meet. The cockpit's lean is left out.
+bool Player::met_by(const World::Body& shot) const {
+    const Transform place = contact_body().place;
+    return World::meets(legs, place, shot) || World::meets(cockpit, place, shot);
 }
 
 void Player::strike() {

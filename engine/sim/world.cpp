@@ -433,6 +433,13 @@ void World::push(const Body& body, Contact& out) const {
     }
 }
 
+bool World::meets(const FrameBound& box, const Transform& place, const Body& body) {
+    const Solid s{0, 0, -1, false, place, 0, {box}};
+    bool hit = false;
+    meet(s, body, [&](const FrameBound&) { hit = true; });
+    return hit;
+}
+
 std::optional<int> World::in_solid(std::uint32_t actor, const Body& body, int mount, unsigned apart) const {
     std::optional<int> in;
     for (const Solid& s : solids_) {

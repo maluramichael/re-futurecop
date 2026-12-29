@@ -858,7 +858,7 @@ RE_TEST_DATA(the_contact_with_actors_as_recorded_in_the_original) {
         if (hover) {
             p.form = fcop::Form::Hover;
             p.transform = 1;
-            p.middle = {0, 88 / 512.0f, -168 / 512.0f};  // the legs box of the pose the mission sets
+            p.legs.centre = {0, 88 / 512.0f, -168 / 512.0f};  // the legs box of the pose the mission sets
         }
         int step = 0;
         for (const auto& [until, east, north] : recorded) {

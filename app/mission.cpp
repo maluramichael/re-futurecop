@@ -555,7 +555,12 @@ void Mission::step(unsigned buttons, int turn) {
         const fcop::FrameBound& b =
             legs->bounds[std::min(static_cast<std::size_t>(legs_frame(*legs)), legs->bounds.size() - 1)];
         player_.radius = b.radius;
-        player_.middle = b.centre;
+        player_.legs = b;
+        if (const fcop::Model* cockpit = model(2); cockpit && !cockpit->bounds.empty()) {
+            const std::size_t frame = static_cast<std::size_t>((cockpit->frames - 1) * player_.transform);
+            player_.cockpit = cockpit->bounds[std::min(frame, cockpit->bounds.size() - 1)];
+            player_.cockpit.centre = player_.cockpit.centre + fcop::top_of(*legs, 0, legs_frame(*legs));
+        }
         camera_.centre_up = b.centre.y;
         camera_.centre_ahead = b.centre.z;
     }
