@@ -700,8 +700,9 @@ std::vector<Struck> Combat::in_the_way(const Shot& shot, const Vec3& to, const W
         // longer side, and the shot's own box comes on top.
         const float side = 1 + std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
         const Vec3 rim{side, 1, side};
+        // The box of a gun of a carrier moves with it but does not turn: no rough test for those.
         std::optional<int> in;
-        if (boxed && enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1)
+        if (boxed && (b.part >= 0 || enters(shot.at, to, {b.box.low - rim, b.box.high + rim}) <= 1))
             in = world.in_solid(b.actor, own, b.part, b.apart);
         const float t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
         if (t > 1 || t > first) return;

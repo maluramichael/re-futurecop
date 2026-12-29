@@ -390,7 +390,7 @@ RE_TEST(a_rocket_bursts_where_its_box_meets_a_prop) {
 // rocket, carrier 27 lost 50 with its hull and a pod. Every part that is an actor of its own there hands the whole
 // damage on; a pod with hit points of its own keeps it.
 RE_TEST(a_rocket_in_two_parts_of_an_actor_hits_each) {
-    const auto lost = [](int kind, std::initializer_list<int> mounts, int* pod) {
+    const auto lost = [](int kind, std::initializer_list<int> mounts, int* pod, bool turned = false) {
         Range r;
         fcop::Model rocket = r.scene.models.at(1);
         rocket.bounds = {{{0, 0, 0}, 0.3f, {0.1f, 0.1f, 0.1f}, 0.1f}};
@@ -402,11 +402,13 @@ RE_TEST(a_rocket_in_two_parts_of_an_actor_hits_each) {
         a.fields[57] = 1;  // of a carrier: the pod on mount 1 has hit points of its own
         r.scene.actors.push_back(a);
         for (const int mount : mounts) {
-            fcop::Instance i{1, 10, fcop::stand({7, 0, -16}, 0)};
+            // turned: the pod was added eight cells north and has turned to the front since.
+            fcop::Instance i{1, 10, fcop::stand({7, 0, turned && mount >= 0 ? -8.0f : -16.0f}, 0)};
             i.mount = mount;
             r.scene.instances.push_back(i);
         }
         Game g(r);
+        if (turned) g.world.put(10, 1, 1, r.scene.models.at(1), fcop::stand({7, 0, -16}, 0));
         g.hold(fcop::kHeavy, 1);
         g.hold(0, 60);
         if (pod)
@@ -422,6 +424,8 @@ RE_TEST(a_rocket_in_two_parts_of_an_actor_hits_each) {
     const int hull = lost(28, {-1, 1}, &pod);
     check(hull == 25 && pod == 25,
           "hull and a pod of its own: " + std::to_string(hull) + " and " + std::to_string(pod));
+    const int met = lost(28, {-1, 1}, &pod, true);
+    check(met == 25 && pod == 25, "a pod that has turned away: " + std::to_string(met) + " and " + std::to_string(pod));
     const int item = lost(11, {-1, -1}, nullptr);
     check(item == 25, "a prop of two models: " + std::to_string(item));
 }
