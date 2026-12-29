@@ -18,6 +18,13 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no music yet, and no two-player mode.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
+
 ## Testers wanted
 
 Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
@@ -39,7 +46,7 @@ Do you remember how Future Cop felt? Play a mission next to the original and tel
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: music, two players and network games. Some shots and effects are still drawn as plain shapes.
+The numbers count features with a passing test, not how close the game feels to the original. Some shots and effects are still drawn as plain shapes.
 
 ## Screenshots
 
