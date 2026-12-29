@@ -8,11 +8,11 @@ namespace fcop {
 
 // One film of the game (MPEG-1), decoded by DirectShow of Windows, elsewhere by the program ffmpeg and without sound
 // (docs/macos.md). Video arrives as pictures, so the window draws
-// films like everything else; sound goes straight to the default device, muted in background mode. CoInitialize must
-// have run.
+// films like everything else; sound goes straight to the default device, muted in background mode. No call here waits
+// for ever: a film that does not open in time is refused, one that stops delivering counts as finished.
 class Film {
 public:
-    // Starts playing. nullptr when the file is missing or Windows cannot decode it.
+    // Starts playing. nullptr when the file is missing or cannot be decoded in time.
     static std::unique_ptr<Film> open(const std::wstring& path, bool with_sound);
     ~Film();
     Film(const Film&) = delete;
@@ -31,7 +31,6 @@ public:
 
 private:
     struct Graph;
-    static void add_sound(Graph& graph);  // DirectShow only
     explicit Film(std::unique_ptr<Graph> graph);
     std::unique_ptr<Graph> graph_;
 };

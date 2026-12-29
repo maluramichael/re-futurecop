@@ -18,14 +18,6 @@
 
 using re::test::check;
 
-#ifndef _WIN32
-// Films need COM only on Windows.
-static inline int CoInitialize(void*) {
-    return 0;
-}
-static inline void CoUninitialize() {}
-#endif
-
 namespace {
 
 void put(std::vector<uint8_t>& out, uint32_t value, int bytes) {
@@ -425,7 +417,6 @@ RE_TEST_DATA(menu_sounds_are_in_the_exe_of_the_cd) {
 
 RE_TEST_DATA(every_film_of_the_game_decodes) {
     const std::wstring folder = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\Video\\";
-    check(SUCCEEDED(CoInitialize(nullptr)), "COM");
     for (const wchar_t* name :
          {L"ea_logo", L"intro",     L"credits",   L"cwrules", L"multibrf",  L"brief1",   L"brief2",
           L"brief3",  L"brief4",    L"brief5",    L"brief6",  L"brief7",    L"brief8",   L"po_griff",
@@ -440,26 +431,36 @@ RE_TEST_DATA(every_film_of_the_game_decodes) {
         for (int i = 0; i < 300 && !got; ++i, Sleep(10)) got = film->frame(frame);
         check(got && frame.width >= 160 && frame.height >= 120, label + ".mpg delivers a picture");
     }
-    CoUninitialize();
 }
 
 RE_TEST_DATA(a_film_reports_its_end) {
-    check(SUCCEEDED(CoInitialize(nullptr)), "COM");
-    {  // the film goes before COM does
+    const auto film =
+        fcop::Film::open(fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\Video\\ea_logo.mpg", false);
+    check(film != nullptr, "opens");
+    bool done = false;
+    for (int i = 0; i < 3000 && film && !done; ++i, Sleep(10)) done = film->finished();
+    check(done, "the end arrives, the program does not stay on the film");
+}
+
+#ifdef _WIN32
+RE_TEST_DATA(a_film_that_hangs_is_given_up) {
+    _putenv_s("FUTURECOP_FILM_HANG", "1");  // its thread stops after the start, as if DirectShow blocked
+    const DWORD begin = GetTickCount();
+    {
         const auto film =
             fcop::Film::open(fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\Video\\ea_logo.mpg", false);
         check(film != nullptr, "opens");
         bool done = false;
         for (int i = 0; i < 3000 && film && !done; ++i, Sleep(10)) done = film->finished();
-        check(done, "the end arrives, the program does not stay on the film");
+        check(done, "without a new picture it counts as finished");
     }
-    CoUninitialize();
+    _putenv_s("FUTURECOP_FILM_HANG", "");
+    check(GetTickCount() - begin < 60 * 1000, "closing it does not wait for the stuck thread");
 }
+#endif
 
 RE_TEST(missing_film_is_refused) {
-    check(SUCCEEDED(CoInitialize(nullptr)), "COM");
     check(fcop::Film::open(fcop::test::exe_folder() + L"\\no-such.mpg", false) == nullptr, "no film");
-    CoUninitialize();
 }
 
 RE_TEST_DATA(winning_mission_6_plays_its_film_and_opens_zone_7) {

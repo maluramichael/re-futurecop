@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -18,6 +19,8 @@ extern char** environ;
 // films are skipped. ponytail: no sound, a decoder of our own would bring both.
 namespace fcop {
 namespace {
+
+constexpr int kStallMs = 10 * 1000;  // the decoder delivers nothing for this long: the film is over
 
 // Size and pictures a second from the sequence header, the first bytes 00 00 01 B3 of the file.
 bool read_header(const std::wstring& path, int& width, int& height, double& rate) {
@@ -59,6 +62,11 @@ struct Film::Graph {
         auto* bytes = reinterpret_cast<char*>(in.data());
         const std::size_t size = in.size() * sizeof(std::uint32_t);
         for (std::size_t at = 0; at < size;) {
+            pollfd ready = {pipe, POLLIN, 0};
+            if (::poll(&ready, 1, kStallMs) == 0) {
+                ended = true;
+                return;
+            }
             const ssize_t n = ::read(pipe, bytes + at, size - at);
             if (n < 0 && errno == EINTR) continue;
             if (n <= 0) {
