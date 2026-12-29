@@ -364,9 +364,10 @@ World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<V
 template <class Fn>
 void World::meet(const Solid& s, const Body& body, Fn hit) {
     const FrameBound& whole = s.boxes[0];
-    const Vec3 middle = body.middle, box = apply(body.place, body.centre), mid = apply(s.place, whole.centre);
+    const Vec3 middle = body.middle, mid = apply(s.place, whole.centre);
     if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + whole.ground) return;
     if (std::abs(middle.y - mid.y) >= body.tall + whole.half.y) return;
+    const Vec3 box = apply(body.place, body.centre);  // only past the rough test: the path search runs through here
     float both[3][3];  // body model space to actor model space
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)

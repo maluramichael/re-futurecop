@@ -58,6 +58,8 @@ hold none 60
 clear 60
 
 # Red switch: call the lift down, ride it up.
+# Once more: after it the walker stops further onto the lift, else the lift goes up without it.
+clear 60
 goto 117.2 -95.5
 hold action 1
 hold none 300
