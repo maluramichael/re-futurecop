@@ -117,6 +117,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 
 - Die Mini-Gun prüft nur, ob Boden oder Wand zwischen Walker und erfasstem Ziel liegen. Ohne Ziel richtet sie nichts an.
 - Raketen und Granaten enden am ersten Körper, an Boden, Wand oder am Ende ihrer Reichweite.
+- Ground under a flying shot (read in the program, `UpdateProjectile` `0x4231d0`, `GroundHeightBelow` `0x453ef0`): only the spot where a step ends is tested, against the map's faces, not against lifts or decks. The ground is the highest face up to 1/16 cell over the shot, else the lowest face of the cell, else height 0. A shot below it ends half way along that step. A raised floor over the shot therefore does not count while there is a face under the shot (test `a_rocket_flies_under_a_raised_floor`). Lobbed shells and instant shots test the whole line (`RaycastWorld`).
 - Flächenschaden fällt linear bis zum Radius auf null, ganzzahlig abgerundet. Der Abstand ist waagrecht gemessen, längere Achse plus halbe kürzere, die Höhe zählt nicht (Programm). Er trifft jeden, auch den Spieler selbst.
 - Ein Aktor mit dem Flag `0x80` nimmt keinen direkten Schaden, mit `0x200080` auch keinen Flächenschaden.
 - Zerstört ist ein Aktor erst **unter** null Trefferpunkten. Er verschwindet aus der Szene und hält niemanden mehr auf.

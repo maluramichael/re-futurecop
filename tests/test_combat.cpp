@@ -474,6 +474,24 @@ RE_TEST(shots_stop_at_walls_and_armour) {
     check(g.points(10) == 50 && g.combat.shots().empty(), "the wall stops bullet and rocket");
 }
 
+// Program: a flying shot passes under a raised floor, unless that is within 1/16 cell over it.
+RE_TEST(a_rocket_flies_under_a_raised_floor) {
+    for (const auto& [height, hit] : {std::pair{0.75f, true}, {0.62f, false}}) {
+        Range r;
+        r.turret(10, 8, 0, 50);
+        fcop::GroundFace bridge = r.terrain.ground.front();
+        bridge.v[0] = {6, height, -20};
+        bridge.v[1] = {10, height, -20};
+        bridge.v[2] = {10, height, -12};
+        bridge.v[3] = {6, height, -12};
+        r.terrain.ground.push_back(bridge);
+        Game g(r);
+        g.hold(fcop::kHeavy, 1);
+        g.hold(0, 80);
+        check((g.points(10) < 50) == hit, "floor at " + std::to_string(height));
+    }
+}
+
 RE_TEST(destroyed_actors_leave_the_world) {
     Range r;
     r.turret(10, 8, 0, 3, kTurretFlags | 0x40);  // stands in the way

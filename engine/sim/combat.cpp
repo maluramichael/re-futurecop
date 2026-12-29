@@ -749,7 +749,13 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         if (stats.type == kDroneType) keep_up(shot, next, world);
     }
     Vec3 wall;
-    const bool stopped = world.blocked(shot.at, next, wall);
+    // Program: a lobbed shell tests the whole way against the ground, any other shot only where its step ends, and one
+    // that is under it there ends half way.
+    bool stopped = world.blocked(shot.at, next, wall, lobbed(stats.type));
+    if (!stopped && !lobbed(stats.type) && world.under_ground(next)) {
+        stopped = true;
+        wall = (shot.at + next) * 0.5f;
+    }
     const Vec3 end = stopped ? wall : next;
     float first = 2;
     Body* struck = in_the_way(shot, end, world, first);

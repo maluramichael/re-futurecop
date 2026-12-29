@@ -267,20 +267,39 @@ void World::add_wall(const GroundFace& f) {
          [index](Cell& cell) { cell.walls.push_back(index); });
 }
 
+// The height of a floor's triangle at x, z; nothing when the point is beside it.
+std::optional<float> World::height_at(const Triangle& t, float x, float z) {
+    const float d = (t.b.z - t.c.z) * (t.a.x - t.c.x) + (t.c.x - t.b.x) * (t.a.z - t.c.z);
+    if (std::abs(d) < 1e-6f) return std::nullopt;
+    const float u = ((t.b.z - t.c.z) * (x - t.c.x) + (t.c.x - t.b.x) * (z - t.c.z)) / d;
+    const float v = ((t.c.z - t.a.z) * (x - t.c.x) + (t.a.x - t.c.x) * (z - t.c.z)) / d;
+    if (u < -0.001f || v < -0.001f || u + v > 1.001f) return std::nullopt;
+    return u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y;
+}
+
+bool World::under_ground(const Vec3& at) const {
+    const Cell* c = cell(at.x, at.z);
+    if (!c) return false;
+    std::optional<float> below, lowest;
+    for (const std::uint32_t i : c->floors) {
+        if (floors_[i].actor) continue;  // lifts and decks are no ground
+        const std::optional<float> height = height_at(floors_[i], at.x, at.z);
+        if (!height) continue;
+        if (!lowest || *height < *lowest) lowest = height;
+        if (*height < at.y + 1.0f / 16 && (!below || *height > *below)) below = height;
+    }
+    return at.y < (below ? *below : lowest.value_or(0));
+}
+
 bool World::floor(float x, float z, float top, Floor& out) const {
     const Cell* c = cell(x, z);
     if (!c) return false;
     bool found = false;
     for (const std::uint32_t i : c->floors) {
         const Triangle& t = floors_[i];
-        const float d = (t.b.z - t.c.z) * (t.a.x - t.c.x) + (t.c.x - t.b.x) * (t.a.z - t.c.z);
-        if (std::abs(d) < 1e-6f) continue;
-        const float u = ((t.b.z - t.c.z) * (x - t.c.x) + (t.c.x - t.b.x) * (z - t.c.z)) / d;
-        const float v = ((t.c.z - t.a.z) * (x - t.c.x) + (t.a.x - t.c.x) * (z - t.c.z)) / d;
-        if (u < -0.001f || v < -0.001f || u + v > 1.001f) continue;
-        const float height = u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y;
-        if (height > top || (found && height <= out.height)) continue;
-        out = {height, t.surface, normal_of(t.a, t.b, t.c), t.actor};
+        const std::optional<float> height = height_at(t, x, z);
+        if (!height || *height > top || (found && *height <= out.height)) continue;
+        out = {*height, t.surface, normal_of(t.a, t.b, t.c), t.actor};
         found = true;
     }
     return found;
@@ -465,7 +484,7 @@ bool World::hidden(const Vec3& from, const Vec3& to) const {
     return false;
 }
 
-bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
+bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at, bool floors) const {
     const float length = sim_math::hypot(to.x - from.x, to.z - from.z);
     const int pieces = static_cast<int>(length / 0.1f) + 1;
     Vec3 last = from;
@@ -476,7 +495,7 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at) const {
         if (!c) return true;  // off the map
         // A floor between the height before and the one now; bridges further up do not count.
         Floor f;
-        if (floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
+        if (floors && floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
         if (crosses_wall(*c, last, at)) return true;
         last = at;
     }

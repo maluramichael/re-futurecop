@@ -67,8 +67,13 @@ public:
     Contact strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const;
     // Whether the ground hides to from from (for the camera).
     bool hidden(const Vec3& from, const Vec3& to) const;
-    // Whether ground or a wall is in the way of a shot from from to to; at is where it hits.
-    bool blocked(const Vec3& from, const Vec3& to, Vec3& at) const;
+    // Whether ground or a wall is in the way of a shot from from to to; at is where it hits. Without floors only walls
+    // and the edge of the map.
+    bool blocked(const Vec3& from, const Vec3& to, Vec3& at, bool floors = true) const;
+    // The original's ground test of a flying shot, made where a step ends: below the map's face there, which is the
+    // highest one up to 1/16 over the shot, else the lowest, else height 0 (UpdateProjectile 0x4231d0,
+    // GroundHeightBelow 0x453ef0). A raised floor over the shot does not count while there is one under it.
+    bool under_ground(const Vec3& at) const;
     // Takes a destroyed actor out: it stands in nobody's way any more.
     void remove(std::uint32_t actor);
     // An actor's floors and boxes go along: up by dy, or anywhere with its box.
@@ -93,6 +98,7 @@ private:
         std::uint8_t surface;
         std::uint32_t actor;
     };
+    static std::optional<float> height_at(const Triangle& t, float x, float z);
     static std::vector<Triangle> floors_of(std::uint32_t actor, const Model& model, const Transform& place);
     // The floors of this actor are these now.
     void set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh);
