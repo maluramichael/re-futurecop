@@ -64,6 +64,7 @@ Tools, in Python with `uv run --no-project python -I <tool>`:
 | `tools/oracle/run.py <script>` | the running original for comparison, Windows ([docs/oracle.md](docs/oracle.md)) |
 | `tools/shots.py` | takes the gallery again, list in `docs/images/shots.txt`; needs `uv run --no-project --with pillow` |
 | `tools/testmap.py` | prints the test cases the current changes pick |
+| `tools/doc_check.py` | docs rule: at most 300 lines per file, every file in the index, no dead links or `docs/` paths |
 | `tools/progress.py --record` | takes a full test run over into `progress/`, chart and README |
 | `tools/xp_check.py <setup.exe>` | finds imports Windows XP does not have |
 

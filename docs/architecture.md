@@ -1,5 +1,7 @@
 # Aufbau der Engine
 
+Alle Dokumente: [README.md](README.md).
+
 Eigene Engine in C++17 mit Direct3D 9, lauffähig ab Windows XP. Sie liest die Dateien der eigenen Kopie und übernimmt keinen Code aus der Original-EXE, keine Hooks, keine Original-DLLs.
 
 ## Schichten

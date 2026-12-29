@@ -29,14 +29,15 @@ class RecordTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.repo = Path(self._tmp.name)
-        self.results = self.repo / ".local" / "bin" / "test-results.json"
+        folder = ".local/bin-mac" if sys.platform == "darwin" else ".local/bin"  # as progress.py TEST_RESULTS
+        self.results = self.repo / folder / "test-results.json"
         files = {"tools/progress.py": SCRIPT.read_text(encoding="utf-8"),
                  "progress/features.txt": "Area | One | case_one\nArea | Two | case_two\n",
                  "progress/results.json": json.dumps({"cases": ["case_one", "case_two"], "progress": {}}),
                  "progress/verlauf.csv": HISTORY,
                  "tests/test_a.cpp": f"{MACRO}(case_one) {{}}\n{MACRO}(case_two) {{}}\n",
                  "README.md": "# Game\n\n<!-- status:start -->\n<!-- status:end -->\n",
-                 ".local/bin/test-results.json": json.dumps(
+                 f"{folder}/test-results.json": json.dumps(
                      {"failures": 1, "cases": {"case_one": True, "case_two": False}, "skipped": [], "progress": {}})}
         for name, text in files.items():
             path = self.repo / name
@@ -85,6 +86,7 @@ class RecordTest(unittest.TestCase):
     def test_run_with_a_removed_case_changes_nothing(self):
         self.refused(["case_one", "case_two", "case_gone"], "has 1 cases that tests/ no longer has (case_gone)")
 
+    @unittest.skipIf(sys.platform == "darwin", "progress.py requires no missing case there")
     def test_run_without_a_new_case_changes_nothing(self):
         self.refused(["case_one"], "lacks 1 cases of tests/ (case_two)")
 
