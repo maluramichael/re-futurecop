@@ -46,9 +46,11 @@ class Record(unittest.TestCase):
                 return progress.record([], [])
 
     def test_a_run_of_an_older_build_is_not_taken(self):
-        cases = sorted(progress.required_cases())
-        self.assertEqual(set(cases), set(testmap.cases()))
-        self.assertIsNone(self.record(cases[1:]))  # built before a rebase that added cases[0]
+        cases = sorted(testmap.cases())
+        self.assertEqual(progress.still_in_source(set(cases)), set(cases))
+        self.assertLessEqual(Map.missions, progress.required_cases())
+        added = min(Map.missions)  # stands in #ifndef _DEBUG
+        self.assertIsNone(self.record([c for c in cases if c != added]))  # built before a rebase that added it
         self.assertEqual(self.record(cases)[0]["cases"], cases)
 
 
