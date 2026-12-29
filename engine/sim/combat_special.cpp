@@ -13,7 +13,6 @@ using namespace combat_math;
 namespace {
 
 constexpr std::uint32_t kNoSplashDamage = 0x200080, kHidden = 1;  // flags of an actor
-constexpr int kPropClass = 11;                                    // no mine minds these
 
 constexpr int kPieces = 4;           // besides the shell that splits
 constexpr float kScatter = 2;        // cells per second they fly apart at most, along either axis
@@ -125,7 +124,7 @@ bool Combat::roll(Shot& shot, Player& player, World& world) {
         over = world.blocked(shot.at, next, wall);
         if (over) next = wall;
         float first = 2;
-        in_the_way(shot, next, first);
+        in_the_way(shot, next, world, first);
         if (shot.owner && player.state != State::Dead)
             first = std::min(first, enters(shot.at, next, player_box(player)));
         if (first <= 1) {

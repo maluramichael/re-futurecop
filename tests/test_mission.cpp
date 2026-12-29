@@ -938,6 +938,11 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
                    {"goto 87.5 -117", "goto 87.5 -120.5", "hold left 37", "hold special 30", "hold none 60",
                     "goto 87.5 -117", "goto 117 -117", "goto 117.5 -120.5", "goto 115.56 -120.5", "hold special 30",
                     "hold none 60", "hold special 30", "hold none 60", "goto 117 -117", "goto 88 -117"});
+        // Flamingo 159 is shot from the north: only stray fire on the way there used to hit it.
+        lines = detour(lines, "goto 70.5 -113.5",
+                       {"goto 70.6 -112", "goto 70.6 -113.5", "hold special 30", "hold none 90"});
+        // After that shot the straight way to the armour station is taken when the walker gets there.
+        lines = detour(lines, "goto 86 -96", {"goto 88 -93"});
         lines = detour(lines, "goto 124.1 -81.8",
                        {"place 119 -68.75", "goto 121 -68.75", "hold special 250", "hold none 90", "hold special 30",
                         "hold none 90", "hold special 30", "hold none 90", "place 124.1 -81.8", kInvulnerable});

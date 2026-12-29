@@ -363,6 +363,29 @@ RE_TEST(special_and_enemy_shots_fly_a_step_later) {
     check(h.combat.shots()[0].at.x < from.x, "then it flies at the player");
 }
 
+// Running original (a rocket into the parked cars of mission 1): a shot meets a prop at the end of the first step in
+// which their model boxes overlap, not where the way of its origin enters the prop.
+RE_TEST(a_rocket_bursts_where_its_box_meets_a_prop) {
+    Range r;
+    fcop::Model rocket = r.scene.models.at(1);
+    rocket.bounds = {{{0, 0, 0.5f}, 0.3f, {0.1f, 0.1f, 0.5f}, 0.5f}};  // the nose a cell ahead of its origin
+    r.scene.models.emplace(2, rocket);
+    for (fcop::Actor& a : r.scene.actors)
+        if (a.number == 3) a.slots = {{"Cobj", 2}};
+    r.scene.actors.push_back(living(10, 11, 0x40, 1000, kEnemy));
+    r.scene.instances.push_back({1, 10, fcop::stand({7, 0, -16}, 0)});  // its near face at 6.5
+    Game g(r);
+    g.hold(fcop::kHeavy, 1);
+    float burst = 0;
+    for (int i = 0; i < 60 && burst == 0; ++i) {
+        g.hold(0, 1);
+        for (const fcop::EffectEvent& e : g.combat.take_events())
+            if (e.radius == 0.3f) burst = e.at.x;
+    }
+    check(burst > 5.5f && burst < 6, "the nose is in the box, the origin still short of it: " + std::to_string(burst));
+    check(g.points(10) == 975, "and it takes the damage");
+}
+
 // Damage 200 (block+12) falling off to nothing at 1638 (block+14) * 16 / 8192 = 3.2 cells (program), 25 shells
 // (block+2) and a quarter more, reload 32 (block+8) = 601 ticks: every 76th step.
 RE_TEST(mortar_is_lobbed_and_splashes) {

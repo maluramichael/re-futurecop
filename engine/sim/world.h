@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -59,6 +60,8 @@ public:
     };
     // Adds the actors the body is in to out, and their push.
     void push(const Body& body, Contact& out) const;
+    // Whether the body is in the solid of this actor, nothing when the actor has none. A flying shot is a body too.
+    std::optional<bool> in_solid(std::uint32_t actor, const Body& body) const;
     // The box of four corners moving from from to to, as the original tests it: the way of each corner and the four
     // sides against walls. A corner's y is the height that is tested.
     Contact strike(const std::array<Vec3, 4>& from, const std::array<Vec3, 4>& to) const;
@@ -104,6 +107,9 @@ private:
         std::vector<FrameBound> boxes;  // of the frame it shows: the whole, then its parts
     };
     static void stand_at(Solid& solid, const Model& model, const Transform& place, int frame);
+    // Calls hit(part) for every part box of the solid that the body is in.
+    template <class Fn>
+    static void meet(const Solid& solid, const Body& body, Fn hit);
     struct Cell {
         std::vector<std::uint32_t> floors, walls;
     };

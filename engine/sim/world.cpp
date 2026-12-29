@@ -359,33 +359,41 @@ World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<V
 }
 
 // A rough test of radius and height, then the boxes: each of the two, turned into the other's frame, has to
-// overlap it. Every part box that does pushes the body out along the axes of the actor.
+// overlap it. The program uses this one test between any two bodies (TestActorPair 0x450190, TestBodyOverlap
+// 0x44f640).
+template <class Fn>
+void World::meet(const Solid& s, const Body& body, Fn hit) {
+    const FrameBound& whole = s.boxes[0];
+    const Vec3 middle = body.middle, box = apply(body.place, body.centre), mid = apply(s.place, whole.centre);
+    if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + whole.ground) return;
+    if (std::abs(middle.y - mid.y) >= body.tall + whole.half.y) return;
+    float both[3][3];  // body model space to actor model space
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            both[i][j] = s.place.m[0][i] * body.place.m[0][j] + s.place.m[1][i] * body.place.m[1][j] +
+                         s.place.m[2][i] * body.place.m[2][j];
+    const Vec3 body_in_actor = spread(both, body.half);
+    const float across[3][3] = {{both[0][0], both[1][0], both[2][0]},
+                                {both[0][1], both[1][1], both[2][1]},
+                                {both[0][2], both[1][2], both[2][2]}};
+    for (std::size_t k = s.boxes.size() > 1 ? 1 : 0; k < s.boxes.size(); ++k) {
+        const FrameBound& part = s.boxes[k];
+        if (!overlap(back(s.place, box - s.place.t) - part.centre, body_in_actor, part.half)) continue;
+        if (!overlap(back(body.place, apply(s.place, part.centre) - box), body.half, spread(across, part.half)))
+            continue;
+        hit(part);
+    }
+}
+
+// Every part box the body is in pushes it out along the axes of the actor.
 // ponytail: walks every solid once a step, a grid when a mission makes that show.
 void World::push(const Body& body, Contact& out) const {
     if (ghost) return;
-    const Vec3 middle = body.middle, box = apply(body.place, body.centre);
     for (const Solid& s : solids_) {
-        const FrameBound& whole = s.boxes[0];
-        const Vec3 mid = apply(s.place, whole.centre);
-        if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + whole.ground) continue;
-        if (std::abs(middle.y - mid.y) >= body.tall + whole.half.y) continue;
-        float both[3][3];  // body model space to actor model space
-        for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j)
-                both[i][j] = s.place.m[0][i] * body.place.m[0][j] + s.place.m[1][i] * body.place.m[1][j] +
-                             s.place.m[2][i] * body.place.m[2][j];
-        const Vec3 body_in_actor = spread(both, body.half);
-        const float across[3][3] = {{both[0][0], both[1][0], both[2][0]},
-                                    {both[0][1], both[1][1], both[2][1]},
-                                    {both[0][2], both[1][2], both[2][2]}};
         bool hit = false;
-        for (std::size_t k = s.boxes.size() > 1 ? 1 : 0; k < s.boxes.size(); ++k) {
-            const FrameBound& part = s.boxes[k];
-            if (!overlap(back(s.place, box - s.place.t) - part.centre, body_in_actor, part.half)) continue;
-            if (!overlap(back(body.place, apply(s.place, part.centre) - box), body.half, spread(across, part.half)))
-                continue;
+        meet(s, body, [&](const FrameBound& part) {
             hit = true;
-            const Vec3 local = back(s.place, middle - s.place.t) - part.centre;
+            const Vec3 local = back(s.place, body.middle - s.place.t) - part.centre;
             const auto away = [&](float d) { return d < 0 ? -s.push : s.push; };
             Vec3 f{away(local.x), away(local.y), away(local.z)};
             // Level with the box only the sides push: the one the middle is beyond, both at half inside it.
@@ -404,9 +412,19 @@ void World::push(const Body& body, Contact& out) const {
             const Vec3 way = turned(s.place, f);
             out.px += way.x;
             out.pz += way.z;
-        }
+        });
         if (hit) out.actors.push_back(s.actor);
     }
+}
+
+std::optional<bool> World::in_solid(std::uint32_t actor, const Body& body) const {
+    for (const Solid& s : solids_) {
+        if (s.actor != actor) continue;
+        bool hit = false;
+        meet(s, body, [&](const FrameBound&) { hit = true; });
+        return hit;
+    }
+    return std::nullopt;
 }
 
 // Whether the way from last to at crosses a wall of the cell at a height between its edges.

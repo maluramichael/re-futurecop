@@ -22,6 +22,7 @@ constexpr int kFlamethrower = 14, kBeamType = 17, kDroneType = 21;
 constexpr float kMineGravity = 8;  // cells per second squared, program
 constexpr int kShellType = 4, kSplitType = 20, kMineType = 5, kSpreadType = 8, kGrenadeType = 9, kRingType = 15;
 
+constexpr int kPropClass = 11;  // actor class of the things standing around
 inline bool lobbed(int type) {
     return type == kShellType || type == kSplitType;
 }

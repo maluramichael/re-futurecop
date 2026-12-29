@@ -667,11 +667,32 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     pieces_.push_back(shot);
 }
 
-Body* Combat::in_the_way(const Shot& shot, const Vec3& to, float& first) {
+Body* Combat::in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first) {
     Body* struck = nullptr;
     first = 2;
+    // The shot's own model box where this step ends.
+    World::Body own;
+    bool boxed = false;
+    if (const auto found = scene_->models.find(shot.stats.model); found != scene_->models.end())
+        if (const std::vector<FrameBound>& bounds = found->second.bounds; !bounds.empty()) {
+            Transform place = shot_place(shot);
+            place.t = to;
+            own = {place, apply(place, bounds[0].centre), bounds[0].centre, bounds[0].half, bounds[0].ground,
+                   bounds[0].half.y};
+            boxed = true;
+        }
     const auto test = [&](Body& b) {
-        const float t = b.alive && !b.open ? enters(shot.at, to, b.box) : 2;
+        float t = 2;
+        if (b.alive && !b.open) {
+            // Program: a shot meets an actor where their model boxes overlap at the end of a step, not where the way
+            // between enters. ponytail: props only, which stand still and have one model; turrets and vehicles follow
+            // once their solids move and turn with them.
+            constexpr Vec3 kRim{1, 1, 1};  // wider than a shot's box and a model box beyond its corners
+            std::optional<bool> in;
+            if (boxed && b.kind == kPropClass && enters(shot.at, to, {b.box.low - kRim, b.box.high + kRim}) <= 1)
+                in = world.in_solid(b.actor, own);
+            t = !in ? enters(shot.at, to, b.box) : *in ? 1 : 2;
+        }
         if (t < first) {
             first = t;
             struck = &b;
@@ -731,7 +752,7 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
     const bool stopped = world.blocked(shot.at, next, wall);
     const Vec3 end = stopped ? wall : next;
     float first = 2;
-    Body* struck = in_the_way(shot, end, first);
+    Body* struck = in_the_way(shot, end, world, first);
     bool on_player = false;
     if (shot.owner && player.state != State::Dead) {
         // A shot's box reaches round the point aimed at too, which lies behind a hover.
