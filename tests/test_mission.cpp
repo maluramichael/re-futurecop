@@ -367,6 +367,21 @@ RE_TEST_DATA(the_walker_leans_its_arm_guns_to_the_locked_target) {
         off = std::min(off, std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
     }
     check(off < 0.005f, "it starts where the original's does, " + std::to_string(off) + " off");
+    // It clears the raised floor on the way and bursts on the vehicle in the same step as the original's, 13 after it
+    // appears: the last place it flies on from is the one recorded there.
+    const auto hit_points = [&] { return mission.combat().body(71)->vitals.hit_points; };
+    const auto before = hit_points();
+    fcop::Vec3 last{};
+    int steps = 0;
+    for (; steps < 40 && hit_points() == before; ++steps) {
+        for (const fcop::Shot& shot : mission.combat().shots())
+            if (shot.owner == 0) last = shot.at;
+        mission.hold(0, 1);
+    }
+    check(steps == 13, "vehicle 71 is hit after " + std::to_string(steps) + " steps");
+    const fcop::Vec3 d{last.x - 103.260f, last.y - 0.3613f, last.z + 83.910f};
+    const float away = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    check(away < 0.01f, "it flies the original's way to the end, " + std::to_string(away) + " off");
 }
 
 // Program (UpdateTurretActor 0x41c3e0): turret 217 of mission 1 pitches down to the walker, gun and muzzle together.

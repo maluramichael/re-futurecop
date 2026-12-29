@@ -217,6 +217,8 @@ private:
     std::vector<Obstacle> obstacles(const Combat& combat, const Player& player) const;
     void brake(const Combat& combat, const Player& player);
     void brake_for(Enemy& enemy, const Obstacle& ahead);
+    // Where each actor is aimed at (Body::middle).
+    void set_middles(const Scene& scene, Combat& combat) const;
     // Stands the World's bodies where the parts are shown.
     void place_solids(const Scene& scene, World& world) const;
     // How the parts of an actor move, as Instance::moves.

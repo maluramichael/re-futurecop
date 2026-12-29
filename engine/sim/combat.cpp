@@ -255,8 +255,8 @@ void Combat::move(std::uint32_t actor, const Vec3& by) {
     });
 }
 
-void Combat::set_gun(std::uint32_t actor, const Vec3& middle) {
-    if (Body* b = edit(actor)) b->gun = middle;
+void Combat::set_middle(std::uint32_t actor, const Vec3& middle) {
+    if (Body* b = edit(actor)) b->aim = middle;
 }
 
 void Combat::reshape(std::uint32_t actor, const Bounds& box) {
@@ -491,7 +491,7 @@ void Combat::lean_to_target(const Player& player) {
     constexpr float kUnits = kTurn / (2 * 3.14159265f);
     Lean want;
     if (const Body* locked = target()) {
-        const Vec3 d = locked->centre() - mount_;
+        const Vec3 d = locked->middle() - mount_;
         float longer = std::max(std::fabs(d.x), std::fabs(d.z)), shorter = std::min(std::fabs(d.x), std::fabs(d.z));
         if (shorter > longer / 2) {
             const float rest = longer - shorter;
