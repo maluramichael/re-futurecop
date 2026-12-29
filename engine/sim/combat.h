@@ -214,9 +214,15 @@ public:
                     int difficulty = kNormal);
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
-    // Where the two arm guns of the walker let a shot go in this step, the right one first: the heavy shots leave from
-    // there, everything else (and all without it) from gun_point().
-    void arms(const std::array<Vec3, 2>& guns) { arms_ = guns; }
+    // Where the two arm guns of the walker stand level in this step, the right one first, and the mount its cockpit
+    // leans from: the heavy shots leave from there with the lean, everything else (and all without it) from
+    // gun_point().
+    void arms(const std::array<Vec3, 2>& guns, const Vec3& mount) {
+        arms_ = guns;
+        mount_ = mount;
+    }
+    // Toward the lock, turned in step() before anything is fired.
+    const Lean& lean() const { return lean_; }
     // The arms settle by one step, before they are placed for it (program: before the triggers, 0x447329).
     void settle_arms();
     // How far each arm stands back along its axis after its heavy shot, in cells, the right one first.
@@ -318,6 +324,7 @@ private:
     Body* in_the_way(const Shot& shot, const Vec3& to, const World& world, float& first);
     void aim(unsigned pressed, const Player& player);
     void fire(const Weapon& weapon, Player& player, World& world);
+    void lean_to_target(const Player& player);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.
     void trace(const Vec3& from, const Vec3& to, bool powered);
     // The beam of an electric gun of others: the lines its effect asks for.
@@ -396,8 +403,10 @@ private:
     const EffectData* effects_;
     int target_ = -1;
     std::optional<std::array<Vec3, 2>> arms_;  // see arms()
-    std::array<int, 2> kick_{};                // ticks left of each arm's kick
-    unsigned sparks_ = 1;  // chance of the beams, so that they do not change what the player's shots do
+    Vec3 mount_{};
+    Lean lean_;
+    std::array<int, 2> kick_{};  // ticks left of each arm's kick
+    unsigned sparks_ = 1;        // chance of the beams, so that they do not change what the player's shots do
     int team_ = 0;
     float player_points_ = 1;
     int difficulty_;
