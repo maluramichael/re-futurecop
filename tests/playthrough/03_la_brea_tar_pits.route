@@ -115,6 +115,8 @@ goto 94 -120.5
 goto 90 -121.5
 goto 88.5 -124.7
 hold none 10
+# The guards first: with them alive the hall takes more armour than the walker has to spare.
+clear 40
 blast 293
 clear 20
 goto 90 -121.5

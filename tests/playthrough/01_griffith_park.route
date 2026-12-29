@@ -20,6 +20,8 @@ hold none 300
 # soldiers by it.
 goto 76.6 -109
 goto 79 -100
+# Without the guards gone first the walker dies on the way west.
+clear 40
 goto 86 -101
 goto 89.5 -101
 goto 85.1 -96.6
