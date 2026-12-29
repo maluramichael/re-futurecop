@@ -185,10 +185,11 @@ struct Game {
     bool alive(std::uint32_t actor) const { return combat.body(actor)->alive; }
 };
 
+constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                    L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
+
 // Whether every map has these weapons with these values.
 void same_in_every_map(const std::string& game_dir, std::initializer_list<const Gun*> guns) {
-    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
-                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
     const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
     for (const wchar_t* name : kMaps) {
         int found = 0;
@@ -1318,8 +1319,6 @@ RE_TEST_DATA(special_weapon_effects_and_models) {
 // Every map defines the same fifteen player weapons; the three the walker starts with have the values the tests above
 // use. The weapon definitions of the other actors (class 98) are one such block each.
 RE_TEST_DATA(start_weapons_in_every_map) {
-    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
-                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
     const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
     std::size_t others = 0;
     for (const wchar_t* name : kMaps) {
@@ -1365,8 +1364,6 @@ RE_TEST_DATA(weapons_name_the_models_of_their_shots) {
     constexpr Models kModels[] = {{0, 0, 0},      {1, 0, 0},      {2, 0, 0},      {3, 0, 0},      {5, 0, 0},
                                   {16, 131, 131}, {18, 0, 0},     {19, 132, 133}, {20, 134, 135}, {21, 136, 136},
                                   {32, 137, 137}, {33, 134, 135}, {34, 138, 139}, {35, 0, 0},     {36, 140, 140}};
-    constexpr const wchar_t* kMaps[] = {L"ConFt", L"HK",   L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
-                                        L"M3B",   L"M4A1", L"Mp",   L"OV",   L"OVMP", L"Slim", L"Un"};
     const std::wstring missions = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
     for (const wchar_t* name : kMaps) {
         const std::string map = fcop::test::utf8(name);
