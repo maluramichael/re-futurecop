@@ -96,7 +96,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
       window_(window),
       level_(std::move(level)),
       voices_(fcop::background_mode()),
-      music_(std::move(level_.music), fcop::background_mode()),
+      music_(std::move(level_.music)),
       original_(original_controls),
       weapons_(weapons),
       difficulty_(difficulty),

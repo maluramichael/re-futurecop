@@ -7,8 +7,8 @@
 // The music of a mission while it is played: over and over from its first block.
 class MissionMusic {
 public:
-    // An empty wave stays silent.
-    MissionMusic(std::vector<std::uint8_t> wav, bool silent);
+    // An empty wave stays silent. In background mode no device is opened.
+    explicit MissionMusic(std::vector<std::uint8_t> wav);
 
     // A step of the mission, in 1/300 s. true when the music starts with it.
     bool step(int ticks);

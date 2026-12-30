@@ -46,7 +46,7 @@ RE_TEST(mission_music_becomes_a_looping_wave) {
     check(wave.size == kBlocks * fcop::kMusicBlock * 2, "every block of it");
 
     fcop::test::Listening ear(fcop::kMusicRate);  // a frame of music is one of the mixer
-    MissionMusic music(wav, true);
+    MissionMusic music(wav);
     check(loudest(ear.mixer, 10) == 0, "silent before the first step");
     check(music.step(8) && !music.step(8), "starts once");
     check(loudest(ear.mixer, 10) == level_of_block(0), "with the first block");
@@ -70,7 +70,7 @@ RE_TEST(mission_music_becomes_a_looping_wave) {
     music.step(8);
     check(loudest(ear.mixer, 10) == level_of_block(0), "a mission that begins again begins its music again");
 
-    MissionMusic none({}, true);
+    MissionMusic none({});
     none.rewind();
     none.pause();
     check(!none.step(8), "without music nothing starts");
@@ -93,7 +93,7 @@ RE_TEST_DATA(every_mission_file_has_music) {
         }
         check(wave.size % (fcop::kMusicBlock * 2) == 0, "whole blocks, so it repeats without a gap: " + where);
         fcop::test::Listening ear(fcop::kMusicRate);
-        MissionMusic music(wav, true);
+        MissionMusic music(wav);
         music.step(8);
         check(loudest(ear.mixer, wave.size / 2) > 4096, "it can be heard: " + where);
     }

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "core/background.h"
 #include "data/music.h"
 #include "data/wav.h"
 
@@ -16,15 +17,16 @@ constexpr int kBuffered = 9;
 
 }  // namespace
 
-MissionMusic::MissionMusic(std::vector<std::uint8_t> wav, bool silent)
+MissionMusic::MissionMusic(std::vector<std::uint8_t> wav)
     : wav_(std::move(wav)),
-      voice_(silent),
+      voice_(fcop::background_mode()),
       blocks_(wav_.size() > fcop::kWavHeader ? static_cast<int>((wav_.size() - fcop::kWavHeader) / kBlockBytes) : 0) {}
 
 bool MissionMusic::step(int ticks) {
     if (!blocks_) return false;
-    const bool starts = !std::exchange(playing_, true);
+    const bool starts = !playing_;
     if (starts) voice_.loop(0, wav_);
+    playing_ = true;
     ticks_ += ticks;
     return starts;
 }

@@ -23,6 +23,8 @@ struct Listening {
     ~Listening() { Mixer::recording = nullptr; }
     Listening(const Listening&) = delete;
     Listening& operator=(const Listening&) = delete;
+    Listening(Listening&&) = delete;
+    Listening& operator=(Listening&&) = delete;
     Mixer mixer;
 };
 
