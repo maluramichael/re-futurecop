@@ -54,6 +54,8 @@ kill 276
 kill 277
 kill 279
 kill 280
+# He brakes for the guard who waits outside.
+kill 166
 
 # The warden walks to his place and frees lift 63, it goes up on the action key.
 hold none 400

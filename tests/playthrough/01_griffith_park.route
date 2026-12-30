@@ -113,6 +113,8 @@ goto 128.3 -110.6
 hold none 120
 hold action 8
 hold none 30
+# Whoever comes after the walker, before the towers.
+clear 40
 goto 123.5 -108.7
 kill 110
 goto 131.6 -94.8
@@ -124,6 +126,8 @@ hold none 10
 # From the terrace north of the pit: the east tower, then the cannon that comes once both towers are down.
 goto 130 -104
 kill 345
+# Out of the way of the cannon.
+goto 129 -105.5
 hold none 120
 kill 358
 hold none 300

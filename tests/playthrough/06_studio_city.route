@@ -94,7 +94,7 @@ hold none 5
 
 # The room of the four switches over the moving platforms. The waits are tuned to their round.
 goto 119.1 -104.1
-hold none 285
+hold none 165
 goto 125.2 -104.1
 goto 126.47 -101.3
 hold none 76
@@ -146,7 +146,7 @@ hold none 9
 hold none 30
 goto 126.5 -102.2
 goto 126.5 -106.5
-hold none 176
+hold none 146
 goto 126.5 -108.25
 hold action 1
 hold none 9
@@ -286,7 +286,7 @@ hold action 1
 hold none 9
 hold action 1
 hold none 9
-hold none 30
+hold none 130
 goto 136.5 -101.8
 
 # Around the middle to the main teleporter, to the square before the castle.

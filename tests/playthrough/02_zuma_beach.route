@@ -107,6 +107,8 @@ goto 134.3 -96.5
 blast 149
 blast 293
 blast 148
+# The last of the six, before that the gate to the station stays shut.
+kill 21
 hold none 60
 
 # Armour, the switch that turns the flames off, a boost for the gun, rockets full.
@@ -137,9 +139,7 @@ hold none 60
 
 # The big tank, after a short wait. The floor it stands on goes with it, and the player on it drops into the tunnel.
 goto 133 -72
-hold none 60
-goto 127 -72
-hold none 100
+hold none 160
 kill 65
 hold none 60
 goto 108.7 -72.7
