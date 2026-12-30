@@ -3,10 +3,13 @@
   "game": "Future Cop: L.A.P.D.",
   "system": "PC (Windows)",
   "type": "port",
-  "status": "exploring",
+  "status": "in-progress",
+  "wikidata": "Q1643114",
   "project": "re-futurecop",
   "approach": "Own C++ engine that reads the game data of the player's own copy.",
-  "targets": ["Windows"],
+  "targets": ["Windows", "macOS", "Linux"],
+  "notes": "All eight Crime War missions are probably playable, plus Precinct Assault against Sky Captain; the autopilot wins missions 5 to 8 only with combat damage off. Music, two players and network play are missing.",
+  "help": ["playtesting", "bug reports"],
   "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
   "tags": ["engine-reimplementation"]
 }

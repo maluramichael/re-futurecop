@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_names
 import machine
 import testmap
 from machine import REPO, run
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> None:
     o = p.parse_args(argv)
     if not machine.WINDOWS:
         sys.exit("this build is for Windows, elsewhere: sh tools/build-mac.sh -t (docs/macos.md)")
+    check_names.main()  # the same type name in two headers stops here (handbook 17)
     # Throttled: the machine is used on the side. Child processes inherit the priority.
     import ctypes
     kernel = ctypes.windll.kernel32
