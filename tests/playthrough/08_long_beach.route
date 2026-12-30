@@ -159,6 +159,9 @@ goto 166 -122
 goto 164 -108
 goto 150 -105
 goto 135.5 -100.4
+# The way leads over moving platforms. Without this wait the walker asks for a way while one carries it, the goal is
+# out of reach then, and the search tries all its places for nothing (FUT-6723).
+hold none 200
 goto 128.56 -99
 hold action 1
 hold none 40
