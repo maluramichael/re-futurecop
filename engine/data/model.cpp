@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "core/sim_math.h"
 #include "data/chunks.h"
 
 namespace fcop {
@@ -315,7 +316,7 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
 
 Transform axis_turn(int axis, float angle) {
     Transform r;
-    const float c = std::cos(angle), s = std::sin(angle);
+    const float c = sim_math::cos(angle), s = sim_math::sin(angle);
     const int a = (axis + 1) % 3, b = (axis + 2) % 3;
     r.m[a][a] = c;
     r.m[a][b] = -s;

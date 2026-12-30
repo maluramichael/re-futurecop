@@ -227,7 +227,7 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             w.timer -= w.stats.delay;
             --w.burst;
             const Vec3 from = muzzle(e, w, combat);
-            const Vec3 to = plus(from, {w.stats.range * std::sin(e.aim), 0, w.stats.range * std::cos(e.aim)});
+            const Vec3 to = plus(from, {w.stats.range * sim_math::sin(e.aim), 0, w.stats.range * sim_math::cos(e.aim)});
             combat.shoot(e.actor, w.stats, from, player, world, {0, false, &to});
         }
         if (w.at_actor < 0) continue;

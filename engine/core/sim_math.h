@@ -25,6 +25,7 @@ using std::sin;
 namespace detail {
 
 constexpr double kHalfPi = 1.57079632679489661923;
+constexpr double kHalfPiRest = 6.123233995736766e-17;  // what the double above lacks
 
 // Taylor series for |x| <= pi/4, error below 1e-16.
 inline double sin_series(double x) {
@@ -42,10 +43,12 @@ inline double cos_series(double x) {
 
 // Sine of x + quarter * pi/2.
 inline double sin_quarters(float x, int quarter) {
-    const double limited = std::fmod(double(x), 4.0 * kHalfPi);  // NaN for infinity
-    if (!(std::fabs(limited) <= 4.0 * kHalfPi)) return std::numeric_limits<double>::quiet_NaN();
+    // No angle of the game is that large; fmod gives NaN for infinity.
+    const double limited = std::fabs(x) < 1e9f ? double(x) : std::fmod(double(x), 4.0 * kHalfPi);
+    if (std::isnan(limited)) return limited;
     const double turns = std::floor(limited / kHalfPi + 0.5);
-    const double rest = limited - turns * kHalfPi;
+    // Rounded once and with the rest of pi/2: near a zero of the function the error of a double would be seen.
+    const double rest = std::fma(-turns, kHalfPi, limited) - turns * kHalfPiRest;
     const int quadrant = (int(turns) + quarter) & 3;
     const double value = (quadrant & 1) ? cos_series(rest) : sin_series(rest);
     return (quadrant & 2) ? -value : value;

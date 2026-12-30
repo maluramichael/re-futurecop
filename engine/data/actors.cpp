@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "data/chunks.h"
 
 namespace fcop {
@@ -128,7 +129,7 @@ bool weapon_def(const Actor& a, int& id, WeaponStats& out) {
 
 GunBlock gun_block(const Actor& a, std::size_t at) {
     // The full turn of the cone is 4096; ranges and times convert as in the weapon blocks.
-    const auto least = [](int v) { return std::cos(v * 3.14159265f / 4096); };
+    const auto least = [](int v) { return sim_math::cos(v * 3.14159265f / 4096); };
     GunBlock g;
     if (at + 16 > a.fields.size()) return g;
     g.weapon = a.i16(at);

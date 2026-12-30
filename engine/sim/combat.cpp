@@ -581,14 +581,15 @@ Vec3 gun_point(const Player& player) {
 Transform shot_place(const Shot& shot) {
     constexpr float kFullTurn = 2 * 3.14159265f;
     if (shot.gravity > 0) {  // shells, mines and grenades stay level; a mine that jumps up turns
-        const float turned = shot.armed ? shot.ticks / 40.0f : std::atan2(-shot.way.z, shot.way.x);
+        const float turned = shot.armed ? shot.ticks / 40.0f : sim_math::atan2(-shot.way.z, shot.way.x);
         return stand(shot.at, turned + kFullTurn / 4);
     }
     // The front of the model points where the shot flies.
     const Vec3 ahead = unit(shot.way);
     Vec3 side = unit(cross({0, 1, 0}, ahead)), up = cross(ahead, side);
     if (shot.stats.flags & kSpins) {
-        const float a = shot.ticks * (kFullTurn * 64 / 4096), s = std::sin(a), c = std::cos(a);  // 64 of 4096 a tick
+        const float a = shot.ticks * (kFullTurn * 64 / 4096);  // 64 of 4096 a tick
+        const float s = sim_math::sin(a), c = sim_math::cos(a);
         const Vec3 turned = side * c + up * s;
         up = up * c - side * s;
         side = turned;

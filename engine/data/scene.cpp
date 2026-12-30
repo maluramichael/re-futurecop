@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "data/chunks.h"
 #include "data/mirror.h"
 
@@ -84,7 +85,7 @@ std::map<int, std::array<std::uint8_t, 5>> decal_textures(const MissionFile& mis
 // are turned as they are, so a yaw of 0 looks east.
 Vec3 turn_original(Vec3 v, int yaw, int tilt, int roll) {
     const auto turn = [](float& a, float& b, int angle) {
-        const float r = angle * 360.0f / 4096 * kDegrees, s = std::sin(r), c = std::cos(r), x = a, y = b;
+        const float r = angle * 360.0f / 4096 * kDegrees, s = sim_math::sin(r), c = sim_math::cos(r), x = a, y = b;
         a = x * c - y * s;
         b = x * s + y * c;
     };
@@ -144,7 +145,7 @@ bool path_start(const Scene& scene, const Actor& a, float& heading, float& heigh
             height = n.at.y;
             if (n.link[0] < 0) return true;
             const Vec3& to = found->second[n.link[0]].at;
-            heading = std::atan2(to.x - n.at.x, to.z - n.at.z);
+            heading = sim_math::atan2(to.x - n.at.x, to.z - n.at.z);
             return true;
         }
     }
@@ -471,7 +472,7 @@ Vec3 top_of(const Model& parent, int mount_slot, int frame) {
 
 Transform stand(const Vec3& at, float heading) {
     Transform out;
-    const float s = std::sin(heading), c = std::cos(heading);
+    const float s = sim_math::sin(heading), c = sim_math::cos(heading);
     out.m[0][0] = c;
     out.m[0][2] = s;
     out.m[2][0] = -s;
@@ -562,8 +563,8 @@ Transform leaned(const Vec3& at, float heading, const Lean& lean) {
     constexpr float kRadian = 2 * 3.14159265f / 4096;
     const float pitch = lean.pitch * kRadian;
     Transform tip;
-    tip.m[1][1] = tip.m[2][2] = std::cos(pitch);
-    tip.m[2][1] = std::sin(pitch);
+    tip.m[1][1] = tip.m[2][2] = sim_math::cos(pitch);
+    tip.m[2][1] = sim_math::sin(pitch);
     tip.m[1][2] = -tip.m[2][1];
     return combine(stand(at, heading + lean.yaw * kRadian), tip);
 }

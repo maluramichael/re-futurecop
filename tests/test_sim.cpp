@@ -1,10 +1,13 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <set>
 #include <string>
 #include <tuple>
 
+#include "core/sim_math.h"
 #include "data/mission_file.h"
 #include "data/scene.h"
 #include "platform/controls.h"
@@ -70,6 +73,27 @@ float apex(fcop::Player& p, const fcop::World& w, unsigned buttons, int steps) {
 }
 
 }  // namespace
+
+// The bits of the results on Windows, which every system has to give: a match amplifies the last one until it ends
+// differently. Near the zeros of sine and cosine the turns of a spinning shot need an exact reduction of the angle.
+RE_TEST(angle_functions_round_the_same_on_every_system) {
+    std::uint32_t hash = 2166136261u;
+    const auto add = [&](float v) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &v, sizeof(bits));
+        hash = (hash ^ bits) * 16777619u;
+    };
+    for (int tick = 0; tick < 20000; ++tick) {
+        const float a = tick * (2 * 3.14159265f * 64 / 4096);
+        for (const float angle : {a, -a, a * 0.37f}) {
+            add(fcop::sim_math::sin(angle));
+            add(fcop::sim_math::cos(angle));
+        }
+        add(fcop::sim_math::atan2(static_cast<float>(tick % 141 - 70), static_cast<float>(tick % 97) - 48.5f));
+        add(fcop::sim_math::hypot(tick * 0.013f, 100 - tick * 0.029f));
+    }
+    check(hash == 2201504760u, "hash of all results: " + std::to_string(hash));
+}
 
 // Surfaces 32 to 47 are conveyor belts: they carry who stands on them, 1: 0x400 positions a step to the east, 6: to
 // the south.
