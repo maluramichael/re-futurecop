@@ -22,13 +22,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
-GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "internal_menu", "launcher", "menu",
+GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "hud", "internal_menu", "launcher", "menu",
           "mission", "mission_file", "model", "movers", "music", "opponent", "picture", "precinct", "radio", "script",
           "settings", "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
 # What only shows. No autopilot mission, no Precinct Assault match.
 DRAWING = ["broken_files", "effects", "mission", "model", "internal_menu", "picture", "showcase", "terrain"]
-HUD = ["broken_files", "mission", "internal_menu", "picture", "showcase", "supplies"]
+HUD = ["broken_files", "hud", "mission", "internal_menu", "picture", "showcase", "supplies"]
 MENU = ["broken_files", "menu", "mission", "internal_menu", "picture", "reports", "settings"]
 DESKTOP = ["launcher", "menu", "internal_menu", "picture", "reports", "settings"]  # dialogs, windows beside the game
 PLATFORM = ["broken_files", "effects", "menu", "model", "music", "internal_menu", "picture", "radio",
