@@ -31,9 +31,9 @@ The first configure loads anvil (shared code, fixed tag in `CMakeLists.txt`) fro
 
 ## What was tried
 
-On Ubuntu 24.04 in WSL (x86_64, software OpenGL, no visible window): the launcher finds the data beside it, its Play starts the game with the chosen settings, and with the game data all tests pass, the eight missions of the autopilot among them, except the three film cases: `ffmpeg` was not installed there. gcc 13 builds everything and passes the launcher tests.
+On Ubuntu 24.04 in WSL (x86_64, software OpenGL, no visible window): the launcher finds the data beside it, its Play starts the game with the chosen settings, and with the game data and `ffmpeg` all tests pass, the eight missions of the autopilot among them. Those missions and the matches of Precinct Assault run as on Windows, to the last bit of every position (compared every 25 steps). gcc 13 builds everything and passes the launcher tests.
 
-Not tried: a real desktop with a graphics card, Wayland or X11 with a visible window, sound through speakers, a gamepad, the folder dialog, films, Arch and other distributions (their gcc is newer and may find more).
+Not tried: a real desktop with a graphics card, Wayland or X11 with a visible window, sound through speakers, a gamepad, the folder dialog, films on a real screen, Arch and other distributions (their gcc is newer and may find more).
 
 ## Open
 
