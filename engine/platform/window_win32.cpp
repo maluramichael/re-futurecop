@@ -161,9 +161,7 @@ bool Window::draw() {
     if (!upload()) return false;
 
     const re::Fit f = fit();
-    RECT dst = {static_cast<LONG>(f.x), static_cast<LONG>(f.y), 0, 0};
-    dst.right = std::min<LONG>(dst.left + std::lround(shown().width * f.scale), client.right);
-    dst.bottom = std::min<LONG>(dst.top + std::lround(shown().height * f.scale), client.bottom);
+    const RECT dst = picture_rect(f, {client.right, client.bottom}, shown().width, shown().height);
 
     IDirect3DSurface9* back = nullptr;
     if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) return false;

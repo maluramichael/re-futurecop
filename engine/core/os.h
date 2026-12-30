@@ -111,4 +111,14 @@ std::wstring exe_folder();
 // Against the working directory.
 std::wstring full_path(const std::wstring& path);
 
+// From one GetTickCount() to a later one. The difference of the integers holds across the wrap after 49.7 days.
+inline int passed_ms(DWORD now, DWORD since) {
+    return static_cast<int>(now - since);
+}
+// A wait as a start and a length: an end time would break at that wrap.
+struct Pause {
+    DWORD since = 0, length = 0;
+    bool running(DWORD now) const { return now - since < length; }
+};
+
 }  // namespace fcop

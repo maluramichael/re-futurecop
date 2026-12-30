@@ -40,6 +40,12 @@ Image blurred(const Image& in);
 
 // A window with a Direct3D 9 device that shows one picture, fitted into the client area without cropping.
 // In background mode the window is created off all screens and never takes the focus.
+// Where the picture goes in a client area, and the mouse both ways: what the window does, also without one.
+re::Fit picture_fit(SIZE client, int width, int height, bool integer_scale);
+RECT picture_rect(const re::Fit& fit, SIZE client, int width, int height);
+POINT client_of(const re::Fit& fit, int x, int y);
+POINT picture_of(const re::Fit& fit, POINT client);
+
 class Window {
 public:
     // Throws std::runtime_error when the window or the Direct3D device cannot be created.

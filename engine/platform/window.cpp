@@ -27,18 +27,36 @@ Image blurred(const Image& in) {
     return out;
 }
 
-re::Fit Window::fit() const {
-    const SIZE client = client_size();
-    // Menus and films keep every pixel on screen.
-    return re::fit(client.cx, client.cy, shown().width, shown().height, options_.integer_scale, 0, false);
+re::Fit picture_fit(SIZE client, int width, int height, bool integer_scale) {
+    constexpr bool kAllowCrop = false;  // menus and films keep every pixel on screen
+    return re::fit(client.cx, client.cy, width, height, integer_scale, 0, kAllowCrop);
+}
+
+RECT picture_rect(const re::Fit& f, SIZE client, int width, int height) {
+    RECT to = {static_cast<LONG>(f.x), static_cast<LONG>(f.y), 0, 0};
+    to.right = std::min(to.left + static_cast<LONG>(std::lround(width * f.scale)), client.cx);
+    to.bottom = std::min(to.top + static_cast<LONG>(std::lround(height * f.scale)), client.cy);
+    return to;
 }
 
 // Both directions take the middle of a pixel: then a picture pixel comes back from its client pixel at every scale
 // of 1 and more, also between 1 and 2.
-POINT Window::to_client(int x, int y) const {
-    const re::Fit f = fit();
+POINT client_of(const re::Fit& f, int x, int y) {
     return {static_cast<LONG>(std::ceil(f.x + (x + 0.5f) * f.scale)) - 1,
             static_cast<LONG>(std::ceil(f.y + (y + 0.5f) * f.scale)) - 1};
+}
+
+POINT picture_of(const re::Fit& f, POINT client) {
+    return {static_cast<LONG>(std::floor(f.to_virtual_x(client.x + 0.5f))),
+            static_cast<LONG>(std::floor(f.to_virtual_y(client.y + 0.5f)))};
+}
+
+re::Fit Window::fit() const {
+    return picture_fit(client_size(), shown().width, shown().height, options_.integer_scale);
+}
+
+POINT Window::to_client(int x, int y) const {
+    return client_of(fit(), x, y);
 }
 
 std::vector<Input> Window::take_input() {
@@ -48,9 +66,8 @@ std::vector<Input> Window::take_input() {
 }
 
 void Window::add(Input::Type type, POINT client) {
-    const re::Fit f = fit();
-    input_.push_back({type, static_cast<int>(std::floor(f.to_virtual_x(client.x + 0.5f))),
-                      static_cast<int>(std::floor(f.to_virtual_y(client.y + 0.5f)))});
+    const POINT at = picture_of(fit(), client);
+    input_.push_back({type, at.x, at.y});
 }
 
 void Window::key(int virtual_key, bool down, bool repeat) {

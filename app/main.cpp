@@ -127,7 +127,7 @@ struct Script {
     bool mission_won = false;        // one was, and the menu follows
     bool part_won = false;           // without the menu: the first part of mission 7 was won, the second one runs
     bool part_two = false;           // of mission 7, its second map is being loaded
-    DWORD wait_until = 0;
+    fcop::Pause wait;
     std::function<bool(const std::string&, float)> heard;  // only where films play
 
     bool load(const std::wstring& path) {
@@ -162,7 +162,7 @@ struct Script {
 
     // Runs the next command through the same messages the player's mouse and keys send. 0 go on, 1 end, 2 error.
     int step(fcop::Window& window) {
-        if (GetTickCount() < wait_until) return 0;
+        if (wait.running(GetTickCount())) return 0;
         while (!lines.empty() && (lines.front().empty() || lines.front()[0] == '#')) lines.pop_front();
         if (lines.empty()) return 1;
         const std::string line = lines.front();
@@ -215,7 +215,7 @@ struct Script {
                    std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
             *camera = c;
         } else if (std::sscanf(line.c_str(), "wait %d", &x) == 1) {
-            wait_until = GetTickCount() + x;
+            wait = {GetTickCount(), static_cast<DWORD>(std::max(x, 0))};
         } else if (std::sscanf(line.c_str(), "click %d %d", &x, &y) == 2) {
             const POINT at = window.to_client(x, y);
             for (const auto type : {fcop::Input::Move, fcop::Input::Press, fcop::Input::Release})
@@ -406,7 +406,7 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
             break;
         const DWORD now = GetTickCount();
         // A script moves the player only through its own commands.
-        if (o.script.empty()) mission->update(static_cast<int>(now - last), inputs, !o.background);
+        if (o.script.empty()) mission->update(fcop::passed_ms(now, last), inputs, !o.background);
         last = now;
         window.present();
         // Without the menu there is nothing to go back to.
@@ -524,7 +524,7 @@ int run_level(const Options& o, const fcop::GameData& game, fcop::Settings& sett
         }
         if (leave) break;
         const DWORD now = GetTickCount();
-        const float seconds = std::min(0.1f, (now - last) / 1000.0f);
+        const float seconds = std::min(0.1f, fcop::passed_ms(now, last) / 1000.0f);
         last = now;
         const auto axis = [&window](int plus, int minus) {
             return static_cast<float>(window.held(plus)) - static_cast<float>(window.held(minus));
@@ -729,7 +729,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             if (!leave) {
                 const DWORD now = GetTickCount();
                 // A script moves the player only through its own commands.
-                if (o.script.empty()) mission->update(static_cast<int>(now - last), inputs, !o.background);
+                if (o.script.empty()) mission->update(fcop::passed_ms(now, last), inputs, !o.background);
                 last = now;
                 window.present();
                 if (!o.script.empty()) {
@@ -784,7 +784,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             }
         }
         const DWORD now = GetTickCount();
-        int passed = static_cast<int>(now - last);
+        int passed = fcop::passed_ms(now, last);
         // On a loaded machine one turn takes seconds: the legal notice must not run out before a script's first key.
         if (!o.script.empty() && flow.screen() == fcop::Screen::Legal) passed = std::min(passed, 100);
         flow.tick(passed);
