@@ -973,6 +973,25 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
     check(g.combat.shots().back().start.z == -15.75f, "then the left one");
 }
 
+// Program (FireHitscanWeapon 0x4595e0): so does the flash of the mini-gun, the radius of the arm's model is its size.
+RE_TEST(mini_gun_flashes_at_the_arms_in_turn) {
+    Range r;
+    Game g(r, kFusion);
+    g.combat.arms({fcop::Vec3{4, 0.75f, -16.25f}, fcop::Vec3{4, 0.75f, -15.75f}}, {4, 0.75f, -16}, 0.25f);
+    std::vector<float> sides;
+    for (int step = 0; step < 6; ++step) {
+        const int left = g.ammo(0);
+        g.combat.take_events();
+        g.hold(fcop::kGun, 1);
+        if (g.ammo(0) == left) continue;
+        const std::vector<fcop::EffectEvent> events = g.combat.take_events();
+        check(!events.empty() && events[0].player && events[0].radius == 0.25f, "a flash as large as the arm");
+        check(events[0].at.z == (left % 2 ? -15.75f : -16.25f), "even: the right arm, odd: the left one");
+        sides.push_back(events[0].at.z);
+    }
+    check(sides.size() > 1 && sides[0] != sides[1], "one after the other");
+}
+
 // Program (0x447329): the arm that shot stands back further for 44 ticks, then comes home, 132 ticks in all.
 RE_TEST(heavy_shot_kicks_its_arm_back) {
     Range r;

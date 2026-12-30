@@ -244,7 +244,7 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             // A half width; below 0 that many 4096ths of half the height of whoever it shows on, 0 exactly that. Kept
             // here as twice it, the whole width; a factor stays below 0.
             const int size = word(0x36);
-            d.size = size > 0 ? cells(std::max(size, 0x28)) * 2 : size < 0 ? size / 2048.0f : -2;
+            d.size = size > 0 ? cells(size) * 2 : size < 0 ? size / 2048.0f : -2;
             d.angle[1] = word(0x3a);  // vermutet: how steeply it leaves, 4096 a turn
             d.speed = drift(word(0x3c));
             d.lift = lift(word(0x3e));
@@ -255,6 +255,11 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.grow = cells(word(0x4a)) * 300 / 256 * 2;
             d.spin = word(0x52) * (300.0f / 256 * 2 * 3.14159265f / 4096);
             d.dark = (word(0x56) & 0x30) == 0x20;
+            // Program (PlaceDecal 0x436e20): without flag 4 the picture is laid out in the world, turned about the
+            // vertical by word 0x4e.
+            // ponytail: its tilt (word 0x50) is left out, no level picture of the CD has one.
+            d.level = (word(0x56) & 4) == 0;
+            d.turned = word(0x4e);
             break;
         }
         case 94: {  // a shower of points

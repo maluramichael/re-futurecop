@@ -35,6 +35,7 @@ struct EffectDef {
     float lift = 0;             // classes 87 and 93: upward, cells per second each second
     float spin = 0;             // class 93: radians per second
     bool dark = false;          // class 93: taken off what is behind instead of added
+    bool level = false;         // class 93: the picture lies level in the world instead of facing the eye
     bool puffs = false;         // class 87: a flame picture on every point of the ribbon
     bool rests = false;         // class 87: bit 4 of word 0x56, the emitter stays where it started
     bool smoke = false;         // class 87: the ribbon is a strip of smoke of Cbmp 10, else a plain gradient
@@ -68,7 +69,7 @@ struct EffectDef {
     float jitter[2] = {};
     int dots = 0;
     bool glows = false;
-    int turned = 0;      // class 89: the first corner, 4096 a turn, below 0 any
+    int turned = 0;      // class 89: the first corner, class 93: the picture, 4096 a turn, below 0 any up to that
     float accel = 0;     // class 92: cells per second the growth loses each second
     bool ends = false;   // classes 89 and 92: with what it was made at
     bool faces = false;  // class 92: the angles count from the direction of what it was made at

@@ -298,11 +298,13 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             const float around = random() * kTurnAround;
             float out = 0, up = 0;
             if (d.kind == 93) {
-                if (d.size < 0) p.size = std::max(-d.size * (size > 0 ? size : kHalfBody), kThinnest);
+                if (d.size < 0) p.size = -d.size * (size > 0 ? size : kHalfBody);
                 p.grow = d.grow;
                 p.lift = d.lift;
                 p.spin = d.spin;
                 p.dark = d.dark;
+                p.level = d.level;
+                p.angle = (d.turned < 0 ? random() * -d.turned : d.turned) * kTurnAround / 4096;
                 const float steep = d.angle[1] * kTurnAround / 4096;
                 out = std::cos(steep) * d.speed;
                 up = std::sin(steep) * d.speed;
@@ -767,7 +769,8 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         const auto sprite = effects.data().sprites.find(p.sprite);
         const bool textured = sprite != effects.data().sprites.end();
         const std::uint32_t color = mix(p.from, p.to, std::min(p.age / p.fade, 1.0f));
-        const float half = p.size / 2;
+        // Program (UpdatePictureEffects 0x42e8f0): the least width counts as it is drawn, it grows from its own.
+        const float half = std::max(p.size, kThinnest) / 2;
         if (p.sprite >= 0 && !textured) {
             // vermutet: a picture the data do not have (number 2 of the hits) is a plain glow.
             add_glow(out.add[kModelPages - 1], p.at, half, 0.3f, color, right, up);
@@ -776,8 +779,9 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         std::vector<TerrainVertex>& list = !textured ? out.add[kModelPages - 1]
                                            : p.dark  ? out.dark[p.sprite]
                                                      : out.sprites[p.sprite];
-        add_picture(list, p.at, half, p.angle, color, textured ? &sprite->second : nullptr, right, up,
-                    {eye.x, eye.y, eye.z});
+        // A level one shows from above only.
+        add_picture(list, p.at, half, p.angle, color, textured ? &sprite->second : nullptr,
+                    p.level ? Vec3{1, 0, 0} : right, p.level ? Vec3{0, 0, 1} : up, {eye.x, eye.y, eye.z});
     }
     // Program: a glow with that flag shows picture 10 on every point, as wide as its ribbon is there.
     constexpr int kFlame = 10;

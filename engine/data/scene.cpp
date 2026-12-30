@@ -480,12 +480,14 @@ Transform stand(const Vec3& at, float heading) {
     return out;
 }
 
+float model_radius(const Scene& scene, std::uint32_t model) {
+    const auto found = scene.models.find(model);
+    return found == scene.models.end() || found->second.bounds.empty() ? 0 : found->second.bounds[0].radius;
+}
+
 float model_radius(const Scene& scene, const std::vector<Instance>& instances, std::uint32_t actor) {
-    for (const Instance& i : instances) {
-        if (i.actor != actor) continue;
-        const auto found = scene.models.find(i.model);
-        return found == scene.models.end() || found->second.bounds.empty() ? 0 : found->second.bounds[0].radius;
-    }
+    for (const Instance& i : instances)
+        if (i.actor == actor) return model_radius(scene, i.model);
     return 0;
 }
 

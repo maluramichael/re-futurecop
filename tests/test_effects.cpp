@@ -843,6 +843,55 @@ RE_TEST(sprite_and_glow_fields_move_a_flame) {
           "two of the pieces drag an effect along");
 }
 
+// Program (PlaceDecal 0x436e20): only with flag 4 of word 0x56 a picture faces the eye, else it lies level. Effect 20
+// of the weapons, the flash of the mini-gun, has size 0 and lies: a ring around the arm.
+RE_TEST(picture_without_flag_4_lies_level) {
+    fcop::EffectData data;
+    data.sprites[6] = {32, 32, 32, std::vector<std::uint32_t>(32 * 32, 0xFFFFFFFFu)};
+    const auto picture = [](int flags) {
+        return def(93, {{0x22, 1}, {0x34, 6}, {0x41, 0x7F}, {0x49, 0x12}, {0x4e, 0x01}, {0x4f, 0xF0}, {0x56, flags}});
+    };
+    data.defs[1][20] = picture(0x1a);
+    data.defs[1][21] = picture(0x1e);
+    fcop::Camera eye;
+    eye.z = 5;
+    for (const int effect : {20, 21}) {
+        fcop::Effects effects(data);
+        fcop::EffectEvent flash;
+        flash.effect = effect;
+        flash.bank = 1;
+        flash.radius = 0.25f;
+        effects.play(flash);
+        check(effects.particles().size() == 1 && effects.particles()[0].size == 0.5f, "as wide as the model it is on");
+        check(effects.particles()[0].angle != 0, "turned by chance");
+        fcop::SceneMesh mesh;
+        fcop::add_particles(mesh, effects, eye);
+        const std::vector<fcop::TerrainVertex>& quad = mesh.sprites[6];
+        check(quad.size() == 6, "one picture");
+        // Undo the half cell each corner is moved toward the eye.
+        float low = 1e9f, high = -1e9f;
+        for (const fcop::TerrainVertex& v : quad) {
+            const float away = std::sqrt(v.x * v.x + v.y * v.y + (v.z - 5) * (v.z - 5));
+            const float y = v.y * (away + 0.5f) / away;
+            low = std::min(low, y), high = std::max(high, y);
+        }
+        check(effect == 20 ? high - low < 1e-4f : high - low > 0.4f, effect == 20 ? "level" : "upright");
+    }
+}
+
+// Program (UpdatePictureEffects 0x42e8f0): what starts below the least width of 80 / 512 grows from its own.
+RE_TEST(small_picture_grows_from_its_own_size) {
+    const fcop::EffectDef d = def(93, {{0x36, 7}, {0x4a, 162}});
+    check(d.size == 14 / 512.0f, "7 of 512 a cell is its half");
+}
+
+RE_TEST_DATA(mini_gun_flash_lies_level) {
+    const Loaded m = load(game_dir, L"M2C");
+    for (const auto& [id, d] : m.data.defs[1])
+        if (d.kind == 93)
+            check(d.level == (id == 20 || id == 25 || id == 30 || id == 35), "effect " + std::to_string(id));
+}
+
 // Faces of one unit each in a ring around a model that stands at the origin, half a cell up.
 std::shared_ptr<const fcop::PosedBody> ring_of_faces(int faces, const fcop::Vec3& origin) {
     auto body = std::make_shared<fcop::PosedBody>();

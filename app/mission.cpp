@@ -527,7 +527,8 @@ void Mission::step(unsigned buttons, int turn) {
     enemies_->pose(level_.scene);  // the scripts look where their boxes ride, with a picture of this step or without
     combat_->settle_arms();
     const std::vector<fcop::Part> level = walker_parts({});  // the fight leans the arms itself, toward its new lock
-    if (const auto arms = fcop::walker_arms(level_.scene, actor_, level)) combat_->arms(*arms, level[1].place.t);
+    if (const auto arms = fcop::walker_arms(level_.scene, actor_, level))
+        combat_->arms(*arms, level[1].place.t, fcop::model_radius(level_.scene, level[2].model));
     combat_->step(held, player_, *world_);
     const fcop::Bounds walker = fcop::combat_math::player_box(player_);
     using fcop::combat_math::operator+, fcop::combat_math::operator*;

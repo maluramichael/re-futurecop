@@ -18,7 +18,7 @@ constexpr std::size_t kPartFlags = 56;  // of a carrier, one byte a mount
 constexpr int kOwnHitPoints = 1;
 // Read from the program, where it turns the choice of the menu into a weapon.
 constexpr int kMenuWeapons[kWeapons][kChoices] = {{0, 2, 1, 3, 5}, {16, 18, 19, 20, 21}, {32, 34, 33, 35, 36}};
-constexpr int kLaser = 12, kElectric = 11, kShieldType = 13;
+constexpr int kMiniGun = 10, kLaser = 12, kElectric = 11, kShieldType = 13;
 constexpr int kBurnTicks = 50;
 // Program (FireWeapon 0x459179, UpdateWalkerAim 0x447329): a heavy shot starts this long a kick of the arm that shot,
 // back for the first 44 ticks and slowly home for the rest.
@@ -89,7 +89,7 @@ Vec3 lead(const Vec3& from, Vec3 at, const Vec3& velocity, const WeaponStats& st
 }
 
 bool hits_at_once(int type) {
-    return type >= 10 && type < kShieldType;
+    return type >= kMiniGun && type < kShieldType;
 }
 
 }  // namespace
@@ -629,7 +629,8 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const int arm = (powered ? weapon.power : weapon.ammo) & 1;
     const bool heavy = &weapon == &weapons_[1];
     const float from_north = (player.heading + kTurn / 4.0f) * (2 * 3.14159265f / kTurn);  // as models are turned
-    const Vec3 from = arms_ && heavy ? lean_point((*arms_)[arm], mount_, from_north, lean_) : gun_point(player);
+    const Vec3 at_arm = arms_ ? lean_point((*arms_)[arm], mount_, from_north, lean_) : gun_point(player);
+    const Vec3 from = heavy ? at_arm : gun_point(player);
     if (heavy) kick_[arm] = kKickTicks;
     const Body* locked = target();
     // What these show at the gun is their own picture, not an effect that is played.
@@ -639,6 +640,11 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const int flash = stats.type == kBeamType ? light.chain : own ? 0 : stats.muzzle;
     events_.push_back({from, flash, 1, stats.sound, true});
     events_.back().way = locked ? locked->middle() - from : ahead;
+    // Program (FireHitscanWeapon 0x4595e0): the flash is made on the arm that shoots, at point 0 of its model.
+    if (stats.type == kMiniGun || stats.type == kLaser) {
+        events_.back().at = at_arm;
+        events_.back().radius = arm_radius_;
+    }
     if (stats.type == kShieldType) return;
     if (stats.type == kFlamethrower) {
         burning_ = kBurnTicks;

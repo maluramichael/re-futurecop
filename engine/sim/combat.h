@@ -230,10 +230,11 @@ public:
     void step(unsigned buttons, Player& player, World& world);
     // Where the two arm guns of the walker stand level in this step, the right one first, and the mount its cockpit
     // leans from: the heavy shots leave from there with the lean, everything else (and all without it) from
-    // gun_point().
-    void arms(const std::array<Vec3, 2>& guns, const Vec3& mount) {
+    // gun_point(). radius: of the model of such a gun, the flash of one that hits at once counts its size from it.
+    void arms(const std::array<Vec3, 2>& guns, const Vec3& mount, float radius = 0) {
         arms_ = guns;
         mount_ = mount;
+        arm_radius_ = radius;
     }
     // Toward the lock, turned in step() before anything is fired.
     const Lean& lean() const { return lean_; }
@@ -422,6 +423,7 @@ private:
     int target_ = -1;
     std::optional<std::array<Vec3, 2>> arms_;  // see arms()
     Vec3 mount_{};
+    float arm_radius_ = 0;
     Lean lean_;
     std::array<int, 2> kick_{};  // ticks left of each arm's kick
     unsigned sparks_ = 1;        // chance of the beams, so that they do not change what the player's shots do
