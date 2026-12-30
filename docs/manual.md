@@ -49,4 +49,4 @@ Modern keys by default. The launcher, the preferences, `controls=original` in `f
 
 ## When something goes wrong
 
-The game writes `futurecop.log` next to `futurecop.exe` and starts it new every time, so copy it before you start again. There is no log file if the folder name has letters outside A to Z, or if the folder cannot be written. Attach the file to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
+The game writes `futurecop.log` next to `futurecop.exe` and starts it new every time, so copy it before you start again. It begins with the version, your system and the edition of your copy, names the pictures and films your copy does not have, and its last line says how far a failed start came. There is no log file if the folder cannot be written. Attach the file to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).

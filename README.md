@@ -129,9 +129,13 @@ The pictures are from the engine itself and show data of the original game.
 2. Point it to your game: the CD or an installed copy.
 3. Start re-futurecop and press Play.
 
-It is made for Windows XP SP3 and later with Direct3D 9, and developed against the English US CD; other releases are not tested. An XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP SP3 and later with Direct3D 9 and works on 64 bit Windows 10 and 11. An XP machine has not been tried yet. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". Everything else is in the [manual](docs/manual.md).
 
-On Linux there is no download yet: you build game and launcher yourself, see [docs/linux.md](docs/linux.md).
+**Editions.** Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not tried. Without films or loading pictures the game starts and leaves them out.
+
+**Linux and macOS.** There is no download yet. On [Linux](docs/linux.md) you build game and launcher yourself, on [macOS](docs/macos.md) (Apple Silicon) too, and that build is for working on the engine.
+
+**When something goes wrong.** The game writes `futurecop.log` next to `futurecop.exe`, new with every start. It names the version, your system, your edition and how far the start came. Attach it to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml) or show it on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
 ## Documentation
 

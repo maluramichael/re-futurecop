@@ -2,6 +2,8 @@
 // copy. All picture ids count from 1.
 #include "menu/menu.h"
 
+#include <algorithm>
+
 #include "core/os.h"
 
 namespace fcop {
@@ -79,6 +81,23 @@ MissionFiles mission_files(const Choice& c) {
 const MissionFiles* second_part(const std::wstring& container) {
     static const MissionFiles kTwo{L"LAX2", L"LdLAX2", "po_space"};
     return container == L"LAX1" ? &kTwo : nullptr;
+}
+
+OptionalFiles optional_files() {
+    OptionalFiles out{{L"missions\\Legal_E.BMP", L"missions\\Load.BMP", L"missions\\LdLAX2.BMP"},
+                      {L"ea_logo", L"intro", L"cwrules", L"multibrf", L"po_space", L"credits"}};
+    const auto add = [&](const Mission& m) {
+        const std::wstring picture = std::wstring(L"missions\\") + m.loading_picture + L".BMP";
+        if (std::find(out.pictures.begin(), out.pictures.end(), picture) == out.pictures.end())
+            out.pictures.push_back(picture);
+        for (const char* film : {m.briefing, m.after}) {
+            const std::wstring name = wide(film);
+            if (std::find(out.films.begin(), out.films.end(), name) == out.films.end()) out.films.push_back(name);
+        }
+    };
+    for (const Mission& m : kCrime) add(m);
+    for (const Mission& m : kArena) add(m);
+    return out;
 }
 
 std::vector<Destination> destinations(const std::wstring& root) {

@@ -33,6 +33,13 @@ MissionFiles mission_files(const Choice& choice);
 // 0x40a670, there is no film in between.
 const MissionFiles* second_part(const std::wstring& container);
 
+// What the game starts without: pictures, relative to the game folder, and the names of the films (without ".mpg").
+struct OptionalFiles {
+    std::vector<std::wstring> pictures;
+    std::vector<std::wstring> films;
+};
+OptionalFiles optional_files();
+
 // A level of the teleporter (app/internal_menu.h): where the menu would have to stand to start it.
 struct Destination {
     std::string name;  // as the teleporter shows it

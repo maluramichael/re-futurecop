@@ -28,6 +28,10 @@ The whole Crime War, and Precinct Assault from the main menu.
   gamepad is read but has hardly been tried.
 - `re-futurecop-setup.exe` installs for your user, without admin rights. It asks for your own CD or installation of
   Future Cop: L.A.P.D. and changes nothing there. No game files are included.
-- Needs Windows XP SP3 or later with Direct3D 9. Made with the English US CD, other releases and a real XP machine are
-  not tested.
+- Needs Windows XP SP3 or later with Direct3D 9 and works on 64 bit Windows 10 and 11. A real XP machine is not tested.
+- Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not
+  tried. A copy without films or loading pictures starts, the game leaves them out.
+- `futurecop.log` next to `futurecop.exe` names version, system, edition and how far a start came. Attach it to a
+  [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
+- On Linux and macOS you build the game yourself from the source, there is no download yet.
 - The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").

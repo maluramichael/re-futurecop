@@ -44,7 +44,10 @@ GameData find_game_data(const std::wstring& dir) {
                          L"an installation with FCopLAPD\\missions."};
     for (const wchar_t* name : kMissions) {
         if (!is_file(missions + name))
-            return {L"", L"The game data is incomplete: " + missions + name + L" is missing."};
+            return {L"",
+                    L"The game data is incomplete: " + missions + name +
+                        L" is missing.\nCopy it again from your CD or installation, or choose another folder in the "
+                        L"launcher."};
         char magic[4];
         read_magic(missions + name, magic);
         if (std::memcmp(magic, "CTRL", 4) == 0)
@@ -54,9 +57,9 @@ GameData find_game_data(const std::wstring& dir) {
         if (std::memcmp(magic, "LRTC", 4) != 0)
             return {L"", L"The game data is damaged: " + missions + name + L" is not a mission file."};
     }
-    if (!is_file(missions + L"Load.BMP"))
-        return {L"", L"The game data is incomplete: " + missions + L"Load.BMP is missing."};
-    return {root, L""};
+    std::wstring films = root + L"\\Video";
+    if (!is_dir(films)) films = root + L"\\..\\Video";
+    return {root, L"", films};
 }
 
 }  // namespace fcop

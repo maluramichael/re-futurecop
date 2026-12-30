@@ -20,6 +20,7 @@ add_library(fcop_engine STATIC
   data/terrain.cpp data/terrain.h
   flow/flow.cpp flow/flow.h
   flow/save.cpp flow/save.h
+  flow/start_log.cpp flow/start_log.h
   gfx/camera.h
   gfx/image.cpp gfx/image.h
   gfx/overlay.h

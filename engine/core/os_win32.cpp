@@ -29,4 +29,17 @@ std::wstring full_path(const std::wstring& path) {
     return out;
 }
 
+std::string system_name() {
+    // GetVersionEx answers with an old version to a program without a manifest, the kernel does not.
+    OSVERSIONINFOW v = {sizeof(v)};
+    using Version = LONG(WINAPI*)(OSVERSIONINFOW*);
+    const auto get = reinterpret_cast<Version>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+    if (get) get(&v);
+    SYSTEM_INFO info = {};
+    GetNativeSystemInfo(&info);
+    const bool wide_processor = info.wProcessorArchitecture != PROCESSOR_ARCHITECTURE_INTEL;
+    return "Windows " + std::to_string(v.dwMajorVersion) + "." + std::to_string(v.dwMinorVersion) + "." +
+           std::to_string(v.dwBuildNumber) + (wide_processor ? ", 64 bit" : ", 32 bit");
+}
+
 }  // namespace fcop

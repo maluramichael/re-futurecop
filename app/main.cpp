@@ -65,6 +65,7 @@
 #include "data/scene.h"
 #include "data/terrain.h"
 #include "flow/flow.h"
+#include "flow/start_log.h"
 #include "internal_menu.h"
 #include "mission.h"
 #include "platform/film.h"
@@ -87,10 +88,15 @@ void say(const std::string& line) {
 #endif
 }
 
-int fail(int code, const std::wstring& message) {
-    say(fcop::utf8(message));
+// A message the log already has.
+int stop(int code, const std::wstring& message) {
     if (!fcop::background_mode()) show_message(nullptr, message, true);
     return code;
+}
+
+int fail(int code, const std::wstring& message) {
+    say(fcop::utf8(message));
+    return stop(code, message);
 }
 
 // The largest whole multiple of the menu that fits the work area with the window frame.
@@ -376,6 +382,7 @@ int difficulty(const Options& o, const fcop::Choice& choice) {
 // -level -play: the mission itself, without the menu.
 int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     Level level;
+    say("step: loading level " + fcop::utf8(o.level));
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
     if (!Mission::has_player(level)) return fail(2, o.level + L" has no player");
@@ -386,6 +393,7 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     const SIZE size = window_setup(o, settings, view);
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
+    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     std::wstring name = o.level;
     const auto start = [&](Level next) {
@@ -476,6 +484,7 @@ int run_level(const Options& o, const fcop::GameData& game, fcop::Settings& sett
     const SIZE size = window_setup(o, settings, view);
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
+    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     const fcop::TerrainView view_of_level(window.device(), o.model >= 0 ? bare : terrain);
     fcop::SceneMesh still, moving, sorted;
@@ -564,12 +573,11 @@ int record(const Options& o, const fcop::GameData& game) {
 }
 
 int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o by value: the menu takes switches back
+    say("step: reading the menu pictures");
     const std::wstring art_path = game.root + L"\\febmp.bin";
     fcop::MenuArt art;
     if (!fcop::load_menu_art(art_path, art) || art.size() < 177) return fail(1, L"Cannot read " + art_path);
-    std::wstring films = game.root + L"\\Video";
-    if (GetFileAttributesW(films.c_str()) == INVALID_FILE_ATTRIBUTES) films = game.root + L"\\..\\Video";
-    films = fcop::full_path(films);
+    const std::wstring films = fcop::full_path(game.films);
 
     Script script;
     if (!o.script.empty() && !script.load(o.script)) return fail(2, L"Cannot read " + o.script);
@@ -591,6 +599,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
 
     fcop::Image picture;
     flow.compose(picture);
+    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, picture, view);
     shown = &window;
     if (!o.shot.empty()) {
@@ -908,14 +917,15 @@ int run_program(const std::vector<std::wstring>& args) {
     const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
     if (o.data.empty()) o.data = fcop::data_folder(ini);
     if (o.data.empty()) o.data = fcop::exe_folder();
-    const fcop::GameData game = fcop::find_game_data(o.data);
-    if (!game.error.empty()) return fail(1, game.error);
+    const fcop::GameData game = fcop::start_game_data(o.data, FUTURECOP_VERSION, say);
+    if (!game.error.empty()) return stop(1, game.error);
     fcop::Settings settings;
     if (o.background)
         settings.skip_intro = false;
     else
         settings = fcop::load_settings(ini);
 
+    say("step: starting the media system");
     if (!start_media()) return fail(2, L"COM is not available.");
     int code = 2;
     try {

@@ -110,6 +110,8 @@ std::wstring wide(const std::string& utf8_text);
 std::wstring exe_folder();
 // Against the working directory.
 std::wstring full_path(const std::wstring& path);
+// System, its version and processor, for the log.
+std::string system_name();
 
 // From one GetTickCount() to a later one. The difference of the integers holds across the wrap after 49.7 days.
 inline int passed_ms(DWORD now, DWORD since) {

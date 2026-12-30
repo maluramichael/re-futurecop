@@ -18,6 +18,7 @@
 #include "core/settings.h"
 #include "data/game_data.h"
 #include "flow/save.h"
+#include "flow/start_log.h"
 #include "menu/menu.h"
 #include "platform/film.h"
 #include "platform/window.h"
@@ -119,7 +120,69 @@ Scan scan(const std::string& text) {
     return out;
 }
 
+// A made-up game folder with the mission files and nothing else.
+struct MadeUp {
+    std::wstring game, missions;
+    std::vector<std::wstring> files;
+
+    explicit MadeUp(const std::wstring& name, const std::wstring& without = L"")
+        : game(folder({name})), missions(folder({name, L"missions"})) {
+        for (const wchar_t* mission : {L"ConFt", L"GlblData", L"HK", L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                       L"M3B", L"M4A1", L"Mp", L"OV", L"OVMP", L"Slim", L"Un"})
+            if (mission != without) files.push_back(missions + L"\\" + mission);
+        for (const std::wstring& file : files) write(file, "LRTC");
+    }
+    ~MadeUp() {
+        for (const std::wstring& file : files) DeleteFileW(file.c_str());
+        RemoveDirectoryW(missions.c_str());
+        RemoveDirectoryW(game.c_str());
+    }
+};
+
+std::vector<std::string> start_lines(const std::wstring& dir, fcop::GameData& game) {
+    std::vector<std::string> lines;
+    game = fcop::start_game_data(dir, "1.2.3", [&](const std::string& line) { lines.push_back(line); });
+    return lines;
+}
+
+bool has(const std::vector<std::string>& lines, const std::string& line) {
+    return std::find(lines.begin(), lines.end(), line) != lines.end();
+}
+
 }  // namespace
+
+RE_TEST(report_start_failure_log) {
+    check(
+        fcop::log_head("1.2.3", "Windows 10.0.19045, 64 bit", "English US CD") ==
+            std::vector<std::string>{"futurecop 1.2.3", "system: Windows 10.0.19045, 64 bit", "edition: English US CD"},
+        "the head of the log");
+    const MadeUp data(L"report-start", L"M3A");
+    fcop::GameData game;
+    const std::vector<std::string> lines = start_lines(data.game, game);
+    check(lines.size() == 5 && lines[0] == "futurecop 1.2.3" && lines[1].rfind("system: ", 0) == 0 &&
+              lines[2] == "edition: unknown, no game data",
+          "head first");
+    check(lines[3] == "step: looking for the game data in " + fcop::utf8(data.game) &&
+              lines[4].find("M3A is missing.") != std::string::npos,
+          "the step and the file name last");
+}
+
+RE_TEST(report_other_edition_without_films_and_pictures_the_game_starts) {
+    const MadeUp data(L"report-edition");
+    fcop::GameData game;
+    const std::vector<std::string> lines = start_lines(data.game, game);
+    check(game.error.empty() && game.root == data.game, "usable: " + fcop::utf8(game.error));
+    check(has(lines, "edition: unknown, no FCopLAPD.exe"), "no program to tell the edition by");
+    for (const char* name : {"missions\\Legal_E.BMP", "missions\\Load.BMP", "film intro.mpg", "film brief8.mpg"})
+        check(has(lines, std::string("left out, not there: ") + name), name);
+}
+
+RE_TEST(report_other_edition_a_missing_mission_file_says_which_and_what_to_do) {
+    const MadeUp data(L"report-mission", L"Slim");
+    const fcop::GameData game = fcop::find_game_data(data.game);
+    check(game.root.empty() && game.error.find(L"Slim is missing.\nCopy it again") != std::wstring::npos,
+          fcop::utf8(game.error));
+}
 
 RE_TEST(report_long_uptime_frame_time_at_28_days_and_across_the_wrap) {
     const DWORD days28 = 28u * 24 * 60 * 60 * 1000;

@@ -2,6 +2,7 @@
 #include <mach-o/dyld.h>
 #endif
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -235,6 +236,12 @@ std::wstring exe_folder() {
 
 std::wstring full_path(const std::wstring& path) {
     return wide(std::filesystem::absolute(native(path)).lexically_normal().string());
+}
+
+std::string system_name() {
+    utsname u = {};
+    if (uname(&u) != 0) return "unknown system";
+    return std::string(u.sysname) + " " + u.release + ", " + u.machine;
 }
 
 }  // namespace fcop
