@@ -1,105 +1,96 @@
-#include "platform/sound.h"
+#include <windows.h>
 
+#include <mmsystem.h>
+
+#include <array>
+#include <atomic>
+#include <thread>
+#include <vector>
+
+#include "core/background.h"
 #include "platform/mixer.h"
-
-#include <cstring>
+#include "platform/sound_device.h"
 
 namespace fcop {
+namespace {
 
-MenuSounds::MenuSounds(const std::wstring& exe)
-    : module_(LoadLibraryExW(exe.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE)) {}
+// 50 ms in all: a shot is heard when it is seen, and a thread that wakes late still finds sound queued.
+constexpr int kBuffers = 5;
+constexpr std::uint32_t kBuffersPerSecond = 100;
 
-MenuSounds::~MenuSounds() {
-    PlaySoundW(nullptr, nullptr, 0);
-    if (module_) FreeLibrary(module_);
-}
-
-void MenuSounds::play(int sound) {
-    if (has(sound))
-        PlaySoundW(MAKEINTRESOURCEW(kMenuSoundIds[sound]), module_, SND_RESOURCE | SND_ASYNC | SND_NODEFAULT);
-}
-
-bool MenuSounds::has(int sound) const {
-    return module_ && sound >= 0 && sound < 9 &&
-           FindResourceW(module_, MAKEINTRESOURCEW(kMenuSoundIds[sound]), L"WAVE");
-}
-
-Voices::~Voices() {
-    if (Mixer::recording) Mixer::recording->stop(this);
-    for (auto* all : {&voices_, &loops_})
-        for (Voice& v : *all) {
-            if (!v.out) continue;
-            waveOutReset(v.out);
-            if (v.header.dwFlags & WHDR_PREPARED) waveOutUnprepareHeader(v.out, &v.header, sizeof(v.header));
-            waveOutClose(v.out);
+class WaveOutDevice : public SoundDevice {
+public:
+    WaveOutDevice(Mixer& mixer, std::uint32_t rate) : mixer_(mixer), frames_(rate / kBuffersPerSecond) {
+        WAVEFORMATEX format = {};
+        format.wFormatTag = WAVE_FORMAT_PCM;
+        format.nChannels = 2;
+        format.wBitsPerSample = 16;
+        format.nSamplesPerSec = rate;
+        format.nBlockAlign = 4;
+        format.nAvgBytesPerSec = rate * format.nBlockAlign;
+        if (!wake_ || waveOutOpen(&out_, WAVE_MAPPER, &format, reinterpret_cast<DWORD_PTR>(wake_), 0, CALLBACK_EVENT) !=
+                          MMSYSERR_NOERROR) {
+            out_ = nullptr;
+            return;
         }
-}
+        samples_.resize(std::size_t{frames_} * 2 * kBuffers);
+        for (std::size_t i = 0; i < headers_.size(); ++i) {
+            headers_[i].lpData = reinterpret_cast<LPSTR>(samples_.data() + i * frames_ * 2);
+            headers_[i].dwBufferLength = frames_ * format.nBlockAlign;
+            waveOutPrepareHeader(out_, &headers_[i], sizeof(WAVEHDR));
+        }
+        thread_ = std::thread([this] { run(); });
+        SetThreadPriority(thread_.native_handle(), THREAD_PRIORITY_TIME_CRITICAL);
+    }
 
-bool Voices::busy(const Voice& v) {
-    return (v.header.dwFlags & WHDR_PREPARED) && !(v.header.dwFlags & WHDR_DONE);
-}
+    ~WaveOutDevice() override {
+        if (thread_.joinable()) {
+            stop_ = true;
+            SetEvent(wake_);
+            thread_.join();
+        }
+        if (out_) {
+            waveOutReset(out_);
+            for (WAVEHDR& h : headers_) waveOutUnprepareHeader(out_, &h, sizeof(h));
+            waveOutClose(out_);
+        }
+        if (wake_) CloseHandle(wake_);
+    }
 
-void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
-    Wave wave;
-    if (Mixer::recording) {
-        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most);
-        return;
-    }
-    if (silent_ || !parse_wave(wav, wave)) return;
-    Voice* free = nullptr;
-    int playing = 0;
-    for (Voice& v : voices_) {
-        if (busy(v) && v.key == key) ++playing;
-        if (!busy(v) && !free) free = &v;
-    }
-    if (!free || playing >= most) return;
-    free->key = key;
-    start(*free, wave, false);
-}
+    WaveOutDevice(const WaveOutDevice&) = delete;
+    WaveOutDevice& operator=(const WaveOutDevice&) = delete;
+    WaveOutDevice(WaveOutDevice&&) = delete;
+    WaveOutDevice& operator=(WaveOutDevice&&) = delete;
 
-void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
-    Wave wave;
-    stop(id);
-    if (Mixer::recording) {
-        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id);
-        return;
-    }
-    if (silent_ || !parse_wave(wav, wave)) return;
-    for (Voice& v : loops_) {
-        if (busy(v)) continue;
-        v.id = id;
-        start(v, wave, true);
-        return;
-    }
-}
+    bool opened() const { return out_ != nullptr; }
 
-void Voices::stop(std::uint32_t id) {
-    if (Mixer::recording) Mixer::recording->stop(this, id);
-    for (Voice& v : loops_)
-        if (busy(v) && v.id == id) waveOutReset(v.out);
-}
+private:
+    // Fills every buffer the device has given back, oldest first, and sleeps until the next one is.
+    void run() {
+        for (std::size_t next = 0; !stop_; WaitForSingleObject(wake_, INFINITE))
+            for (; !stop_ && !(headers_[next].dwFlags & WHDR_INQUEUE); next = (next + 1) % headers_.size()) {
+                mixer_.render(reinterpret_cast<std::int16_t*>(headers_[next].lpData), frames_);
+                if (waveOutWrite(out_, &headers_[next], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) break;
+            }
+    }
 
-void Voices::start(Voice& v, const Wave& wave, bool loop) {
-    if (v.header.dwFlags & WHDR_PREPARED) waveOutUnprepareHeader(v.out, &v.header, sizeof(v.header));
-    v.header = {};
-    // One device per voice, opened again only for another format.
-    if (v.out && std::memcmp(&v.format, &wave.format, 16) != 0) {
-        waveOutClose(v.out);
-        v.out = nullptr;
-    }
-    if (!v.out && waveOutOpen(&v.out, WAVE_MAPPER, &wave.format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
-        v.out = nullptr;
-        return;
-    }
-    v.format = wave.format;
-    v.header.lpData = reinterpret_cast<LPSTR>(const_cast<std::uint8_t*>(wave.samples));
-    v.header.dwBufferLength = wave.size;
-    if (waveOutPrepareHeader(v.out, &v.header, sizeof(v.header)) != MMSYSERR_NOERROR) return;
-    if (loop) {
-        v.header.dwFlags |= WHDR_BEGINLOOP | WHDR_ENDLOOP;
-        v.header.dwLoops = 0xFFFFFFFF;
-    }
-    waveOutWrite(v.out, &v.header, sizeof(v.header));
+    Mixer& mixer_;
+    std::uint32_t frames_;  // of one buffer
+    HANDLE wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HWAVEOUT out_ = nullptr;
+    std::vector<std::int16_t> samples_;
+    std::array<WAVEHDR, kBuffers> headers_ = {};
+    std::atomic<bool> stop_{false};
+    std::thread thread_;
+};
+
+}  // namespace
+
+std::unique_ptr<SoundDevice> open_sound_device(Mixer& mixer, std::uint32_t rate) {
+    if (background_mode()) return nullptr;
+    auto device = std::make_unique<WaveOutDevice>(mixer, rate);
+    if (!device->opened()) return nullptr;
+    return device;
 }
 
 }  // namespace fcop

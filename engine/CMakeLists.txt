@@ -29,7 +29,7 @@ add_library(fcop_engine STATIC
   platform/controls.cpp platform/controls.h
   platform/film.h
   platform/mixer.cpp platform/mixer.h
-  platform/sound.cpp platform/sound.h
+  platform/sound.cpp platform/sound.h platform/sound_device.h
   platform/terrain_view.cpp platform/terrain_view.h
   platform/window.cpp platform/window.h
   platform/window_performance.cpp
@@ -62,7 +62,7 @@ target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(WIN32)
   target_sources(fcop_engine PRIVATE core/os_win32.cpp platform/controls_win32.cpp platform/film_dshow.cpp
                  platform/sound_win32.cpp platform/window_win32.cpp)
-  # strmiids, ole32: films through DirectShow. winmm: menu sounds and gamepad.
+  # strmiids, ole32: films through DirectShow. winmm: sound and gamepad.
   target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)
 else()
   target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp platform/controls_sdl.cpp

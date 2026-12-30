@@ -39,7 +39,7 @@ CMake picks the files. Only a few headers, tests and entry points carry an `#ifd
 | Drawing | Direct3D 9 | `gfx_gl/`: the part of Direct3D 9 the engine uses, over OpenGL 4.1. `platform/terrain_view.cpp` is the same file for both |
 | Window, mouse, keys | `platform/window_win32.cpp` | `platform/window_sdl.cpp` |
 | Gamepad | `platform/controls_win32.cpp` (winmm) | `platform/controls_sdl.cpp`, numbered like winmm |
-| Sound | `platform/sound_win32.cpp` (waveOut, PlaySound) | `platform/sound_sdl.cpp`: one mixer over `re::sdl::AudioOutput`; reads the menu sounds out of the exe of the CD |
+| Sound | `platform/sound_win32.cpp` (one waveOut device) | `platform/sound_sdl.cpp` (`re::sdl::AudioOutput`); both play what the one mixer of `platform/sound.cpp` renders, which also reads the menu sounds out of the exe of the CD |
 | Films | `platform/film_dshow.cpp` | `platform/film_ffmpeg.cpp`: pictures from the program `ffmpeg` |
 | Entry point, message boxes | `app/system_win32.cpp` | `app/system_sdl.cpp` |
 

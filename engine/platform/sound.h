@@ -32,11 +32,7 @@ public:
     bool has(int sound) const;
 
 private:
-#ifdef _WIN32
-    HMODULE module_ = nullptr;
-#else
     std::array<std::vector<std::uint8_t>, 9> waves_;
-#endif
 };
 
 // The sounds of a WAV in memory, as far as they are played: PCM.
@@ -69,18 +65,6 @@ public:
     void stop(std::uint32_t id);
 
 private:
-#ifdef _WIN32
-    struct Voice {
-        HWAVEOUT out = nullptr;
-        WAVEHDR header = {};
-        WAVEFORMATEX format = {};
-        int key = 0;
-        std::uint32_t id = 0;  // of a loop
-    };
-    static bool busy(const Voice& v);
-    static void start(Voice& v, const Wave& wave, bool loop);
-    std::array<Voice, 8> voices_, loops_;
-#endif
     bool silent_;
 };
 

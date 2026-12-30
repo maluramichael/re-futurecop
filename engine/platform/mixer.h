@@ -8,8 +8,8 @@
 
 namespace fcop {
 
-// Effect sounds mixed in software to 16 bit stereo: what the SDL build hands to its output, and on every system the
-// sound of a recording (app/showcase.cpp).
+// Effect sounds mixed in software to 16 bit stereo: what the sound device plays (platform/sound.cpp), and the sound of
+// a recording (app/showcase.cpp).
 class Mixer {
 public:
     static constexpr int kMostVoices = 8;  // of one owner, played once and going on each

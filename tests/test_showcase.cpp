@@ -68,6 +68,21 @@ RE_TEST(showcase_voices_play_into_a_recording) {
     fcop::Mixer::recording = nullptr;
 }
 
+RE_TEST(voices_of_two_owners_sound_together) {
+    const std::vector<std::uint8_t> loud = wave_of(1200, 192), quiet = wave_of(2400, 144);  // 50 ms, 100 ms
+    fcop::Mixer mixer(48000);
+    fcop::Mixer::recording = &mixer;
+    {
+        fcop::Voices effects(true), speaker(true);
+        effects.play(loud, 1, 1);
+        speaker.play(quiet, 1, 1);  // the same key, which counts per owner
+        check(loudest(mixer, 100) == 16384 + 4096, "both at once");
+        loudest(mixer, 2400);
+        check(loudest(mixer, 100) == 4096, "the longer one goes on alone");
+    }
+    fcop::Mixer::recording = nullptr;
+}
+
 // A run played faster than its sound: no spoken line is lost, and the steps of one picture do not pile up an effect.
 RE_TEST(showcase_says_every_line_and_starts_an_effect_once_a_picture) {
     const std::vector<std::uint8_t> bytes = wave_of(1200, 192);  // 50 ms
