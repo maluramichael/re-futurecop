@@ -20,17 +20,21 @@ constexpr int kEndCountdown = 2;                                // a pointed var
 constexpr int kDestroy = 60, kToActor = 0x38;                   // a message and the operation that sends it
 constexpr std::uint32_t kTowers[] = {110, 345}, kCannon = 358;  // of mission 1
 
-std::vector<std::string> said;
+// What the mission said. Mission::Say is a plain function pointer, so the lines cannot belong to a Run.
+std::vector<std::string>& said() {
+    static std::vector<std::string> lines;
+    return lines;
+}
 
 bool heard(const std::string& line) {
-    return std::find(said.begin(), said.end(), line) != said.end();
+    return std::find(said().begin(), said().end(), line) != said().end();
 }
 
 // Mission 1 in an invisible window.
 struct Run {
     explicit Run(const std::string& game_dir) {
         _putenv_s("FUTURECOP_BACKGROUND", "1");
-        said.clear();
+        said().clear();
         fcop::GameData game;
         game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
         Level level;
@@ -40,7 +44,7 @@ struct Run {
         const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
         window = std::make_unique<fcop::Window>(L"test", 640, 480, black);
         mission = std::make_unique<Mission>(*window, std::move(level), false,
-                                            [](const std::string& line) { said.push_back(line); });
+                                            [](const std::string& line) { said().push_back(line); });
     }
     std::unique_ptr<fcop::Window> window;
     std::unique_ptr<Mission> mission;
@@ -74,6 +78,16 @@ std::vector<Ending> endings_of(const fcop::MissionScripts& s) {
     for (const auto& [number, actor] : s.actors)
         for (const std::uint32_t at : actor.slot) look(s.code, at);
     for (const fcop::ScriptTimer& t : s.timers) look(s.timer_code, t.action);
+    return out;
+}
+
+// The messages of an ending that come with a picture.
+std::vector<const fcop::SpeechClip*> pictures_of(const Ending& e, const fcop::MissionScripts& scripts,
+                                                 const std::vector<fcop::SpeechClip>& clips) {
+    std::vector<const fcop::SpeechClip*> out;
+    for (const int message : e.radio)
+        for (const fcop::SpeechClip& c : clips)
+            if (c.frames && c.name == scripts.radio.at(static_cast<std::size_t>(message))) out.push_back(&c);
     return out;
 }
 
@@ -113,7 +127,7 @@ RE_TEST_DATA(mission_end_of_a_win_shows_the_picture_of_its_radio_message) {
 // Every script that ends a mission of Crime War sends a message with one and the same picture, and the countdown leaves
 // it time. Only the first part of mission 7 goes on without.
 RE_TEST_DATA(mission_end_of_every_map_has_the_same_picture) {
-    std::vector<std::uint32_t> picture;
+    std::vector<std::uint32_t> first;
     for (const char* name : {"M2C", "M3A", "M3B", "OV", "M1A1", "M4A1", "LAX1", "LAX2"}) {
         const std::string map = name;
         const fcop::MissionFile file =
@@ -123,19 +137,13 @@ RE_TEST_DATA(mission_end_of_every_map_has_the_same_picture) {
         const std::vector<Ending> endings = endings_of(scripts);
         check(!endings.empty(), map + ": a script ends it");
         for (const Ending& e : endings) {
-            int pictures = 0;
-            for (const int message : e.radio) {
-                const auto clip = std::find_if(clips.begin(), clips.end(), [&](const fcop::SpeechClip& c) {
-                    return c.name == scripts.radio.at(static_cast<std::size_t>(message));
-                });
-                if (clip == clips.end() || !clip->frames) continue;
-                ++pictures;
-                if (picture.empty()) picture = clip->picture;
-                check(clip->picture == picture, map + ": the picture of mission 1");
-                check(clip->frames * fcop::kVideoTicks == 900 && e.countdown > 900,
-                      map + ": three seconds, countdown " + std::to_string(e.countdown));
-            }
-            check(pictures == (map == "LAX1" ? 0 : 1), map + ": pictures " + std::to_string(pictures));
+            const std::vector<const fcop::SpeechClip*> shown = pictures_of(e, scripts, clips);
+            check(shown.size() == (map == "LAX1" ? 0u : 1u), map + ": pictures " + std::to_string(shown.size()));
+            if (shown.empty()) continue;
+            if (first.empty()) first = shown[0]->picture;
+            check(shown[0]->picture == first, map + ": the picture of mission 1");
+            check(shown[0]->frames * fcop::kVideoTicks == 900 && e.countdown > 900,
+                  map + ": three seconds, countdown " + std::to_string(e.countdown));
         }
     }
 }
@@ -147,13 +155,13 @@ RE_TEST_DATA(mission_end_of_a_death_is_the_restart_after_three_seconds) {
     if (!run.mission) return;
     Mission& mission = *run.mission;
     mission.hold(0, 400);
-    said.clear();
+    said().clear();
     mission.die();
     int steps = 0;
     for (; steps < 300 && !heard("mission restarted"); ++steps) mission.hold(0, 1);
     check(steps == 114, "it begins again after 113 steps, in the step: " + std::to_string(steps));
-    const bool sound =
-        std::any_of(said.begin(), said.end(), [](const std::string& line) { return line.rfind("sound 24 ", 0) == 0; });
+    const bool sound = std::any_of(said().begin(), said().end(),
+                                   [](const std::string& line) { return line.rfind("sound 24 ", 0) == 0; });
     check(sound, "the sound of a lost walker");
     check(!mission.won() && !mission.result(), "neither won nor a result screen");
 }
