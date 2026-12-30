@@ -488,10 +488,12 @@ RE_TEST_DATA(enemy_turret_close_by_fires_on) {
     check(hits >= 3, "it fires on: " + std::to_string(hits) + " hits");
 }
 
+namespace {
+
 // Mission 1 with its own scene and terrain, the walker standing somewhere.
 struct Park {
     Records m2c;
-    fcop::TileShapes shapes;
+    fcop::TileShapes shapes{};
     fcop::Terrain terrain;
     fcop::Scene scene;
     fcop::Enemies enemies;
@@ -510,7 +512,7 @@ struct Park {
         player.place(x, z, 0, world);
     }
     static fcop::TileShapes shapes_of(const std::string& game_dir) {
-        fcop::TileShapes out;
+        fcop::TileShapes out{};
         fcop::load_tile_shapes(fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\FCopLAPD.exe", out);
         return out;
     }
@@ -533,6 +535,8 @@ void check_middle(const std::optional<fcop::Vec3>& at, const fcop::Vec3& origina
               std::to_string(at->z));
 }
 
+}  // namespace
+
 // Running original, mission 1, the walker at (106.341, -127.441) looking west: its lock on turret 75 is the gun, an
 // actor of its own, and a shot homes on that one's middle (actor+0x5c), not on the middle of base and gun.
 RE_TEST_DATA(a_turret_is_aimed_at_the_middle_of_its_gun) {
@@ -545,14 +549,15 @@ RE_TEST_DATA(a_turret_is_aimed_at_the_middle_of_its_gun) {
 // the actor locked on, seen from the south, the north and the west.
 RE_TEST_DATA(a_path_turret_is_aimed_at_the_middle_of_its_gun) {
     const struct {
-        float x, z;
+        float x = 0, z = 0;
         fcop::Vec3 middle;
-    } kSeen[] = {{82.469f, -138.473f, {82.469f, -1.1481f, -133.5581f}},
-                 {82.469f, -128.464f, {82.469f, -1.1481f, -133.3784f}},
-                 {77.464f, -133.468f, {82.3789f, -1.1481f, -133.4683f}}};
-    for (const auto& seen : kSeen) {
+    } seen_from[] = {{82.469f, -138.473f, {82.469f, -1.1481f, -133.5581f}},
+                     {82.469f, -128.464f, {82.469f, -1.1481f, -133.3784f}},
+                     {77.464f, -133.468f, {82.3789f, -1.1481f, -133.4683f}}};
+    const bool whole_group = false;
+    for (const auto& seen : seen_from) {
         Park park(game_dir, seen.x, seen.z);
-        park.enemies.spawn_now(310, false);
+        park.enemies.spawn_now(310, whole_group);
         park.run(200);
         check_middle(park.middle(310), seen.middle, 0.01f, "path turret 310");
     }

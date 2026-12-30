@@ -64,7 +64,7 @@ Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
-Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route nimmt Panzerung an den Stationen 421, 220, 104 und 637 (bei der Sternwarte). Turm 110 fällt durch den Mörser, den der Unterboss übrig lässt, dann füllt ihn die Station 743 (nur einmal) für Turm 345. Am tiefsten steht die Panzerung bei 10 Prozent, am Ende sind es etwa 81.
+Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route nimmt Panzerung an den Stationen 421, 220, 104 und 637 (bei der Sternwarte). Turm 110 fällt durch den Mörser, den der Unterboss übrig lässt, dann füllt ihn die Station 743 (nur einmal) für Turm 345. Am tiefsten steht die Panzerung bei 39 Prozent, am Ende sind es etwa 54.
 
 Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
 
@@ -86,7 +86,7 @@ Alles **belegt** durch den Test, er prüft auch, dass kein unbekanntes Skriptbyt
 | Unterboss | der Riesenpanzer; der Gitterboden bricht mit ihm weg, der Spieler fällt in den Tunnel |
 | Turm | Schild 198, Schaft 199 von der oberen Ebene, dann die fliegende Kanzel 288 |
 
-Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung am Ende, bei etwa 32 Prozent: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung am Ende, bei etwa 30 Prozent: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
 
 ## Weg durch La Brea Tar Pits
 

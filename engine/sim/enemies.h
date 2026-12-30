@@ -190,8 +190,7 @@ public:
     int spawn_now(std::uint32_t who, bool group);
     // A script's message to one living actor: 7 go to node value, 19 stop (0) or go, 22 its speed, 30 weapons off (0)
     // or on, 31 to 35 whom they shoot at, 38 another weapon, 45 stop (0) turning or go on, 85 a pop-up hides (0) or
-    // comes out, 86 the speed of its resting animations.
-    // false when the message means nothing to it.
+    // comes out, 86 the speed of its resting animations. false when the message means nothing to it.
     bool order(std::uint32_t actor, int message, int value);
     // Neutral turrets go to who is near: to the player on the action key, to a tank or an opponent at once.
     std::vector<Taken> take_over(Scene& scene, Combat& combat, const Player& player, bool action);
