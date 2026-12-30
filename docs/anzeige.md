@@ -20,7 +20,11 @@ Unten rechts das Bild des laufenden Funkspruchs, 128 x 96 ab (508, 380), ohne Sp
 
 ## Radar
 
-Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand zeigt nach Norden.
+Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand (Radius 48 bis 60) zeigt nach Norden.
+
+- Der Strich fehlt, solange der Spieler fast genau entlang einer Achse schaut (Norden, Osten, Süden, Westen). Das Programm gibt ihn immer in Auftrag (`FCopLAPD.exe` `0x44a2b0`), sein Software-Renderer verwirft aber jede Linie, deren Enden in derselben Pixelspalte oder derselben Pixelzeile liegen (`0x40cc30`). Bis etwa 3 Grad neben der Achse kommt und geht er, je nachdem, auf welche Pixel die Enden fallen.
+- **Belegt** am laufenden Original bei 640 × 480: kein Strich bei Blickrichtung 0, 1024, 2048, 3068, 3072 und 3088, ein Strich bei 1994, 2560, 2596, 2952, 3060, 3084 und 3096 (`radar_north_stroke_as_the_original_draws_it`).
+- Der Weg für 3D-Karten (`0x456270`) verwirft Linien nicht, gelesen, nicht gesehen. Die Engine folgt dem Software-Renderer und rechnet in jeder Fenstergröße mit den Pixeln von 640 × 480.
 
 - Jeder Aktor bringt ein Byte mit: Bit 0 bis 4 Farbe (0 heißt unsichtbar), Bit 5 bis 7 Form (0 Punkt, 1 Dreieck, 2 und höher Raute). Farben ab 23 blinken.
 - Aktoren mit Flag `0x10` (aus den Daten, das Programm ändert es nie) oder `0x20` (unsichtbar) stehen weder im Radar noch auf der Karte. **Belegt** am laufenden Original in `M3A` (`the_radar_leaves_out_the_sunk_turrets_of_mission_2`).
@@ -61,7 +65,7 @@ Gleich:
 
 - Ausschnitt am Start und an der Station (Bildöffnung 26,4 Grad, `steuerung.md`), Zielmarke und Ziellinie am ersten Ziel.
 - Anzeige beim Start: Panzerungsbalken, Symbole, 7500, 181, 31.
-- Radar: Scheibe, Nordstrich, rote Punkte, gelbes Stationsdreieck, das nach der Benutzung verschwindet.
+- Radar: Scheibe, Nordstrich (am Start keiner, an der Station einer), rote Punkte, gelbes Stationsdreieck, das nach der Benutzung verschwindet.
 - Karte: Ausschnitt, Gelände, Dreiecke, Übersicht.
 - Station: öffnet, gibt 750 verstärkte Schüsse, nach 8 Schritten Feuern 742, die Munition bleibt 7500.
 - Nachladen: Kamera (`steuerung.md`), gelbe Blitze, die zwei blauen Ringe und der Ton (`kampf.md`), Bilder 6, 15 und 30 Schritte nach Beginn nebeneinander.
@@ -75,7 +79,6 @@ Unterschiede:
 - Die Zahl der roten Punkte weicht zu einzelnen Zeitpunkten ab, weil Gegner fahren und erst erscheinen.
 - Beim Nachladen steht der Walker still, das Original schiebt ihn zusätzlich aus dem Kasten der Station.
 - Am Start erfasst das Original sofort ein Ziel, die Engine erst später.
-- Am Start fehlt im Radar des Originals der Nordstrich, an der Station ist er da. Die Ursache ist offen.
 
 Nicht gebaut, weil Mission 1 es nicht braucht: die Schutz-Verstärkung (`0x80000`, blauer Balken) und die Tarnung (`0x40000`), Anzeigen für zwei Spieler und Precinct Assault, der Modus ohne Munitionsverbrauch, Skripte der Stationen.
 

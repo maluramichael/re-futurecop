@@ -82,6 +82,18 @@ void blip_shape(Overlay& out, float x, float y, float s, int byte) {
     }
 }
 
+// The software renderer of the program drops a line that begins and ends in the same column or the same row of pixels
+// (FCopLAPD.exe 0x40cc30), its path for 3D cards does not (0x456270). So the north stroke is missing while the player
+// looks along an axis. x and y are its direction on the disc; the sums are those of 0x44a400, in pixels of the 640x480
+// picture at any frame size.
+bool north_shows(float x, float y) {
+    const auto spans = [](float direction) {
+        const long d = std::lround(direction * 0x10000);
+        return (0x1E0000 + d * 24) >> 15 != (0x1E0000 + d * 30) >> 15;  // radius 48 and 60 around 60
+    };
+    return spans(x) && spans(y);
+}
+
 void radar(Overlay& out, const Art& art, const State& state, const Frame& f) {
     constexpr float kCentre = 60, kPixels = 3, kRange = 0x25555 / 8192.0f;  // pixels a cell, reach in cells
     const float s = f.scale;
@@ -103,7 +115,7 @@ void radar(Overlay& out, const Art& art, const State& state, const Frame& f) {
         return OverlayVertex{f.x(kCentre + nx * radius - ny * aside), f.top(kCentre + ny * radius + nx * aside),
                              0xFFF8F8F8, 0, 0};
     };
-    out.quad(0, {stroke(48, 0), stroke(60, 0), stroke(60, 1), stroke(48, 1)});
+    if (north_shows(nx, ny)) out.quad(0, {stroke(48, 0), stroke(60, 0), stroke(60, 1), stroke(48, 1)});
     const bool blink = (state.ticks & 0x80) != 0;
     const auto blip = [&](float east, float south, int byte) {
         const float de = east - state.east, ds = south - state.south;

@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <string>
+#include <utility>
 
 #include "data/mission_file.h"
 #include "hud/hud.h"
@@ -323,6 +325,30 @@ RE_TEST_DATA(supplies_of_every_map) {
                   "an item of " + fcop::test::utf8(name) + " is instant, taken once and made again");
         }
     check(items == 58, "58 items: " + std::to_string(items));
+}
+
+// The north stroke of the radar is there only where the original draws it: not while the player looks along an axis,
+// and close to one it comes and goes with the pixels its ends fall on (docs/anzeige.md, seen on the running original).
+RE_TEST(radar_north_stroke_as_the_original_draws_it) {
+    fcop::hud::Art art;
+    art.sheet.width = art.sheet.height = 256;
+    const auto shows = [&](int heading, int width, int height) {
+        fcop::hud::State state;
+        state.heading = static_cast<float>(heading) * 6.28318531f / 4096;
+        fcop::Overlay out;
+        fcop::hud::draw(out, art, state, width, height);
+        // The player's triangle has the same white: three corners, the stroke has six.
+        const auto white = std::count_if(out.vertices.begin(), out.vertices.end(),
+                                         [](const fcop::OverlayVertex& v) { return v.color == 0xFFF8F8F8; });
+        check(white == 3 || white == 9, "white corners: " + std::to_string(white));
+        return white == 9;
+    };
+    for (const auto& [width, height] : {std::pair{640, 480}, std::pair{1920, 1080}}) {
+        for (const int heading : {0, 1024, 2048, 3068, 3072, 3088})
+            check(!shows(heading, width, height), "no stroke at heading " + std::to_string(heading));
+        for (const int heading : {512, 1994, 2560, 2596, 2952, 3060, 3084, 3096, 3584})
+            check(shows(heading, width, height), "a stroke at heading " + std::to_string(heading));
+    }
 }
 
 // What the displays need from the files: sheet and font of GlblData, the stations' radar byte and the one mark of
