@@ -50,7 +50,7 @@ A mission runs in steps of 8/300 s and is drawn as often as possible. The loadin
 3. Force fields (`sim/force_field.cpp`).
 4. Player (`sim/player.cpp`).
 5. Supply stations and pickups (`sim/supplies.cpp`).
-6. Enemies move and shoot (`sim/enemies.cpp`).
+6. Enemies move and shoot (`sim/enemies*.cpp`).
 7. Combat: lock, weapons, shots, hits (`sim/combat.cpp`, rules in [kampf.md](kampf.md)).
 8. Effects and sounds: `Combat` reports events, `Effects` (`sim/effects.cpp`, `sim/arcs.cpp`) makes particles, beams and sound starts; destroyed actors leave a wreck.
 9. Scripts: `Triggers` (`sim/triggers.cpp`) with the stack machine `ScriptMachine` (`sim/script.cpp`). Loading conditions, trigger boxes, timers, damage, destruction and supply start scripts, which call radio messages and spawners and send messages to actors (`sim/messages.cpp`).

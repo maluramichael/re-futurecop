@@ -407,7 +407,7 @@ std::uint32_t shade(std::uint32_t rgb, bool doubled, std::uint32_t alpha) {
 }  // namespace
 
 void leave_wreck(Scene& scene, std::uint32_t actor) {
-    // A spawner's copy has its actor's number in the low half (sim/enemies.cpp).
+    // A spawner's copy has its actor's number in the low half (sim/enemies_spawn.cpp).
     const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
                                 [actor](const Actor& a) { return a.number == (actor & 0xFFFF); });
     if (a != scene.actors.end()) {

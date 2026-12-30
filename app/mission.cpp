@@ -179,7 +179,7 @@ void Mission::start() {
     map_ = false;
     hush();
     own_sounds_.clear();
-    // A class 27 actor with flag 0x40 (field 32) is left to its states (sim/enemies.cpp).
+    // A class 27 actor with flag 0x40 (field 32) is left to its states (sim/enemies_popup.cpp).
     for (const fcop::Actor& a : level_.scene.actors)
         if (a.u8(13) && !(a.kind == 27 && (a.u8(32) & 0x40))) own_sounds_[a.number] = a.u8(13);
     effects_ = std::make_unique<fcop::Effects>(level_.effects);
