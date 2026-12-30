@@ -315,8 +315,39 @@ void record() {
     std::fclose(b);
 }
 
+// The state of the game (0x511fb8): 4 plays, 6 is a dead walker's restart, 11 the end of a mission, 13 the result screen.
+// Behind it script variables 16 and 17: at 11 the mission is won when they are equal.
+void record_state() {
+    static int last = -1;
+    const int state = at<int>(0x511fb8);
+    const DWORD settings = at<DWORD>(0x511f80);
+    if (state == last) return;
+    say("state %d -> %d after step %d, variables 16 and 17: %d %d", last, state, g_step,
+        settings ? at<int>(settings + 0x40) : -1, settings ? at<int>(settings + 0x44) : -1);
+    last = state;
+}
+
+int g_message = -1;
+
+// The queue of the radio: a ring of eight entries of 8 bytes, the message number first. Without a sound device only the
+// first message of a mission is loaded and shown, all later ones wait for ever, so the step "message" puts another one
+// in its place.
+void record_radio() {
+    static int last = 0;
+    const int queued = at<short>(0x4a01c8), first = at<short>(0x4a01ca);
+    const auto entry = [&](int n) { return reinterpret_cast<short*>(0x4a01cc + ((first + n) & 7) * 8); };
+    if (g_message >= 0 && queued > 0 && at<int>(0x4a0400) == -1) {
+        *entry(0) = static_cast<short>(g_message);
+        g_message = -1;
+    }
+    for (int n = last; n < queued; ++n) say("radio message %d queued after step %d", *entry(n), g_step);
+    last = queued;
+}
+
 // Called once per presented picture.
 void presented() {
+    record_state();
+    record_radio();
     if (!g_lockstep || g_left <= 0) return;
     g_calls = 0;
     g_now += 8 * kTick;
@@ -760,6 +791,18 @@ DWORD WINAPI drive(void*) {
             } else {
                 say("onto %d: no such actor", x);
             }
+        } else if (std::sscanf(step.c_str(), "variable %d %d", &x, &y) == 2 && x >= 0 && x < 57) {
+            // variable <n> <value>: a variable of the mission scripts, 16 and 17 decide how the mission ends
+            *reinterpret_cast<int*>(at<DWORD>(0x511f80) + 4 * x) = y;
+            say("variable %d = %d", x, y);
+        } else if (std::sscanf(step.c_str(), "countdown %d", &x) == 1) {
+            // countdown <ticks>: what the scripts set to end the mission, 1/300 s
+            *reinterpret_cast<int*>(0x511fc0) = x;
+            say("countdown %d", x);
+        } else if (std::sscanf(step.c_str(), "message %d", &x) == 1) {
+            // message <n>: the first radio message of the mission is this one instead; before the click on START
+            g_message = x;
+            say("message %d", x);
         } else if (step == "combat") {
             if (!g_combat) watch_combat();
             say("combat");

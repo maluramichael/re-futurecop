@@ -1,0 +1,42 @@
+# Mission 1: what the original shows when a mission ends (docs/menue.md). The oracle.log has the steps: the state goes
+# to 2 (loading again) 113 steps after the death of the walker, and to 11 with equal variables 16 and 17 (won) 225 steps
+# after that of the cannon, whose script queues radio message 12.
+wait 9000
+# Message 12 in place of the first one, its picture stays three seconds. Without sound no later message is shown.
+message 12
+click 495 312
+wait 1200
+shot code4a
+wait 700
+shot code4b
+wait 700
+shot code4c
+wait 18000
+lock
+run 30
+# A dead walker, the second actor of its number after its upper body.
+set 11 1c 2 -1 1
+run 5
+shot dead5
+run 107
+shot dead112
+run 2
+shot again
+# The two towers, seen from before the observatory, bring the cannon. Its mover is the second actor of the number.
+run 30
+place 776356 1077494 3072
+run 20
+place 776356 1077494 3072
+run 20
+set 110 1c 2 -1
+run 5
+set 345 1c 2 -1
+run 5
+place 864256 1056768 3072
+run 5
+set 358 1c 2 -1 1
+run 100
+shot won100
+run 124
+shot won224
+run 1

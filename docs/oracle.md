@@ -45,6 +45,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `shot <name>` | writes `<name>-<n>.bmp` for every surface of 640x480 or more |
 | `click <x> <y>` | left click by window message |
 | `mission <n>` | START loads mission n (1 to 8), also a locked one; before the click on START. The win of mission 7 goes on to its second part |
+| `message <n>` | the first radio message of the mission is this one instead, so that its picture shows; before the click on START |
 | `weapons <gun> <heavy> <special>` | the weapons of the next mission, 0 to 4 in the order of the menu, also locked ones; before the click on START |
 | `key <vk>` | key by window message (virtual-key code, decimal) |
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission, whose file and walker it writes to `oracle.log`. Once more after a change of the part it checks that the new one is there |
@@ -56,6 +57,8 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `mute <class> <team>` | after `combat`: actors of this class and team no longer fire |
 | `peek <actor> <offset> <count> [<skip>]` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log`; skip passes over that many actors of the number (a turret is its base, then its gun) |
 | `middle <actor>` | writes to `oracle.log` what the walker is locked on to, and every actor of that number with class, flags, place, the middle it is aimed at (+0x5c) and heading |
+| `variable <n> <value>` | sets a variable of the mission scripts (0 to 56) |
+| `countdown <ticks>` | sets the countdown that ends the mission, in 1/300 s |
 | `glows` | from the next step on, every point of every glow (class 87) to `glows.csv`: place, velocity, size, colour stage, colour |
 | `showers` | from the next step on, every point of every shower (class 94) to `showers.csv`: place of the actor, place from there, speed, life, size, colour |
 | `fragments` | from the next step on, every limb of a model that flies apart (class 90 with flag `0x10`) to `fragments.csv`: place, speed, turn, fall, spin and the faces that show |
@@ -69,6 +72,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 |---|---|
 | `menu.txt` | pictures of the first menu, normal and hard |
 | `jump.txt` | mission 1: jumps from standing and running |
+| `mission_end.txt` | mission 1: the picture of the last radio message, the restart after a death, the win ([menue.md](menue.md)) |
 | `eject.txt` | mission 1: the walker stands, then it is killed and its pilot flies out |
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
@@ -98,7 +102,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 | `boxes.txt` | the trigger boxes of the loaded mission |
 | `combat.csv`, `shots.csv` | the step `combat`; a turret is two actors, its gun and its base |
 | `actors.csv`, `brakes.csv` | the actors of `watch`, step by step, and their braking |
-| `oracle.log` | what the DLL did, files the game opened, crashes |
+| `oracle.log` | what the DLL did, files the game opened, crashes, every change of the game's state (4 plays, 2 loads, 11 is over, 13 result screen) with script variables 16 and 17 (equal at 11: won) and every radio message as it is queued |
 
 Positions in the original are x south, z east. The engine's are x = z / 8192 and z = -x / 8192.
 
@@ -113,5 +117,5 @@ Play the same key sequence through the engine (a temporary test that writes one 
 
 ## Limits
 
-- Without sound the original never loads its radio streams, so there is no picture with a radio window.
+- Without sound the original loads only the first radio message of a mission. All later ones wait, their pictures never show (`message` puts another one first).
 - The stand-in replaces DirectDraw only, there is no Direct3D.
