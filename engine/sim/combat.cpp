@@ -312,7 +312,16 @@ void Combat::touch(Player& player, World& world) {
                                      reach.low.z < b.box.high.z && reach.high.z > b.box.low.z;
         if (now) {
             if (b.contact > 0) wound(player, b.contact, b.actor);
-            if (player_contact_ > 0 && b.touches) hurt(b, player_contact_, world, kRunOver);
+            if (player_contact_ > 0 && b.touches) {
+                World::Body box;
+                box.place.t = box.middle = (b.box.low + b.box.high) * 0.5f;
+                box.half = (b.box.high - b.box.low) * 0.5f;
+                box.ground = std::hypot(box.half.x, box.half.z);
+                box.tall = box.half.y;
+                torn_from_ = player.touching_middle(box);
+                hurt(b, player_contact_, world, kRunOver);
+                torn_from_ = player.model_middle();
+            }
         }
     }
 }
@@ -527,7 +536,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     ++steps_;
-    walker_middle_ = player.model_middle();
+    torn_from_ = player.model_middle();
     const bool able = player.state != State::Dead && !player.transforming;
     if (able) aim(pressed, player);
     if (arms_ && player.state != State::Dead) lean_to_target(player);
@@ -923,9 +932,9 @@ void Combat::hurt(Body& body, int damage, World& world, int kind, std::uint32_t 
     body.falling = body.falls && !torn;
     const int column = torn ? kTorn : !body.falling ? 0 : body.tears && body.kinds == kShock ? kShocked : kFalls;
     report(body, column);
-    // Program (CheckActorDeath 0x41ba80): only a touch or a blast of the player throws the pieces, away from the
-    // walker. Assumption: from its legs, in the original a touch of the cockpit throws from the cockpit's middle.
-    if (torn && (kind == kBlast || kind == kRunOver)) events_.back().away = unit(body.middle() - walker_middle_);
+    // Program (CheckActorDeath 0x41ba80): only a touch or a blast of the player throws the pieces, away from him.
+    // Assumption: a blast from the middle of the legs, only touches are measured.
+    if (torn && (kind == kBlast || kind == kRunOver)) events_.back().away = unit(body.middle() - torn_from_);
     (body.falling ? falling_ : destroyed_).push_back(body.actor);
 }
 

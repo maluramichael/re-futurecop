@@ -279,6 +279,11 @@ bool Player::met_by(const World::Body& shot) const {
     return World::meets(legs, place, shot) || World::meets(cockpit, place, shot);
 }
 
+Vec3 Player::touching_middle(const World::Body& other) const {
+    const Transform place = contact_body().place;
+    return apply(place, (World::meets(legs, place, other) ? legs : cockpit).centre);
+}
+
 void Player::strike() {
     if (!contact_.any()) return;
     // Along a wall; an actor alone turns towards heading 0, as the original does.

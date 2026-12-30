@@ -13,6 +13,7 @@
 #include "sim/combat_math.h"
 #include "sim/effects.h"
 #include "sim/limbs.h"
+#include "sim/player.h"
 #include "support.h"
 
 using re::test::check;
@@ -88,6 +89,30 @@ RE_TEST(the_first_limb_to_land_takes_the_others_away) {
     check(!shows, "until the next one lands");
 }
 
+// Two soldiers the walker tore in one step of that recording. The first was in reach of the cockpit only, the second in
+// that of the legs. What all limbs of one have in common is the way the walker gave him, 400 units long.
+RE_TEST(a_torn_soldier_flies_from_what_touched_him) {
+    fcop::Player player;
+    player.x = 1129260 / 8192.0f;
+    player.z = -1020235 / 8192.0f;
+    player.heading = 3072;
+    constexpr struct {
+        float middle[3], given[3];  // x south, y up, z east
+    } kSoldiers[] = {{{1015680, 2720, 1129213}, {-282.1f, -286.8f, -1.6f}},
+                     {{1019318, 2480, 1130417}, {-184.9f, -151.7f, 320.6f}}};
+    for (const auto& [middle, given] : kSoldiers) {
+        using namespace fcop::combat_math;
+        fcop::World::Body soldier;
+        soldier.place.t = soldier.middle = {middle[2] / 8192, middle[1] / 8192, -middle[0] / 8192};
+        soldier.half = {0.1f, 0.33f, 0.1f};
+        soldier.ground = 0.15f;
+        soldier.tall = 0.33f;
+        const float along = dot(unit(soldier.middle - player.touching_middle(soldier)),
+                                unit(fcop::Vec3{given[2], given[1], -given[0]}));
+        check(along > 0.999f, "as in the recording: " + std::to_string(along));
+    }
+}
+
 // Program (DebrisEffectHandler 0x4384c0): debris with flag 0x10 tears what has a skeleton, everything else flies as
 // its faces.
 RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
@@ -109,8 +134,9 @@ RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
     fcop::EffectEvent death;
     death.actor = kSoldier;
     death.column = fcop::kTorn;
-    // From the middle of the cockpit, which touched him, to that of the soldier: x south, z east there.
-    constexpr float kFrom[3] = {1019999, 7111, 1129237}, kTo[3] = {1015680, 2720, 1129213};
+    // From the middle of the cockpit, which touched him (the walker at 1020235, 0, 1129260 looks north, the cockpit is
+    // 64 ahead and 389 up, 512 a cell), to that of the soldier: x south, z east there.
+    constexpr float kFrom[3] = {1019211, 6224, 1129260}, kTo[3] = {1015680, 2720, 1129213};
     death.away = fcop::combat_math::unit({kTo[2] - kFrom[2], kTo[1] - kFrom[1], kFrom[0] - kTo[0]});
     const std::vector<fcop::EffectEvent> parts = fcop::by_part(scene, death, 0);
     check(parts.size() == 1 && parts[0].body && parts[0].body->limbs.size() == 12, "twelve limbs");

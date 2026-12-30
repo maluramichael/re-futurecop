@@ -88,6 +88,9 @@ struct Player {
     bool met_by(const World::Body& shot) const;
     // The program's actor +0x5c, the middle of the legs' box in the world: actors aim and home there.
     Vec3 model_middle() const { return contact_body().middle; }
+    // The middle of that one of its two actors that touches the other: the legs, or the cockpit where only that
+    // reaches.
+    Vec3 touching_middle(const World::Body& other) const;
     // One step. turn: extra heading change asked for by the mouse or a stick.
     void step(unsigned buttons, const World& world, int turn = 0);
     // In water on hard: it sinks until it dies.

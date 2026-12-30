@@ -410,7 +410,7 @@ private:
     unsigned shots_fired_ = 0, remote_ = 0;  // the shot the button sets off, 0 none
     unsigned steps_ = 0;
     float walker_half_;   // the height of the walker
-    Vec3 walker_middle_;  // of its model in this step
+    Vec3 torn_from_;      // the middle of what of the walker hurts now, torn bodies fly away from it
     const Scene* scene_;  // for the models of the shots
     Shield shield_;
     int burning_ = 0;  // ticks the flamethrower goes on after its last shot
