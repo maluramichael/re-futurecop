@@ -14,6 +14,8 @@
 #include "re/test.h"
 #include "support.h"
 
+#include "core/background.h"
+
 #ifdef _WIN32
 #include "settings_dialog.h"
 #include "settings_ids.h"
@@ -37,6 +39,10 @@ std::string read(const std::wstring& path) {
         std::fclose(f);
     }
     return out;
+}
+
+bool there(const std::wstring& path) {
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 fcop::Choice some_progress() {
@@ -294,4 +300,25 @@ RE_TEST(settings_the_performance_display_stays_out_of_captures) {
         check(window.capture(shown, true) && shown.pixels != off.pixels, "the shown picture does");
     }
     check(ctrl_f11() && kept == re::perf::Level::Off, "and off again");
+}
+
+RE_TEST(log_for_bug_reports_is_written_only_by_a_seen_run) {
+    const std::wstring folder = fcop::test::exe_folder() + L"\\test-log", file = folder + L"\\futurecop.log";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    DeleteFileW(file.c_str());
+    fcop::open_log(folder, true);
+    check(!there(file), "an unseen run writes no log");
+
+    write(file, "from the start before\n");
+    fcop::open_log(folder, false);
+    re::log_line("%s", "this start");
+    re::log_open("");  // closes the file
+    const std::string text = read(file);
+    check(text.find("this start") != std::string::npos && text.find("before") == std::string::npos,
+          "a new file with this start's lines: " + text);
+
+    fcop::open_log(folder + L"\\missing", false);  // cannot be written: no log, no failure
+    re::log_line("%s", "still running");
+    DeleteFileW(file.c_str());
+    RemoveDirectoryW(folder.c_str());
 }

@@ -900,6 +900,7 @@ int run_program(const std::vector<std::wstring>& args) {
     const bool parsed = parse(args, o, bad);
     if (o.background) _putenv_s("FUTURECOP_BACKGROUND", "1");
     o.background = fcop::background_mode();
+    fcop::open_log(fcop::exe_folder(), o.background);
     if (!parsed) return fail(2, L"Unknown option or bad value: " + bad);
     set_dpi_aware();
 

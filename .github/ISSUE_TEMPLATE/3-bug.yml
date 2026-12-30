@@ -21,8 +21,8 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Log or error message
-      description: Remove private paths if there are any.
+      label: Log file
+      description: Drag in futurecop.log, which lies next to futurecop.exe and is new with every start, so take it before you start again. Or paste the error message. Remove private paths if there are any.
     validations:
       required: false
   - type: textarea
@@ -33,8 +33,8 @@ body:
   - type: dropdown
     id: language
     attributes:
-      label: Language of your copy
-      options: [English, German, Another (say which below)]
+      label: Your copy of the game
+      options: [US CD, Other language, Other (say which below)]
     validations:
       required: true
   - type: input
@@ -47,5 +47,5 @@ body:
   - type: input
     id: setup
     attributes:
-      label: Your copy of the game, system, difficulty, controls
-      placeholder: US CD, Windows 11, normal, modern
+      label: System, difficulty, controls
+      placeholder: Windows 11, normal, modern
