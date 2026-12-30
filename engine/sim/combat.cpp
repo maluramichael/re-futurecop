@@ -53,14 +53,6 @@ constexpr float kPlayerRadius = 0.3f, kPlayerTall = 1, kTouch = 0.05f;
 constexpr float kStray = 1;                   // cells: more than anybody moves in the step since sort()
 constexpr std::uint32_t kStopsPlayer = 0x40;  // flag: the player runs into it instead of through it
 
-// The classes that have a body. Effects, triggers, decals and definitions do not stop shots, lifts and walkable
-// props are floors of the world.
-bool has_body(int kind) {
-    for (const int k : {5, 6, 8, 9, 11, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
-        if (k == kind) return true;
-    return false;
-}
-
 // The classes that move or stand in the player's way; floors and lifts are left out.
 bool can_touch(int kind) {
     for (const int k : {5, 6, 8, 9, 11, 20, 26, 27, 28, 30, 33, 36})
@@ -181,7 +173,7 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         }
     }
     for (const Actor& a : scene.actors) {
-        if (a.disabled || !has_body(a.kind)) continue;
+        if (a.disabled || !World::has_body(a.kind)) continue;
         Bounds box = kNothing;
         for (const Instance& i : scene.instances)
             if (i.actor == a.number) enclose(box, scene.models.at(i.model), i.place);

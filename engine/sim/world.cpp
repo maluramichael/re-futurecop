@@ -71,6 +71,8 @@ Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {
 
 }  // namespace
 
+// The classes that have a body. Effects, triggers, decals and definitions do not stop shots, lifts and walkable
+// props are floors of the world.
 bool World::has_body(int kind) {
     for (const int k : {5, 6, 8, 9, 11, 20, 25, 26, 27, 28, 30, 31, 32, 33, 36, 37})
         if (k == kind) return true;
