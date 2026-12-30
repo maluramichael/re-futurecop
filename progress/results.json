@@ -26,6 +26,8 @@
   "a_path_follower_turns_at_a_junction_the_way_its_mode_says",
   "a_path_follower_turns_back_only_with_its_flag",
   "a_path_follower_with_its_flag_leaves_where_its_way_ends",
+  "a_path_turret_is_aimed_at_the_middle_of_its_gun",
+  "a_path_turret_with_a_bare_gun_is_aimed_at_the_middle_of_its_vehicle",
   "a_rocket_bursts_where_its_box_meets_a_prop",
   "a_rocket_flies_under_a_raised_floor",
   "a_rocket_in_two_parts_of_an_actor_hits_each",
