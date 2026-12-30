@@ -306,18 +306,19 @@ RE_TEST(log_for_bug_reports_is_written_only_by_a_seen_run) {
     const std::wstring folder = fcop::test::exe_folder() + L"\\test-log", file = folder + L"\\futurecop.log";
     CreateDirectoryW(folder.c_str(), nullptr);
     DeleteFileW(file.c_str());
-    fcop::open_log(folder, true);
+    const bool unseen = true, seen = false;
+    fcop::open_log(folder, unseen);
     check(!there(file), "an unseen run writes no log");
 
     write(file, "from the start before\n");
-    fcop::open_log(folder, false);
+    fcop::open_log(folder, seen);
     re::log_line("%s", "this start");
     re::log_open("");  // closes the file
     const std::string text = read(file);
     check(text.find("this start") != std::string::npos && text.find("before") == std::string::npos,
           "a new file with this start's lines: " + text);
 
-    fcop::open_log(folder + L"\\missing", false);  // cannot be written: no log, no failure
+    fcop::open_log(folder + L"\\missing", seen);  // cannot be written: no log, no failure
     re::log_line("%s", "still running");
     DeleteFileW(file.c_str());
     RemoveDirectoryW(folder.c_str());
