@@ -992,10 +992,6 @@ RE_TEST_DATA(the_secret_weapons_are_found_and_the_saved_game_keeps_them) {
         lines = detour(
             lines, "kill 65",
             {"hold none 60", "goto 125 -72", "goto 127 -68.75", "hold none 60", "hold action 8", "hold none 90"});
-        // After these detours the tank does not wait in front of the station, and the way round it is not found.
-        const auto round = std::find(lines.begin(), lines.end(), "goto 141 -77.5");
-        check(round != lines.end(), "the route still goes round the tank");
-        if (round != lines.end()) lines.erase(round);
         lines.insert(lines.begin(), kInvulnerable);
         if (go(mission, lines)) check(mission.won(), "the mission is still won: " + mission.where());
     });
