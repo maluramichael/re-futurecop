@@ -12,6 +12,17 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | [einsaetze.md](kampf/einsaetze.md) | Bosse von Mission 1, Zuma Beach, La Brea Tar Pits, Venice Beach, LAX Spaceport |
 | [floors.md](kampf/floors.md) | Lifts, bridges, walkways and decks: which actors are floors, how high the walker and the hover stand on them (`3DBB`), original against engine |
 
+## Musik
+
+Code in `app/mission_music.cpp`. Am Programmcode von `FCopLAPD.exe` abgelesen, nicht am laufenden Original gehört (das Orakel läuft ohne Ton):
+
+- Sie beginnt mit dem ersten Block, sobald die Mission geladen ist (`0x4062d0`, `0x417590`), und nach dem letzten Block wieder mit dem ersten (`0x4176e0`).
+- Karte und Spielmenü halten sie an (`0x407360`, `0x407d70`). Danach geht es mit dem ersten Block weiter, den das Programm noch nicht gelesen hatte.
+- Das Ende einer Mission beendet sie (`0x406630`), eine neu begonnene Mission fängt vorn an (`0x417350`). Hinter der Ergebnistafel von Precinct Assault spielt sie weiter.
+- Ein Funkspruch unterbricht sie nicht. Sie hat einen eigenen Regler mit derselben Kurve (`0x4318e0`) und derselben Vorgabe (63 von 127) wie die Effekte, ist also so laut wie ein Effekt direkt am Walker.
+
+Vermutet: Der Puffer des Programms (9 Blöcke, `0x432660`) ist bei der Pause voll, die Engine überspringt deshalb die 8 Blöcke nach dem gerade gehörten.
+
 ## Vermutet
 
 - Die Schüsse der Gun- und Special-Waffen beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner zielen auf die Mitte des Beinmodells (Walker 0,369 Zellen über den Füßen, Hover 0,172 darüber und 0,328 dahinter, `Player::model_middle`).
@@ -40,7 +51,8 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 
 - In Kurven fahren Fahrzeuge im Original langsamer (Feld 38, aufgezeichnet: 105 statt 141), die Engine nicht.
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
-- Musik ist noch stumm. Sprache gibt es nur bei den Funksprüchen.
+- Während eines Funkspruchs stellt das Original Musik und Effekte auf den halben Reglerwert (`0x432ab0`, `0x4345d0`), die Engine nicht.
+- Sprache gibt es nur bei den Funksprüchen.
 - Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
 - Gun- und Special-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Armgeschütze (siehe Abschusspunkt), die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.

@@ -7,6 +7,7 @@
 
 #include "core/background.h"
 #include "data/mission_file.h"
+#include "data/music.h"
 #include "platform/controls.h"
 #include "sim/combat_math.h"
 #include "sim/ejection.h"
@@ -67,6 +68,7 @@ std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Le
         return L"Cannot read the words of the result screen from " + program;
     out.name = name;
     out.speech = fcop::load_speech(mission);
+    fcop::music_wav(mission, out.music);
     out.scripts = fcop::load_scripts(mission);
     if (!out.scripts.error.empty())
         return path + L": " + std::wstring(out.scripts.error.begin(), out.scripts.error.end());
@@ -94,6 +96,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
       window_(window),
       level_(std::move(level)),
       voices_(fcop::background_mode()),
+      music_(std::move(level_.music), fcop::background_mode()),
       original_(original_controls),
       weapons_(weapons),
       difficulty_(difficulty),
@@ -178,6 +181,7 @@ void Mission::start() {
     supplies_ = std::make_unique<fcop::Supplies>(level_.scene);
     map_ = false;
     hush();
+    music_.rewind();
     own_sounds_.clear();
     // A class 27 actor with flag 0x40 (field 32) is left to its states (sim/enemies_popup.cpp).
     for (const fcop::Actor& a : level_.scene.actors)
@@ -480,11 +484,16 @@ void Mission::hush() {
     loops_.clear();
 }
 
+void Mission::run_music() {
+    if (music_.step(fcop::kStepTicks)) say_("music from block " + std::to_string(music_.block()));
+}
+
 void Mission::step(unsigned buttons, int turn) {
     const unsigned pressed = buttons & ~held_;
     held_ = buttons;
     if (result_) {
-        // The match stands still behind its result screen.
+        // The match stands still behind its result screen, the music goes on.
+        run_music();
         map_ticks_ += fcop::kStepTicks;
         if ((pressed & fcop::kView) || ((pressed & fcop::kMapKey) && last_)) {
             leaving_ = true;
@@ -499,7 +508,7 @@ void Mission::step(unsigned buttons, int turn) {
     if (won_) return;
     if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
         map_ = !map_;
-        hush();
+        pause();
         map_east_ = player_.x;
         map_south_ = -player_.z;
         scroll_east_ = scroll_south_ = 0;
@@ -512,6 +521,7 @@ void Mission::step(unsigned buttons, int turn) {
         return;
     }
     ticks_ += fcop::kStepTicks;
+    run_music();
     run_radio(fcop::kStepTicks);
     const fcop::Form form = player_.form;
     const float health = player_.health;
@@ -615,7 +625,7 @@ void Mission::step(unsigned buttons, int turn) {
     if (precinct_ && script_->outcome() != fcop::Outcome::Running) return finish();
     if (script_->outcome() == fcop::Outcome::Won) {
         won_ = true;
-        hush();
+        pause();
         say_("mission won");
         return;
     }

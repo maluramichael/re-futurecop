@@ -13,11 +13,13 @@ add_library(fcop_engine STATIC
   data/mirror.cpp data/mirror.h
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
+  data/music.cpp data/music.h
   data/program_text.cpp data/program_text.h
   data/scene.cpp data/scene.h
   data/scripts.cpp data/scripts.h
   data/speech.cpp data/speech.h
   data/terrain.cpp data/terrain.h
+  data/wav.h
   flow/flow.cpp flow/flow.h
   flow/save.cpp flow/save.h
   flow/start_log.cpp flow/start_log.h

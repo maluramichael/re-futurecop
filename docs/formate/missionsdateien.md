@@ -67,11 +67,12 @@ Belegt:
 |---|---|
 | Effekte `Cwav` | fertige RIFF-WAV, PCM mono, 16 Bit, 22050 Hz. Die Größe im RIFF-Kopf ist bei einigen um 2 zu klein |
 | Stimme `snds` | `u32` Byteanzahl, dann genau so viele Byte: PCM 8 Bit unsigned mono, 22050 Hz (Format und Rate am Programm abgelesen) |
+| Musik `MSIC` | PCM 8 Bit unsigned stereo, 14260 Hz (Format und Rate am Programm abgelesen, `FCopLAPD.exe` `0x4324a0`). Je Datei ein Strom aus ganzen Blöcken zu 12256 Frames (0,86 s), Leser `engine/data/music.cpp` |
 | Funkbild `canm` | `u32` Bildzahl, 256 Farben zu je 15 Bit (Rot oben), je Bild 3072 Byte für 64 x 48 Punkte |
 | Textur `Cbmp` | Chunks `CCB ` (76), `LkUp` (1032), `PX16` (8 + 256x256x2), `PLUT` (532) |
 | Menübilder `FCopLAPD/febmp.bin` | `u32` Anzahl (178), dann vollständige BMP-Dateien hintereinander |
 
-Vermutet: `MSIC` ist 8 Bit unsigned stereo mit etwa 14,2 kHz (genaue Rate offen). `PX16` ist ARGB1555, das Alpha setzt das Spiel zur Laufzeit. Die Filme `Video/*.mpg` sind MPEG-1.
+Vermutet: `PX16` ist ARGB1555, das Alpha setzt das Spiel zur Laufzeit. Die Filme `Video/*.mpg` sind MPEG-1.
 
 ## Funkspruch: `snds` und `canm`
 

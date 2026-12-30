@@ -6,11 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "loudest.h"
 #include "platform/mixer.h"
 #include "re/test.h"
 #include "stages.h"
 #include "support.h"
 
+using fcop::test::loudest;
 using re::test::check;
 
 namespace {
@@ -23,15 +25,6 @@ std::vector<std::uint8_t> wave_of(std::size_t samples, std::uint8_t level) {
     for (int i = 0; i < 4; ++i) out.push_back(static_cast<std::uint8_t>(samples >> (8 * i)));
     out.insert(out.end(), samples, level);
     return out;
-}
-
-// Loudest sample of the next `frames` pairs.
-int loudest(fcop::Mixer& mixer, std::size_t frames) {
-    std::vector<std::int16_t> out(frames * 2);
-    mixer.render(out.data(), frames);
-    int most = 0;
-    for (const std::int16_t s : out) most = std::max(most, std::abs(static_cast<int>(s)));
-    return most;
 }
 
 }  // namespace
@@ -147,6 +140,8 @@ RE_TEST_DATA(showcase_records_the_run_and_changes_nothing_of_it) {
     check(code == 0, "recording: " + text);
     check(text.find("showcase end: Griffith Park " + where) != std::string::npos,
           "the recorded run ends like the plain one: " + where + "\n" + text);
+    check(text.find("background music: left out") != std::string::npos && text.find("music from block") == text.npos,
+          "without music: " + text);
 
     check(fcop::test::run_program(L"ffprobe.exe",
                                   L"-v error -show_entries stream=width,height,r_frame_rate,color_space,"

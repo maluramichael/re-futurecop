@@ -23,15 +23,16 @@ REPO = Path(__file__).resolve().parent.parent
 
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
 GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "launcher", "menu", "mission",
-          "mission_file", "model", "movers", "opponent", "picture", "precinct", "radio", "script", "settings",
-          "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
+          "mission_file", "model", "movers", "music", "opponent", "picture", "precinct", "radio", "script",
+          "settings", "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
 # What only shows. No autopilot mission, no Precinct Assault match.
 DRAWING = ["broken_files", "effects", "mission", "model", "picture", "showcase", "terrain"]
 HUD = ["broken_files", "mission", "picture", "showcase", "supplies"]
 MENU = ["broken_files", "menu", "mission", "picture", "reports", "settings"]
 DESKTOP = ["launcher", "menu", "picture", "reports", "settings"]  # dialogs, windows beside the game
-PLATFORM = ["broken_files", "effects", "menu", "model", "picture", "radio", "reports", "showcase", "terrain"]
+PLATFORM = ["broken_files", "effects", "menu", "model", "music", "picture", "radio", "reports", "showcase",
+            "terrain"]
 # Movement, fire, enemies, mission scripts: whatever plays the game.
 PLAY = [g for g in GROUPS if g not in ("formats", "game_data", "launcher", "menu", "mission_file", "settings",
                                        "terrain")]
@@ -51,13 +52,16 @@ RULES: list[tuple[str, list[str]]] = [
     ("tests/playthrough/04_*.route", ["mission4", "mission", "secrets", "showcase"]),
     ("tests/playthrough/0{n}_*.route", ["mission{n}", "mission", "showcase"]),
     ("tests/test_mission.cpp", ["mission", "matches", "secrets", *MISSIONS]),
-    ("tests/way_book.h", ["mission", *MISSIONS]),
+    ("tests/way_book.h", ["mission", *MISSIONS]), ("tests/loudest.h", ["music", "showcase"]),
     *((f"tests/test_{g}.cpp", [g]) for g in GROUPS),
     ("engine/sim/effects.*", DRAWING), ("engine/sim/debris.cpp", DRAWING), ("engine/sim/gun_view.*", DRAWING),
     ("engine/gfx/*", DRAWING), ("engine/gfx_gl/*", DRAWING), ("engine/platform/terrain_view.*", DRAWING),
     ("engine/sim/chase_camera.*", ["mission", "picture", "sim"]),
     ("engine/sim/*", PLAY), ("app/mission.*", PLAY), ("engine/data/effects.*", PLAY),
     ("engine/data/speech.*", PLAY),
+    ("engine/data/music.*", ["mission", "music", "showcase"]),
+    ("app/mission_music.*", ["mission", "music", "showcase"]),
+    ("engine/data/wav.h", ["broken_files", "mission", "music", "radio", "showcase"]),
     ("engine/hud/*", HUD), ("engine/data/font.*", HUD), ("engine/data/program_text.*", HUD),
     ("engine/menu/*", MENU), ("engine/flow/*", MENU), ("engine/data/menu_art.*", MENU),
     ("app/internal_menu.*", MENU), ("engine/core/settings.*", [*MENU, "launcher"]),

@@ -1,6 +1,7 @@
 #include "data/speech.h"
 
 #include "data/chunks.h"
+#include "data/wav.h"
 
 namespace fcop {
 namespace {
@@ -15,10 +16,6 @@ constexpr int kLines = kVideoHeight / 4;
 std::uint32_t colour_of(std::uint32_t v) {
     const auto wide = [](std::uint32_t five) { return (five << 3) | (five >> 2); };
     return (wide((v >> 10) & 31) << 16) | (wide((v >> 5) & 31) << 8) | wide(v & 31);
-}
-
-void put(std::vector<std::uint8_t>& out, std::uint32_t value, int bytes) {
-    for (int i = 0; i < bytes; ++i) out.push_back(static_cast<std::uint8_t>(value >> (8 * i)));
 }
 
 }  // namespace
@@ -44,23 +41,7 @@ int decode_canm(const Resource& r, std::vector<std::uint32_t>& out) {
 bool decode_snds(const Resource& r, std::vector<std::uint8_t>& wav) {
     const std::vector<std::uint8_t>& b = r.data;
     if (b.size() <= 4 || le32(b.data()) != b.size() - 4) return false;
-    const auto size = static_cast<std::uint32_t>(b.size() - 4);
-    const auto tag = [&](const char* t) { wav.insert(wav.end(), t, t + 4); };
-    wav.clear();
-    wav.reserve(44 + size);
-    tag("RIFF");
-    put(wav, 36 + size, 4);
-    tag("WAVE");
-    tag("fmt ");
-    put(wav, 16, 4);
-    put(wav, 1, 2);  // PCM
-    put(wav, 1, 2);  // mono
-    put(wav, kVoiceRate, 4);
-    put(wav, kVoiceRate, 4);  // bytes a second
-    put(wav, 1, 2);
-    put(wav, 8, 2);
-    tag("data");
-    put(wav, size, 4);
+    begin_wav(wav, 1, kVoiceRate, static_cast<std::uint32_t>(b.size() - 4));
     wav.insert(wav.end(), b.begin() + 4, b.end());
     return true;
 }
@@ -72,7 +53,7 @@ std::vector<SpeechClip> load_speech(const MissionFile& mission) {
         clip.name = stream.name.substr(0, stream.name.rfind(".stream"));
         for (const Resource& r : stream.resources) {
             if (r.type == "snds" && decode_snds(r, clip.voice))
-                clip.voice_ticks = static_cast<int>((clip.voice.size() - 44) * 300 / kVoiceRate);
+                clip.voice_ticks = static_cast<int>((clip.voice.size() - kWavHeader) * 300 / kVoiceRate);
             if (r.type == "canm") clip.frames += decode_canm(r, clip.picture);
         }
         // The music of the mission is a stream too, without speech.

@@ -1,6 +1,6 @@
 // The autopilot run as a video (playbook: autopilot video). The same routes and commands as the tests: Mission::command
-// takes them, the picture is taken after the logic steps, so recording changes nothing about the run. The engine plays
-// no background music and the video shows no films, so there is only the sound of the effects and the radio.
+// takes them, the picture is taken after the logic steps, so recording changes nothing about the run. The video shows
+// no films, its sound is that of the missions: effects, radio and, unless left out, their music.
 #include "showcase.h"
 
 #include <algorithm>
@@ -225,7 +225,7 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
         say("video: " + recording.error());
         return 2;
     }
-    say("background music: none, the engine plays none yet");
+    say(options.music ? "background music: of the missions" : "background music: left out");
 
     std::string chapters, helps;
     int helped = 0, code = 0;
@@ -241,6 +241,7 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
             code = 1;
             break;
         }
+        if (!options.music) level.music.clear();
         const std::string title = stage ? "Mission " + std::to_string(stage->mission) + ": " + name : name;
         chapters += clock_text(recording.seconds()) + " " + title + "\n";
         say("showcase: " + title);

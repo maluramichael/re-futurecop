@@ -10,6 +10,7 @@ struct Showcase {
     std::wstring level;               // only this map; empty: every stage (app/stages.h)
     std::vector<std::string> script;  // instead of the route of that map
     double speed = 1;
+    bool music = true;
 };
 
 // 0 when every route came to its end; 1 when a map cannot be read, 2 for anything else. The video is finished in the

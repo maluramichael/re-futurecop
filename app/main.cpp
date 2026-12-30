@@ -39,7 +39,7 @@
 //                      mission with its route (app/stages.h), or with -level only that map, or with -level and
 //                      -script the lines of that file (implies -background). Beside the video a .txt with its notes
 //   -showcase-speed <n>  the video runs that much faster, 1 to 1000
-//   -showcase-nomusic  no background music in the video; the engine plays none yet
+//   -showcase-nomusic  no background music in the video
 //   -shot <file.bmp>   write the first picture to a BMP and end (implies -background)
 //   -quit              end after the first picture
 // Unseen the menu behind F10 (internal_menu.h) stays shut, only a test opens it with FUTURECOP_MENU_TEST=1.
@@ -313,7 +313,7 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
         } else if (arg == L"-showcase-speed" && more) {
             if (swscanf_s(args[++i].c_str(), L"%lf", &o.speed) != 1 || !(o.speed >= 1 && o.speed <= 1000)) return false;
         } else if (arg == L"-showcase-nomusic") {
-            o.nomusic = true;  // nothing to leave out yet: the engine plays no background music
+            o.nomusic = true;
         } else if (arg == L"-background") {
             o.background = true;
         } else if (arg == L"-quit") {
@@ -559,6 +559,7 @@ int record(const Options& o, const fcop::GameData& game) {
     showcase.video = o.record;
     showcase.level = o.level;
     showcase.speed = o.speed;
+    showcase.music = !o.nomusic;
     if (!o.script.empty()) {
         const std::wstring notes = o.record.substr(0, o.record.rfind(L'.')) + L".txt";
         if (fcop::full_path(notes) == fcop::full_path(o.script))

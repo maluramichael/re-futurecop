@@ -1,13 +1,17 @@
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no music yet, and no two-player mode.
+> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no two-player mode yet.
 >
 > **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
 All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
 
 Enemies drive and aim as in the original.
+
+**New since 0.5.0**
+
+- Every mission and arena plays its music.
 
 **New since 0.4.0**
 
@@ -34,7 +38,7 @@ Enemies drive and aim as in the original.
   his ten levels, a match runs to the result screen, and Bug Hunt opens once the other five maps are beaten.
 - F10 opens a menu in the main menu or in a level, with the settings of the launcher. With "Teleporter for testers"
   ticked in the launcher it also jumps into every level.
-- Not there yet: music, two players and network games. Some shots and effects are still drawn as plain shapes. A
+- Not there yet: two players and network games. Some shots and effects are still drawn as plain shapes. A
   gamepad is read but has hardly been tried.
 
 **Install**

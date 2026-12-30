@@ -21,7 +21,7 @@ Bring your own copy of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no music yet, and no two-player mode.
+> **How far can you play?** Probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no two-player mode yet.
 >
 > **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
@@ -29,6 +29,7 @@ Bring your own copy of the game, the engine does the rest.
 
 - **All eight Crime War missions from start to end**, with radio messages, bosses and credits.
 - **The original feel**: walking, jumping, transforming and the camera are measured against the original or read from your copy.
+- **The music of every mission**, played from your copy (new after release 0.5.0).
 - **All fifteen weapons**, the three hidden ones included, with target lock, supply stations and power-ups.
 - **Precinct Assault** against Sky Captain on all maps, at ten levels each.
 - **Modern screens and controls**: any window size, borderless full screen, modern or original keys, a frame rate display on Ctrl+F11.
@@ -49,7 +50,7 @@ Bring your own copy of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: music, two players and network games. Some shots and effects are still drawn as plain shapes.
+Still missing: two players and network games. Some shots and effects are still drawn as plain shapes.
 
 ## Your ideas wanted
 

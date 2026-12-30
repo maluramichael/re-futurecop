@@ -31,7 +31,7 @@ Started without any switch, `futurecop.exe` opens the main menu and takes the ga
 | `-camera <x,y,z,yaw,pitch[,fov]>` | where the free camera starts (cells, degrees); default above the middle of the map, vertical field of view 60 |
 | `-showcase-record <file.mp4>` | the autopilot run as a video, see [Video of the autopilot](#video-of-the-autopilot) |
 | `-showcase-speed <n>` | the video runs that much faster, 1 to 1000 |
-| `-showcase-nomusic` | no background music in the video; the engine plays none yet |
+| `-showcase-nomusic` | no background music in the video |
 
 Free camera of `-level`: W A S D move, E and Q go up and down, arrows or a drag with the left button look around, Shift is faster, Escape ends. The output names the number of models and actors and counts the actors per class, unknown ones as `unknown`.
 
@@ -80,7 +80,7 @@ In a mission. `hold`, `drive`, `goto`, `kill`, `blast` and `clear` compute their
 
 ## Video of the autopilot
 
-`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route and weapons (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The engine plays no background music and no films in the video yet. Beside the video, `<name>.txt` holds length, speed, ending, the number of helps (`tough`) and the time marks of the missions.
+`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route and weapons (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The sound is that of the missions, with `-showcase-nomusic` without their music. The video shows no films yet. Beside the video, `<name>.txt` holds length, speed, ending, the number of helps (`tough`) and the time marks of the missions.
 
 ## futurecop.ini
 

@@ -13,7 +13,7 @@ The automated tests know that a mission can be won. They do not know whether the
 
 You do not have to finish a mission. Ten minutes in one place, looked at closely, help more than a quick run through all of them.
 
-**What the release can play.** Release 0.5.0 has probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. There is no music yet, and no two-player mode. What was fixed after it needs a build from source ([building](building.md)). Say which one you used.
+**What the release can play.** Release 0.5.0 has probably all eight Crime War missions, plus Precinct Assault against Sky Captain. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. It has no music and no two-player mode. What was fixed after it needs a build from source ([building](building.md)). Say which one you used.
 
 ## Crime War
 
@@ -55,7 +55,7 @@ In the main menu the button "map" switches to Precinct Assault, the arrows below
 
 **Enemies.** Are they in the same places, in the same number? When do they notice you, and what do they do then? How does a boss fight run? In Precinct Assault: how does Sky Captain play?
 
-**The mission.** Goals, radio messages, sounds and films: at the right moment, in the right order? Do winning and losing work, and does the next zone open? Music is still missing.
+**The mission.** Goals, radio messages, sounds and films: at the right moment, in the right order? Do winning and losing work, and does the next zone open? Does the music fit the mission, and is it as loud as in the original next to shots and radio?
 
 **Languages.** The engine has been made with the English US CD. The game was also sold with German speech and texts, and other versions may exist. If you have one of them: does it start, are films, radio and texts in your language, is anything broken or left out?
 

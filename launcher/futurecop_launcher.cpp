@@ -197,7 +197,7 @@ void Launcher::declare() {
         .disabled_when(no_video);
     model.add("workshop", Kind::Check, "-showcase-nomusic", "No background music")
         .in_group(videos)
-        .with_help("The engine plays none yet.")
+        .with_help("Effects and radio messages stay.")
         .as_flag({"-showcase-nomusic"})
         .disabled_when(no_video);
     Control& shot = model.add("workshop", Kind::Path, "-shot", "Save the first picture");

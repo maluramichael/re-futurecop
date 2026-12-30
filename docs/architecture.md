@@ -45,7 +45,7 @@ Traps and oddities:
 
 A mission runs in steps of 8/300 s and is drawn as often as possible. The loading picture stays at least 1.5 s. `Mission::step` (`app/mission.cpp`) goes in this order; an open map or a result screen holds everything.
 
-1. Radio messages (`sim/radio.cpp`).
+1. Music (`mission_music.cpp` beside it, goes on behind a result screen) and radio messages (`sim/radio.cpp`).
 2. Movers: lifts and gates (`sim/movers.cpp`).
 3. Force fields (`sim/force_field.cpp`).
 4. Player (`sim/player.cpp`).

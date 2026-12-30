@@ -1,0 +1,30 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+
+#include "platform/sound.h"
+
+// The music of a mission while it is played: over and over from its first block.
+class MissionMusic {
+public:
+    // An empty wave stays silent.
+    MissionMusic(std::vector<std::uint8_t> wav, bool silent);
+
+    // A step of the mission, in 1/300 s. true when the music starts with it.
+    bool step(int ticks);
+    // Silent until the next step.
+    void pause();
+    // The next step starts it with its first block.
+    void rewind();
+    // The block it started with last.
+    int block() const { return block_; }
+
+private:
+    void cue(int block);
+
+    std::vector<std::uint8_t> wav_;  // turned: begins with block_
+    fcop::Voices voice_;             // last: gone before the wave it plays
+    int blocks_, block_ = 0;
+    int ticks_ = 0;  // since it started
+    bool playing_ = false;
+};

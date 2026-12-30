@@ -14,6 +14,7 @@
 #include "data/speech.h"
 #include "data/terrain.h"
 #include "hud/hud.h"
+#include "mission_music.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
 #include "platform/window.h"
@@ -37,6 +38,7 @@ struct Level {
     fcop::hud::Art art;  // the pictures of the displays
     std::wstring name;   // of the mission file
     std::vector<fcop::SpeechClip> speech;
+    std::vector<std::uint8_t> music;  // a WAV file, empty: none
     fcop::MissionScripts scripts;
 };
 // Empty when the mission could be loaded, else why not.
@@ -79,7 +81,10 @@ public:
     }
     void place(float x, float z, int heading = -1);
     // While a menu over it stands: what goes on sounding stops. The next step starts it again.
-    void pause() { hush(); }
+    void pause() {
+        hush();
+        music_.pause();
+    }
     void set_controls(bool original) { original_ = original; }
     // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
     // won or not (script variables 35 to 37: gun, heavy, special).
@@ -137,6 +142,7 @@ private:
     // Starts and ends the sounds that go on: the walker's own and those of the actors around it.
     void run_loops();
     void hush();  // ends them all: the mission stands still
+    void run_music();
     // A step of a command, filmed.
     void act(unsigned buttons, int turn);
     void animate();
@@ -182,6 +188,7 @@ private:
     std::map<std::uint32_t, int> own_sounds_;  // of the actors that make one as long as they are there
     std::unique_ptr<fcop::Radio> radio_;
     std::unique_ptr<fcop::Voices> speaker_;  // of the radio, apart from the effects
+    MissionMusic music_;
     std::unique_ptr<fcop::Supplies> supplies_;
     std::unique_ptr<fcop::Triggers> script_;
     fcop::ChaseCamera camera_;
