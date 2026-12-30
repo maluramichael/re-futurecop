@@ -1,5 +1,5 @@
 #include "sim/chase_camera.h"
-#include "sim/sim_math.h"
+#include "core/sim_math.h"
 
 #include <algorithm>
 #include <cmath>

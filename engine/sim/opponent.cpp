@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "sim/combat_math.h"
-#include "sim/sim_math.h"
 
 namespace fcop {
 namespace {

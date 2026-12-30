@@ -1,6 +1,8 @@
 #pragma once
-// Angle functions for everything that decides how a mission runs (engine/sim). A match amplifies the last bit of a
-// float until a tank is hit on one system and missed on the other, so all platforms have to round the same.
+// Angle functions for everything that decides how a mission runs (engine/sim, and the geometry in engine/data it
+// collides with). Lives in core, the lowest layer (order: tools/sauber.py LAYERS), so both can use it. A match
+// amplifies the last bit of a float until a tank is hit on one system and missed on the other, so all platforms have to
+// round the same.
 //
 // Windows is the reference and keeps its runtime: its functions give the correctly rounded float, those of macOS are
 // off by one bit in 1 to 6 percent of the calls. The versions here compute in double (error below 1e-15) and round

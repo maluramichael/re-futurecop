@@ -3,7 +3,7 @@
 add_library(fcop_engine STATIC
   core/background.h
   core/os.h
-  core/settings.cpp core/settings.h
+  core/settings.cpp core/settings.h core/sim_math.h
   data/game_data.cpp data/game_data.h
   data/actors.cpp data/actors.h
   data/chunks.h

@@ -1,8 +1,8 @@
 // The gun-slot weapons that work in their own way: the flame, the chain of the electric gun and the riot shield. The
 // rules are read from the original program, docs/kampf.md says which parts are the engine's own.
+#include "core/sim_math.h"
 #include "sim/combat.h"
 #include "sim/combat_math.h"
-#include "sim/sim_math.h"
 
 namespace fcop {
 

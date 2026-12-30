@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/sim_math.h"
 #include "data/scene.h"
 #include "sim/player.h"
-#include "sim/sim_math.h"
 
 // Vectors for the combat's own files.
 namespace fcop::combat_math {
