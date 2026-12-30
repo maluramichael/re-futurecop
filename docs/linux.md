@@ -4,13 +4,13 @@ The engine, the launcher and the tests build natively on Linux with clang or gcc
 
 ## Build and start
 
-You need cmake 3.20 or newer, clang and the headers of SDL2 and OpenGL. The list of the CI for Ubuntu 24.04:
+You need cmake 3.20 or newer, clang and the headers of SDL2 and OpenGL. The list of the CI for Ubuntu 24.04, with ffmpeg:
 
 ```
-sudo apt-get install -y cmake clang libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+sudo apt-get install -y cmake clang libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev ffmpeg
 ```
 
-`ffmpeg` in the `PATH` shows the films, without it they are skipped.
+`ffmpeg` in the `PATH` shows the films, without it they are skipped, and the test cases that play films fail.
 
 ```
 sh tools/build-linux.sh                     # into .local/bin-linux
