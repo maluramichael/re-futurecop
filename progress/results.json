@@ -213,6 +213,7 @@
   "launcher_writes_a_new_ini_with_its_comments",
   "level_switch_jumps_to_the_ground_of_a_mission",
   "loading_picture_decodes_like_the_file",
+  "log_for_bug_reports_is_written_only_by_a_seen_run",
   "menu_art_container_is_checked",
   "menu_buttons_fire_on_release_over_the_same_button",
   "menu_choice_becomes_weapon_numbers",
