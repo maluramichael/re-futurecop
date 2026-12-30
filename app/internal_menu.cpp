@@ -31,6 +31,8 @@ constexpr Entry choice(const char* id, const char* tab, const char* key, const c
 }
 
 std::string label_of(std::string_view id) {
+    for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
+        if (id == v.key) return v.label;
     static const std::map<std::string, std::string, std::less<>> kLabels = {
         {"skip_intro", "Skip legal notice, logo and intro"},
         {"size", "Window size"},
@@ -65,10 +67,12 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
         {"fullscreen", "Picture", Kind::Toggle, "futurecop", "window", 0, 0, 1, 1, kWindows},
         {"integer_scale", "Picture", Kind::Toggle, "futurecop", "integer_scale"},
         {"borders", "Picture", Kind::Toggle, "futurecop", "borders", 1, 0, 1, 1, kBorders},
-        choice("controls", "Controls", "controls", kControls),
-        choice("menu_key", "Controls", "menu_key", kKeys, 9),
     };
     for (const Entry& entry : re::perf::menu_entries("Picture", "futurecop")) out.push_back(entry);
+    for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
+        out.push_back({v.key, "Sound", Kind::Number, "futurecop", v.key, fcop::Settings{}.*v.value, 0, 100, 5});
+    out.push_back(choice("controls", "Controls", "controls", kControls));
+    out.push_back(choice("menu_key", "Controls", "menu_key", kKeys, 9));
     if (levels.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
         Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
@@ -112,6 +116,8 @@ re::menu::Store InternalMenu::store() {
         if (k == re::perf::kLevelKey) return std::string(re::perf::kLevelNames[static_cast<int>(s.performance)]);
         if (k == re::perf::kCornerKey)
             return std::string(re::perf::kCornerNames[static_cast<int>(s.performance_corner)]);
+        for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
+            if (k == v.key) return std::to_string(s.*v.value);
         return std::nullopt;
     };
     const auto write = [this](const char*, const char* key, const std::string& value) {
@@ -135,6 +141,8 @@ re::menu::Store InternalMenu::store() {
         if (k == "menu_key") now_.menu_key = std::stoi(value.substr(1));
         if (k == re::perf::kLevelKey) now_.performance = re::perf::level_from(value);
         if (k == re::perf::kCornerKey) now_.performance_corner = re::perf::corner_from(value);
+        for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
+            if (k == v.key) now_.*v.value = std::stoi(value);
         put(k, value);
     };
     return {read, write};

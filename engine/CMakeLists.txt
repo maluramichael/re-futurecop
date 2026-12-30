@@ -33,6 +33,7 @@ add_library(fcop_engine STATIC
   platform/mixer.cpp platform/mixer.h
   platform/sound.cpp platform/sound.h platform/sound_device.h
   platform/terrain_view.cpp platform/terrain_view.h
+  platform/volume.cpp platform/volume.h
   platform/window.cpp platform/window.h
   platform/window_performance.cpp
   sim/autopilot.cpp sim/autopilot.h

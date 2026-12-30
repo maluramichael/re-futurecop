@@ -12,6 +12,8 @@ Enemies drive and aim as in the original.
 **New since 0.5.0**
 
 - Every mission and arena plays its music.
+- Volume for effects, music, radio messages and films, in the launcher and in the F10 menu. They start at the level of
+  the original, so the game is quieter than before.
 
 **New since 0.4.0**
 

@@ -16,6 +16,7 @@ public:
     void pause();
     // The next step starts it with its first block.
     void rewind();
+    void set_volume(float volume) { voice_.set_volume(volume); }
     // The block it started with last.
     int block() const { return block_; }
 

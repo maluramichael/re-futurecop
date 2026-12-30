@@ -63,9 +63,12 @@ public:
     // ponytail: the whole wave repeats, the loop points of its smpl chunk are not read.
     void loop(std::uint32_t id, const std::vector<std::uint8_t>& wav);
     void stop(std::uint32_t id);
+    // A factor on everything it plays, now and later.
+    void set_volume(float volume);
 
 private:
     bool silent_;
+    float volume_ = 1;
 };
 
 }  // namespace fcop

@@ -16,13 +16,15 @@ public:
     explicit Mixer(std::uint32_t rate, double volume = 1.0) : rate_(rate), volume_(volume) {}
 
     // most: of this key, see Voices::play(). id below 0: once. Else it goes on until stop() of this id. The samples
-    // of the wave have to stay until the owner is stopped.
-    void play(const void* owner, const Wave& wave, int key, int most, std::int64_t id = -1);
+    // of the wave have to stay until the owner is stopped. volume: a factor, 1 as in the wave.
+    void play(const void* owner, const Wave& wave, int key, int most, std::int64_t id = -1, float volume = 1);
     // A spoken line: starts when what this owner said before has ended. A recording that plays the run faster than the
     // sound goes would else lose lines.
-    void say(const void* owner, const Wave& wave);
+    void say(const void* owner, const Wave& wave, float volume = 1);
     // A line of say() still sounds or waits.
     bool talking();
+    // Of what this owner plays now.
+    void set_volume(const void* owner, float volume);
     void stop(const void* owner);
     void stop(const void* owner, std::int64_t id);
     // The next `frames` pairs of what plays now.
@@ -41,6 +43,7 @@ private:
         std::uint32_t frames;
         double at;  // in frames of the wave, below 0 while it waits
         std::int64_t id;
+        float volume;
     };
 
     std::mutex mutex_;

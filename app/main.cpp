@@ -396,8 +396,10 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     std::wstring name = o.level;
     const auto start = [&](Level next) {
-        return std::make_unique<Mission>(window, std::move(next), original_controls(o, settings), say, weapons(o, {}),
-                                         o.opponent, difficulty(o, {}));
+        auto made = std::make_unique<Mission>(window, std::move(next), original_controls(o, settings), say,
+                                              weapons(o, {}), o.opponent, difficulty(o, {}));
+        made->set_volumes(fcop::volumes_of(settings));
+        return made;
     };
     auto mission = start(std::move(level));
     script.mission = mission.get();
@@ -670,7 +672,11 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
                 settings.width > 0 && settings.height > 0 ? SIZE{settings.width, settings.height} : default_size();
             window.resize(to.cx, to.cy);
         }
-        if (mission) mission->set_controls(settings.original_controls);
+        if (mission) {
+            mission->set_controls(settings.original_controls);
+            mission->set_volumes(fcop::volumes_of(settings));
+        }
+        if (film) film->set_volume(fcop::volumes_of(settings).films);
         say("setting changed");
     };
     DWORD last = GetTickCount();
@@ -814,7 +820,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
                 end_film();
                 film_name = flow.film();
                 const std::wstring path = films + L"\\" + std::wstring(film_name.begin(), film_name.end()) + L".mpg";
-                film = fcop::Film::open(path, true);
+                film = fcop::Film::open(path, true, fcop::volumes_of(settings).films);
                 flow.compose(picture);  // black until the first frame
                 window.set_picture(picture);
                 if (!film) {
@@ -878,6 +884,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             mission = std::make_unique<Mission>(
                 window, std::move(*loaded), original_controls(o, settings), say, weapons(o, flow.menu.choice),
                 flow.menu.choice.opponent[flow.menu.choice.arena], difficulty(o, flow.menu.choice));
+            mission->set_volumes(fcop::volumes_of(settings));
             mission->secrets(flow.menu.choice.secret);
             if (std::exchange(boosted, false)) mission->boost();
             loaded.reset();

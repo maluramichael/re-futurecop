@@ -88,7 +88,7 @@ Film::~Film() {
     ::waitpid(graph_->decoder, nullptr, 0);
 }
 
-std::unique_ptr<Film> Film::open(const std::wstring& path, bool /*with_sound*/) {
+std::unique_ptr<Film> Film::open(const std::wstring& path, bool /*with_sound*/, float /*volume*/) {
     auto g = std::make_unique<Graph>();
     if (!read_header(path, g->width, g->height, g->rate)) return nullptr;
     int ends[2];
@@ -134,6 +134,8 @@ bool Film::frame(Image& out) {
 Film::Sound Film::sound() const {
     return {};
 }
+
+void Film::set_volume(float /*volume*/) {}
 
 bool Film::finished() {
     Graph& g = *graph_;

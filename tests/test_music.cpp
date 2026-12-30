@@ -99,6 +99,35 @@ RE_TEST_DATA(every_mission_file_has_music) {
     }
 }
 
+// The speaker of the radio is a new one after every restart.
+RE_TEST_DATA(mission_takes_the_volumes_and_keeps_them) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    Level level;
+    if (!load_level(game, L"M2C", level).empty() || level.speech.empty()) return check(false, "mission 1 loads");
+    const std::string message = level.speech.front().name;
+    fcop::test::Listening ear(48000);
+    Mission mission(window, std::move(level), false, [](const std::string&) {});
+    const auto heard = [&] {
+        check(mission.radio(message), "the message is there: " + message);
+        mission.hold(fcop::kGun, 8);
+        return loudest(ear.mixer, 48000);
+    };
+    check(heard() > 0, "music, radio and gun");
+    mission.set_volumes({0, 0, 0, 0});
+    check(heard() == 0, "none of them");
+    mission.die();
+    const int before = mission.ticks();
+    mission.hold(0, 1000);
+    check(mission.ticks() < before + 1000 * fcop::kStepTicks, "it began again: " + mission.where());
+    check(heard() == 0, "nor after the restart");
+    mission.set_volumes({0, 0, 1, 0});
+    check(heard() > 0, "the radio alone");
+}
+
 RE_TEST_DATA(mission_music_sounds_and_can_be_left_out) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;

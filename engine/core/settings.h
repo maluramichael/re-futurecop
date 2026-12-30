@@ -19,6 +19,20 @@ struct Settings {
     int menu_key = 10;               // that menu opens on F1 to F12
     re::perf::Level performance = re::perf::kDefaultLevel;  // frames per second on the picture, Ctrl+F11
     re::perf::Corner performance_corner = re::perf::kDefaultCorner;
+    // 0 to 100 (platform/volume.h). 50 is what the original has in a new installation.
+    int master_volume = 100, sfx_volume = 50, music_volume = 50, voice_volume = 50, movie_volume = 50;
+};
+
+// The volumes as futurecop.ini, the launcher and the menu in the game name them.
+struct VolumeSetting {
+    const char* key;
+    const char* label;
+    int Settings::* value;
+};
+inline constexpr VolumeSetting kVolumeSettings[] = {
+    {"master_volume", "Everything", &Settings::master_volume}, {"sfx_volume", "Effects", &Settings::sfx_volume},
+    {"music_volume", "Music", &Settings::music_volume},        {"voice_volume", "Radio", &Settings::voice_volume},
+    {"movie_volume", "Films", &Settings::movie_volume},
 };
 
 // A missing file is written with the defaults, so the player finds the keys. An older ANSI file is rewritten as

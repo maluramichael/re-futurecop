@@ -23,6 +23,18 @@ Code in `app/mission_music.cpp`. Am Programmcode von `FCopLAPD.exe` abgelesen, n
 
 Vermutet: Der Puffer des Programms (9 Blöcke, `0x432660`) ist bei der Pause voll, die Engine überspringt deshalb die 8 Blöcke nach dem gerade gehörten.
 
+## Lautstärke
+
+Code in `engine/platform/volume.cpp`. Am Programmcode von `FCopLAPD.exe` abgelesen, nicht am laufenden Original gehört:
+
+- Das Original hat drei Regler von 0 bis 127 (Dialog „Audio“, `0x402930`), in der Registry als `SfxVolume`, `MusicVolume` und `MovieVolume`. Fehlt ein Wert, gilt 63 (`0x408de0`). Einen Regler für alles hat es nicht.
+- Ein Wert w wird zu `-(10000 - w * 10000 / 127) / 6` Hundertstel Dezibel (`0x4318e0`): 127 ist volle Lautstärke, 63 sind -8,4 dB, 0 sind -16,7 dB.
+- `MovieVolume` gilt für Filme (`0x408800`) und Funksprüche. Der Funk nimmt das Anderthalbfache, höchstens 127 (`0x4328c0`), bei 63 also 94 oder -4,3 dB.
+- Bei 0 bleiben Filme stumm, Funksprüche und Musik fangen nicht an (`0x416f10`, `0x417590`). Effekte sind dann noch mit -16,7 dB zu hören.
+- Die Klicks des Menüs spielt `PlaySoundA` ohne Regler.
+
+Die Engine rechnet mit derselben Kurve, ihre Regler gehen von 0 bis 100, 50 ist die 63 des Originals. Anders als dort: Funk und Filme haben je einen eigenen Regler, 0 ist auch bei den Effekten stumm, und `master_volume` ist ein gerader Faktor auf alles außer den Klicks des Menüs. Aufnahmen (`-showcase-record`) laufen ohne die Regler.
+
 ## Vermutet
 
 - Die Schüsse der Gun- und Special-Waffen beginnen 0,6 Zellen über den Füßen und 0,3 Zellen vor dem Walker. Gegner zielen auf die Mitte des Beinmodells (Walker 0,369 Zellen über den Füßen, Hover 0,172 darüber und 0,328 dahinter, `Player::model_middle`).

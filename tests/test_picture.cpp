@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/settings.h"
 #include "data/game_data.h"
 #include "data/menu_art.h"
 #include "data/mission_file.h"
@@ -710,6 +711,28 @@ RE_TEST_DATA(menu_takes_its_keys_and_changes_settings_at_once) {
     // Unseen and not asked for, the menu stays shut.
     code = run_menu(game_dir, "wait 300;key f10;wait 100;quit", L"-cheats", text, false);
     check(code == 0 && times(text, "internal menu") == 0, "shut in background mode: " + text);
+}
+
+// The tab Sound is the third.
+RE_TEST_DATA(menu_and_ini_hold_the_volumes) {
+    const Kept ini(L"\\futurecop.ini"), save(L"\\futurecop.sav");
+    put(ini.path, "");
+    std::string text;
+    const int code = run_menu(game_dir,
+                              "wait 300;key f10;key pagedown;key pagedown;key left;key down;key right;key right;"
+                              "key down;" +
+                                  repeated("key left;", 11) + "key f10;wait 100;quit",
+                              L"", text);
+    check(code == 0, "exit " + std::to_string(code) + ": " + text);
+    check(times(text, "internal menu: Sound master_volume 95") == 1 &&
+              times(text, "internal menu: Sound sfx_volume 60") == 1 &&
+              times(text, "internal menu: Sound music_volume 0") == 1,
+          "the menu shows them: " + text);
+    check(times(text, "setting changed") == 13, "each counts at once: " + text);
+    const fcop::Settings kept = fcop::load_settings(ini.path);
+    check(kept.master_volume == 95 && kept.sfx_volume == 60 && kept.music_volume == 0 && kept.voice_volume == 50 &&
+              kept.movie_volume == 50,
+          "and the ini holds them: " + fcop::test::ascii(content(ini.path)));
 }
 
 namespace {

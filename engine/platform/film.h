@@ -12,8 +12,8 @@ namespace fcop {
 // for ever: a film that does not open in time is refused, one that stops delivering counts as finished.
 class Film {
 public:
-    // Starts playing. nullptr when the file is missing or cannot be decoded in time.
-    static std::unique_ptr<Film> open(const std::wstring& path, bool with_sound);
+    // Starts playing, volume as in set_volume(). nullptr when the file is missing or cannot be decoded in time.
+    static std::unique_ptr<Film> open(const std::wstring& path, bool with_sound, float volume = 1);
     ~Film();
     Film(const Film&) = delete;
     Film& operator=(const Film&) = delete;
@@ -21,8 +21,10 @@ public:
     // The picture due now; false until the first one arrived.
     bool frame(Image& out);
     bool finished();
+    // A factor on its sound, 1 as in the file. Background mode stays muted.
+    void set_volume(float volume);
 
-    // The sound handed to the device so far: its length and its largest sample, 0 without sound.
+    // What the device got so far, before the volume: the length and the largest sample, 0 without sound.
     struct Sound {
         double seconds = 0;
         int peak = 0;

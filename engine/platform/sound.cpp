@@ -152,9 +152,9 @@ Voices::~Voices() {
 void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
     Wave wave;
     if (Mixer::recording) {
-        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most);
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most, -1, volume_);
     } else if (!silent_ && parse_wave(wav, wave)) {
-        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, key, most);
+        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, key, most, -1, volume_);
     }
 }
 
@@ -162,10 +162,16 @@ void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
     Wave wave;
     stop(id);
     if (Mixer::recording) {
-        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id);
+        if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id, volume_);
     } else if (!silent_ && parse_wave(wav, wave)) {
-        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, 0, Mixer::kMostVoices, id);
+        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, 0, Mixer::kMostVoices, id, volume_);
     }
+}
+
+void Voices::set_volume(float volume) {
+    volume_ = volume;
+    if (Mixer::recording) Mixer::recording->set_volume(this, volume);
+    if (!silent_) Output::get().mixer().set_volume(this, volume);
 }
 
 void Voices::stop(std::uint32_t id) {

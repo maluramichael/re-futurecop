@@ -17,6 +17,7 @@
 #include "mission_music.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
+#include "platform/volume.h"
 #include "platform/window.h"
 #include "sim/autopilot.h"
 #include "sim/chase_camera.h"
@@ -86,6 +87,7 @@ public:
         music_.pause();
     }
     void set_controls(bool original) { original_ = original; }
+    void set_volumes(const fcop::Volumes& volumes);
     // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
     // won or not (script variables 35 to 37: gun, heavy, special).
     void secrets(const bool (&found)[3]);
@@ -189,6 +191,7 @@ private:
     std::unique_ptr<fcop::Radio> radio_;
     std::unique_ptr<fcop::Voices> speaker_;  // of the radio, apart from the effects
     MissionMusic music_;
+    fcop::Volumes volumes_;
     std::unique_ptr<fcop::Supplies> supplies_;
     std::unique_ptr<fcop::Triggers> script_;
     fcop::ChaseCamera camera_;

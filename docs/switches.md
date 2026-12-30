@@ -99,6 +99,8 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `cheats` | 0, 1: teleporter in that menu |
 | `performance_display` | `off`, `small`, `detailed` |
 | `performance_corner` | `top_right`, `top_left`, `bottom_left`, `bottom_right` |
+| `master_volume` | 100, 0 to 100: everything but the clicks of the menu |
+| `sfx_volume`, `music_volume`, `voice_volume`, `movie_volume` | 50, 0 to 100: effects, music, radio messages, films; 50 is the level the original starts with ([kampf.md](kampf.md#lautstärke)) |
 | `launcher_args` | more switches the launcher starts the game with |
 
 On Windows the file is UTF-16 LE with a BOM: otherwise the profile functions write the ANSI code page and turn letters outside of it into question marks. An older ANSI file is rewritten with the same content when read (`engine/core/settings.cpp`).

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/background.h"
+#include "platform/volume.h"
 
 namespace fcop {
 namespace {
@@ -97,6 +98,7 @@ struct Player {
     HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     Tap sound{true}, video{false};
     std::atomic<long> bytes_per_second{0};
+    std::atomic<float> volume{1};
     std::atomic<bool> opened{false}, complete{false};
     std::mutex lock;  // for the picture
     Image picture;    // empty until the first one arrived
@@ -117,9 +119,19 @@ struct Graph {
     Com<ISampleGrabber> grabber;
     Com<IMediaControl> control;
     Com<IMediaEvent> events;
+    Com<IBasicAudio> audio;  // null without sound
+    float volume = -1;       // as set there, -1: not yet
     int width = 0, height = 0;
     bool bottom_up = true;
 };
+
+// Test runs play through the real device, but nobody hears them.
+void apply_volume(const Player& p, Graph& g) {
+    const float volume = p.volume;
+    if (!g.audio.p || volume == g.volume) return;
+    g.volume = volume;
+    g.audio->put_Volume(background_mode() ? -10000 : hundredth_decibels(volume));
+}
 
 void add_sound(Player& p, Graph& g) {
     Com<IBaseFilter> counter, device;
@@ -147,10 +159,7 @@ void add_sound(Player& p, Graph& g) {
                 static_cast<long>(reinterpret_cast<const WAVEFORMATEX*>(type.pbFormat)->nAvgBytesPerSec);
         CoTaskMemFree(type.pbFormat);
     }
-    // Test runs play through the real device, but nobody hears them.
-    Com<IBasicAudio> volume;
-    if (background_mode() && SUCCEEDED(g.graph->QueryInterface(IID_IBasicAudio, reinterpret_cast<void**>(&volume.p))))
-        volume->put_Volume(-10000);
+    if (SUCCEEDED(g.graph->QueryInterface(IID_IBasicAudio, reinterpret_cast<void**>(&g.audio.p)))) apply_volume(p, g);
 }
 
 // Builds the graph of the film and starts it.
@@ -222,7 +231,10 @@ void play(const std::shared_ptr<Player>& p) {
             if (p->opened) {
                 std::vector<uint32_t> buffer(static_cast<size_t>(g.width) * g.height);
                 Image next;
-                while (WaitForSingleObject(p->stop, 10) == WAIT_TIMEOUT) poll(*p, g, buffer, next);
+                while (WaitForSingleObject(p->stop, 10) == WAIT_TIMEOUT) {
+                    apply_volume(*p, g);
+                    poll(*p, g, buffer, next);
+                }
             }
             if (g.control.p) g.control->Stop();
         }
@@ -257,11 +269,12 @@ Film::Sound Film::sound() const {
     return {static_cast<double>(p.sound.bytes) / p.bytes_per_second, p.sound.peak};
 }
 
-std::unique_ptr<Film> Film::open(const std::wstring& path, bool with_sound) {
+std::unique_ptr<Film> Film::open(const std::wstring& path, bool with_sound, float volume) {
     auto g = std::make_unique<Graph>();
     Player& p = *g->player;
     p.path = path;
     p.with_sound = with_sound;
+    p.volume = volume;
     p.hang = std::getenv("FUTURECOP_FILM_HANG") != nullptr;
     if (!p.ready || !p.stop) return nullptr;
     g->thread = std::thread(play, g->player);
@@ -277,6 +290,10 @@ bool Film::frame(Image& out) {
     if (p.picture.pixels.empty()) return false;
     out = p.picture;
     return true;
+}
+
+void Film::set_volume(float volume) {
+    graph_->player->volume = volume;
 }
 
 bool Film::finished() {

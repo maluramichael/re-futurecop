@@ -99,7 +99,7 @@ RE_TEST(launcher_every_switch_has_a_control) {
 
 RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
     const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
-    check(written.size() == 13, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    check(written.size() == 18, "the keys of the new file:" + listed({written.begin(), written.end()}));
     Rig rig;
     std::set<std::string> held;
     for (const Control& control : rig.own.model.controls())
@@ -152,10 +152,11 @@ RE_TEST(launcher_writes_a_new_ini_with_its_comments) {
 }
 
 RE_TEST(launcher_reads_odd_values_as_the_game_does) {
-    Rig rig("[futurecop]\r\nskip_intro=yes\r\nwidth=800\r\nborders=none\r\ncontrols=ORIGINAL\r\n");
+    Rig rig("[futurecop]\r\nskip_intro=yes\r\nwidth=800\r\nborders=none\r\ncontrols=ORIGINAL\r\nsfx_volume=900\r\n");
     check(rig.value("skip_intro") == "0" && rig.value("size") == "0x0" && rig.value("borders") == "blur" &&
               rig.value("controls") == "original",
           rig.value("skip_intro") + " " + rig.value("size") + " " + rig.value("borders"));
+    check(rig.value("sfx_volume") == "100" && rig.value("music_volume") == "50", "volumes " + rig.value("sfx_volume"));
     check(rig.own.problems(false).empty(), "nothing to complain about");
 }
 

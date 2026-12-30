@@ -204,12 +204,20 @@ void Mission::start() {
     walking_ = hovering_ = 0;
     // A new speaker cuts off what was being said.
     speaker_ = std::make_unique<fcop::Voices>(fcop::background_mode());
+    speaker_->set_volume(volumes_.voice);
     radio_ = std::make_unique<fcop::Radio>(level_.speech);
     script_->start(level_.scene, *combat_, *enemies_, *movers_, *fields_, *radio_);
     enemies_->muster(*combat_, player_, script_->machine());
     read_radar();
     say_script();
     run_radio(0);
+}
+
+void Mission::set_volumes(const fcop::Volumes& volumes) {
+    volumes_ = volumes;
+    voices_.set_volume(volumes.effects);
+    music_.set_volume(volumes.music);
+    speaker_->set_volume(volumes.voice);
 }
 
 void Mission::secrets(const bool (&found)[3]) {

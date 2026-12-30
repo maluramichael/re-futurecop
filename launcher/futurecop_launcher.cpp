@@ -37,7 +37,10 @@ ui::Theme theme() {
     ui::decode_png(futurecop_spine, futurecop_spine_size, &t.spine);
     ui::decode_png(futurecop_icon, futurecop_icon_size, &t.icon);
     t.folder_hint = "Your Future Cop CD or an installation with FCopLAPD\\missions.";
-    t.piece_lines = {{"game", "How it starts"}, {"picture", "Window and size"}, {"controls", "Modern or original"}};
+    t.piece_lines = {{"game", "How it starts"},
+                     {"picture", "Window and size"},
+                     {"sound", "How loud"},
+                     {"controls", "Modern or original"}};
     return t;
 }
 
@@ -96,6 +99,18 @@ void Launcher::declare() {
         .with_help("Beside the 4:3 picture; off is black.")
         .as_flag({"-borders", "blur"}, {"-borders", "black"});
     add_performance_display(model, "picture", "game", "futurecop");
+
+    model.add_page("sound", "Sound");
+    for (const VolumeSetting& v : kVolumeSettings) {
+        Control& volume = model.add("sound", Kind::Slider, v.key, v.label)
+                              .stored("game", "futurecop", v.key)
+                              .with_range(0, 100, 5)
+                              .with_default(std::to_string(Settings{}.*v.value));
+        volume.whole = true;
+        if (v.value == &Settings::master_volume) volume.with_help("The clicks of the menu stay as they are.");
+        if (v.value == &Settings::sfx_volume)
+            volume.with_help("50 is the level the original starts with, for music, radio and films too.");
+    }
 
     model.add_page("controls", "Controls");
     setting("controls", Kind::Choice, "controls", "Key layout", "controls")
@@ -234,6 +249,7 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (control.id == "controls") return word("original", "modern");
     if (control.id == "skip_intro" || control.id == "integer_scale" || control.id == "cheats")
         return std::string(std::atoi(value->c_str()) ? "1" : "0");
+    if (control.kind == Kind::Slider) return std::to_string(std::clamp(std::atoi(value->c_str()), 0, 100));
     if (control.id == "size") {
         const int width = std::atoi(ini.get(ref.section, "width").value_or("").c_str());
         const int height = std::atoi(ini.get(ref.section, "height").value_or("").c_str());

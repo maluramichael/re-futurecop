@@ -100,6 +100,28 @@ RE_TEST(settings_are_saved_and_keep_what_the_player_wrote) {
           "reading the data folder creates nothing");
 }
 
+RE_TEST(settings_hold_the_volumes) {
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-volumes.ini";
+    // From before there were volumes, with one written by hand, one emptied and two out of range.
+    write(path,
+          "[futurecop]\r\nwidth=800\r\nmusic_volume=20\r\nvoice_volume=\r\nsfx_volume=900\r\nmovie_volume=-3\r\n");
+    fcop::Settings s = fcop::load_settings(path);
+    check(s.master_volume == 100 && s.music_volume == 20 && s.voice_volume == 50, "read, else the default");
+    check(s.sfx_volume == 100 && s.movie_volume == 0, "0 to 100");
+    int next = 11;
+    for (const fcop::VolumeSetting& v : fcop::kVolumeSettings) s.*v.value = next++;
+    check(fcop::save_settings(path, s), "saved");
+    const fcop::Settings back = fcop::load_settings(path);
+    next = 11;
+    for (const fcop::VolumeSetting& v : fcop::kVolumeSettings) check(back.*v.value == next++, v.key);
+    DeleteFileW(path.c_str());
+    fcop::load_settings(path);  // writes the defaults
+    const fcop::Settings fresh = fcop::load_settings(path), built_in;
+    for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
+        check(fresh.*v.value == built_in.*v.value, std::string("the new file says the default: ") + v.key);
+    DeleteFileW(path.c_str());
+}
+
 RE_TEST(settings_keep_a_data_folder_in_any_alphabet) {
     const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-alphabet.ini";
     // An older ini: ANSI, with umlauts and a key of the player.

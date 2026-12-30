@@ -8,6 +8,7 @@
 
 #include "loudest.h"
 #include "platform/mixer.h"
+#include "platform/volume.h"
 #include "re/test.h"
 #include "stages.h"
 #include "support.h"
@@ -74,6 +75,43 @@ RE_TEST(voices_of_two_owners_sound_together) {
         check(loudest(mixer, 100) == 4096, "the longer one goes on alone");
     }
     fcop::Mixer::recording = nullptr;
+}
+
+RE_TEST(volume_scales_the_sounds) {
+    const auto near_to = [](float value, float wanted) { return std::abs(value - wanted) < 0.001F; };
+    check(fcop::volume_factor(100) == 1 && fcop::volume_factor(0) == 0, "full as in the file, zero silent");
+    check(near_to(fcop::volume_factor(50), 0.3802F), "the level 63 of a new installation: -8.4 dB");
+    check(fcop::hundredth_decibels(1) == 0 && fcop::hundredth_decibels(fcop::volume_factor(50)) == -840 &&
+              fcop::hundredth_decibels(0) == -10000,
+          "the same for a film");
+    fcop::Settings settings;
+    fcop::Volumes all = fcop::volumes_of(settings);
+    check(near_to(all.effects, 0.3802F) && all.music == all.effects && all.films == all.effects &&
+              near_to(all.voice, 0.6074F),
+          "the radio is louder than the rest: " + std::to_string(all.voice));
+    settings.master_volume = 50;
+    check(near_to(fcop::volumes_of(settings).effects, 0.1901F), "half of everything");
+    settings.master_volume = 0;
+    all = fcop::volumes_of(settings);
+    check(all.effects + all.music + all.voice + all.films == 0, "nothing at all");
+
+    const std::vector<std::uint8_t> bytes = wave_of(2400, 192), quiet = wave_of(2400, 144);  // 100 ms
+    fcop::test::Listening ear(48000);
+    fcop::Voices effects(true), speaker(true);
+    effects.set_volume(0.5F);
+    effects.play(bytes, 1, 1);
+    check(loudest(ear.mixer, 100) == 8192, "half, set before the sound");
+    effects.set_volume(1);
+    check(loudest(ear.mixer, 100) == 16384, "full, while it plays");
+    effects.set_volume(0);
+    effects.loop(3, bytes);
+    check(loudest(ear.mixer, 100) == 0, "zero, for a loop too");
+    speaker.play(quiet, 1, 1);
+    check(loudest(ear.mixer, 100) == 4096, "others stay as they are");
+    speaker.set_volume(0.5F);
+    speaker.say(bytes);
+    loudest(ear.mixer, 4800);
+    check(loudest(ear.mixer, 100) == 8192, "a spoken line that had to wait");
 }
 
 // A run played faster than its sound: no spoken line is lost, and the steps of one picture do not pile up an effect.

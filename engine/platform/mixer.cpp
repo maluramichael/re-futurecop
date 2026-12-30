@@ -21,7 +21,7 @@ std::uint32_t frames_of(const Wave& wave) {
 
 }  // namespace
 
-void Mixer::play(const void* owner, const Wave& wave, int key, int most, std::int64_t id) {
+void Mixer::play(const void* owner, const Wave& wave, int key, int most, std::int64_t id, float volume) {
     const std::uint32_t frames = frames_of(wave);
     if (!frames) return;
     const std::lock_guard<std::mutex> lock(mutex_);
@@ -34,17 +34,17 @@ void Mixer::play(const void* owner, const Wave& wave, int key, int most, std::in
         same += alike && v.key == key;
     }
     if (own >= kMostVoices || same >= most) return;
-    voices_.push_back({owner, key, wave, frames, 0, id});
+    voices_.push_back({owner, key, wave, frames, 0, id, volume});
 }
 
-void Mixer::say(const void* owner, const Wave& wave) {
+void Mixer::say(const void* owner, const Wave& wave, float volume) {
     const std::uint32_t frames = frames_of(wave);
     if (!frames) return;
     const std::lock_guard<std::mutex> lock(mutex_);
     double wait = 0;  // seconds
     for (const Voice& v : voices_)
         if (v.owner == owner) wait = std::max(wait, (v.frames - v.at) / v.wave.format.nSamplesPerSec);
-    voices_.push_back({owner, kSaid, wave, frames, -wait * wave.format.nSamplesPerSec, -1});
+    voices_.push_back({owner, kSaid, wave, frames, -wait * wave.format.nSamplesPerSec, -1, volume});
 }
 
 bool Mixer::talking() {
@@ -57,7 +57,13 @@ void Voices::say(const std::vector<std::uint8_t>& wav) {
     if (!Mixer::recording)
         play(wav, 0, 1);
     else if (parse_wave(wav, wave))
-        Mixer::recording->say(this, wave);
+        Mixer::recording->say(this, wave, volume_);
+}
+
+void Mixer::set_volume(const void* owner, float volume) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    for (Voice& v : voices_)
+        if (v.owner == owner) v.volume = volume;
 }
 
 void Mixer::stop(const void* owner) {
@@ -86,8 +92,8 @@ void Mixer::render(std::int16_t* out, std::size_t frames) {
             const auto frame = static_cast<std::uint32_t>(v.at);
             const double part = v.at - frame;
             for (int side = 0; side < 2; ++side)
-                sum[side] += sample(v.wave, v.frames, frame, side) * (1 - part) +
-                             sample(v.wave, v.frames, frame + 1, side) * part;
+                sum[side] += v.volume * (sample(v.wave, v.frames, frame, side) * (1 - part) +
+                                         sample(v.wave, v.frames, frame + 1, side) * part);
             v.at += static_cast<double>(v.wave.format.nSamplesPerSec) / rate_;
             if (v.id >= 0 && v.at >= v.frames) v.at -= v.frames;
         }
