@@ -223,19 +223,19 @@ float reach(const std::vector<fcop::TerrainVertex>& drawn) {
 
 // 89: radius 0x34 (512 a cell), sides 0x36, colours 0x3e (middle) and 0x44 (rim), spike 0x52, shape flags 0x56.
 RE_TEST(effect_class_89_is_one_disc_of_light) {
-    // One cell, 16 sides, orange in the middle, black at the rim, a second long.
+    // One cell, 16 sides, orange in the middle, black at the rim, a second long. No channel goes below 7.
     std::vector<std::pair<int, int>> bytes{{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x3e, 0xFF}, {0x3f, 0x6F}};
     const auto disc = shape(def(89, bytes));
     check(disc.size() == 16 * 3 * 2, "sixteen wedges, added twice: " + std::to_string(disc.size()));
     check(std::abs(reach(disc) - 1) < 0.02f, "one cell: " + std::to_string(reach(disc)));
-    check(disc[0].color == 0xFFFF6F00u && disc[1].color == 0xFF000000u, "bright middle, black rim");
+    check(disc[0].color == 0xFFFF6F07u && disc[1].color == 0xFF070707u, "bright middle, black rim");
     check(shape(def(89, bytes), 40).empty(), "gone after its life");
     bytes.push_back({0x56, 4});
     bytes.push_back({0x52, 3});
     bytes[2] = {0x36, 4};
     const auto star = shape(def(89, bytes));
     check(star.size() == 4 * 3 * 2, "four spikes: " + std::to_string(star.size()));
-    check(star[0].color == 0xFF000000u && star[1].color == 0xFFFF6F00u, "black tips, bright base");
+    check(star[0].color == 0xFF070707u && star[1].color == 0xFFFF6F07u, "black tips, bright base");
 }
 
 // 92: speed 0x34, end 0x38, width 0x3a, segments 0x40, colours 0x42 and 0x45, start 0x4c, fade 0x48, flags 0x52; the
@@ -957,13 +957,13 @@ RE_TEST(a_flying_face_lit_by_corners_shines_in_two_of_them) {
     fcop::EffectData data;
     data.defs[0][1] = def(90, {});
     data.defs[0][2] = def(90, {{0x4a, 8}});
-    const auto colours = [&](int effect, bool smooth, std::uint32_t color) {
+    const auto colours = [&](int effect, int shading, std::uint32_t color) {
         auto body = std::make_shared<fcop::PosedBody>();
         fcop::PosedFace f;
         f.face.corners = 4;
         f.face.page = 2;
         f.face.lit = true;
-        f.face.smooth = smooth;
+        f.face.smooth = shading >= 4;
         f.face.color = color;
         for (int i = 0; i < 4; ++i)
             f.v[i] = {i == 1 || i == 2 ? 1.0f : 0.0f, i > 1 ? 2.0f : 1.0f, 0, 0xFF202020u + i * 0x111111u, 0, 0};
@@ -980,11 +980,11 @@ RE_TEST(a_flying_face_lit_by_corners_shines_in_two_of_them) {
         return std::vector<std::uint32_t>{drawn[0].color, drawn[1].color, drawn[4].color, drawn[2].color};
     };
     using Colours = std::vector<std::uint32_t>;
-    check(colours(1, true, 0x808080) == Colours({0xFF202020, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202020}), "gray");
-    check(colours(1, true, 0x804020) == Colours({0xFF202020, 0xFF202020, 0xFF202020, 0xFF202020}), "coloured");
+    check(colours(1, 4, 0x808080) == Colours({0xFF202020, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202020}), "gray");
+    check(colours(1, 5, 0x804020) == Colours({0xFF202020, 0xFF202020, 0xFF202020, 0xFF202020}), "coloured");
     const Colours own{0xFF202020, 0xFF313131, 0xFF424242, 0xFF535353};
-    check(colours(1, false, 0x808080) == own, "a flat one as it was");
-    check(colours(2, true, 0x808080) == own, "and the model in one piece too");
+    check(colours(1, 2, 0x808080) == own, "a flat one as it was");
+    check(colours(2, 4, 0x808080) == own, "and the model in one piece too");
 }
 
 // Actor 90 of M2C in the running original: base and gun each show the death of the table, sized by their own model
@@ -1002,7 +1002,7 @@ RE_TEST_DATA(base_and_gun_of_a_turret_break_each_on_their_own) {
         return fcop::by_part(scene, death, 0);
     };
     const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD\\";
-    fcop::TileShapes shapes;
+    fcop::TileShapes shapes{};
     if (!fcop::load_tile_shapes(root + L"FCopLAPD.exe", shapes)) return check(false, "face shapes");
     const auto scene_of = [&](const wchar_t* map) {
         const fcop::MissionFile file = fcop::load_mission(root + L"missions\\" + map);

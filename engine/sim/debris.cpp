@@ -37,12 +37,14 @@ void light_piece(const ModelFace& face, TerrainVertex* v) {
 
 }  // namespace
 
-std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, float time) {
+std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, double seconds) {
+    const auto time = static_cast<float>(seconds);
     const auto found = std::find_if(scene.actors.begin(), scene.actors.end(),
                                     [&](const Actor& a) { return a.number == (event.actor & 0xFFFF); });
     const int kind = found != scene.actors.end() ? found->kind : 0;
     const bool path_turret = kind == 20;
-    if (event.column != 0 || !(path_turret || kind == 8 || kind == 33 || kind == 36)) {
+    const bool in_parts = path_turret || kind == 8 || kind == 33 || kind == 36;
+    if (event.column != 0 || !in_parts) {
         event.body = posed_body(scene, event.actor, time);
         return {event};
     }

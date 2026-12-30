@@ -560,7 +560,7 @@ void Mission::step(unsigned buttons, int turn) {
             continue;
         }
         // Before the wreck takes the model's place.
-        for (const fcop::EffectEvent& part : fcop::by_part(level_.scene, event, ticks_ / 300.0f)) effects_->play(part);
+        for (const fcop::EffectEvent& part : fcop::by_part(level_.scene, event, ticks_ / 300.0)) effects_->play(part);
     }
     for (const fcop::Shot& shot : combat_->shots()) effects_->follow(shot.id, shot.at, shot.way);
     for (const fcop::Body& body : combat_->bodies())

@@ -25,6 +25,15 @@ inline std::uint32_t vertex_color(const ModelFace& face, std::uint32_t rgb) {
     return shade(rgb, !textured, !textured && face.blend == Blend::Mix ? 0x80 : 0xFF);
 }
 
+// Program (RasterizePolygon 0x40d3d0): no channel of a corner goes below 7, so a disc with a black rim still has an
+// edge.
+inline std::uint32_t with_edge(std::uint32_t color) {
+    constexpr std::uint32_t kLeast = 7;
+    std::uint32_t out = color & 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) out |= std::max(color >> shift & 0xFF, kLeast) << shift;
+    return out;
+}
+
 inline const std::uint8_t* uv_of(const Model& model, const ModelFace& face, float time) {
     if (face.uv_animation >= 0 && face.uv_animation < static_cast<int>(model.uv_animations.size())) {
         const UvAnimation& a = model.uv_animations[face.uv_animation];
