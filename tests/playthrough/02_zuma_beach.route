@@ -107,8 +107,10 @@ goto 134.3 -96.5
 blast 149
 blast 293
 blast 148
-# The last of the six, before that the gate to the station stays shut.
+# All six have to fall, before that the gate to the station stays shut.
 kill 21
+kill 151
+kill 294
 hold none 60
 
 # Armour, the switch that turns the flames off, a boost for the gun, rockets full.
