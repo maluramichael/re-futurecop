@@ -1,0 +1,31 @@
+# Mission 1 (M2C): the walker is put on soldier 182, who is torn apart (docs/kampf/effekte.md, "Limb by limb"),
+# see fragments.csv and the pictures.
+wait 9000
+click 495 312
+wait 20000
+lock
+fragments
+run 10
+onto 182 0 0
+run 2
+shot t02
+run 4
+shot t06
+run 4
+shot t10
+run 4
+shot t14
+run 4
+shot t18
+run 4
+shot t22
+run 4
+shot t26
+run 4
+shot t30
+run 4
+shot t34
+run 4
+shot t38
+run 4
+shot t42

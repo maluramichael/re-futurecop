@@ -4,7 +4,7 @@
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
 //   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, ahead,
-//                 set, watch, combat, mute, peek, actors, corners, glows), the process ends after the last one
+//                 set, watch, combat, mute, peek, actors, corners, glows, fragments), the process ends after the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
 
@@ -240,6 +240,28 @@ void record_glows() {
     std::fflush(g_glows);
 }
 
+// The fragments step: every part of every model that flies apart limb by limb (handler 0x429910): the place and the
+// middle of the actor, how deep the floor is under the middle, how many parts still fly, then offset, speed, turn, fall
+// (0 landed) and spin of the part, and which faces show (a bit each).
+FILE* g_fragments = nullptr;
+
+void record_fragments() {
+    if (!g_fragments) return;
+    for (DWORD a = at<DWORD>(0x50e400), n = 0; a && n < 2000; a = at<DWORD>(a), ++n) {
+        if (at<DWORD>(a + 4) != 0x429910 || !at<DWORD>(a + 0xc8)) continue;
+        for (int i = 0; i < at<BYTE>(a + 0xa2); ++i) {
+            const DWORD p = at<DWORD>(a + 0xc8) + i * 20;
+            std::fprintf(g_fragments, "%d,%08lx,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", g_step, a, at<short>(a + 0x70),
+                         at<int>(a + 0x50), at<int>(a + 0x54), at<int>(a + 0x58), at<int>(a + 0x5c), at<int>(a + 0x60),
+                         at<int>(a + 0x64), at<short>(a + 0xa4), at<BYTE>(a + 0xa1), i);
+            for (int value = 0; value < 9; ++value) std::fprintf(g_fragments, ",%d", at<short>(p + value * 2));
+            std::fprintf(g_fragments, ",%d,%d,%08lx%08lx%08lx%08lx\n", at<signed char>(p + 18), at<signed char>(p + 19),
+                         at<DWORD>(a + 0xb4), at<DWORD>(a + 0xb0), at<DWORD>(a + 0xac), at<DWORD>(a + 0xa8));
+        }
+    }
+    std::fflush(g_fragments);
+}
+
 void record() {
     const DWORD p = at<DWORD>(0x511fd0), c = at<DWORD>(0x511f48);
     if (!g_trace) {
@@ -262,6 +284,7 @@ void record() {
     record_watched();
     record_combat();
     record_glows();
+    record_fragments();
     static bool boxed = false;
     if (boxed) return;
     boxed = true;
@@ -726,6 +749,13 @@ DWORD WINAPI drive(void*) {
                 std::fputs("step,glow,flags,point,x,y,z,vx,vy,vz,size,stage,red,green,blue\n", g_glows);
             }
             say("glows");
+        } else if (step == "fragments") {
+            if (!g_fragments) {
+                g_fragments = std::fopen((g_out + "\\fragments.csv").c_str(), "w");
+                std::fputs("step,object,frame,x,y,z,mx,my,mz,floor,flying,part,dx,dy,dz,vx,vy,vz,turn,tip,fall,spin_turn,"
+                           "spin_tip,faces\n", g_fragments);
+            }
+            say("fragments");
         } else if (std::sscanf(step.c_str(), "mute %d %d", &x, &y) == 2) {
             // mute <class> <team>: after combat
             g_mute.push_back({x, y});
