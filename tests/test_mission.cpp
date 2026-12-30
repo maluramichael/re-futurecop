@@ -821,6 +821,9 @@ void win(const std::string& game_dir, fcop::Window& window, const OpenMap& m) {
 // The player does nothing, or where that is not enough goes up to the opponent again and again.
 void offer(Mission& mission, const OpenMap& m) {
     if (m.lure_x == 0) return;
+    // The gate of the base opens on the action key.
+    mission.hold(fcop::kAction, 1);
+    mission.hold(0, 60);
     if (m.lure_drives)
         mission.drive_to(m.lure_x, m.lure_z);
     else
