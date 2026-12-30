@@ -15,7 +15,7 @@ add_library(fcop_engine STATIC
   data/model.cpp data/model.h
   data/music.cpp data/music.h
   data/program_text.cpp data/program_text.h
-  data/scene.cpp data/scene.h
+  data/scene.cpp data/scene.h data/scene_mesh.cpp data/scene_parts.h
   data/scripts.cpp data/scripts.h
   data/speech.cpp data/speech.h
   data/terrain.cpp data/terrain.h
