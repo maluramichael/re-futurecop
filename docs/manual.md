@@ -16,7 +16,7 @@ Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
 
 The launcher finds out whether your game data is complete, holds every setting and developer switch and starts the game. Mouse, keyboard and gamepad work.
 
-Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from its own folder. All switches are listed in [architecture.md](architecture.md) (German).
+Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from its own folder. All switches are listed in [switches.md](switches.md).
 
 ## In the game
 

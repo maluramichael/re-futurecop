@@ -6,7 +6,8 @@
 | [building.md](building.md) | Tools, build, tests |
 | [testing.md](testing.md) | For testers: missions, videos of the original, what to look at |
 | [plan.md](plan.md) | Schritte der Engine, Einsätze und Dateien |
-| [architecture.md](architecture.md) | Aufbau der Engine, Schalter, Bauen und Prüfen |
+| [architecture.md](architecture.md) | Layers, way from the game files to the picture, simulation step |
+| [switches.md](switches.md) | Command line switches, script commands, `futurecop.ini`, exit codes |
 | [linux.md](linux.md) | Linux: build, set up, start, what was tried |
 | [macos.md](macos.md) | Nativer Mac-Build: bauen, starten, testen, Unterschiede zu Windows, Lücken |
 | [menue.md](menue.md) | Start, Filme, Hauptbildschirm, Vergleich mit dem Original |

@@ -41,7 +41,7 @@ futurecop -data <game folder> -level M2C -play -script <file>
 futurecop -data <game folder> -level M2C -camera x,y,z,yaw,pitch -shot picture.bmp
 ```
 
-A script holds one command per line, for example `hold forward 30`, `goto 80 -120`, `shot picture.bmp`; all commands are in [docs/architecture.md](docs/architecture.md). The second line shows the map with a free camera. Look at the picture before you say it is right.
+A script holds one command per line, for example `hold forward 30`, `goto 80 -120`, `shot picture.bmp`; all commands are in [docs/switches.md](docs/switches.md). The second line shows the map with a free camera. Look at the picture before you say it is right.
 
 ## Where things are
 

@@ -6,9 +6,11 @@ Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https:
 
     uv run --no-project python -I tools/build.py
 
-The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`. The script also checks that they load on Windows XP and runs the tests. `--no-test` skips the tests, `--filter <part of a test name>` runs some of them.
+The executables end up in `.local/bin`, among them `re-futurecop-setup.exe`. The script also checks that they load on Windows XP and runs the tests. `uv run --no-project python -I tools/build_setup.py` builds the setup and runs the tests without game data, as CI does ([installer.md](installer.md)). `--no-test` skips the tests, `--filter <part of a test name>` runs some of them.
 
-Tests that need game data look for it in `.local/game` of the main work tree (the folder with `FCopLAPD` and `Video`) and are skipped without it.
+Tests that need game data look for it in `.local/game` of the main work tree (the folder with `FCopLAPD` and `Video`), also from other work trees, and are skipped without it.
+
+Unseen runs need an awake screen: while the screen saver runs there is no Direct3D 9 device, and window tests and `-shot` fail.
 
 Both scripts run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`), and on Windows also only three over all test runs on the machine: the others wait. A case may take an hour (`FUTURECOP_TEST_TIMEOUT_S`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
 
@@ -25,7 +27,15 @@ The first run has nothing noted and searches everything, so make one full run of
 
 Every mission run ends with a line `end: <ticks>, state <hash>, <lines> said <hash>`. It is the same in every run of the same build, so two runs can be compared by it.
 
-`uv run --no-project python -I tools/check.py` checks format and lint and runs the tests with AddressSanitizer, `--full` adds the leak check and the game data. `uv run --no-project python -I tools/slice.py` (needs the game data) checks the whole way unattended: setup into an empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
+`uv run --no-project python -I tools/check.py` checks format and lint and runs the tests with AddressSanitizer, Lint covers the changed files; `--full` adds the leak check and the game data. `uv run --no-project python -I tools/slice.py` (needs the game data) checks the whole way unattended: setup into an empty folder, Play in the launcher, Start in the main menu, the autopilot wins mission 1, uninstall.
+
+## Records and pictures
+
+| Command | Effect |
+|---|---|
+| `uv run --no-project python -I tools/progress.py --record` | takes the last full test run into chart, table and README |
+| `uv run --no-project python -I tools/oracle/run.py <script>` | the original, unattended, for comparison ([oracle.md](oracle.md)) |
+| `uv run --no-project --with pillow python -I tools/shots.py` | takes the gallery of the README again (`docs/images/shots.txt`, needs game data and a build; `--check` only checks) |
 
 ## macOS and Linux
 

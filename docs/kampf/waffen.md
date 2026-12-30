@@ -29,7 +29,7 @@ Das Menü zählt je Platz 0 bis 4, die Nummern der Klasse 99 steigen damit **nic
 | Special | 32 Mörser | 34 Bouncing Mine | 33 Plasma Flare | 35 Shockwave Generator | 36 Grenade Launcher |
 
 - Die Wahl von Spieler 1 geht an `Mission` und `Combat`. Die Skriptvariablen 10 bis 12 bekommen die Nummern, denn die Ladebedingungen der Waffendefinitionen fragen danach. Test: `menu_weapons_reach_the_mission`.
-- `-weapons <Gun> <Heavy> <Special>` gibt die Wahl von außen vor, gezählt wie im Menü (`architecture.md`).
+- `-weapons <Gun> <Heavy> <Special>` gibt die Wahl von außen vor, gezählt wie im Menü (`switches.md`).
 - Die Symbole der Anzeige hängen im Original nur am Platz, nicht an der Waffe. Die Engine hält es genauso.
 
 ## Die vier weiteren Gun-Waffen

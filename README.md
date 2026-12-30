@@ -143,7 +143,8 @@ It is made for Windows XP SP3 and later with Direct3D 9 and works on 64 bit Wind
 |---|---|
 | [Manual](docs/manual.md) | setup, launcher, keys, saves |
 | [Building](docs/building.md) | tools, build, tests |
-| [Architecture](docs/architecture.md) | how the engine is built, every switch (German) |
+| [Architecture](docs/architecture.md) | how the engine is built |
+| [Switches](docs/switches.md) | command line switches, script commands, settings |
 | [Installer](docs/installer.md), [Linux](docs/linux.md), [macOS](docs/macos.md) | setup and release (German), native builds |
 | [Formats](docs/formate.md), [Gameplay](docs/spielablauf.md), [Plan](docs/plan.md) | file formats, how the original plays (German) |
 | [All documents](docs/README.md) | the index |
