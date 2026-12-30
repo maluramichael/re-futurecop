@@ -197,7 +197,8 @@ void Combat::burn(Player& player, World& world) {
     const auto own = static_cast<std::size_t>(
         std::count_if(flames_.begin(), flames_.end(), [](const Flame& f) { return !f.owner; }));
     if (!burning_ || player.state == State::Dead || flame_.life <= 0 || own >= kMostFlames) return;
-    const Vec3 from = gun_point(player);
+    // Program (0x44ae10): the emitter hangs on the right arm.
+    const Vec3 from = at_arm(0, player);
     const Flame* before = last(0);
     if (before && length(from - before->at) < flame_.gap) return;
     const Vec3 gun = before ? before->gun : from;

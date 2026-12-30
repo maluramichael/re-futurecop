@@ -48,7 +48,7 @@ goto 92.5 -122
 goto 92.5 -131.5
 
 # The flying restaurant.
-goto 92.5 -122
+goto 92.5 -124
 kill 255
 kill 255
 hold none 300

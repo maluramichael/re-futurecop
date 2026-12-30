@@ -200,7 +200,7 @@ struct Dome {
     Shield ball;
 };
 
-// Where the player's shots start.
+// In front of the walker: the aiming line starts here, and the shots of a walker without arms().
 Vec3 gun_point(const Player& player);
 
 // An actor that took damage in this step.
@@ -229,8 +229,8 @@ public:
     // One step, after the player's. Destroyed actors leave the world.
     void step(unsigned buttons, Player& player, World& world);
     // Where the two arm guns of the walker stand level in this step, the right one first, and the mount its cockpit
-    // leans from: the heavy shots leave from there with the lean, everything else (and all without it) from
-    // gun_point(). radius: of the model of such a gun, the flash of one that hits at once counts its size from it.
+    // leans from: the shots leave from there with the lean, without arms() from gun_point(). radius: of the model of
+    // such a gun, the flash of one that hits at once counts its size from it.
     void arms(const std::array<Vec3, 2>& guns, const Vec3& mount, float radius = 0) {
         arms_ = guns;
         mount_ = mount;
@@ -266,8 +266,8 @@ public:
     // Where an actor is aimed at (Body::middle).
     void set_middle(std::uint32_t actor, const Vec3& middle);
     bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
-    // Whether nothing of the map stands between the gun and what it is locked on: only then a gun that hits at once
-    // hurts.
+    // Whether nothing of the map stands between an arm the gun shoots from and what it is locked on: only then a gun
+    // that hits at once hurts.
     bool clear_shot(const Player& player, const World& world) const;
     // For the mission script: the living body to change, and damage as a hit does it.
     Body* edit(std::uint32_t actor);
@@ -342,6 +342,9 @@ private:
     std::optional<World::Body> shot_box(const Shot& shot, const Vec3& at) const;
     bool meets_player(const Shot& shot, const Vec3& at, const Player& player) const;
     void aim(unsigned pressed, const Player& player);
+    // The arm the next shot of the weapon leaves, 0 the right one, and where that arm's gun is.
+    static int arm_of(const Weapon& weapon);
+    Vec3 at_arm(int arm, const Player& player) const;
     void fire(const Weapon& weapon, Player& player, World& world);
     void lean_to_target(const Player& player);
     // The gun-slot weapons of their own kind, sim/combat_guns.cpp.

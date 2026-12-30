@@ -574,6 +574,14 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
 }
 
+namespace {
+bool right_arm_only(const Weapon& weapon) {
+    const int type = weapon.used().type;
+    return type == kElectric || type == kFlamethrower;
+}
+
+}  // namespace
+
 Vec3 gun_point(const Player& player) {
     return Vec3{player.x, player.y + kMuzzleUp, player.z} + forward_of(player) * kMuzzleAhead;
 }
@@ -599,8 +607,24 @@ Transform shot_place(const Shot& shot) {
 
 bool Combat::clear_shot(const Player& player, const World& world) const {
     const Body* locked = target();
-    Vec3 at;
-    return locked && !world.blocked(gun_point(player), locked->middle(), at);
+    const auto clear = [&](int arm) {
+        Vec3 at;
+        return !world.blocked(at_arm(arm, player), locked->middle(), at);
+    };
+    return locked && (clear(0) || (!right_arm_only(weapons_[0]) && clear(1)));
+}
+
+// Program (0x4590d0, 0x4595e0): a shot leaves the right arm when what the weapon has left (boosted shots before
+// ammunition) is even, else the left one. The electric gun and the flamethrower always take the right one.
+int Combat::arm_of(const Weapon& weapon) {
+    if (right_arm_only(weapon)) return 0;
+    return (weapon.power > 0 ? weapon.power : weapon.ammo) & 1;
+}
+
+Vec3 Combat::at_arm(int arm, const Player& player) const {
+    if (!arms_) return gun_point(player);
+    const float from_north = (player.heading + kTurn / 4.0f) * (2 * 3.14159265f / kTurn);  // as models are turned
+    return lean_point((*arms_)[arm], mount_, from_north, lean_);
 }
 
 void Combat::settle_arms() {
@@ -616,14 +640,9 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     const WeaponStats& stats = weapon.used();
     const bool powered = weapon.power > 0;
     const Vec3 ahead = forward_of(player);
-    // Program: a shot leaves the right arm when what the weapon has left (boosted shots before ammunition) is even,
-    // else the left one. ponytail: heavy slot only, gun and special join when the routes are retuned for it.
-    const int arm = (powered ? weapon.power : weapon.ammo) & 1;
-    const bool heavy = &weapon == &weapons_[1];
-    const float from_north = (player.heading + kTurn / 4.0f) * (2 * 3.14159265f / kTurn);  // as models are turned
-    const Vec3 at_arm = arms_ ? lean_point((*arms_)[arm], mount_, from_north, lean_) : gun_point(player);
-    const Vec3 from = heavy ? at_arm : gun_point(player);
-    if (heavy) kick_[arm] = kKickTicks;
+    const int arm = arm_of(weapon);
+    const Vec3 from = at_arm(arm, player);
+    if (&weapon == &weapons_[1]) kick_[arm] = kKickTicks;
     const Body* locked = target();
     // What these show at the gun is their own picture, not an effect that is played.
     const bool own =
@@ -633,10 +652,7 @@ void Combat::fire(const Weapon& weapon, Player& player, World& world) {
     events_.push_back({from, flash, 1, stats.sound, true});
     events_.back().way = locked ? locked->middle() - from : ahead;
     // Program (FireHitscanWeapon 0x4595e0): the flash is made on the arm that shoots, at point 0 of its model.
-    if (stats.type == kMiniGun || stats.type == kLaser) {
-        events_.back().at = at_arm;
-        events_.back().radius = arm_radius_;
-    }
+    if (stats.type == kMiniGun || stats.type == kLaser) events_.back().radius = arm_radius_;
     if (stats.type == kShieldType) return;
     if (stats.type == kFlamethrower) {
         burning_ = kBurnTicks;

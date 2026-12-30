@@ -100,8 +100,6 @@ hold none 90
 goto 89 -110.4
 clear 60
 goto 91.8 -110.4
-kill 266
-goto 91.8 -110.4
 hold none 130
 goto 83.2 -104.5
 goto 83.2 -101.5
@@ -245,7 +243,7 @@ hold none 5
 goto 92.2 -88
 hold action 6
 hold none 100
-goto 95.7 -88
+goto 95.3 -88
 hold none 4
 hold action 4
 hold none 150

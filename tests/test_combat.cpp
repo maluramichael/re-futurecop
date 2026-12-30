@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <set>
 #include <string>
@@ -971,6 +972,72 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
     g.hold(0, 38);
     g.hold(fcop::kHeavy, 1);
     check(g.combat.shots().back().start.z == -15.75f, "then the left one");
+}
+
+// The arm guns beside a walker that looks east, the right one first.
+constexpr std::array<fcop::Vec3, 2> kArms{{{4, 0.75f, -16.25f}, {4, 0.75f, -15.75f}}};
+
+// The cockpit leans toward the lock, in steps of 1/4096 turn.
+bool near_to(float a, float b) {
+    return std::fabs(a - b) < 0.01f;
+}
+
+// The shots of the gun and the special slot too (0x4590d0, 0x4595e0): a ray aims from the arm, a shell starts there.
+RE_TEST(gun_and_special_shots_leave_the_arms_in_turn) {
+    Range r;
+    r.turret(10, 8, 0, 5000);
+    r.scene.actors.push_back(weapon(5, kLaser));
+    Game mini(r), laser(r, kLaser);
+    for (Game* g : {&mini, &laser}) {
+        g->combat.arms(kArms, {4, 0.75f, -16});
+        g->hold(0, 1);
+        for (const bool boosted : {false, true}) {
+            if (boosted && g == &mini) break;  // the range gives it no boosted block
+            if (boosted) g->boost();
+            for (int shot = 0; shot < 4; ++shot) {
+                const float side = (boosted ? g->power() : g->ammo(0)) % 2 ? -15.75f : -16.25f;
+                g->combat.take_events();
+                g->hold(fcop::kGun, 1);
+                const std::vector<fcop::EffectEvent> events = g->combat.take_events();
+                check(!events.empty() && near_to(events[0].at.z, side) && near_to(events[0].way.z, -16 - side),
+                      "aimed from its arm");
+            }
+        }
+    }
+    Game mortar(r);
+    mortar.combat.arms(kArms, {4, 0.75f, -16});
+    for (int shot = 0; shot < 4; ++shot) {
+        const float side = mortar.ammo(2) % 2 ? -15.75f : -16.25f;
+        mortar.hold(fcop::kSpecial, 1);
+        check(!mortar.combat.shots().empty() && near_to(mortar.combat.shots().back().start.z, side), "the shell's arm");
+        mortar.hold(0, 80);
+    }
+}
+
+// Program: the electric gun (0x45968a) and the flamethrower (0x459b1f) name the right arm whatever they have left.
+RE_TEST(electric_gun_and_flames_stay_on_the_right_arm) {
+    fcop::EffectData effects;
+    fcop::EffectDef& flame = effects.defs[1][kFlameEffect];
+    flame.kind = 87;
+    flame.speed = 4;
+    flame.life = 1;
+    Range r;
+    r.turret(10, 6, 0, 5000);
+    r.scene.actors.push_back(weapon(5, kElectric));
+    r.scene.actors.push_back(weapon(6, kFlames));
+    Game electric(r, kElectric), flames(r, kFlames, &effects);
+    electric.combat.arms(kArms, {4, 0.75f, -16});
+    flames.combat.arms(kArms, {4, 0.75f, -16});
+    for (int step = 0; step < 6; ++step) {
+        const int left = electric.ammo(0);
+        electric.combat.take_events();
+        electric.hold(fcop::kGun, 1);
+        const std::vector<fcop::EffectEvent> events = electric.combat.take_events();
+        check(electric.ammo(0) == left || (!events.empty() && near_to(events[0].at.z, -16.25f)), "the bolt");
+        flames.hold(fcop::kGun, 1);
+        check(!flames.combat.flames().empty() && near_to(flames.combat.flames().back().at.z, -16.25f), "the flame");
+    }
+    check(electric.ammo(0) == 3748, "an even and an odd one");
 }
 
 // Program (FireHitscanWeapon 0x4595e0): so does the flash of the mini-gun, the radius of the arm's model is its size.

@@ -53,9 +53,9 @@ Vermutet: Der Puffer des Programms (9 Blöcke, `0x432660`) ist bei der Pause vol
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Während eines Funkspruchs stellt das Original Musik und Effekte auf den halben Reglerwert (`0x432ab0`, `0x4345d0`), die Engine nicht.
 - Sprache gibt es nur bei den Funksprüchen.
-- Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Die Schüsse kommen aus einem Punkt statt abwechselnd von links und rechts. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
+- Special-Waffen: nicht am laufenden Original gemessen. Aufnahmen der Flare und der Druckwelle im Einsatz fehlen noch, Mine und Granate zeigen in Aufnahmen Feuerball und breiten Ring beziehungsweise einen grünen Blitz, seit den Formen der Klassen 89 und 92 nicht neu verglichen. Die Funken der Granate bleiben an der Mündung, statt mitzufliegen. Beim Auslösen spielt die Mine ihren eigenen Effekt noch nicht. Minen von Gegnern (Art 5) fliegen noch geradeaus.
 - Heavy-Waffen: Raketen und Strahl zielen nicht vor. Der Strahl zerstört keine Aktoren, die kein Körper sind.
-- Gun- und Special-Waffen: die Mündung ist ein Punkt vor dem Walker statt der Armgeschütze (siehe Abschusspunkt), die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.
+- Gun-Waffen: die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.
 - Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
 - Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
