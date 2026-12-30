@@ -775,6 +775,16 @@ DWORD WINAPI drive(void*) {
                 bytes += hex;
             }
             say("peek %d %x:%s", x, y, a ? bytes.c_str() : " no such actor");
+        } else if (std::sscanf(step.c_str(), "middle %d", &x) == 1) {
+            // middle <actor number>: every actor of that number, with its place (+0x50) and the middle it is aimed at
+            // (+0x5c), and whether the walker has locked on to it (+0x6c of its data)
+            const DWORD locked = at<DWORD>(at<DWORD>(at<DWORD>(0x511fd0) + 0xac) + 0x6c);
+            say("locked on %d class %d", locked ? at<WORD>(locked + 0x14) : 0, locked ? at<BYTE>(locked + 0x16) : 0);
+            for (int skip = 0; const DWORD a = actor_of(x, skip); ++skip)
+                say("middle %d class %d flags %08lx health %d at %d %d %d middle %d %d %d ahead %d %d %d frame %d%s", x,
+                    at<BYTE>(a + 0x16), at<DWORD>(a + 0x24), at<short>(a + 0x1c), at<int>(a + 0x50), at<int>(a + 0x54),
+                    at<int>(a + 0x58), at<int>(a + 0x5c), at<int>(a + 0x60), at<int>(a + 0x64), at<int>(a + 0x78),
+                    at<int>(a + 0x7c), at<int>(a + 0x80), at<short>(a + 0x70), a == locked ? " locked" : "");
         } else if (step == "floors") {
             // floors: the actors on the program's floor list (0x4a39c8), each with its place and the boxes of its model
             // (boxes a frame, x, y, z, half sizes in 1/512 cell) to oracle.log

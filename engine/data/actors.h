@@ -138,6 +138,10 @@ bool item_def(const Actor& actor, ItemDef& out);
 // The radar and map byte of a living actor: the colour in the low five bits, the shape above. 0 is not shown.
 int radar_byte(const Actor& actor);
 
+// Whether the walker locks on to the gun of a path turret (class 20) and not to the vehicle: bit 0 or 6 of field 56.
+// The original gives the gun an actor of its own then without the flags 0x20001 (InitTurretPart, 0x425530).
+bool locked_by_gun(const Actor& actor);
+
 // One of the up to eight marks of a class 35 actor: where to go.
 struct Marker {
     float east = 0, south = 0;

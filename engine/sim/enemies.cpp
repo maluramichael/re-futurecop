@@ -291,6 +291,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     Enemy e;
     e.actor = a.number;
     e.kind = a.kind;
+    e.gun_locked = turret(e) || locked_by_gun(a);
     e.extent = extent(scene, parts.front().model);
     // The gun stands last: its heading is where a turret looks.
     const Transform& place = parts.back().place;
@@ -1289,17 +1290,15 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
 }
 
 // Program: an actor is locked and aimed at by the middle of its model box as it stands (actor+0x5c). The gun of a
-// turret is an actor of its own, and it is the one that counts. ponytail: a path turret (class 20) keeps the upright
-// box, the original splits it into path vehicle and gun.
+// turret is an actor of its own, and it is the one that counts, also on a path turret whose gun can be locked on.
 void Enemies::set_middles(const Scene& scene, Combat& combat) const {
-    constexpr int kPathTurret = 20;
     for (const Enemy& e : enemies_) {
-        if (turret(e)) {
+        if (e.gun_locked) {
             if (!e.weapons.empty()) combat.set_middle(e.actor, gun_middle(e, e.weapons.front(), combat));
             continue;
         }
         const auto hull = scene.models.find(e.hull.model);  // some actors have no model
-        if (e.kind != kPathTurret && hull != scene.models.end() && !hull->second.bounds.empty())
+        if (hull != scene.models.end() && !hull->second.bounds.empty())
             combat.set_middle(e.actor, apply(place_of(e, e.hull), hull->second.bounds[0].centre));
     }
 }

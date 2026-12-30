@@ -125,6 +125,7 @@ struct Enemy {
     bool leaves = false;              // goes from the mission where its way ends
     bool deck = false;                // the player can stand on it (World::is_deck)
     Instance hull;                    // of a deck: the part whose boxes are the floor
+    bool gun_locked = false;          // aimed at by the middle of its gun, not of its hull
     bool limited = false;             // the guns stay near where they started
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;

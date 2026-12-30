@@ -171,6 +171,10 @@ int radar_byte(const Actor& a) {
     return 0;
 }
 
+bool locked_by_gun(const Actor& actor) {
+    return actor.kind == 20 && (actor.u8(56) & 0x41) != 0;
+}
+
 std::vector<Marker> markers(const Actor& a) {
     std::vector<Marker> out;
     // Fields: 16 whose marks (0 the first player, 1 the second), 20 three bits each, 24 colours, 32 places.

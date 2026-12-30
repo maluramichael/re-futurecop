@@ -488,27 +488,88 @@ RE_TEST_DATA(enemy_turret_close_by_fires_on) {
     check(hits >= 3, "it fires on: " + std::to_string(hits) + " hits");
 }
 
+// Mission 1 with its own scene and terrain, the walker standing somewhere.
+struct Park {
+    Records m2c;
+    fcop::TileShapes shapes;
+    fcop::Terrain terrain;
+    fcop::Scene scene;
+    fcop::Enemies enemies;
+    fcop::World world;
+    fcop::Combat combat;
+    fcop::Player player;
+
+    Park(const std::string& game_dir, float x, float z)
+        : m2c(game_dir),
+          shapes(shapes_of(game_dir)),
+          terrain(fcop::build_terrain(m2c.file, shapes)),
+          scene(fcop::build_scene(m2c.file, terrain)),
+          enemies(scene),
+          world(terrain, scene),
+          combat(scene) {
+        player.place(x, z, 0, world);
+    }
+    static fcop::TileShapes shapes_of(const std::string& game_dir) {
+        fcop::TileShapes out;
+        fcop::load_tile_shapes(fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\FCopLAPD.exe", out);
+        return out;
+    }
+    void run(int steps) {
+        for (int i = 0; i < steps; ++i) enemies.step(scene, combat, player, world);
+    }
+    // Where the actor of this number, or a spawner's copy of it, is aimed at.
+    std::optional<fcop::Vec3> middle(std::uint32_t number) const {
+        for (const fcop::Enemy& e : enemies.all())
+            if ((e.actor & 0xFFFF) == number) return combat.body(e.actor)->middle();
+        return std::nullopt;
+    }
+};
+
+void check_middle(const std::optional<fcop::Vec3>& at, const fcop::Vec3& original, float within, const char* what) {
+    check(at.has_value(), std::string(what) + " is there");
+    if (!at) return;
+    check(std::hypot(at->x - original.x, at->y - original.y, at->z - original.z) < within,
+          std::string(what) + " is aimed at " + std::to_string(at->x) + " " + std::to_string(at->y) + " " +
+              std::to_string(at->z));
+}
+
 // Running original, mission 1, the walker at (106.341, -127.441) looking west: its lock on turret 75 is the gun, an
 // actor of its own, and a shot homes on that one's middle (actor+0x5c), not on the middle of base and gun.
 RE_TEST_DATA(a_turret_is_aimed_at_the_middle_of_its_gun) {
-    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
-    const Records m2c(game_dir);
-    fcop::TileShapes shapes;
-    fcop::load_tile_shapes(root + L"\\FCopLAPD.exe", shapes);
-    const fcop::Terrain terrain = fcop::build_terrain(m2c.file, shapes);
-    fcop::Scene scene = fcop::build_scene(m2c.file, terrain);
-    fcop::Enemies enemies(scene);
-    fcop::World world(terrain, scene);
-    fcop::Combat combat(scene);
-    fcop::Player player;
-    player.place(106.341f, -127.441f, 0, world);
-    enemies.step(scene, combat, player, world);
-    const fcop::Body* turret = combat.body(75);
-    check(turret != nullptr, "turret 75 is in M2C");
-    if (!turret) return;
-    const fcop::Vec3 at = turret->middle();
-    check(std::hypot(at.x - 100.566f, at.z + 127.64f) < 0.02f && std::abs(at.y - 0.055f) < 0.02f,
-          "the gun's middle: " + std::to_string(at.x) + " " + std::to_string(at.y) + " " + std::to_string(at.z));
+    Park park(game_dir, 106.341f, -127.441f);
+    park.run(1);
+    check_middle(park.middle(75), {100.566f, 0.055f, -127.64f}, 0.025f, "turret 75");
+}
+
+// Running original, mission 1 (step "middle" of tools/oracle): the gun of path turret 310 has bit 6 of field 56 and is
+// the actor locked on, seen from the south, the north and the west.
+RE_TEST_DATA(a_path_turret_is_aimed_at_the_middle_of_its_gun) {
+    const struct {
+        float x, z;
+        fcop::Vec3 middle;
+    } kSeen[] = {{82.469f, -138.473f, {82.469f, -1.1481f, -133.5581f}},
+                 {82.469f, -128.464f, {82.469f, -1.1481f, -133.3784f}},
+                 {77.464f, -133.468f, {82.3789f, -1.1481f, -133.4683f}}};
+    for (const auto& seen : kSeen) {
+        Park park(game_dir, seen.x, seen.z);
+        park.enemies.spawn_now(310, false);
+        park.run(200);
+        check_middle(park.middle(310), seen.middle, 0.01f, "path turret 310");
+    }
+}
+
+// The same for path turrets without that bit: the lock is on the vehicle, by the middle of its own model alone, however
+// the gun turns. 349 faces north; 403 leaves its node east or west.
+RE_TEST_DATA(a_path_turret_with_a_bare_gun_is_aimed_at_the_middle_of_its_vehicle) {
+    Park north(game_dir, 110.734f, -88.7f);
+    north.run(60);
+    check_middle(north.middle(349), {110.7344f, 0.2910f, -83.6625f}, 0.01f, "path turret 349");
+
+    Park park(game_dir, 92.891f, -126.5f);
+    park.run(60);
+    std::optional<fcop::Vec3> at = park.middle(403);
+    if (at) at->x = 92.8906f + std::abs(at->x - 92.8906f);
+    check_middle(at, {92.9468f, -1.2090f, -121.5625f}, 0.01f, "path turret 403");
 }
 
 // Class 20, carrier with a mounted gun, weapon 2.
