@@ -7,31 +7,41 @@
 
 All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
 
-The whole Crime War, and Precinct Assault from the main menu.
+Enemies drive and aim as in the original.
+
+**New since 0.4.0**
+
+- Vehicles and soldiers on paths choose their way at every junction as the original does, so many now come after you.
+- The walker leans its cockpit and arm guns toward the locked target. Vehicles, turrets and enemy shots aim at the
+  same points as in the original.
+- Shots hit what the original hits: the shapes of turrets, vehicles, soldiers, props, the walker and the hover. They
+  stop right at a wall, pass under raised floors and can hit more than one thing at once.
+- Shiny faces mirror their surroundings, so the dome of the giant tank and the walker's canopy are no longer see-through.
+- Closer to the original: the flash of the mini-gun, the kick of the arm on heavy shots, glows, flames and the
+  concussion beam. The pilot is seen only when the walker dies and throws him out.
+- Ctrl+F11 shows the frames per second.
+- `futurecop.log` next to `futurecop.exe` names version, system, edition and how far a start came. Attach it to a
+  [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
+- A copy without films or loading pictures now starts, the game leaves them out.
+- The launcher now also builds on Linux and macOS. There you still build the game from the source, there is no
+  download yet.
+
+**The game**
 
 - All eight Crime War missions can be played from start to end, with radio messages, bosses, briefing films and
-  credits. 0.3.0 stopped after mission 4.
+  credits.
 - Precinct Assault is in the main menu: the "map" button switches to it. Sky Captain flies, shoots and buys units at
   his ten levels, a match runs to the result screen, and Bug Hunt opens once the other five maps are beaten.
-- F10 opens a menu in the main menu or in a level, with the settings of the launcher. They count at once. With
-  "Teleporter for testers" ticked in the launcher it also jumps into every level.
-- The three hidden weapons (Riot Shield, K-9 Drone, Grenade Launcher) can be found, and the cheats of the PC version
-  work (F10 with F1 to F5).
-- The difficulty of the menu now changes the missions: scripts, ammunition, armour, falls and water.
-- Enemies fire more like the original: their guns only fire into their sector, shots start at the muzzle, and a
-  blocked shot waits before the next try.
-- Enemies and vehicles are solid: you no longer walk through them, and drivers push you aside.
-- Aircraft of the campaign fly.
-- More of the original's effects: debris made of the pieces of what broke, muzzle rings, smoke trails, flames, ground
-  shadows, discs and rings of light.
+- F10 opens a menu in the main menu or in a level, with the settings of the launcher. With "Teleporter for testers"
+  ticked in the launcher it also jumps into every level.
 - Not there yet: music, two players and network games. Some shots and effects are still drawn as plain shapes. A
   gamepad is read but has hardly been tried.
+
+**Install**
+
 - `re-futurecop-setup.exe` installs for your user, without admin rights. It asks for your own CD or installation of
   Future Cop: L.A.P.D. and changes nothing there. No game files are included.
 - Needs Windows XP SP3 or later with Direct3D 9 and works on 64 bit Windows 10 and 11. A real XP machine is not tested.
 - Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not
-  tried. A copy without films or loading pictures starts, the game leaves them out.
-- `futurecop.log` next to `futurecop.exe` names version, system, edition and how far a start came. Attach it to a
-  [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
-- On Linux and macOS you build the game yourself from the source, there is no download yet.
+  tried.
 - The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").
