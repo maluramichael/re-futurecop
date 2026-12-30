@@ -53,16 +53,31 @@ Proven on 2026-12-22 with the same commit and the same script on both systems (f
 
 - The autopilot wins on both. The logs are **byte for byte the same**: 7346 lines with every sound, every spawned and destroyed actor and 29 positions with camera, ammunition and health.
 - Seven pictures (640x480) along the way: 5 to 17 % of the pixels differ, nearly all by at most 8 of 255 steps. At most 0.03 % differ by more. Assumption: the graphics card rounds colours differently and decides differently at single edges.
-- All tests pass with the game data, on the Mac without those that only exist on Windows (settings dialog, setup, installation).
+- All tests pass with the game data. On 2026-12-30 the Mac build had 441 cases, none skipped; five more exist only on Windows (settings dialog, two of the setup, video recording, a film that hangs).
 
 The mixer was checked by writing its output into a file: a test tone comes out with its pitch and volume, the menu sounds are there.
 
 ## Known gaps
 
-- Without `ffmpeg` in the `PATH` films are skipped. Their sound was checked in the samples that reach the device, nobody has listened yet whether it is in step with the pictures.
+- Without `ffmpeg` in the `PATH` films are skipped. Their sound was checked in the samples handed out (hidden run on 2026-12-30: logo 5.5 s, intro 55.8 s, the length of the films), nobody has listened yet whether it is in step with the pictures.
 - The Preferences button only names `futurecop.ini`, there is no dialog.
 - No setup, no app bundle. Settings and the saved game are next to the program.
 - The launcher was only built and tested without a window (GitHub, macOS 15), not used on a real Mac.
-- Not tried yet: the visible window with full screen and a high-DPI screen, sound through speakers, a real gamepad.
+- Not tried yet: the visible window with full screen and a high-DPI screen, sound through speakers, a real gamepad. Hidden runs cannot check them: the window keeps the size it was asked for (640x480, also with `-fullscreen`) and the gamepad is not read.
+- A hidden run of the first mission logs one warning of the OpenGL driver, `GLD_TEXTURE_INDEX_2D is unloadable ... using zero texture`. Whether it shows in the picture is not known.
 - The comparison with the original program (`tools/slice.py`, `tools/oracle/`) and the pictures of the README (`tools/shots.py`) need Windows.
 - Results of the tests on the Mac do not count for `progress/results.json`, that file takes the full run on Windows.
+
+## To try by hand
+
+Nobody has done this yet. Build with `sh tools/build-mac.sh`, start with `.local/bin-mac/futurecop -data <game folder> -windowed` in a terminal, and report each point with "works" or what you saw instead, together with the Mac, the macOS version and the screen.
+
+| Point | Steps | Works when |
+|---|---|---|
+| Window size and sharpness | Start and look at the menu on the built-in screen. Drag a corner of the window. | The window has a sensible size, not tiny and not larger than the screen. Text and edges are as sharp as the pictures allow, not smeared by a second scaling. The picture follows the new size with its proportions kept. |
+| Full screen | Press Cmd+Enter, then Cmd+Enter again. Repeat it inside a mission. | The picture fills the whole screen, then the window is back at its old size. No black or frozen picture. |
+| Mouse in the menu | Move over the menu buttons and click them, in the window and in full screen. | The button under the pointer is the one that reacts, up to the edges of every button. |
+| Switching programs | In a mission hold W and Space, press Cmd+Tab, let go, come back. | The walker stands still until a key is pressed again. |
+| Sound through speakers | Click in the menu, play the first mission, fire, wait for a radio message. | Clicks, effects, radio and music are heard, without crackling or gaps. |
+| Intro film | Set `skip_intro=0` in `futurecop.ini` next to the program, start, watch the whole intro. | Picture and sound stay in step to the end. Esc or a click skips the film. |
+| Gamepad | Connect the pad, then start a mission. Left stick or d-pad to move and turn, A to jump, right and left trigger to fire, Start for the map. | Every input does what it says, and nothing moves on its own when the pad is at rest. |
