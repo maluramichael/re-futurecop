@@ -66,15 +66,18 @@ inline void shift_texture(TerrainVertex* v, int corners, const Shift& shift) {
     }
 }
 
+// A corner of a face of a model whose normal there points that way in the world.
+inline std::uint32_t corner_color(const ModelFace& face, const Vec3& normal) {
+    return vertex_color(face, face.lit ? lit_color(face.color, normal) : face.color);
+}
+
 // The corners of a face of a posed model, its points and normals in the world.
 inline void pose_face(const Model& model, const ModelFace& face, const std::vector<Vec3>& points,
                       const std::vector<Vec3>& normals, float time, const Shift& shift, TerrainVertex* v) {
     const std::uint8_t* uv = uv_of(model, face, time);
     for (int i = 0; i < face.corners; ++i) {
-        std::uint32_t rgb = face.color;
         const std::size_t n = face.normal[face.smooth ? i : 0];
-        if (face.lit) rgb = lit_color(rgb, n < normals.size() ? normals[n] : Vec3{});
-        v[i] = vertex(points[face.vertex[i]], vertex_color(face, rgb), uv + i * 2);
+        v[i] = vertex(points[face.vertex[i]], corner_color(face, n < normals.size() ? normals[n] : Vec3{}), uv + i * 2);
     }
     shift_texture(v, face.corners, shift);
 }

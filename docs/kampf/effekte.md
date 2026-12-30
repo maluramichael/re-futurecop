@@ -45,7 +45,8 @@ Debris is not particles: it is the faces of the model that breaks, textured and 
 | `0x44`, `0x46` | spin, about two axes |
 | `0x48` | gravity in percent of 1280 to 1528, signed: below 0 the pieces rise |
 | `0x49` | number of faces, 0 all, at most 50; 200 pieces live at once |
-| `0x4a` | flag 8: the model flies in one piece; flag 4: no speed up or down |
+| `0x4a` | flag 8: the model flies in one piece; flag `0x10`: a model with a skeleton flies apart limb by limb, see below; flag 4: no speed up or down |
+| `0x32` | flag `0x200`: the pieces do not take the way of whoever tore it, `0x400`: they take it reversed |
 | `0x20` | life, plus up to 255 ticks; 0 until it comes down |
 
 **Brightness** (program: `EmitModelDebris` 0x4388a0, `AddPolygonCommand` 0x427dd0): a flying face is lit once, by the normal of its first corner. Most model faces are gray and lit corner by corner (mode 4), and such a face takes only its first corner from that light. The others keep what the draw command held before. In the commands of the running original the second and the third corner are 255 in every step of two recordings, twice the texture, left there by ground shadows (`DrawGroundShadow` 0x427960) and the HUD. That is why the barrels fly off bright yellow. Built in `light_piece`, test `a_flying_face_lit_by_corners_shines_in_two_of_them`. The fourth corner held anything from 0 to 156, the engine gives it the light of the first (assumption). Coloured faces lit by corners (mode 5, one in a hundred) get one light all over (assumption, none was seen flying). A model that flies in one piece keeps its normal light.
@@ -54,7 +55,18 @@ Left out: the original lights debris with the light direction of whatever model 
 
 **What breaks** (program: `KillActor` 0x41a2c0, `InitTurretActor` 0x41bf90, `CreateTurretPart` 0x425fa0): the base and the gun of a turret (classes 8, 33, 36) are actors of their own. Each shows the death of the damage table by itself, with its own draw between the two effects of the table, at the middle and with the radius of its own model, and throws its own faces. Actor 90 of `M2C` logs effects 17 to 20 or 9 to 11 for both, radii 252 and 243 of 512. Byte 44 of the fields: 0x80 takes the table from the gun (44 turrets in the data), 0x40 from what stands below it (7). The gun of a path turret (class 20) has a table of its own in byte 57, mostly none: then it goes quietly. Only the part that was hit knows the kinds of damage. Built in `by_part`, test `base_and_gun_of_a_turret_break_each_on_their_own`. Measured for class 8, read for the others. The mounted guns of a carrier (class 28) still fly with their carrier, not looked at.
 
-Proven on the program: the fields and how the pieces are made and moved. Guessed: angle `0x40` runs from east towards north, a face shows from both sides, the floor is the one under the model for all its pieces. Not built: flag `0x10` (the model flies apart as fragment actors, `CreateDebrisActor`) is treated as the faces, and the spin and speed the source passes on.
+Proven on the program: the fields and how the pieces are made and moved. Guessed: angle `0x40` runs from east towards north, a face shows from both sides, the floor is the one under the model for all its pieces. Not built: the spin and speed a source passes on, except for a torn soldier.
+
+### Limb by limb (flag `0x10`)
+
+Effects 8, 91 and 99 of all maps and 239 of mission 4 carry the flag. It counts only for an actor whose model has a skeleton (57 models in all maps, `DebrisEffectHandler` 0x4384c0), everything else still flies as faces. In play that is the foot soldier of class 26 that is torn apart, by the feet of the walker, a blast or a hit far beyond his health, and one actor of mission 1 (276 of `M1A1`). Head, trunk, arms, legs, boots and the parts of his gun fly off whole. Built in `engine/sim/limbs.cpp` and `Effects::tear`, tests in `tests/test_fragments.cpp`.
+
+- **Limbs** (`InitFragmentActor` 0x429a40): one for each bone, in the pose of the death, turned back to the axes of the model however the soldier stood. A face that reaches over two bones is never shown (4 of 76).
+- **Way:** speed, push and gravity from the fields above, away from the origin of the model along the joint of the bone. One spin for both axes, a sixteenth of the fields. A limb turns about the origin of the model, not about its joint.
+- **Away from the walker** (`CheckActorDeath` 0x41ba80): a touch or a blast of the player adds 400 units of speed along the line from the middle of what tore him to his middle. A hit far beyond his health adds nothing, a chained effect gets nothing. Assumption: the engine measures from the legs of the walker, in the original a touch of the cockpit counts from the cockpit.
+- **Landing** (`UpdateFragmentParts` 0x429f40): the depth of the floor is counted in units half as long as those of the limbs, so they sink through it before they count as landed. The first one that lands takes all others away (`ClearOutOfRangeFaces` 0x42a030 clears the faces of the others instead of its own), the second takes the first. In the recordings they are gone after 30 to 45 steps.
+
+Measured on the running original (`tools/oracle/scenarios/torn.txt`): place, speed and turn of twelve limbs after 30 steps are the same numbers in the engine, and their directions fit the joints of the model. The program draws the speeds at random, so single limbs differ from death to death.
 
 Showers of points (class 94) are flat squares of 1 to 7 pixels in the original too (`DrawShowerPoints` 0x42aaa0).
 

@@ -109,7 +109,19 @@ void Effects::show_table(const EffectEvent& e) {
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
     const auto show = [&](int effect) {
         spawn(e.bank, effect, e.at, e.player, 0,
-              {e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body});
+              {e.shot,
+               e.alone,
+               0,
+               e.radius > 0 ? e.radius : e.half,
+               e.way,
+               {},
+               false,
+               e.half,
+               e.body,
+               false,
+               {},
+               255,
+               e.away});
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -213,7 +225,7 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, points, named] = from;
+    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, points, named, away] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
@@ -388,6 +400,7 @@ void Effects::step() {
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
         particles_.end());
     step_pieces();
+    limbs_.erase(std::remove_if(limbs_.begin(), limbs_.end(), [](Limbs& l) { return !step_limbs(l); }), limbs_.end());
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;
@@ -755,6 +768,7 @@ void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye) {
         out.add[kModelPages - 1].insert(out.add[kModelPages - 1].end(), discs.begin(), discs.end());
     for (const Ripple& w : effects.ripples()) add_ripple(out.add[kModelPages - 1], w, {eye.x, eye.y, eye.z});
     add_pieces(out, effects.pieces(), eye);
+    add_limbs(out, effects.limbs(), eye);
     const float tall = std::tan(eye.fov * kDegrees / 2) / 480;
     for (const Particle& p : effects.particles()) {
         if (p.dots) {

@@ -1489,6 +1489,11 @@ RE_TEST_DATA(what_tears_a_soldier_apart) {
         const auto events = g.combat.take_events();
         int column = -1;
         for (const fcop::EffectEvent& e : events) column = std::max(column, e.column);
+        // Only who is run over flies away from the walker.
+        const bool thrown = std::any_of(events.begin(), events.end(), [](const fcop::EffectEvent& e) {
+            return std::abs(std::hypot(e.away.x, e.away.y, e.away.z) - 1) < 0.001f;
+        });
+        check(thrown == (damage == 0 && column == fcop::kTorn), "thrown by damage " + std::to_string(damage));
         return std::string(body->alive ? "alive" : body->falling ? "falls" : "torn") + " " + std::to_string(column);
     };
     const std::string falls = "falls " + std::to_string(fcop::kFalls), torn = "torn " + std::to_string(fcop::kTorn);

@@ -527,6 +527,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     const unsigned pressed = buttons & ~last_;
     last_ = buttons;
     ++steps_;
+    walker_middle_ = player.model_middle();
     const bool able = player.state != State::Dead && !player.transforming;
     if (able) aim(pressed, player);
     if (arms_ && player.state != State::Dead) lean_to_target(player);
@@ -922,6 +923,9 @@ void Combat::hurt(Body& body, int damage, World& world, int kind, std::uint32_t 
     body.falling = body.falls && !torn;
     const int column = torn ? kTorn : !body.falling ? 0 : body.tears && body.kinds == kShock ? kShocked : kFalls;
     report(body, column);
+    // Program (CheckActorDeath 0x41ba80): only a touch or a blast of the player throws the pieces, away from the
+    // walker. Assumption: from its legs, in the original a touch of the cockpit throws from the cockpit's middle.
+    if (torn && (kind == kBlast || kind == kRunOver)) events_.back().away = unit(body.middle() - walker_middle_);
     (body.falling ? falling_ : destroyed_).push_back(body.actor);
 }
 

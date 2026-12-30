@@ -219,9 +219,20 @@ struct PosedFace {
     ModelFace face;
     TerrainVertex v[4] = {};
 };
+// What hangs on one bone of a skeleton, in model space.
+struct PosedLimb {
+    struct Face {
+        PosedFace posed;
+        Vec3 normal[4];  // one a corner
+    };
+    Vec3 joint;
+    std::vector<Face> faces;  // of all groups, but none that reaches over to another bone
+};
 struct PosedBody {
     Vec3 origin;  // of the model, where it stands
     std::vector<PosedFace> faces;
+    std::vector<PosedLimb> limbs;  // of the actor's main model when that has a skeleton
+    float middle = 0;              // how far the middle of that model's box is above its origin
 };
 // What the actor shows after time seconds, face by face: that flies when it breaks. Null without a model. With only it
 // is that one of its models.

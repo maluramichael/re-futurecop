@@ -78,6 +78,43 @@ std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, double s
     return out;
 }
 
+// Program (InitParticleVelocity 0x437b20).
+Vec3 Effects::thrown(const EffectDef& d, const Vec3& out, const Vec3& away) {
+    // What CheckActorDeath 0x41ba80 passes on for a soldier the player tears apart.
+    constexpr float kAway = 50 * 8 * kDebrisSpeed;
+    const float far = std::hypot(out.x, out.y, out.z);
+    const float speed = far > 0 ? (d.speed + random() * d.debris.spread) / far : 0;
+    // vermutet: angle[0] runs from east towards north.
+    const float around = d.angle[0] * kTurnAround / 4096, up = d.angle[1] * kTurnAround / 4096;
+    const float push = between(d.debris.push), with = d.debris.along * kAway;
+    Vec3 way{out.x * speed, std::abs(out.y * speed), out.z * speed};
+    way.x += std::cos(around) * std::cos(up) * push + away.x * with;
+    way.y += std::sin(up) * push + away.y * with;
+    way.z += std::sin(around) * std::cos(up) * push + away.z * with;
+    if (d.debris.level) way.y = 0;
+    return way;
+}
+
+void Effects::tear(const EffectDef& d, const Source& from, float floor) {
+    if (limbs_.size() >= kMostLimbs) return;
+    const auto units = [](float v, float unit) { return static_cast<int>(std::lround(v / unit)); };
+    Limbs torn;
+    torn.body = from.body;
+    // Program (InitFragmentActor 0x429a40): from the middle of the model down to the floor, but in units half as long
+    // as those of the limbs. So they sink through the floor before they count as landed.
+    torn.floor = units(floor - from.body->origin.y - from.body->middle, kLimbUnit / 2);
+    for (const PosedLimb& limb : from.body->limbs) {
+        Limb l;
+        const Vec3 way = thrown(d, apply(stand({}, kLimbHeading), limb.joint), from.away);
+        // Back into the axes of the model.
+        l.way = {units(-way.z, kDebrisSpeed), units(way.y, kDebrisSpeed), units(way.x, kDebrisSpeed)};
+        l.spin = units(between(d.debris.spin), kDebrisSpin) >> 4;
+        l.fall = units(between(d.debris.fall), kDebrisFall);
+        torn.limbs.push_back(l);
+    }
+    limbs_.push_back(std::move(torn));
+}
+
 void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth, const Source& from) {
     if (!from.body || from.body->faces.empty()) return;
     const PosedBody& body = *from.body;
@@ -91,7 +128,7 @@ void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth
             if (f <= origin.y + 0.5f) best = std::max(best, f);
         if (best > -1e9f) floor = best;
     }
-    const auto between = [this](const float(&range)[2]) { return range[0] + random() * (range[1] - range[0]); };
+    if (d.debris.limbs && !from.landed && !body.limbs.empty()) return tear(d, from, floor);
 
     std::vector<std::size_t> picked(faces);
     std::iota(picked.begin(), picked.end(), std::size_t{0});
@@ -103,7 +140,7 @@ void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth
         p.look = &d;
         p.bank = bank;
         p.depth = depth;
-        Vec3 way{};
+        Vec3 out{};
         if (d.debris.whole) {
             p.count = faces;
             p.origin = body.origin;
@@ -113,23 +150,13 @@ void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth
             p.first = picked[n];
             p.count = 1;
             p.origin = middle_of(body.faces[p.first]);
-            const Vec3 out{p.origin.x - body.origin.x, p.origin.y - body.origin.y, p.origin.z - body.origin.z};
+            out = {p.origin.x - body.origin.x, p.origin.y - body.origin.y, p.origin.z - body.origin.z};
             p.at = {origin.x + out.x, origin.y + out.y, origin.z + out.z};
-            const float far = std::hypot(out.x, out.y, out.z);
-            const float speed = far > 0 ? (d.speed + random() * d.debris.spread) / far : 0;
-            way = {out.x * speed, std::abs(out.y * speed), out.z * speed};
         }
         for (std::size_t f = p.first; f < p.first + p.count; ++f)
             for (int i = 0; i < body.faces[f].face.corners; ++i)
                 p.radius = std::max(p.radius, away(body.faces[f].v[i], p.origin));
-        // vermutet: angle[0] runs from east towards north.
-        const float around = d.angle[0] * kTurnAround / 4096, up = d.angle[1] * kTurnAround / 4096;
-        const float push = between(d.debris.push);
-        way.x += std::cos(around) * std::cos(up) * push;
-        way.y += std::sin(up) * push;
-        way.z += std::sin(around) * std::cos(up) * push;
-        if (d.debris.level) way.y = 0;
-        p.way = way;
+        p.way = thrown(d, out, from.away);
         p.turns = between(d.debris.spin);
         p.tips = between(d.debris.spin);
         p.fall = between(d.debris.fall);

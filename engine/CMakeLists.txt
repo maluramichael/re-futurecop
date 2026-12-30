@@ -46,6 +46,7 @@ add_library(fcop_engine STATIC
   sim/gun_view.cpp sim/gun_view.h
   sim/debris.cpp
   sim/effects.cpp sim/effects.h
+  sim/limbs.cpp sim/limbs.h
   sim/arcs.cpp sim/arcs.h
   sim/aircraft.cpp
   sim/opponent.cpp sim/opponent.h sim/sky_captain.cpp

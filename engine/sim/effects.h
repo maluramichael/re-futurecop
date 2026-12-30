@@ -5,6 +5,7 @@
 #include "data/effects.h"
 #include "data/scene.h"
 #include "sim/arcs.h"
+#include "sim/limbs.h"
 
 // The effects of a mission as time goes on: particles to draw and sounds to start. The same events give the same
 // pictures. Which definition a weapon or an actor uses is from the data, how a particle moves is the engine's own.
@@ -43,6 +44,7 @@ struct EffectEvent {
     std::uint32_t drops = 0;  // kCarried and an actor: what an earlier damage band of it still repeats ends
     std::uint32_t actor = 0;  // with a column: that actor
     std::shared_ptr<const PosedBody> body{};  // its faces, what a debris effect of the event throws
+    Vec3 away{};  // unit length: from whoever tore it, its pieces fly that way too; zero nobody did
 };
 
 // A piece of something that broke as it flies: a face of its model, or the model as a whole.
@@ -147,6 +149,7 @@ public:
 
     const std::vector<Particle>& particles() const { return particles_; }
     const std::vector<Piece>& pieces() const { return pieces_; }
+    const std::vector<Limbs>& limbs() const { return limbs_; }
     const std::vector<Trail>& trails() const { return trails_; }
     const std::vector<Arc>& arcs() const { return arcs_; }
     const std::vector<Halo>& halos() const { return halos_; }
@@ -171,6 +174,7 @@ private:
         bool landed = false;                      // where a piece of it ended, not where it stood
         ModelPoints points{};                     // see EffectEvent
         int point = 255;                          // the point the effect before it named
+        Vec3 away{};                              // see EffectEvent, the program hands it to no chain
     };
     // A chain that waits, or the repeats of an effect.
     struct Later {
@@ -189,15 +193,20 @@ private:
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
     // Class 90: throws the pieces of the body. Nothing without one, as in the program.
     void shatter(int bank, const EffectDef& look, const Vec3& place, int depth, const Source& from);
+    // How a piece leaves that lies that far from the middle of what broke, cells a second.
+    Vec3 thrown(const EffectDef& look, const Vec3& out, const Vec3& away);
+    void tear(const EffectDef& look, const Source& from, float floor);  // limb by limb
     void step_pieces();
     void later(const Later& next);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1
+    float between(const float (&range)[2]) { return range[0] + random() * (range[1] - range[0]); }
 
     const EffectData& data_;
     Around around_;
     std::vector<Particle> particles_;
     std::vector<Piece> pieces_;
+    std::vector<Limbs> limbs_;
     std::vector<Trail> trails_;
     std::vector<Arc> arcs_;
     std::vector<Halo> halos_;

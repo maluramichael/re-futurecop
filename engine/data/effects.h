@@ -99,8 +99,16 @@ struct EffectDef {
         int lands = 0;  // the effect where a piece ends
         bool whole = false;
         bool level = false;  // no upward speed of its own
+        bool limbs = false;  // a model with a skeleton comes apart at its joints instead, see sim/limbs.h
+        int along = 1;       // the way whoever tore it gives the pieces: 1 with it, -1 against it, 0 without
     } debris;
 };
+
+// What one unit of the program is in the speed, spin and gravity of debris (UpdateParticleMotion 0x437e30: velocity
+// * 218 / 4096 a tick, in 8192ths of a cell).
+constexpr float kDebrisSpeed = 218.0f * 300.0f / (4096.0f * 8192.0f);
+constexpr float kDebrisSpin = 300.0f / 256 * 2 * 3.14159265f / 4096;
+constexpr float kDebrisFall = kDebrisSpeed * (218.0f * 300 / 65536);
 
 // Which effects an actor with this table shows, per group [0] destroyed, [1] to [3] below 3/4, 1/2 and 1/4 of its hit
 // points. Group 0 is for any damage, group n for the kind with the value 1 << n.

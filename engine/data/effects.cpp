@@ -30,9 +30,8 @@ float drift(int w) {
 float lift(int w) {
     return w * (300.0f * 300.0f / (4096.0f * 8192.0f));
 }
-// Program: debris moves velocity * 218 / 4096 a tick.
 float thrown(int w) {
-    return w * (218.0f * 300.0f / (4096.0f * 8192.0f));
+    return w * kDebrisSpeed;
 }
 
 void take(const Actor& a, EffectData& out, int bank) {
@@ -207,16 +206,18 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.debris.push[0] = thrown(std::min(word(0x3c), word(0x3e)));
             d.debris.push[1] = thrown(word(0x3e));
             for (int i = 0; i < 2; ++i) d.angle[i] = word(0x40 + i * 2);
-            constexpr float kSpin = 300.0f / 256 * 2 * 3.14159265f / 4096;
-            d.debris.spin[0] = std::min(word(0x44), word(0x46)) * kSpin;
-            d.debris.spin[1] = word(0x46) * kSpin;
+            d.debris.spin[0] = std::min(word(0x44), word(0x46)) * kDebrisSpin;
+            d.debris.spin[1] = word(0x46) * kDebrisSpin;
             // Program: a gravity of 1280 to 1528 times the percent of byte 0x48, in the units thrown() counts in.
-            const float pull = ((byte(0x48) ^ 0x80) - 0x80) / 100.0f * thrown(1) * (218.0f * 300 / 65536);
+            const float pull = ((byte(0x48) ^ 0x80) - 0x80) / 100.0f * kDebrisFall;
             d.debris.fall[0] = pull * 1280;
             d.debris.fall[1] = pull * 1528;
             d.debris.lands = byte(0x34);
             d.debris.whole = (byte(0x4a) & 8) != 0;
             d.debris.level = (byte(0x4a) & 4) != 0;
+            d.debris.limbs = (byte(0x4a) & 0x18) == 0x10;  // program: in one piece goes first
+            // Program (ComputeSpinVector 0x437aa0).
+            d.debris.along = (word(0x32) & 0x200) ? 0 : (word(0x32) & 0x400) ? -1 : 1;
             break;
         }
         case 92:  // a ring or a ball that grows

@@ -57,6 +57,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `peek <actor> <offset> <count> [<skip>]` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log`; skip passes over that many actors of the number (a turret is its base, then its gun) |
 | `middle <actor>` | writes to `oracle.log` what the walker is locked on to, and every actor of that number with class, flags, place, the middle it is aimed at (+0x5c) and heading |
 | `glows` | from the next step on, every point of every glow (class 87) to `glows.csv`: place, velocity, size, colour stage, colour |
+| `fragments` | from the next step on, every limb of a model that flies apart (class 90 with flag `0x10`) to `fragments.csv`: place, speed, turn, fall, spin and the faces that show |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
 | `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |
@@ -79,6 +80,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `spaceport.txt` | mission 7: the start and the switch yard of the first part, then the second part from its first step on: the start, the floor list and the lock that fills with water |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
 | `hunters.txt` | mission 1: which way four vehicles take at the junctions of net 18, with and without the chance to take any ([kampf/gegner.md](kampf/gegner.md)) |
+| `torn.txt` | mission 1: the walker runs over a soldier, his limbs and pictures of them ([kampf/effekte.md](kampf/effekte.md)) |
 | `beach.txt` | mission 8: the start, the pit of the barrels and the yard of the computer |
 
 In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).

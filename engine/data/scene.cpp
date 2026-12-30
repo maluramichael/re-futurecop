@@ -618,6 +618,32 @@ std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& 
     return std::array<Vec3, 2>{points[1], points[0]};  // the pod on bone 4 is the right one
 }
 
+namespace {
+
+std::vector<PosedLimb> posed_limbs(const Model& model, int frame, float time, const Shift& shift) {
+    std::vector<Vec3> points, normals;
+    pose_at(model, {}, frame, points, normals);
+    const std::vector<Transform> bones = bone_transforms(model, frame);
+    std::vector<PosedLimb> out(bones.size());
+    for (std::size_t b = 0; b < bones.size(); ++b) {
+        out[b].joint = bones[b].t;
+        const int first = model.bones[b].first_vertex, end = first + model.bones[b].vertices;
+        for (const ModelFace& face : model.faces) {
+            if (!std::all_of(face.vertex, face.vertex + face.corners, [&](int v) { return v >= first && v < end; }))
+                continue;
+            PosedLimb::Face posed{{face, {}}, {}};
+            pose_face(model, face, points, normals, time, shift, posed.posed.v);
+            for (int i = 0; i < face.corners; ++i)
+                if (const std::size_t n = face.normal[face.smooth ? i : 0]; n < normals.size())
+                    posed.normal[i] = normals[n];
+            out[b].faces.push_back(posed);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
 std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time, const Instance* only) {
     std::shared_ptr<PosedBody> body;
     for (const Instance& i : scene.instances) {
@@ -625,9 +651,16 @@ std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t ac
         const auto model = i.actor == actor && !i.hidden ? scene.models.find(i.model) : scene.models.end();
         if (model == scene.models.end()) continue;
         std::vector<Vec3> points, normals;
-        pose_at(model->second, i.place, shown_frame(i, model->second, time), points, normals);
+        const int frame = shown_frame(i, model->second, time);
+        pose_at(model->second, i.place, frame, points, normals);
         // All models of the actor: of a turret the guns fly as well as the base.
-        if (!body) body = std::make_shared<PosedBody>(), body->origin = i.place.t;
+        if (!body) {
+            body = std::make_shared<PosedBody>();
+            body->origin = i.place.t;
+            body->limbs = posed_limbs(model->second, frame, time, i.shift);
+            if (const std::vector<FrameBound>& boxes = model->second.bounds; !boxes.empty())
+                body->middle = boxes[std::min<std::size_t>(frame, boxes.size() - 1)].centre.y;
+        }
         for (const ModelFace& face : model->second.faces) {
             if (face.group != 0) continue;
             PosedFace posed{face, {}};

@@ -106,6 +106,8 @@ struct Model {
 
 Model parse_model(const std::vector<std::uint8_t>& data);
 
+// The turn by the three angles of a bone (4096 a turn), as the skeletons count them.
+Transform bone_turn(float around_y, float around_x, float around_z);
 // The transform of every bone in one frame.
 std::vector<Transform> bone_transforms(const Model& model, int frame);
 // The vertices in model space in one frame.

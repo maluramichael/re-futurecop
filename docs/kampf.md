@@ -7,7 +7,7 @@ Code in `engine/sim/combat.cpp` (Waffen, Geschosse, Schaden, Berührung), `engin
 | Datei | Inhalt |
 |---|---|
 | [waffen.md](kampf/waffen.md) | Die zwölf Gun-, Heavy- und Special-Waffen, Waffenwahl, Zielerfassung, Treffer und Schaden, Schwierigkeit |
-| [effekte.md](kampf/effekte.md) | Geschosse im Bild, Effekte ohne Bild, Debris (Klasse 90), Effekte, Töne und Wracks |
+| [effekte.md](kampf/effekte.md) | Geschosse im Bild, Effekte ohne Bild, Debris (Klasse 90, auch der zerrissene Soldat Glied für Glied), Effekte, Töne und Wracks |
 | [gegner.md](kampf/gegner.md) | Zielwahl, Schießen, Gegnerklassen (mit Flugzeugen und Bremsen hintereinander), Schild, Teleporter, Berührung und Tod |
 | [einsaetze.md](kampf/einsaetze.md) | Bosse von Mission 1, Zuma Beach, La Brea Tar Pits, Venice Beach, LAX Spaceport |
 | [floors.md](kampf/floors.md) | Lifts, bridges, walkways and decks: which actors are floors, how high the walker and the hover stand on them (`3DBB`), original against engine |

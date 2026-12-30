@@ -354,6 +354,16 @@ Model parse_model(const std::vector<std::uint8_t>& data) {
     return model;
 }
 
+// Turn about z, then y, then x, with x mirrored: the order and signs that reproduce the mounts in 3DHS.
+Transform bone_turn(float around_y, float around_x, float around_z) {
+    const Transform turn = combine(axis_turn(2, -around_z * kAngle),
+                                   combine(axis_turn(1, -around_y * kAngle), axis_turn(0, around_x * kAngle)));
+    Transform out;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) out.m[i][j] = ((i == 0) != (j == 0)) ? -turn.m[i][j] : turn.m[i][j];
+    return out;
+}
+
 std::vector<Transform> bone_transforms(const Model& model, int frame) {
     std::vector<Transform> out;
     frame = std::clamp(frame, 0, std::max(model.frames, 1) - 1);  // the motion ends with the last frame
@@ -361,12 +371,7 @@ std::vector<Transform> bone_transforms(const Model& model, int frame) {
         float v[6];
         for (int i = 0; i < 6; ++i)
             v[i] = (bone.constant & (32 >> i)) ? bone.value[i] : model.motion[bone.value[i] + frame];
-        // Turn about z, then y, then x, with x mirrored: the order and signs that reproduce the mounts in 3DHS.
-        const Transform turn =
-            combine(axis_turn(2, -v[5] * kAngle), combine(axis_turn(1, -v[3] * kAngle), axis_turn(0, v[4] * kAngle)));
-        Transform local;
-        for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j) local.m[i][j] = ((i == 0) != (j == 0)) ? -turn.m[i][j] : turn.m[i][j];
+        Transform local = bone_turn(v[3], v[4], v[5]);
         local.t = {v[0] * kUnit, v[1] * kUnit, v[2] * kUnit};
         out.push_back(bone.parent < 0 ? local : combine(out[bone.parent], local));
     }
