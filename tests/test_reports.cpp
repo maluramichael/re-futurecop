@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <random>
 #include <regex>
 #include <set>
@@ -32,10 +33,19 @@ std::string content(const std::filesystem::path& path) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// The engine's paths are spelled with \\, which only _wfopen reads on Linux and macOS too.
+using File = std::unique_ptr<FILE, int (*)(FILE*)>;
+
 void write(const std::wstring& path, const std::string& bytes) {
-    std::ofstream out(std::filesystem::path(path), std::ios::binary);
-    check(static_cast<bool>(out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()))),
-          "write " + fcop::utf8(path));
+    const File f(_wfopen(path.c_str(), L"wb"), &std::fclose);
+    check(f && std::fwrite(bytes.data(), 1, bytes.size(), f.get()) == bytes.size(), "write " + fcop::utf8(path));
+}
+
+std::string read(const std::wstring& path) {
+    std::string out;
+    if (const File f{_wfopen(path.c_str(), L"rb"), &std::fclose})
+        for (int c = std::fgetc(f.get()); c != EOF; c = std::fgetc(f.get())) out += static_cast<char>(c);
+    return out;
 }
 
 // The folders of the path below the test exe, made one by one; the full path comes back.
@@ -179,7 +189,7 @@ RE_TEST(report_folder_names_space_and_alphabets) {
     fcop::open_log(program, kUnseen);
     re::log_line("report line");
     re::log_open("");  // shuts the file again
-    check(content(std::filesystem::path(log)).find("report line") != std::string::npos, "futurecop.log");
+    check(read(log).find("report line") != std::string::npos, "futurecop.log");
 
     for (const std::wstring& path : {ini, sav, log}) DeleteFileW(path.c_str());
     for (const std::wstring& file : files) DeleteFileW((missions + L"\\" + file).c_str());
