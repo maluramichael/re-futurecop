@@ -604,12 +604,9 @@ std::vector<Part> walker_parts(const Scene& scene, const Actor& player, const Tr
         }
     Transform on_top = on_legs;
     on_top.t = apply(on_legs, top_of(*cockpit, 2, cockpit_frame));
-    for (const std::size_t slot : {4u, 5u})
-        if (find(slot, number)) out.push_back({number, on_top, 0});
     // Program: all in the colours of the side but the light bar.
-    const bool bar = find(4, number) != nullptr;
-    for (Part& part : out)
-        if (!bar || part.model != number) part.shift = texture_shift(player);
+    for (Part& part : out) part.shift = texture_shift(player);
+    if (find(4, number)) out.push_back({number, on_top, 0});
     return out;
 }
 

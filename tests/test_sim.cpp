@@ -11,6 +11,7 @@
 #include "re/test.h"
 #include "sim/autopilot.h"
 #include "sim/chase_camera.h"
+#include "sim/ejection.h"
 #include "sim/player.h"
 #include "support.h"
 
@@ -200,6 +201,22 @@ RE_TEST(water_drowns_the_walker_on_hard_only) {
     hold(p, w, 0, 20);
     hold(p, w, fcop::kForward, 40);
     check(p.x > 8 && p.y == 0 && p.state != fcop::State::Dead, "walked out in time");
+}
+
+// Recorded in the running original: mission 1, the walker killed where it starts.
+RE_TEST(the_pilot_of_a_dead_walker_flies_toward_the_camera) {
+    const fcop::World w(flat(), fcop::Scene{});
+    const fcop::Vec3 seat{16, 0.7535f, -8};
+    fcop::Shot pilot = fcop::eject(seat, {16, seat.y + 6.7465f, seat.z - 10.0427f}, 14);
+    int steps = 0;
+    fcop::Vec3 last = seat;
+    for (; steps < 1000 && fcop::fly_on(pilot, w); ++steps) {
+        if (steps == 0) check(std::abs(pilot.at.y - seat.y - 1555 / 8192.0f) < 0.002f, "his first step up");
+        last = pilot.at;
+    }
+    check(steps == 111, "steps in the air: " + std::to_string(steps));
+    check(std::abs(seat.z - last.z - 116328 / 8192.0f) < 0.05f && std::abs(last.y - 0.167f) < 0.1f,
+          "comes down at " + std::to_string(last.z) + ", " + std::to_string(last.y));
 }
 
 RE_TEST(walls_and_edges_hold_the_walker) {

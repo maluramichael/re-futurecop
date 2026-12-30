@@ -59,13 +59,14 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
 | `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |
-| `set <actor> <offset> <bytes> <value>` | writes 1, 2 or 4 bytes into the actor's object at the hex offset; of several actors with the number the first, for the player that is its upper body |
+| `set <actor> <offset> <bytes> <value> [<skip>]` | writes 1, 2 or 4 bytes into the actor's object at the hex offset; skip passes over that many actors of the number, for the player the first is its upper body and the second the walker |
 | `floors` | writes to `oracle.log` the walker's place, the actor that carries it, how high it floats over its floor (0 as walker, 4096 as hover) and every actor on the program's floor list with transform and model boxes |
 
 | Scenario | What it does |
 |---|---|
 | `menu.txt` | pictures of the first menu, normal and hard |
 | `jump.txt` | mission 1: jumps from standing and running |
+| `eject.txt` | mission 1: the walker stands, then it is killed and its pilot flies out |
 | `transform.txt` | mission 1: seven transforms between walker and hover |
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |

@@ -9,6 +9,7 @@
 #include "data/mission_file.h"
 #include "platform/controls.h"
 #include "sim/combat_math.h"
+#include "sim/ejection.h"
 #include "sim/gun_view.h"
 
 namespace {
@@ -23,6 +24,7 @@ constexpr int kFlash = 300, kFlashFade = 12;
 constexpr int kWalkerBackSteps = 150;
 constexpr int kWalkerLost = 0x41;  // program: the sound of a walker lost in Precinct Assault
 constexpr std::size_t kLegsTransform = 12;
+constexpr std::size_t kPilot = 5;       // slot of the player
 constexpr float kActorEarshot = 17;     // cells: the original ends an actor's sound beyond that
 constexpr std::size_t kActorLoops = 7;  // and the walker's
 constexpr float kEarshot = 24;          // vermutet: cells, farther sounds are not played
@@ -187,6 +189,7 @@ void Mission::start() {
     place_walker();
     destroyed_ = true;
     dead_ = 0;
+    pilot_.reset();
     flash_ = 0;
     ticks_ = 0;
     won_ = false;
@@ -326,6 +329,9 @@ void Mission::animate() {
     for (const fcop::Part& part : walker)
         fcop::add_frame(moving_, level_.scene.models.at(part.model), part.place, part.frame, time, camera_.camera(),
                         part.shift);
+    // Program: a new actor is not seen before it first flies.
+    if (const fcop::Model* pilot = model(kPilot); pilot && pilot_ && pilot_->ticks)
+        fcop::add_frame(moving_, *pilot, fcop::shot_place(*pilot_), 0, time, camera_.camera());
     cast_shadows(walker, time);
 }
 
@@ -409,6 +415,19 @@ fcop::Vec3 Mission::cockpit_point() const {
     const std::vector<fcop::Part> parts = walker_parts(combat_->lean());
     if (parts.size() < 2) return {player_.x, player_.y + camera_.centre_up, player_.z};
     return fcop::apply(parts[1].place, fcop::top_of(level_.scene.models.at(parts[1].model), 0, parts[1].frame));
+}
+
+// Program: none leaves a walker that drowned.
+void Mission::eject_pilot() {
+    if (pilot_ && !fcop::fly_on(*pilot_, *world_)) pilot_.reset();
+    if (player_.state != fcop::State::Dead || dead_ || player_.drowning()) return;
+    const std::vector<fcop::Part> parts = walker_parts(combat_->lean());
+    const fcop::Model* cockpit = model(2);
+    if (parts.size() < 2 || !cockpit || cockpit->bounds.empty()) return;
+    const std::size_t frame = std::min<std::size_t>(parts[1].frame, cockpit->bounds.size() - 1);
+    const fcop::Camera eye = camera_.camera();
+    pilot_ = fcop::eject(fcop::apply(parts[1].place, cockpit->bounds[frame].centre), {eye.x, eye.y, eye.z},
+                         ticks_ / fcop::kStepTicks & 15);
 }
 
 // An actor with a sound of its own (class field 13) makes it as long as it is there and near.
@@ -581,6 +600,7 @@ void Mission::step(unsigned buttons, int turn) {
         flash_ = kFlash;
         say_("teleported");
     }
+    eject_pilot();
     camera_.in_zone = script_->camera_zone(player_);
     camera_.recharging = supplies_->serving();
     camera_.step(player_, *world_, buttons);

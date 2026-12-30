@@ -169,5 +169,6 @@ Vermutet, nur im Bild geprüft:
 
 - Drehung: Feld `i16`, 4096 je Umdrehung, 0 blickt nach Osten, ein Viertel weiter nach Süden. Versatz in den Klassenfeldern je Klasse in `engine/data/scene.cpp`. Belegt im Bild nur am Spielerwalker (blickt nach Norden). Klassen ohne Feld mit Weg blicken zum nächsten Knoten.
 - Höhe: oberster Boden unter dem Aktor, bei Bodenwahl 1 der unterste, dazu ein `i16`-Versatz (4096 = 8 Zellen).
-- Walker: Beine (Steckplatz 0), Cockpit (2) auf deren Anbaupunkt, Geschützgondel (3) an den Knochen 2 und 4 des Cockpits, Lichtleiste (4) und Pilot (5) am dritten Anbaupunkt.
+- Walker: Beine (Steckplatz 0), Cockpit (2) auf deren Anbaupunkt, Geschützgondel (3) an den Knochen 2 und 4 des Cockpits, Lichtleiste (4) am dritten Anbaupunkt.
+- Pilot (Steckplatz 5), am Programm abgelesen und am laufenden Original gesehen: `DrawTurret` (`0x447ba0`) zeichnet Cockpit, Gondeln und Lichtleiste, ihn nie. Zu sehen ist er nur, wenn der Walker stirbt (`KillWalker` `0x447610`): dann fliegt er heraus ([gegner.md](../kampf/gegner.md#berührung-und-tod)).
 - Spawner mit Flag-Bit 0 erzeugen erst, wenn ein Skript sie einschaltet.

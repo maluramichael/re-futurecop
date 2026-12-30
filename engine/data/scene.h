@@ -147,7 +147,7 @@ void enclose(Bounds& out, const Model& model, const Transform& place);
 constexpr Bounds kNothing{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
 
 // The player's parts standing at legs, as the two animation frames show them: legs, cockpit, a gun pod on either
-// side, light bar and pilot.
+// side and light bar. The pilot in slot 5 is only seen when he is thrown out (sim/ejection.h).
 struct Part {
     std::uint32_t model = 0;
     Transform place;

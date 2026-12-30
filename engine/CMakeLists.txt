@@ -38,6 +38,7 @@ add_library(fcop_engine STATIC
   sim/combat_guns.cpp sim/combat_math.h
   sim/combat_heavy.cpp sim/combat_special.cpp
   sim/force_field.cpp sim/force_field.h
+  sim/ejection.cpp sim/ejection.h
   sim/gun_view.cpp sim/gun_view.h
   sim/debris.cpp
   sim/effects.cpp sim/effects.h

@@ -414,7 +414,7 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
     check(scene.models.size() == 139 && scene.actors.size() == 822, "M2C: models and actors");
     check(scene.instances.size() > 450, "its actors are placed: " + std::to_string(scene.instances.size()));
 
-    // The player starts on a floor, with legs, cockpit, two gun pods, light bar and pilot.
+    // The player starts on a floor, with legs, cockpit, two gun pods and light bar, without the pilot.
     const fcop::Ground ground(terrain);
     for (const fcop::Actor& a : scene.actors) {
         if (a.kind != 1) continue;
@@ -422,7 +422,7 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
         check(!floors.empty(), "the player stands on the ground");
         std::size_t parts = 0;
         for (const fcop::Instance& i : scene.instances) parts += i.actor == a.number;
-        check(parts == 6, "the walker has its parts: " + std::to_string(parts));
+        check(parts == 5, "the walker has its parts: " + std::to_string(parts));
         // Where the running original lets two torpedoes go at the start, standing here and looking north.
         const fcop::Vec3 at{141.456f, -1.5f, -132.5f};
         const auto arms = fcop::walker_arms(scene, a, fcop::walker_parts(scene, a, fcop::stand(at, 0), 0, 0, 0));
@@ -430,6 +430,12 @@ RE_TEST_DATA(scene_pictures_from_fixed_camera_points) {
             return std::abs(p.x - x) < 0.03f && std::abs(p.y + 0.755f) < 0.04f && std::abs(p.z + 132.22f) < 0.06f;
         };
         check(arms && near_to((*arms)[0], 141.69f) && near_to((*arms)[1], 141.2f), "the guns of the arm pods");
+        // And where its pilot is thrown out from, at the same spot.
+        const std::vector<fcop::Part> whole = fcop::walker_parts(scene, a, fcop::stand(at, 0), 0, 0, 0);
+        const fcop::Vec3 seat = fcop::apply(whole[1].place, scene.models.at(whole[1].model).bounds[0].centre);
+        check(std::abs(seat.x - 141.462f) < 0.02f && std::abs(seat.y + 0.746f) < 0.02f &&
+                  std::abs(seat.z + 132.378f) < 0.02f,
+              "the middle of the cockpit");
         const std::vector<fcop::Part> kicked = fcop::walker_parts(scene, a, fcop::stand(at, 0), 0, 0, 0, {0.0625f, 0});
         const auto stood = fcop::walker_arms(scene, a, kicked);
         check(

@@ -1,0 +1,30 @@
+# Mission 1: the walker stands, then it is killed: its pilot (walker slot 5) flies out toward the camera
+# (docs/kampf/gegner.md). He is an actor of his own with 0x8000 added to the number of the walker (actors.csv).
+wait 9000
+click 495 312
+wait 20000
+lock
+run 60
+shot stand
+actors stand
+watch 32779
+# the walker is the second actor with the number 11, after its upper body
+set 11 1c 2 -1 1
+run 2
+shot eject2
+actors eject2
+run 8
+shot eject10
+actors eject10
+run 10
+shot eject20
+actors eject20
+run 10
+shot eject30
+actors eject30
+run 20
+shot eject50
+actors eject50
+run 20
+shot eject70
+actors eject70

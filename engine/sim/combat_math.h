@@ -67,6 +67,8 @@ inline float around(const Vec3& a, const Vec3& b) {
 }
 // How far along from..to (0 to 1) the line enters the box, or 2 when it does not.
 float enters(const Vec3& from, const Vec3& to, const Bounds& box);
+// The velocity that lobs a shot from from onto to in the high arc, or as far as it goes.
+Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity);
 // The player for shots and touch.
 Bounds player_box(const Player& player);
 inline Vec3 forward_of(const Player& p) {

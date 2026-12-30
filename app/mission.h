@@ -147,6 +147,7 @@ private:
     const fcop::Model* model(std::size_t slot) const;
     int legs_frame(const fcop::Model& legs) const;
     std::vector<fcop::Part> walker_parts(const fcop::Lean& lean) const;
+    void eject_pilot();
     fcop::Vec3 cockpit_point() const;
     void hang_effects();
     void scroll_map(unsigned buttons);
@@ -207,7 +208,8 @@ private:
     int map_ticks_ = 0;  // the blinking goes on while the mission stands still
     unsigned held_ = 0;  // the buttons of the step before
     int ticks_ = 0, ms_left_ = 0, dead_ = 0;
-    int flash_ = 0;  // of a teleporter, fading
+    std::optional<fcop::Shot> pilot_;  // on his way out of a dead walker
+    int flash_ = 0;                    // of a teleporter, fading
     int drag_from_ = 0, drag_ = 0;
     bool dragging_ = false;
     int restarts_ = 0;

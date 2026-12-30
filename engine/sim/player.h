@@ -90,6 +90,8 @@ struct Player {
     Vec3 model_middle() const { return contact_body().middle; }
     // One step. turn: extra heading change asked for by the mouse or a stick.
     void step(unsigned buttons, const World& world, int turn = 0);
+    // In water on hard: it sinks until it dies.
+    bool drowning() const { return sunk_ > 0; }
     // The actors it was in at the end of the last step.
     const std::vector<std::uint32_t>& touching() const { return contact_.actors; }
 

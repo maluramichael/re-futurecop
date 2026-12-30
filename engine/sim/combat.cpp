@@ -92,8 +92,9 @@ bool hits_at_once(int type) {
     return type >= 10 && type < kShieldType;
 }
 
-// The velocity that lobs a shot from from onto to in the high arc, or as far as it goes.
-Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
+}  // namespace
+
+Vec3 combat_math::lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
     const Vec3 d = to - from;
     const float far = std::max(sim_math::hypot(d.x, d.z), 0.1f);
     const float v2 = speed * speed;
@@ -102,8 +103,6 @@ Vec3 lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
     const float flat = speed / std::sqrt(1 + slope * slope);
     return {d.x / far * flat, flat * slope, d.z / far * flat};
 }
-
-}  // namespace
 
 Bounds combat_math::player_box(const Player& p) {
     return {{p.x - kPlayerRadius, p.y, p.z - kPlayerRadius},

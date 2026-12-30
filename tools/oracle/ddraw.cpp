@@ -86,9 +86,10 @@ std::vector<int> g_watch;
 FILE* g_actors = nullptr;
 FILE* g_brakes = nullptr;
 
-DWORD actor_of(int number) {
+// skip passes over that many actors of the number.
+DWORD actor_of(int number, int skip = 0) {
     DWORD a = at<DWORD>(0x50e400);
-    for (int n = 0; a && n < 2000 && at<WORD>(a + 0x14) != number; a = at<DWORD>(a), ++n) {}
+    for (int n = 0; a && n < 2000 && (at<WORD>(a + 0x14) != number || skip--); a = at<DWORD>(a), ++n) {}
     return a;
 }
 
@@ -758,16 +759,15 @@ DWORD WINAPI drive(void*) {
             } else {
                 say("ahead %d: no such actor", w);
             }
-        } else if (std::sscanf(step.c_str(), "set %d %x %d %d", &x, &y, &z, &o) == 4) {
-            // set <actor> <offset hex> <bytes 1, 2 or 4> <value>: writes into the actor's object
-            const DWORD a = actor_of(x);
+        } else if ((f = 0, std::sscanf(step.c_str(), "set %d %x %d %d %d", &x, &y, &z, &o, &f)) >= 4) {
+            // set <actor> <offset hex> <bytes 1, 2 or 4> <value> [<skip>]: writes into the actor's object
+            const DWORD a = actor_of(x, f);
             if (a) std::memcpy(reinterpret_cast<void*>(a + y), &o, static_cast<size_t>(z));
             say("set %d %x %d: %s", x, y, o, a ? "done" : "no such actor");
         } else if ((f = 0, std::sscanf(step.c_str(), "peek %d %x %d %d", &x, &y, &z, &f)) >= 3) {
             // peek <actor number> <offset hex> <count> [<skip>]: bytes of that actor's object to oracle.log. skip
             // passes over that many actors of the number: a turret is its base and then its gun.
-            DWORD a = at<DWORD>(0x50e400);
-            for (int n = 0; a && n < 2000 && (at<WORD>(a + 0x14) != x || f--); a = at<DWORD>(a), ++n) {}
+            const DWORD a = actor_of(x, f);
             std::string bytes;
             char hex[4];
             for (int i = 0; a && i < z && i < 256; ++i) {

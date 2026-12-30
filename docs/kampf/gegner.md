@@ -72,6 +72,7 @@ Waffenart 13 bei einem Aktor (der Zwischenboss von Long Beach) schießt nicht. J
 
 ## Berührung und Tod
 
+- **The pilot of a dead walker** (program: `KillWalker`, 0x447610, `EjectWalkerPilot`, 0x4478d0, `BallisticShellHandler`, 0x423a90): he starts in the middle of the cockpit's box and is lobbed in the high arc toward the eye of the camera, with 224 to 239 units a tick (8.2 to 8.75 cells a second, by chance) against a gravity of 5 cells per second squared, his front along his way. He is gone where he meets ground or a wall, or 44 cells away. None leaves a walker that drowns on hard. Recorded in the running original (`tools/oracle/scenarios/eject.txt`): 111 steps in the air at the start of mission 1, test `the_pilot_of_a_dead_walker_flies_toward_the_camera`. There he also has one hit point; the engine lets nothing hit him. The explosion of the walker is still missing in the engine.
 - Wer sich berührt, nimmt dem anderen dessen Kontaktschaden (Aktorfeld 6). Der Spieler teilt 1 aus, je Schritt. Mit dem Flag `0x80` nimmt ein Aktor nichts.
 - Kontaktschaden wirkt je Schritt, bei Aktoren mit Flag `0x40` in jedem Schritt, in dem der Spieler aus ihnen gestoßen wird (belegt im Programm; die Laserstreifen in `M2C` kosten 100 je Schritt).
 - Ein Aktor wird mit den Kästen des Modells berührt, das er gerade zeigt (belegt im Programm, `CollideWalkerWithContacts` 0x442e70). Eine abgeschaltete Lasersperre behält so nur ihre zwei Pfosten (Test `an_exchanged_model_is_touched_with_its_own_boxes`).
