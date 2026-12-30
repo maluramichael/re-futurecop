@@ -401,16 +401,19 @@ void Mission::hang_effects() {
         if (!met_.count(one.first) || !hung_.insert(one).second) continue;
         const fcop::Body& body = *combat_->body(one.first);
         const fcop::Vec3 centre = body.centre();
+        std::optional<fcop::Vec3> own;                             // its own place from there
         auto shape = std::make_shared<std::vector<fcop::Vec3>>();  // for the beams that start at a vertex
         for (const fcop::Instance& i : level_.scene.instances) {
-            if (i.actor != one.first || i.hidden) continue;
+            if (i.actor != one.first) continue;
+            if (!own) own = {i.place.t.x - centre.x, i.place.t.y - centre.y, i.place.t.z - centre.z};
+            if (i.hidden) continue;
             const fcop::Model& model = level_.scene.models.at(i.model);
             for (const fcop::Vec3& v : fcop::pose(model, fcop::shown_frame(i, model, ticks_ / 300.0f))) {
                 const fcop::Vec3 at = fcop::apply(i.place, v);
                 shape->push_back({at.x - centre.x, at.y - centre.y, at.z - centre.z});
             }
         }
-        effects_->hang(one.first, one.second, centre, body.radius, shape);
+        effects_->hang(one.first, one.second, centre, body.radius, shape, own.value_or(fcop::Vec3{}));
     }
 }
 

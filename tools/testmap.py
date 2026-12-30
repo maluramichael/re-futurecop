@@ -56,6 +56,7 @@ RULES: list[tuple[str, list[str]]] = [
     *((f"tests/test_{g}.cpp", [g]) for g in GROUPS),
     ("engine/data/scene_mesh.cpp", DRAWING),
     ("engine/sim/effects.*", DRAWING), ("engine/sim/debris.cpp", DRAWING), ("engine/sim/limbs.*", DRAWING),
+    ("engine/sim/showers.*", DRAWING),
     ("engine/sim/gun_view.*", DRAWING),
     ("engine/gfx/*", DRAWING), ("engine/gfx_gl/*", DRAWING), ("engine/platform/terrain_view.*", DRAWING),
     ("engine/sim/chase_camera.*", ["internal_menu", "mission", "picture", "sim"]),

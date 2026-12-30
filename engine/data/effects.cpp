@@ -267,13 +267,20 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
             d.count = std::clamp(word(0x34), 0, 200);
             d.speed = cells(word(0x38));
             d.rise = word(0x3a) == -1 ? d.speed : cells(word(0x3a));
-            d.lift = -word(0x3c) * 0.08f;  // program: word * 4096 / 100 in 512ths of a cell
+            // Program: word * 4096 / 100, in 512ths of a cell (StepShower 0x42a150), or with bit 1 of byte 0x5b in
+            // 4096ths of the way to the middle (0x42a6d0).
+            if (byte(0x5b) & 1)
+                d.pull = word(0x3c) / 100.0f;
+            else
+                d.lift = -word(0x3c) * 0.08f;
             // vermutet: the sideways part of the drift; every definition of the CD drifts straight up (1024).
             d.drift = cells(word(0x42)) * std::sin(word(0x40) * 6.2831853f / 4096);
             d.drag = word(0x46) > 0 ? std::max(0.0f, static_cast<float>(word(0x44)) / word(0x46)) : 0;
             d.life = a.i32(0x20 - kActorHeader) / 65536.0f;
-            d.angle[0] = word(0x4c);
-            d.angle[1] = word(0x4e);
+            for (int i = 0; i < 2; ++i) {
+                d.axis[i] = word(0x48 + i * 2);
+                d.angle[i] = word(0x4c + i * 2);
+            }
             d.dots = (byte(0x50) ^ 0x80) - 0x80;
             if (!d.dots) d.dots = 1;
             d.from = rgb(0x51);

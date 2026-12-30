@@ -70,6 +70,16 @@ Measured on the running original (`tools/oracle/scenarios/torn.txt`): place, spe
 
 Showers of points (class 94) are flat squares of 1 to 7 pixels in the original too (`DrawShowerPoints` 0x42aaa0).
 
+### Showers and the magnet of mission 2
+
+Read in the program and measured with the oracle step `showers` (`tools/oracle/scenarios/zuma.txt`), built in `engine/sim/showers.cpp`, tests in `tests/test_effects.cpp`.
+
+- **Angle** (`SpawnParticles` 0x42b360): counts from the axis of the shower, which mostly points straight up. The points of effect 158 (1000 to 1024) leave level, 88 to 90 degrees off the vertical, those of effect 97 anywhere in the upper half.
+- **Pull:** with bit 1 of byte 0x5b (effects 69 and 231) the points do not fall. Each axis speeds up by gravity / 100 of the way to the place of the actor (0x42a6d0 instead of `StepShower` 0x42a150). They start around the middle of its model, which is not the same place.
+- **Repeats** throw the points of the first time again, only scattered anew.
+- **Floor:** looked up under every point, but only while it falls and every eighth step.
+- **Arena of the magnet** (`M3A`): the blue sparks are effect 231, which the damage table 200 of the magnet (actor 284) names from the start: 15 points every four steps, six cells out, drawn in for 1.1 s. The halo of the ball lightning is the beam 235, which table 202 names, on the actors of the spawners 28, 29, 272 and 282.
+
 ## Effekte, Töne und Wracks
 
 - Ein Schuss zeigt das Mündungsfeuer und spielt den Ton seiner Waffe, ein Treffer zeigt den Treffereffekt. Welche Nummern das sind, steht im Waffenblock (`formate.md`).

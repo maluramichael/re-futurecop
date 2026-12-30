@@ -73,7 +73,7 @@ RE_TEST_DATA(showers_fly_and_fade_as_their_definition_says) {
     const fcop::EffectDef &blood = m.data.defs[0].at(97), &sparks = m.data.defs[1].at(21);
     check(blood.kind == 94 && blood.count == 80 && blood.dots == -2 && blood.shape == 0 && !blood.glows, "blood");
     check(blood.speed == 204 / 512.0f && blood.rise == 818 / 512.0f && blood.angle[0] == 0 && blood.angle[1] == 1024,
-          "leaves between level and straight up");
+          "leaves between straight up and level");
     check(blood.lift == -4 && blood.drag == 0 && blood.fade == 3 && blood.life == 45869 / 65536.0f, "falls and fades");
     check(blood.from == 0x640000 && blood.to == 0, "dark red to black");
     check(sparks.kind == 94 && sparks.count == 3 && sparks.dots == 1 && sparks.from == 0x7F7F00 && sparks.drag == 1.5f,
@@ -90,6 +90,85 @@ RE_TEST_DATA(showers_fly_and_fade_as_their_definition_says) {
     }
     check(lowest >= 0.4f, "no point sinks under the floor: " + std::to_string(lowest));
     check(effects.particles().empty(), "gone after its 0.7 s");
+}
+
+// A shower of fifty points at a cell a second, each two cells from the middle, for a second.
+fcop::EffectData shower(int angle, int gravity, int mode) {
+    std::vector<std::pair<int, int>> bytes{{0x22, 1}, {0x2b, 1}, {0x34, 50}, {0x5b, mode}};
+    const std::pair<int, int> words[] = {{0x38, 512},   {0x3a, 512},   {0x3c, gravity}, {0x4a, 1024},
+                                         {0x4c, angle}, {0x4e, angle}, {0x50, 1},       {0x5c, 1024}};
+    for (const auto& [at, value] : words) {
+        bytes.push_back({at, value & 255});
+        bytes.push_back({at + 1, value >> 8});
+    }
+    fcop::EffectData data;
+    data.defs[0][1] = def(94, bytes);
+    return data;
+}
+
+bool near_to(float a, float b) {
+    return std::abs(a - b) < 0.001f;
+}
+
+// Program (SpawnParticles 0x42b360): the angle counts from the axis of the shower, not from the level.
+RE_TEST(points_of_a_shower_count_their_angle_from_straight_up) {
+    const fcop::EffectData upward = shower(0, 0, 0), level = shower(1024, 0, 0);
+    fcop::Effects up(upward), out(level);
+    up.play({{5, 5, 5}, 1});
+    out.play({{5, 5, 5}, 1});
+    check(up.particles().size() == 50 && out.particles().size() == 50, "fifty points each");
+    for (const fcop::Particle& p : up.particles())
+        check(near_to(p.at.y, 7) && near_to(p.way.y, 1) && near_to(p.at.x, 5), "angle 0 starts above and rises");
+    for (const fcop::Particle& p : out.particles())
+        check(near_to(p.at.y, 5) && near_to(p.way.y, 0) && near_to(std::hypot(p.at.x - 5, p.at.z - 5), 2) &&
+                  near_to(std::hypot(p.way.x, p.way.z), 1),
+              "angle 1024 lies level");
+}
+
+// Program (0x42a6d0): with bit 1 of byte 0x5b a shower does not fall, its points are drawn to the place of its actor by
+// gravity / 100 of the way there a second, each second.
+RE_TEST(a_shower_can_draw_its_points_to_the_middle) {
+    const fcop::EffectData data = shower(1024, 200, 1);
+    check(data.defs[0].at(1).pull == 2 && data.defs[0].at(1).lift == 0, "pulls instead of falling");
+    fcop::Effects effects(data);
+    effects.hang(7, 1, {5, 5, 5}, 1, {}, {0, -1, 0});
+    const std::vector<fcop::Particle> before = effects.particles();
+    check(before.size() == 50, "fifty points");
+    effects.step();
+    constexpr float kStep = 8 / 300.0f;
+    for (std::size_t n = 0; n < before.size(); ++n) {
+        const fcop::Vec3 &from = before[n].way, &to = effects.particles()[n].way, &at = before[n].at;
+        check(near_to(to.x - from.x, 2 * (5 - at.x) * kStep) && near_to(to.y - from.y, 2 * (4 - at.y) * kStep) &&
+                  near_to(to.z - from.z, 2 * (5 - at.z) * kStep),
+              "towards the place of the actor on every axis");
+    }
+    while (effects.particles().size() == before.size()) {
+        effects.follow(fcop::kCarried | 7, {5, 5, 5}, {});
+        effects.step();
+    }
+    const fcop::Particle &first = effects.particles()[49], &again = effects.particles().back();
+    check(near_to(again.middle.y, 4), "and so do those it throws later");
+    check(near_to(again.at.x, before[49].at.x) && near_to(again.at.z, before[49].at.z) && first.age > again.age,
+          "which are the same points again");
+}
+
+// The magnet of the arena in M3A draws sparks in, and the ball lightning around it has a halo of beams.
+RE_TEST_DATA(the_magnet_of_mission_2_draws_blue_sparks_in) {
+    const Loaded m = load(game_dir, L"M3A");
+    const auto from_the_start = [&](std::uint32_t number) -> const fcop::EffectDef& {
+        const auto actor =
+            std::find_if(m.actors.begin(), m.actors.end(), [&](const auto& a) { return a.number == number; });
+        check(actor != m.actors.end(), "actor " + std::to_string(number));
+        return m.data.defs[0].at(m.data.damage.at(actor->u8(12)).first);
+    };
+    const fcop::EffectDef& sparks = from_the_start(284);
+    check(sparks.kind == 94 && sparks.count == 15 && sparks.pull == 1 && sparks.lift == 0 && sparks.radius == 6 &&
+              sparks.from == 0x40007F && sparks.glows,
+          "the magnet: fifteen points at a time, six cells out, drawn in");
+    for (const std::uint32_t ball : {28u, 29u, 272u, 282u}) {
+        const fcop::EffectDef& halo = from_the_start(ball);
+        check(halo.kind == 88 && halo.from == 0x10207F, "a halo around ball " + std::to_string(ball));
+    }
 }
 
 // The waves an event starts within three seconds, in order.

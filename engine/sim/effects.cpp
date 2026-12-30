@@ -11,7 +11,7 @@ namespace fcop {
 namespace {
 
 constexpr float kSeconds = kStepTicks / 300.0f;
-constexpr std::size_t kMostParticles = 700, kMostLater = 200;  // program: 700 points of showers
+constexpr std::size_t kMostLater = 200;
 constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
 // A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
 constexpr float kSlowestRipple = 4096 / 512.0f * 300 / 256;
@@ -20,7 +20,7 @@ constexpr int kDeepest = 12;                               // chains of the CD g
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
-constexpr float kShortest = 0.1f, kTurnAround = 2 * 3.14159265f;
+constexpr float kTurnAround = 2 * 3.14159265f;
 constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite narrower
 
 // Program: a size of 0 is the radius of the model of whoever it is about, below 0 that many times it.
@@ -169,8 +169,10 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     }
 }
 
-void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape) {
-    spawn(0, effect, at, false, 0, {kCarried | actor, false, effect, size, {}, std::move(shape)});
+void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape, const Vec3& own) {
+    Source from{kCarried | actor, false, effect, size, {}, std::move(shape)};
+    from.own = own;
+    spawn(0, effect, at, false, 0, from);
 }
 
 void Effects::take_down(std::uint32_t actor, int effect) {
@@ -214,13 +216,15 @@ bool Effects::looped(int bank, int effect) const {
 }
 
 void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int depth, const Source& from) {
-    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, points, named, away] = from;
+    const auto [shot, alone, hung, size, way, shape, copy, below, body, landed, points, named, away, own, drawn] = from;
     if (!effect || depth > kDeepest || bank < 0 || bank >= kEffectBanks) return;
     const EffectDef* const found = look_up(bank, effect);
     if (!found) return;
     // Program: such a loop stops with what made it. A shot is gone as it strikes, so its hit shows none of it.
     if (!hung && !shot && looped(bank, effect)) return;
     const EffectDef& d = *found;
+    // Program (SpawnParticles 0x42b360): a shower that repeats throws the points of its first time again.
+    const std::uint32_t points_seed = drawn ? drawn : seed_ ^ 0x2545F491u;
     using combat_math::operator+;
     // Program: a definition that names no point takes that of the effect before it (0x42ca04). A glow stays at the
     // actor itself.
@@ -277,62 +281,29 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped, 0, true, off});
     } else if (d.kind == 90) {
         shatter(bank, d, place, depth, from);
-    } else {
-        // The points of a shower end on the floor under it.
-        // ponytail: one floor for the whole burst, the program asks under every point.
-        float ground = place.y - (below > 0 ? below : size > 0 ? size : kHalfBody);
-        if (d.kind == 94 && around_.ground) {
-            const std::vector<float> floors = around_.ground->heights(at.x, at.z);
-            float best = -1e9f;
-            for (const float f : floors)
-                if (f <= at.y) best = std::max(best, f);
-            if (best > -1e9f) ground = best;
-        }
-        for (int n = 0; n < d.count && particles_.size() < kMostParticles; ++n) {
+    } else if (d.kind == 93) {
+        if (particles_.size() < kMostParticles) {
             Particle p;
             p.at = at;
             p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
-            p.fade = d.kind == 93 && d.fade > 0 ? d.fade : p.life;
-            p.size = d.size;
+            p.fade = d.fade > 0 ? d.fade : p.life;
+            p.size = d.size < 0 ? -d.size * (size > 0 ? size : kHalfBody) : d.size;
             p.from = d.from;
             p.to = d.to;
             p.sprite = d.sprite;
-            const float around = random() * kTurnAround;
-            float out = 0, up = 0;
-            if (d.kind == 93) {
-                if (d.size < 0) p.size = -d.size * (size > 0 ? size : kHalfBody);
-                p.grow = d.grow;
-                p.lift = d.lift;
-                p.spin = d.spin;
-                p.dark = d.dark;
-                p.level = d.level;
-                p.angle = (d.turned < 0 ? random() * -d.turned : d.turned) * kTurnAround / 4096;
-                const float steep = d.angle[1] * kTurnAround / 4096;
-                out = std::cos(steep) * d.speed;
-                up = std::sin(steep) * d.speed;
-            } else {
-                const float steep = (d.angle[0] + random() * (d.angle[1] - d.angle[0])) * kTurnAround / 4096;
-                const float speed = d.speed + random() * (d.rise - d.speed);
-                const Vec3 way_out{std::cos(around) * std::cos(steep), std::sin(steep),
-                                   std::sin(around) * std::cos(steep)};
-                const float start = d.radius < 0 ? -d.radius * random() : d.radius;
-                const auto shaken = [this](float most) { return (random() * 2 - 1) * most; };
-                p.at = {at.x + way_out.x * start + shaken(d.jitter[1]), at.y + way_out.y * start + shaken(d.jitter[1]),
-                        at.z + way_out.z * start + shaken(d.jitter[1])};
-                out = speed * std::cos(steep) + shaken(d.jitter[0]);
-                up = speed * std::sin(steep) + shaken(d.jitter[0]);
-                p.lift = d.lift;
-                p.drag = d.drag;
-                p.drift = d.drift;
-                p.fade = d.fade;
-                p.colours = d.shape;
-                p.glows = d.glows;
-                p.dots = d.dots > 0 ? d.dots : 1 + static_cast<int>(random() * (-d.dots - 0.01f));
-                p.floor = ground;
-            }
-            p.way = {std::cos(around) * out, up, std::sin(around) * out};
+            p.grow = d.grow;
+            p.lift = d.lift;
+            p.spin = d.spin;
+            p.dark = d.dark;
+            p.level = d.level;
+            const float around = random() * kTurnAround, steep = d.angle[1] * kTurnAround / 4096;
+            p.angle = (d.turned < 0 ? random() * -d.turned : d.turned) * kTurnAround / 4096;
+            const float out = std::cos(steep) * d.speed;
+            p.way = {std::cos(around) * out, std::sin(steep) * d.speed, std::sin(around) * out};
             particles_.push_back(p);
         }
+    } else {
+        shower(d, at, place + own, place.y - (below > 0 ? below : size > 0 ? size : kHalfBody), points, points_seed);
     }
     if (alone || copy) return;
     // Program: the repeats. An endless one stops with what made it; at a place that is gone at once, so it shows once.
@@ -346,7 +317,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                times - 1,
                d.pause,
                d.pause,
-               {shot, false, hung, size, way, shape, true, below, body, landed, points, point},
+               {shot, false, hung, size, way, shape, true, below, body, landed, points, point, {}, own, points_seed},
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
@@ -358,32 +329,26 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
                1,
                delay,
                0,
-               {shot, false, hung, size, way, shape, false, below, body, landed, points, point},
+               {shot, false, hung, size, way, shape, false, below, body, landed, points, point, {}, own},
                hung || d.beam.ends});
     else
         spawn(bank, d.chain, place, player, depth + 1,
-              {shot, false, hung, size, way, shape, false, below, body, landed, points, point});
+              {shot, false, hung, size, way, shape, false, below, body, landed, points, point, {}, own});
 }
 
 void Effects::step() {
     const auto moved = [](const Vec3& at, const Vec3& way) {
         return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
     };
+    step_shower_points();
     for (Particle& p : particles_) {
+        if (p.dots) continue;
         p.age += kSeconds;
-        if (p.drag > 0) {
-            const float part = std::min(p.drag * kSeconds, 1.0f);
-            p.way = {p.way.x * (1 - part), p.way.y + (p.drift - p.way.y) * part, p.way.z * (1 - part)};
-        }
         p.way.y += p.lift * kSeconds;
         p.size += p.grow * kSeconds;
         p.angle += p.spin * kSeconds;
         p.at = moved(p.at, p.way);
-        if (p.at.y >= p.floor) continue;
-        if (p.dots && p.way.y < 0)
-            p.age = p.life;
-        else if (!p.dots)
-            p.at.y = p.floor, p.way = {};
+        if (p.at.y < p.floor) p.at.y = p.floor, p.way = {};
     }
     particles_.erase(
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),

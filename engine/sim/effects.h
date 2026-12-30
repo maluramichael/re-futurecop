@@ -14,6 +14,9 @@ namespace fcop {
 // Of EffectEvent::shot: not a shot but the actor of that number, and the player while a supply station serves.
 constexpr std::uint32_t kCarried = 0x80000000u, kServed = 0xFFFFFFFFu;
 
+constexpr std::size_t kMostParticles = 700;  // program: points of showers
+constexpr float kShortest = 0.1f;            // seconds a particle shows at least
+
 // What an event names besides the four columns of a damage table.
 constexpr int kTorn = 4, kFalls = 5, kShocked = 6;
 
@@ -66,12 +69,14 @@ struct Particle {
     int sprite = -1;
     float fade = 0;  // from -> to within so long
     float lift = 0, grow = 0, angle = 0, spin = 0;
-    float floor = -1e9f;               // it comes to rest there, a point of a shower ends there
+    float floor = -1e9f;               // it comes to rest there, a point of a shower without a map ends there
     bool dark = false, level = false;  // as its definition
     float drag = 0, drift = 0;         // of a point of a shower, as its definition
-    int dots = 0;                      // above 0: a point of a shower so many pixels of 480 lines across
-    int colours = 0;                   // of such a point: shape of its definition
-    bool glows = false;                // and whether it adds its colour
+    float pull = 0;                    // likewise, towards the middle of the shower
+    Vec3 middle{};
+    int dots = 0;        // above 0: a point of a shower so many pixels of 480 lines across
+    int colours = 0;     // of such a point: shape of its definition
+    bool glows = false;  // and whether it adds its colour
 };
 
 // The ribbon a glow (class 87) draws behind the shot it goes with: a point every gap, each fading on its own.
@@ -140,7 +145,7 @@ public:
     // Hangs an effect on an actor, the radius of its model given: it goes along, repeats as its definition says and
     // ends with the actor (not followed any more) or with take_down(). The shape is the actor's vertices around at, for
     // the beams that start at one.
-    void hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape = {});
+    void hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape = {}, const Vec3& own = {});
     // The floors and the player, for the beams that go for them.
     void surroundings(const Around& around) { around_ = around; }
     void take_down(std::uint32_t actor, int effect);
@@ -175,6 +180,8 @@ private:
         ModelPoints points{};                     // see EffectEvent
         int point = 255;                          // the point the effect before it named
         Vec3 away{};                              // see EffectEvent, the program hands it to no chain
+        Vec3 own{};                               // from the middle of the actor to its own place
+        std::uint32_t seed = 0;                   // of the points a shower throws again and again, 0 not yet drawn
     };
     // A chain that waits, or the repeats of an effect.
     struct Later {
@@ -191,6 +198,11 @@ private:
     // Whether the chain of that effect comes round to it again.
     bool looped(int bank, int effect) const;
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
+    // Class 94 (sim/showers.cpp): throws the points of a shower. middle: where one that pulls draws them. floor: where
+    // they end without a map. seed: the same one draws the same points, only scattered anew.
+    void shower(const EffectDef& look, const Vec3& at, const Vec3& middle, float floor, const ModelPoints& points,
+                std::uint32_t seed);
+    void step_shower_points();
     // Class 90: throws the pieces of the body. Nothing without one, as in the program.
     void shatter(int bank, const EffectDef& look, const Vec3& place, int depth, const Source& from);
     // How a piece leaves that lies that far from the middle of what broke, cells a second.
@@ -215,6 +227,7 @@ private:
     std::vector<Later> later_;
     std::vector<SoundStart> sounds_;
     std::uint32_t seed_ = 1;
+    std::size_t steps_ = 0;  // of the showers
 };
 
 // The colour t (0 to 1) of the way from one to the other, opaque.
