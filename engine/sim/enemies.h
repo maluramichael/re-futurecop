@@ -119,19 +119,21 @@ struct Enemy {
     float turn = 0;                   // radians per second the guns turn
     float nose = 0;                   // of the body over the level, radians: it goes with the path
     bool level = false;               // unless its path flags keep it level
+    bool sharp = false;               // turns on the spot at a node
     bool deck = false;                // the player can stand on it (World::is_deck)
     Instance hull;                    // of a deck: the part whose boxes are the floor
     bool limited = false;             // the guns stay near where they started
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;
-    int from = -1, to = -1;
-    float along = 0, height = 0;  // cells, cells over the path
-    float speed = 0, cruise = 0;  // cells per second: now, and what it drives when nothing is ahead
-    float gain = 0, loss = 0;     // how much of it a step adds and takes
-    float wanted = 0;             // while it brakes: down to this speed
-    int braking = 0;              // ticks left of that
-    int next = -1;                // the node after to, once somebody has asked
-    // What the path record says about the way at a junction, see Enemies::first_way.
+    int before = -1, from = -1, to = -1;  // nodes: the one before the last, the last, the one ahead
+    float along = 0, height = 0;          // cells, cells over the path
+    float speed = 0, cruise = 0;          // cells per second: now, and what it drives when nothing is ahead
+    float gain = 0, loss = 0;             // how much of it a step adds and takes
+    float wanted = 0;                     // while it brakes: down to this speed
+    int braking = 0;                      // ticks left of that
+    int next = -1;                        // the node after to, once it has chosen
+    float bend = 0;  // so far along its piece reaches the turn at from, before that it does not choose
+    // What the path record or a script says about the way at a junction, see Enemies::way_on.
     struct Seek {
         int mode = 0, chance = 0, value = 0;
         float range = 0;
@@ -141,8 +143,6 @@ struct Enemy {
     Extent extent;
     bool follow_ground = false, may_return = false;
     bool stopped = false;  // until a script lets it go
-    int goal = -1;         // the node a script sends it to
-    bool hunts = false;    // a script has sent it after the walker: that is its goal at every junction
     PopUp popup;
     Flight flight;
     Lead lead;
@@ -211,7 +211,7 @@ private:
     int each_spawner(std::uint32_t who, bool group, Fn fn);
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);
-    void move(Enemy& enemy, const World& world);
+    void move(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     // Whoever could be in the way of a vehicle, and the braking of all that drive.
     struct Obstacle;
     std::vector<Obstacle> obstacles(const Combat& combat, const Player& player) const;
@@ -260,8 +260,7 @@ private:
     // Its weapons that shoot at another actor.
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
-    int next_node(const Enemy& enemy);
-    void first_way(Enemy& enemy, const Combat& combat, const Player& player);
+    int way_on(const Enemy& enemy, const Combat& combat, const Player& player);
     // What an aircraft starts with, and its step (sim/aircraft.cpp).
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);
@@ -281,7 +280,6 @@ private:
     int team_ = 0, player_ = -1;              // the player's team and actor number
     int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11
     bool player_blocks_ = false;              // vehicles brake for the player
-    Vec3 player_at_{};                        // where the walker was at this step, for those that hunt it
     Extent player_extent_;
     std::map<std::uint32_t, Extent> others_;  // of the actors that are an obstacle and do not act
     unsigned rng_ = 1;

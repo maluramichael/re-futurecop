@@ -1012,20 +1012,20 @@ RE_TEST_DATA(a_box_of_mission_8_asks_for_a_sound_once) {
 // Actor 66 sends message 2 value 1 to actor 250 when it is destroyed: 250 heads for the walker at every junction.
 RE_TEST_DATA(a_vehicle_of_mission_8_comes_after_the_walker) {
     const Mission1 m(game_dir, L"M4A1");
-    const auto nearest = [&](bool hunt, float east, float south) {
+    const auto distance = [&](bool hunt) {
         Sim s(m);
-        s.player.x = east, s.player.z = -south;
+        s.player.x = 69, s.player.z = -161;  // beside a crossing of its net
         if (hunt) s.triggers.post(0x38, 250, 2, 1);
-        float best = 1000;
-        for (int i = 0; i < 3000; ++i) {
+        constexpr int kSteps = 3000;
+        float sum = 0;
+        for (int i = 0; i < kSteps; ++i) {
             live(s);
             const fcop::Enemy* e = s.enemies.find(250);
-            if (e) best = std::min(best, std::hypot(e->at.x - s.player.x, e->at.z - s.player.z));
+            if (e) sum += std::hypot(e->at.x - s.player.x, e->at.z - s.player.z);
         }
-        return best;
+        return sum / kSteps;
     };
-    // In the south-east corner of the net the round it drives on its own stays far.
-    const float alone = nearest(false, 105, 175), hunting = nearest(true, 105, 175);
-    check(alone > 8, "on its own it stays away: " + std::to_string(alone));
-    check(hunting < 3, "after the walker it comes: " + std::to_string(hunting));
+    const float alone = distance(false), hunting = distance(true);
+    check(alone > 14, "on its own it drives all over the net: " + std::to_string(alone));
+    check(hunting < 8, "after the walker it stays around it: " + std::to_string(hunting));
 }

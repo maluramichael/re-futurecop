@@ -876,6 +876,90 @@ RE_TEST(a_path_follower_sets_off_the_way_its_mode_says) {
     sets_off(9, 1, 58, 0, -kEast);
 }
 
+// The same rule at every junction, chosen as soon as the vehicle is on its way there. It comes from node 0, from node 1
+// the ways lead east (node 2) and south (3). A script's message replaces mode and value until the way is chosen.
+RE_TEST(a_path_follower_turns_at_a_junction_the_way_its_mode_says) {
+    const auto turns = [](int mode, int value, float walker_x, float walker_z, int message, int node) {
+        Road r;
+        fcop::Actor& a = r.drives(10, 20, 1092);
+        put16(a.fields, 46, 16384);
+        put16(a.fields, 48, value);
+        a.fields[50] = static_cast<std::uint8_t>(mode);
+        Game g(r, 0);
+        g.player.x = walker_x;
+        g.player.z = walker_z;
+        if (message) check(g.enemies.order(10, message, node == 2 ? 2 : 3), "it hears the message");
+        g.step();
+        const std::string who = "mode " + std::to_string(mode) + " message " + std::to_string(message) + ": ";
+        check(of(g, 10).to == 1 && of(g, 10).next == node, who + "next " + std::to_string(of(g, 10).next));
+        g.enemies.order(10, 7, node == 2 ? 3 : 2);
+        for (int i = 0; i < 600 && of(g, 10).to == 1; ++i) g.step();
+        check(of(g, 10).to == node, who + "a later message comes too late: " + std::to_string(of(g, 10).to));
+    };
+    turns(1, 1, 45, -30, 0, 2);
+    turns(1, 1, 38, -45, 0, 3);
+    turns(9, 1, 45, -30, 0, 3);
+    turns(6, 2, 38, -45, 0, 2);
+    turns(6, 3, 45, -30, 0, 3);
+    turns(1, 1, 38, -45, 7, 2);
+    turns(0, 0, 45, -30, 7, 3);
+}
+
+// The walker 18 cells behind the junction and 38 from the vehicle is out of the range of 32: any way then.
+RE_TEST(the_range_of_a_path_follower_counts_from_where_it_is) {
+    for (const int range : {32, 40}) {
+        Road r;
+        for (std::uint32_t n = 10; n < 26; ++n) {
+            fcop::Actor& a = r.drives(n, 20, 1092);
+            put16(a.fields, 46, range * 512);
+            put16(a.fields, 48, 1);
+            a.fields[50] = 1;
+        }
+        Game g(r, 38);
+        g.step();
+        int south = 0;
+        for (std::uint32_t n = 10; n < 26; ++n) south += of(g, n).next == 3;
+        check(range == 40 ? south == 0 : south > 0, std::to_string(range) + ": south " + std::to_string(south));
+    }
+}
+
+// Recorded in the running original (mission 1, soldier 618): at the end of a way one that may not turn back (path flag
+// 1) stops, and a script that lets it go has it look again.
+RE_TEST(a_path_follower_turns_back_only_with_its_flag) {
+    for (const int flag : {0, 1}) {
+        Road r;
+        fcop::Actor& a = r.drives(10, 40, 1092);
+        put16(a.fields, 32, flag);
+        put16(a.fields, 48, 2);
+        a.fields[50] = 6;
+        Game g(r, 5);
+        g.run(400);
+        const fcop::Enemy& e = of(g, 10);
+        check(flag ? !e.stopped && e.at.x < 59 : e.stopped && std::abs(e.at.x - 60) < 0.01f,
+              "flag " + std::to_string(flag) + ": x " + std::to_string(e.at.x));
+        if (flag) continue;
+        g.enemies.order(10, 19, 1);
+        g.run(10);
+        check(e.stopped && std::abs(e.at.x - 60) < 0.01f, "still no way on");
+    }
+}
+
+// On a round of three the node before the last one is taken only when there is no other way, however well it lies.
+RE_TEST(the_node_before_the_last_is_the_last_resort) {
+    for (const bool other : {false, true}) {
+        Road r;
+        std::vector<fcop::PathNode>& net = r.scene.paths[7];
+        net[1].link[2] = -1;
+        net[2].link[1] = 0;
+        if (other) net[2].link[2] = 3;
+        fcop::Actor& a = r.drives(10, 20, 1092);
+        a.fields[50] = 6;  // to node 0
+        Game g(r, 5);
+        for (int i = 0; i < 800 && of(g, 10).from != 2; ++i) g.step();
+        check(of(g, 10).to == (other ? 3 : 0), "node " + std::to_string(of(g, 10).to));
+    }
+}
+
 // Field 40 is what it gets faster a tick, 42 what it gets slower, in the units of the speed.
 RE_TEST(a_vehicle_starts_from_standing) {
     Road r;

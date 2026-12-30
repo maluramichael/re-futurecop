@@ -35,9 +35,9 @@ constexpr float kFenceSeen = 24;        // cells from the player: the beams of f
 constexpr float kPopUpTurn = 8 * 300 * 2 * kPi / 4096;
 constexpr int kForScript = 1, kShielded = 2, kTurnsToPlayer = 4, kPlacedOut = 8, kSpins = 0x10, kExactWaits = 0x20,
               kSoundsMoving = 0x40, kAfterAnimation = 0x80;
-constexpr int kHideOrShow = 85, kPace = 86;            // the messages of a script to class 27
-constexpr int kSpeed = 22, kWeapon = 38, kStill = 45;  // and to the others
-constexpr int kMoving = 18000;                         // at most this long on the way out or back (program)
+constexpr int kHideOrShow = 85, kPace = 86;                      // the messages of a script to class 27
+constexpr int kGo = 19, kSpeed = 22, kWeapon = 38, kStill = 45;  // and to the others
+constexpr int kMoving = 18000;                                   // at most this long on the way out or back (program)
 // What the animation reports: its end, and the markers of its frames.
 constexpr unsigned kEnded = 1, kMayShoot = 2, kShotNow = 4;
 
@@ -51,8 +51,8 @@ constexpr float kInstant = 1000;
 constexpr std::uint32_t kObstacle = 0x2000, kTouches = 0x200;
 constexpr float kBrakesWithin = 2, kStopsWithin = 2, kSameHeight = 0x1400 / 8192.0f;
 constexpr float kInTheCone = 0.5f, kStraightAhead = 0xF600 / 65536.0f;
-constexpr int kBrakes = 300;     // ticks, again and again while the other one is there
-constexpr int kNeverBrakes = 8;  // of the path flags, field 32
+constexpr int kBrakes = 300;                     // ticks, again and again while the other one is there
+constexpr int kNeverBrakes = 8, kSharp = 0x800;  // of the path flags, field 32
 
 // A speed of the files, and what a step adds to one, in cells per second.
 float path_speed(int field) {
@@ -326,6 +326,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             e.loss = path_change(a.i16(at + 10));
             e.never_brakes = a.i16(at) & kNeverBrakes;
             e.level = a.i16(at) & kLevel;
+            e.sharp = a.i16(at) & kSharp;
             e.height = a.i16(at + 4) * 16 / 8192.0f;
             e.may_return = a.i16(at) & 1;
             e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
@@ -432,87 +433,62 @@ const Enemy* Enemies::find(std::uint32_t actor) const {
     return nullptr;
 }
 
-// Any open neighbour but the one it came from, towards a goal the one that leads there; back only at a dead end,
-// -1 when everything is shut.
-int Enemies::next_node(const Enemy& e) {
-    const std::vector<PathNode>& net = *e.path;
-    const Vec3& here = net[e.to].at;
-    int choice[4];
-    int count = 0, best = -1;
-    float most = -1e9f;
-    for (const int link : net[e.to].link) {
-        if (link < 0 || net[link].blocked || (link == e.from && !e.may_return)) continue;
-        choice[count++] = link;
-        if (e.goal < 0 && !e.hunts) continue;
-        const Vec3 &there = net[link].at, &goal = e.hunts ? player_at_ : net[e.goal].at;
-        const float towards_goal = (there.x - here.x) * (goal.x - here.x) + (there.z - here.z) * (goal.z - here.z);
-        if (towards_goal > most) {
-            most = towards_goal;
-            best = link;
-        }
-    }
-    if (best >= 0) return best;
-    if (count) return choice[(random() >> 16) % count];
-    return net[e.from].blocked ? -1 : e.from;
-}
-
-// Program (ChooseNextPathNode 0x440f70), for the start of a path; a later junction goes by next_node.
+// Program (ChooseNextPathNode 0x440f70): the way on from the node ahead, at the start from the node it stands at.
 // Mode 0 takes any link. 1 to 5 head for the nearest actor in range of a class, number, group, team or mask of teams
 // (the value), 9 to 13 away from it, 6 and 14 for the node of that number. With a chance in 4096, or nobody in range,
 // any link after all. A link weighs by the highest bit of its dot product with the way there, a tie is a coin toss.
-// No map has the modes 7, 8 and 15, here they take any link.
-void Enemies::first_way(Enemy& e, const Combat& combat, const Player& player) {
-    e.starting = false;
+// No map has the modes 7, 8 and 15, here they take any link. The range counts from where the actor is, not from the
+// node. Unless it may turn back, the node it comes from is out, and the one before that is the last resort, shut or
+// not. -1: no way on.
+int Enemies::way_on(const Enemy& e, const Combat& combat, const Player& player) {
     const std::vector<PathNode>& net = *e.path;
-    const Vec3& here = net[e.from].at;
-    int open = 0;
-    for (const int link : net[e.from].link) open += link >= 0 && !net[link].blocked;
-    if (open > 1) {
-        const Enemy::Seek& s = e.seek;
-        const int kind = s.mode > 8 ? s.mode - 8 : s.mode;
-        const bool by_chance = kind != 0 && s.chance > 0 && static_cast<int>((random() >> 16) & 0xFFF) < s.chance;
-        Vec3 mark;
-        bool heads = false;
-        if (!by_chance && kind == 6 && s.value >= 0 && s.value < static_cast<int>(net.size())) {
-            mark = net[s.value].at;
+    const int node = e.starting ? e.from : e.to;
+    const Vec3& here = net[node].at;
+    const Enemy::Seek& s = e.seek;
+    const int kind = s.mode > 8 ? s.mode - 8 : s.mode;
+    const bool by_chance = kind != 0 && s.chance > 0 && static_cast<int>((random() >> 16) & 0xFFF) < s.chance;
+    Vec3 mark;
+    bool heads = false;
+    if (!by_chance && kind == 6 && s.value >= 0 && s.value < static_cast<int>(net.size())) {
+        mark = net[s.value].at;
+        heads = true;
+    } else if (!by_chance && kind >= 1 && kind <= 5) {
+        float nearest = s.range;
+        const auto consider = [&](const Vec3& at) {
+            if (flat(e.at, at) >= nearest) return;
+            nearest = flat(e.at, at);
+            mark = at;
             heads = true;
-        } else if (!by_chance && kind >= 1 && kind <= 5) {
-            float nearest = s.range;
-            const auto consider = [&](const Vec3& at) {
-                if (flat(here, at) >= nearest) return;
-                nearest = flat(here, at);
-                mark = at;
-                heads = true;
-            };
-            GunBlock who;
-            who.target_type = kind;
-            who.target = s.value;
-            if (player.state != State::Dead && wants_player(e, who, combat)) consider({player.x, player.y, player.z});
-            combat.nearby(here, s.range, [&](const Body& b) {
-                if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(who, b))
-                    consider(b.centre());
-            });
-        }
-        int most = -1;
-        for (int k = 3; k >= 0; --k) {
-            const int link = net[e.from].link[k];
-            if (link < 0 || net[link].blocked) continue;
-            int score = static_cast<int>(random() >> 16);
-            if (heads) {
-                const Vec3& there = net[link].at;
-                // In the program's units, 32nds of a cell.
-                int dot = static_cast<int>(std::lround(
-                    ((there.x - here.x) * (mark.x - here.x) + (there.z - here.z) * (mark.z - here.z)) * 1024));
-                if (s.mode > 8 && s.mode < 14) dot = -dot;
-                const int bit = dot ? std::ilogb(std::abs(static_cast<double>(dot))) : 0;
-                score = dot < 0 ? 31 - bit : 32 + bit;
-            }
-            if (score < most || (score == most && (random() >> 16) & 1)) continue;
-            most = score;
-            e.to = link;
-        }
+        };
+        GunBlock who;
+        who.target_type = kind;
+        who.target = s.value;
+        if (player.state != State::Dead && wants_player(e, who, combat)) consider({player.x, player.y, player.z});
+        combat.nearby(e.at, s.range, [&](const Body& b) {
+            if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(who, b))
+                consider(b.centre());
+        });
     }
-    e.heading = towards(here, net[e.to].at);
+    int best = -1, most = -2;
+    for (int k = 3; k >= 0; --k) {
+        const int link = net[node].link[k];
+        const bool last_resort = link == e.before && !e.may_return;
+        if (link < 0 || (link == e.from && !e.may_return) || (net[link].blocked && !last_resort)) continue;
+        int score = last_resort ? -1 : static_cast<int>(random() >> 16);
+        if (heads && !last_resort) {
+            const Vec3& there = net[link].at;
+            // In the program's units, 32nds of a cell.
+            int dot = static_cast<int>(
+                std::lround(((there.x - here.x) * (mark.x - here.x) + (there.z - here.z) * (mark.z - here.z)) * 1024));
+            if (s.mode > 8 && s.mode < 14) dot = -dot;
+            const int bit = dot ? std::ilogb(std::abs(static_cast<double>(dot))) : 0;
+            score = dot < 0 ? 31 - bit : 32 + bit;
+        }
+        if (score < most || (score == most && (random() >> 16) & 1)) continue;
+        most = score;
+        best = link;
+    }
+    return best;
 }
 
 // Somebody in the way of what drives, or what drives itself.
@@ -617,13 +593,11 @@ void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
         const auto left = [&net](const Enemy& who) {
             return who.to < 0 ? 0 : flat(net[who.from].at, net[who.to].at) - who.along;
         };
-        // One that waits at a node still has that node as its goal.
+        // One with no way out of its first node stays there.
         const int goal = other.to < 0 ? other.from : other.to;
         if (goal == e.to) {
             if (left(e) <= left(other)) return;
-        } else if (other.to < 0 || e.to != other.from) {
-            // Chosen only now, so that whoever meets nobody goes the way it always went.
-            if (e.next < 0) e.next = next_node(e);
+        } else if (e.to != other.from) {
             if (e.next != goal) {
                 e.braking = std::min(e.braking, 1);
                 return;
@@ -635,7 +609,7 @@ void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
     if (other.braking > 0) other.braking = 1;  // so that two do not wait for each other
 }
 
-void Enemies::move(Enemy& e, const World& world) {
+void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const World& world) {
     if (!e.path) return;
     // ponytail: the slope of the path's piece. The program tilts a body that follows the ground with the ground's
     // normal; take that from World::floor if a fire sector on a slope differs.
@@ -660,21 +634,22 @@ void Enemies::move(Enemy& e, const World& world) {
     e.along += e.speed * kSeconds;
     float length = flat(net[e.from].at, net[e.to].at);
     for (int hops = 0; e.along >= length && hops < 4; ++hops) {
-        e.along -= length;
-        const int next = e.next >= 0 && !net[e.next].blocked ? e.next : next_node(e);
-        e.next = -1;
-        if (next < 0) {
-            // Waits at the node until a script lets it go again.
+        if (e.next < 0) {
+            e.next = way_on(e, combat, player);
+            e.bend = 0;
+        }
+        if (e.next < 0) {
+            // Waits at the node until a script lets it go, then it looks for a way again.
             e.stopped = true;
             e.speed = 0;
-            e.along = 0;
-            e.from = e.to;
-            e.to = -1;
-            e.at = {net[e.from].at.x, net[e.from].at.y + e.height, net[e.from].at.z};
-            return;
+            e.along = length;
+            break;
         }
+        e.along -= length;
+        e.before = e.from;
         e.from = e.to;
-        e.to = next;
+        e.to = e.next;
+        e.next = -1;
         length = flat(net[e.from].at, net[e.to].at);
     }
     const Vec3 &a = net[e.from].at, &b = net[e.to].at;
@@ -685,6 +660,18 @@ void Enemies::move(Enemy& e, const World& world) {
         if (world.floor(e.at.x, e.at.z, e.at.y + 2, f)) e.at.y = f.height;
     }
     if (length > 1e-3f) e.heading = towards(a, b);
+    // Program (AdvancePathMover 0x4402a0): it chooses the way on from the next node as soon as the turn at the last one
+    // is behind it, and sticks to it even when a script shuts that node. A turn takes as much of the way after the node
+    // as before it, at most half of each.
+    if (e.next >= 0 || e.along < e.bend) return;
+    e.next = way_on(e, combat, player);
+    if (e.next < 0) return;
+    using combat_math::operator-;
+    Vec3 in = b - a, out = net[e.next].at - b;
+    if (e.level) in.y = out.y = 0;
+    const Vec3 turn = combat_math::unit(out) - combat_math::unit(in);
+    const bool no_turn = e.sharp || std::hypot(turn.x, turn.y, turn.z) < 2 * kPi / 4096;
+    e.bend = no_turn ? 0 : std::max(0.0f, std::min({length / 2, length - e.along, flat(b, net[e.next].at) / 2}));
 }
 
 void Enemies::mount_guns(Enemy& e, const Scene& scene, const Instance& part, std::uint32_t last) {
@@ -1206,7 +1193,6 @@ void Enemies::spawn(std::size_t n, Scene& scene, Combat& combat, World& world, c
 
 void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
     ticks_ += kStepTicks;
-    player_at_ = {player.x, player.y, player.z};
     for (Spawner& s : spawners_) s.alive = 0;
     for (const Enemy& e : enemies_) {
         const Body* b = e.spawner < 0 ? nullptr : combat.body(e.actor);
@@ -1253,11 +1239,15 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             combat.lies(e.actor);
         }
         if (!body || !body->alive) continue;
-        if (e.starting) first_way(e, combat, player);
+        if (e.starting) {
+            e.to = way_on(e, combat, player);
+            e.starting = false;
+            if (e.to >= 0) e.heading = towards((*e.path)[e.from].at, (*e.path)[e.to].at);
+        }
         const Vec3 before = e.at;
         const float headed = e.heading;
         // The original never brakes for the walker: it drives on into it (docs/kampf.md).
-        move(e, world);
+        move(e, combat, player, world);
         if (e.popup.on) peek(e, scene, combat, player, world);
         if (e.flight.on) fly(e, combat, player, world);
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
@@ -1357,31 +1347,19 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
             return true;
         }
         if (!e.path) return false;
-        const std::vector<PathNode>& net = *e.path;
         if (message == kSpeed) {
             e.cruise = ((value * 0x2900 / 300) >> 4) * 300 / 8192.0f;
             return true;
         }
-        if (message == 7) {
-            if (value >= static_cast<int>(net.size())) return false;
-            e.goal = value;
-            e.hunts = false;
-            e.next = -1;
-            return true;
-        }
-        // Program: 2 to 6 head at every junction for the nearest one of a class, number, group, team or mask of
-        // teams. Only the walker (class 1) is sent for in the files.
-        if (message == 2) {
-            if (value != 1) return false;
-            e.hunts = true;
-            e.next = -1;
+        // Program (ApplyPathCommands 0x440120): the message replaces mode and value of the path record, range and
+        // chance stay. The way it has already chosen stays too.
+        if (message != kGo) {
+            e.seek.mode = message - 1;
+            e.seek.value = value;
             return true;
         }
         e.stopped = value == 0;
-        // Set off again from the node it waits at.
-        if (!e.stopped && e.to < 0)
-            for (const int link : net[e.from].link)
-                if (link >= 0 && !net[link].blocked && e.to < 0) e.to = link;
+        if (!e.stopped && e.to < 0) e.starting = true;
         return true;
     }
     return false;
