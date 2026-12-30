@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "data/scene.h"
@@ -120,6 +121,7 @@ struct Enemy {
     float nose = 0;                   // of the body over the level, radians: it goes with the path
     bool level = false;               // unless its path flags keep it level
     bool sharp = false;               // turns on the spot at a node
+    bool leaves = false;              // goes from the mission where its way ends
     bool deck = false;                // the player can stand on it (World::is_deck)
     Instance hull;                    // of a deck: the part whose boxes are the floor
     bool limited = false;             // the guns stay near where they started
@@ -191,6 +193,8 @@ public:
     bool order(std::uint32_t actor, int message, int value);
     // Neutral turrets go to who is near: to the player on the action key, to a tank or an opponent at once.
     std::vector<Taken> take_over(Scene& scene, Combat& combat, const Player& player, bool action);
+    // Who came to the end of its way since the last call and goes from the mission there.
+    std::vector<std::uint32_t> take_left() { return std::exchange(left_, {}); }
     // Writes where the movers are into their instances.
     void pose(Scene& scene) const;
 
@@ -276,6 +280,7 @@ private:
 
     std::vector<Enemy> enemies_;
     std::vector<Spawner> spawners_;
+    std::vector<std::uint32_t> left_;
     std::map<std::uint32_t, WeaponStats> weapons_;
     int team_ = 0, player_ = -1;              // the player's team and actor number
     int player_group_ = 0, player_rank_ = 0;  // and its fields 9 and 11

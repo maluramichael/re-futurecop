@@ -491,11 +491,13 @@ bool Triggers::step(const Player& player, World& world, const std::vector<Hit>& 
         lost(actor);
         removed(actor, 1);
     }
+    const std::vector<std::uint32_t> left = enemies_->take_left();
+    for (const std::uint32_t actor : left) this->gone(actor, 1, world);
     const std::vector<Taken> turrets = enemies_->take_over(*scene_, *combat_, player, action);
     for (const Taken& t : turrets) taken(t);
     const bool gone = boxes(player, world, action);
     const bool delivered = deliver(world);
-    return std::exchange(changed_, false) || delivered || gone || !turrets.empty();
+    return std::exchange(changed_, false) || delivered || gone || !turrets.empty() || !left.empty();
 }
 
 }  // namespace fcop

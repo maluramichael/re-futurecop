@@ -944,6 +944,23 @@ RE_TEST(a_path_follower_turns_back_only_with_its_flag) {
     }
 }
 
+// Program (AdvancePathMover 0x4402a0): with path flag 0x8000 it does not wait there but goes from the mission.
+RE_TEST(a_path_follower_with_its_flag_leaves_where_its_way_ends) {
+    for (const int flag : {0, 0x8000}) {
+        Road r;
+        fcop::Actor& a = r.drives(10, 40, 1092);
+        put16(a.fields, 32, flag);
+        put16(a.fields, 48, 2);
+        a.fields[50] = 6;
+        Game g(r, 5);
+        g.run(400);
+        const std::vector<std::uint32_t> left = g.enemies.take_left();
+        check(left == (flag ? std::vector<std::uint32_t>{10} : std::vector<std::uint32_t>{}),
+              "flag " + std::to_string(flag) + ": " + std::to_string(left.size()) + " left");
+        check(g.enemies.take_left().empty(), "only once");
+    }
+}
+
 // On a round of three the node before the last one is taken only when there is no other way, however well it lies.
 RE_TEST(the_node_before_the_last_is_the_last_resort) {
     for (const bool other : {false, true}) {

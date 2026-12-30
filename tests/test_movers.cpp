@@ -366,6 +366,26 @@ RE_TEST_DATA(path_nodes_of_mission_2_stand_on_the_floors_of_the_map) {
 }
 
 // Scripts count the nets from 0 in the order of the file: net 0 of the script is Cnet 1.
+RE_TEST_DATA(a_vehicle_of_mission_7_is_gone_at_the_end_of_its_way) {
+    const Mission1 m(game_dir, L"LAX1");
+    Sim s(m);
+    int gone = 0;
+    for (int i = 0; i < 6000; ++i) {
+        live(s);
+        gone = 0;
+        for (const fcop::Actor& a : m.scene.actors) {
+            if (a.kind != 5 || a.fields.size() < 34 || !(a.fields[33] & 0x80)) continue;
+            const std::uint32_t actor = a.spawner ? copy_of(a.number) : a.number;
+            const fcop::Body* body = s.combat.body(actor);
+            if (!body || body->alive) continue;
+            ++gone;
+            check(!model_of(s, actor), "nothing of " + std::to_string(actor) + " is drawn");
+        }
+        if (gone) break;
+    }
+    check(gone > 0, "one is gone");
+}
+
 RE_TEST_DATA(scripts_count_the_path_nets_from_0) {
     Mission1 m(game_dir, L"M3A");
     check(m.scene.net(0) == &m.scene.paths.at(1) && m.scene.net(21) == &m.scene.paths.at(22), "the first and the last");

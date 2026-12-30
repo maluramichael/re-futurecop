@@ -51,8 +51,8 @@ constexpr float kInstant = 1000;
 constexpr std::uint32_t kObstacle = 0x2000, kTouches = 0x200;
 constexpr float kBrakesWithin = 2, kStopsWithin = 2, kSameHeight = 0x1400 / 8192.0f;
 constexpr float kInTheCone = 0.5f, kStraightAhead = 0xF600 / 65536.0f;
-constexpr int kBrakes = 300;                     // ticks, again and again while the other one is there
-constexpr int kNeverBrakes = 8, kSharp = 0x800;  // of the path flags, field 32
+constexpr int kBrakes = 300;  // ticks, again and again while the other one is there
+constexpr int kNeverBrakes = 8, kSharp = 0x800, kLeaves = 0x8000;  // of the path flags, field 32
 
 // A speed of the files, and what a step adds to one, in cells per second.
 float path_speed(int field) {
@@ -327,6 +327,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             e.never_brakes = a.i16(at) & kNeverBrakes;
             e.level = a.i16(at) & kLevel;
             e.sharp = a.i16(at) & kSharp;
+            e.leaves = (a.i16(at) & kLeaves) != 0;
             e.height = a.i16(at + 4) * 16 / 8192.0f;
             e.may_return = a.i16(at) & 1;
             e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
@@ -639,7 +640,9 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
             e.bend = 0;
         }
         if (e.next < 0) {
-            // Waits at the node until a script lets it go, then it looks for a way again.
+            // Waits at the node until a script lets it go, then it looks for a way again. Program: with path flag
+            // 0x8000 it goes for good (DeactivateActor 0x43b170).
+            if (e.leaves) left_.push_back(e.actor);
             e.stopped = true;
             e.speed = 0;
             e.along = length;
