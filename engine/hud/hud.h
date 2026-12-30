@@ -34,13 +34,17 @@ struct Slot {
     int ammo = 0, power = 0;  // power: boosted shots left
 };
 
+// The box of a model seen from above: its middle and its half sizes, cells.
+struct Footprint {
+    float east = 0, south = 0, half_width = 0, half_length = 0;
+};
+
 // An actor as radar and map show it. Cells, east and south.
 struct Contact {
     float east = 0, south = 0;
-    int byte = 0;                           // colour and shape, radar_byte()
-    float heading = 0;                      // 0 east, a quarter turn south
-    float half_width = 0, half_length = 0;  // of its model, cells
-    bool on_map = false;                    // only what has hit points shows there
+    int byte = 0;       // colour and shape, radar_byte()
+    float heading = 0;  // 0 east, a quarter turn south
+    Footprint box;      // the triangle on the map
 };
 
 // The score of a match of Precinct Assault, red (the player) first.
@@ -67,7 +71,8 @@ struct State {
     float armour = 1;
     std::array<Slot, 3> weapons;
     float east = 0, south = 0, heading = 0;  // of the player
-    std::vector<Contact> contacts;           // without the player
+    Footprint box;                           // of the player, which grows with the hover
+    std::vector<Contact> contacts;           // without the player, the later ones lie on top
     std::vector<Marker> markers;
     // The reticle on the target and the line to it from the gun, in pixels of the frame.
     bool target = false, line = false;

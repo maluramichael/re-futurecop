@@ -343,6 +343,11 @@ Transform combine(const Transform& parent, const Transform& child) {
     return out;
 }
 
+const FrameBound* frame_bound(const Model& model, int frame) {
+    const int frames = static_cast<int>(model.bounds.size()) / std::max(model.boxes, 1);
+    return frames ? &model.bounds[std::clamp(frame, 0, frames - 1)] : nullptr;
+}
+
 Model parse_model(const std::vector<std::uint8_t>& data) {
     Model model;
     const std::vector<Chunk> chunks = read_chunks(data);

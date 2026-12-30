@@ -86,6 +86,8 @@ struct Player {
     void start_as_hover();
     // Whether this body, a shot, overlaps the walker or the hover.
     bool met_by(const World::Body& shot) const;
+    // The box actors and the map see: the one of the walls (body) with a height.
+    World::Body contact_body() const;
     // The program's actor +0x5c, the middle of the legs' box in the world: actors aim and home there.
     Vec3 model_middle() const { return contact_body().middle; }
     // One step. turn: extra heading change asked for by the mouse or a stick.
@@ -106,8 +108,6 @@ private:
     unsigned walking(unsigned buttons, int turn);
     // The box it collides with.
     std::array<Vec3, 4> body() const;
-    // And the one actors see.
-    World::Body contact_body() const;
     // Turns after a wall or actor touched in the last step and takes the speed into it away.
     void strike();
 

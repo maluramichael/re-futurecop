@@ -46,6 +46,12 @@ constexpr int kScrollTop = 512;
 // What the map shows beyond the area that can be entered: its middle stays this far inside.
 constexpr float kMapInsideEast = 14, kMapInsideSouth = 10;
 
+// A box in a model's space as the map shows it. The front of a model is its z.
+fcop::hud::Footprint footprint(const fcop::Vec3& centre, const fcop::Vec3& half, const fcop::Transform& place) {
+    const fcop::Vec3 middle = fcop::apply(place, centre);
+    return {middle.x, -middle.z, half.x, half.z};
+}
+
 }  // namespace
 
 std::wstring load_level(const fcop::GameData& game, const std::wstring& name, Level& out) {
@@ -116,24 +122,9 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
                     instances.end());
     fresh_ = level_.scene;
     for (const fcop::Actor& a : fresh_.actors) {
-        fcop::hud::Contact c;
-        c.byte = fcop::radar_byte(a);
-        c.on_map = fcop::vitals(a).hit_points > 0;
-        std::vector<fcop::Instance> own = fresh_.instances;
-        own.insert(own.end(), fresh_.waiting.begin(), fresh_.waiting.end());
-        for (const fcop::Instance& i : own) {
-            if (i.actor != a.number) continue;
-            // The box of the body, for the triangle on the map.
-            fcop::Vec3 low{1e9f, 0, 1e9f}, high{-1e9f, 0, -1e9f};
-            for (const fcop::Vec3& v : fcop::pose(fresh_.models.at(i.model), 0)) {
-                low = {std::min(low.x, v.x), 0, std::min(low.z, v.z)};
-                high = {std::max(high.x, v.x), 0, std::max(high.z, v.z)};
-            }
-            c.half_width = std::max(0.0f, (high.x - low.x) / 2);
-            c.half_length = std::max(0.0f, (high.z - low.z) / 2);
-            break;
-        }
-        shown_[a.number] = c;
+        // Program: of a turret the gun is on radar and map, its base has the flag that keeps it off them.
+        const bool turret = (a.kind == 8 || a.kind == 33 || a.kind == 36) && !a.slots.empty();
+        shown_[a.number] = {fcop::radar_byte(a), turret ? a.slots[0].number : 0};
     }
     view_ = std::make_unique<fcop::TerrainView>(window_.device(), level_.terrain, level_.art.images());
     view_->set_sprites(level_.effects.sprites);
@@ -734,6 +725,25 @@ const std::uint32_t* Mission::radio_picture() const {
     return radio_->current()->picture.data() + static_cast<std::size_t>(frame) * fcop::kVideoWidth * fcop::kVideoHeight;
 }
 
+std::optional<fcop::hud::Contact> Mission::contact(const fcop::Instance& i) const {
+    // What a spawner made has its number plus a multiple of 0x10000.
+    const auto found = shown_.find(i.actor & 0xFFFF);
+    if (found == shown_.end() || i.hidden || (found->second.gun && found->second.gun != i.model)) return {};
+    fcop::hud::Contact c;
+    c.byte = found->second.byte;
+    // A turret that was taken shows its side.
+    const fcop::Body* body = combat_->body(i.actor);
+    if (body && body->radar >= 0) c.byte = body->radar;
+    if (!(c.byte & 31)) return {};
+    c.east = i.place.t.x;
+    c.south = -i.place.t.z;
+    c.heading = std::atan2(-i.place.m[2][2], i.place.m[0][2]);
+    const fcop::Model& model = level_.scene.models.at(i.model);
+    if (const fcop::FrameBound* box = fcop::frame_bound(model, fcop::shown_frame(i, model, ticks_ / 300.0f)))
+        c.box = footprint(box->centre, box->half, i.place);
+    return c;
+}
+
 fcop::hud::State Mission::hud_state() const {
     fcop::hud::State s;
     s.ticks = ticks_ + map_ticks_;
@@ -746,28 +756,22 @@ fcop::hud::State Mission::hud_state() const {
     s.markers = markers_;
     s.video = radio_picture();
 
+    // Program: the player's is the box it collides with, which grows with the change to the hover (0x441cf0).
+    const fcop::World::Body walker = player_.contact_body();
+    s.box = footprint(walker.centre, walker.half, walker.place);
+
     std::set<std::uint32_t> seen;
-    const auto add = [&](std::uint32_t actor, const fcop::Transform& place) {
-        // What a spawner made has its number plus a multiple of 0x10000.
-        const auto found = shown_.find(actor & 0xFFFF);
-        if (found == shown_.end()) return;
-        fcop::hud::Contact c = found->second;
-        // A turret that was taken shows its side.
-        const fcop::Body* body = combat_->body(actor);
-        if (body && body->radar >= 0) c.byte = body->radar;
-        if (!(c.byte & 31) || !seen.insert(actor).second) return;
-        c.east = place.t.x;
-        c.south = -place.t.z;
-        // The front of a model is its z.
-        c.heading = std::atan2(-place.m[2][2], place.m[0][2]);
-        s.contacts.push_back(c);
+    const auto add = [&](const fcop::Instance& i) {
+        const std::optional<fcop::hud::Contact> c = contact(i);
+        if (c && seen.insert(i.actor).second) s.contacts.push_back(*c);
     };
-    for (const fcop::Instance& i : level_.scene.instances) add(i.actor, i.place);
-    // A station leaves radar and map as soon as it has served.
+    // A station leaves radar and map as soon as it has served. In the program's list the stations come before the
+    // guns of the turrets and what the spawners made.
     for (const fcop::Station& station : supplies_->stations())
-        if (station.state < fcop::Station::State::Serving) add(station.actor, station.body.place);
+        if (station.state < fcop::Station::State::Serving) add(station.body);
     for (const fcop::Item& item : supplies_->items())
-        if (item.gone < 0) add(item.actor, item.body.place);
+        if (item.gone < 0) add(item.body);
+    for (const fcop::Instance& i : level_.scene.instances) add(i);
     if (precinct_) {
         const fcop::ScriptMachine& m = script_->machine();
         fcop::hud::Score score;

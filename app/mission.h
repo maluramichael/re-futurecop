@@ -101,6 +101,7 @@ public:
     void search_with(Search search) { search_ = std::move(search); }
     // For tests.
     int ticks() const { return ticks_; }
+    fcop::hud::State hud_state() const;
     const fcop::Combat& combat() const { return *combat_; }
     const fcop::Effects& effects() const { return *effects_; }
     const fcop::ScriptMachine& scripts() const { return script_->machine(); }
@@ -165,9 +166,10 @@ private:
     void read_radar();
     // What the mission script did, for the developer log.
     void say_script();
+    // How radar and map show an instance, nothing when they do not.
+    std::optional<fcop::hud::Contact> contact(const fcop::Instance& i) const;
     // The frame: the mission with its displays, or the map.
     bool render(int width, int height);
-    fcop::hud::State hud_state() const;
 
     int opponent_ = 0;  // the level of Sky Captain
     fcop::Window& window_;
@@ -208,7 +210,11 @@ private:
     bool unhurt_ = false, super_jump_ = false, black_ = false;  // cheats, until the mission begins again
     Say say_;
     // How radar and map show the actors of the file, by number.
-    std::map<std::uint32_t, fcop::hud::Contact> shown_;
+    struct Shown {
+        int byte = 0;           // radar_byte()
+        std::uint32_t gun = 0;  // the model of a turret's gun, 0 for all others
+    };
+    std::map<std::uint32_t, Shown> shown_;
     std::vector<fcop::Marker> markers_;
     fcop::Overlay overlay_;
     // The map screen: where it looks and how fast it scrolls.
