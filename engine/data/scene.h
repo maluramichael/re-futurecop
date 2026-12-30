@@ -178,6 +178,7 @@ constexpr int kModelPages = kPages + 1;  // the last one holds the untextured fa
 struct SceneMesh {
     std::array<TerrainMesh, kModelPages> pages;  // solid and half blended
     std::array<std::vector<TerrainVertex>, kModelPages> add;
+    std::vector<TerrainVertex> mirrors;                 // half blended pictures behind shiny faces, see data/mirror.h
     std::map<int, std::vector<TerrainVertex>> sprites;  // added light, by Cpyr sprite id
     // Both are taken off what lies behind: untextured shadows, and dark smoke by Cpyr sprite id.
     std::vector<TerrainVertex> shadows;
@@ -190,8 +191,8 @@ struct SceneMesh {
 // A colour (0x80 neutral) as the light leaves it on a surface with this normal in world space.
 std::uint32_t lit_color(std::uint32_t rgb, const Vec3& normal);
 
-// Only the first animation track plays, the state at rest. Effects turn to the eye, so models that have some
-// count as animated.
+// Only the first animation track plays, the state at rest. Effects and mirrors go by the eye, so models that
+// have some count as animated.
 bool is_animated(const Model& model);
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye);
 // The shadow of a model standing at place, on the ground at this height: an octagon from the box of the frame, darkest

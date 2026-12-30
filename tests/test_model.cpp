@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "data/chunks.h"
+#include "data/mirror.h"
 #include "data/mission_file.h"
 #include "data/scene.h"
 #include "data/speech.h"
@@ -205,6 +206,39 @@ RE_TEST(model_glow_swings_between_two_colors) {
     check(middle(64.5f) == 0xFF420040, "half way");
     check(middle(128.5f) == 0xFF040080, "turns at the second colour");
     check(middle(256.5f) == 0xFF800000, "and is back after a round");
+}
+
+// Program: the reflected ray picks the texel from a disc of 126 texels at 1, 125 (0x429150).
+RE_TEST(mirror_shows_what_lies_in_the_reflected_direction) {
+    using Texel = std::array<std::uint8_t, 2>;
+    const fcop::Vec3 up{0, 1, 0};
+    check(fcop::mirror_texel({0, 3, 0}, up, {}) == Texel{65, 189}, "straight back up: the middle");
+    check(fcop::mirror_texel({0, 0, 2}, up, {}) == Texel{126, 189}, "an eye in the north sees the south");
+    check(fcop::mirror_texel({-2, 0, 0}, up, {}) == Texel{65, 250}, "an eye in the west sees the east");
+    // The front of the model looks east, so an eye before it is in the east and sees the west.
+    const Texel turned = fcop::mirror_texel({0, 0, 2}, up, fcop::stand({}, 3.14159265f / 2));
+    check(std::abs(turned[0] - 65) <= 1 && turned[1] == 125, "it turns along");  // the quarter turn is not exact
+}
+
+// Program: the picture comes first and the face over it (DrawModelFaces 0x4284b0); bit 30 of the flags in 4DGI says
+// that a model has such faces, bit 7 of the second byte which, bit 29 that the picture is half blended too.
+RE_TEST(shiny_faces_get_a_picture_behind_them) {
+    const Bytes shiny = {0xCC, 3 | 0x80, 4, 0, 0, 1, 2, 0, 0, 0, 0, 0};
+    for (const int flags : {0x00, 0x40, 0x60}) {
+        Bytes data = small_model({shiny});
+        data[8 + 7] = static_cast<std::uint8_t>(flags);  // the flags follow the chunk's head at 4
+        fcop::Model m = fcop::parse_model(data);
+        check(m.error.empty(), "loads: " + m.error);
+        if (!m.error.empty() || m.faces.size() != 2) return;
+        m.normals = {{{0, 1, 0}}};
+        check(m.mirrors == (flags != 0) && m.faces[1].mirrors == m.mirrors && !m.faces[0].mirrors, "which are shiny");
+        fcop::SceneMesh mesh;
+        fcop::add_frame(mesh, m, {}, 0, 0, {0, 5, -5}, {}, false);
+        const fcop::TerrainMesh& picture = mesh.pages[fcop::kMirrorPage];
+        check(picture.solid.size() == (flags == 0x40 ? 3u : 0u) && mesh.mirrors.size() == (flags == 0x60 ? 3u : 0u),
+              "flags " + std::to_string(flags) + ": the picture");
+        check(mesh.pages[3].solid.size() + mesh.pages[3].translucent.size() == 3, "the face itself stays");
+    }
 }
 
 // Program: a model's faces are sorted half a cell nearer than they are (EmitModelFace 0x428690).

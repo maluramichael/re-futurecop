@@ -24,6 +24,7 @@ struct TerrainVertex {
 constexpr int kTexturePages = 10;  // Cbmp 1 to 10; the ground uses the first eight, models all of them
 // One further page behind the Cbmp ones takes the radio picture on show (64x48, top left), see TerrainView::set_video.
 constexpr int kVideoPage = kTexturePages, kPages = kTexturePages + 1;
+constexpr int kMirrorPage = kTexturePages - 1;  // holds the picture shiny faces reflect, see data/mirror.h
 constexpr int kTextureSize = 256;
 
 // Alpha of a texel: 0 see-through, kTexelBlend mixes half and half on a translucent face and is solid otherwise,

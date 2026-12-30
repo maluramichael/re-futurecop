@@ -35,6 +35,7 @@ struct ModelFace {
     bool lit = false;                // the colour is scaled by the angle to the light
     bool smooth = false;             // lit by the normal of each corner instead of the first one
     Blend blend = Blend::Solid;
+    bool mirrors = false;     // the surroundings show behind it, see data/mirror.h
     std::uint16_t entry = 0;  // offset of the texture entry in 3DTL
     int uv_animation = -1;
 };
@@ -89,6 +90,7 @@ struct Model {
     std::vector<std::vector<Vec3>> normals;  // like shapes, unit length
     std::vector<ModelFace> faces;            // triangles and quads
     std::vector<ModelEffect> effects;
+    bool mirrors = false, mirrors_mix = false;      // has shiny faces; their picture is half blended itself
     std::vector<std::vector<float>> radii;          // 3DRL: the sizes of the effects in cells, like shapes
     std::vector<Bone> bones;                        // skeleton models: vertices are local to their bone
     std::vector<std::int16_t> motion;               // 3DMI

@@ -10,6 +10,7 @@ add_library(fcop_engine STATIC
   data/effects.cpp data/effects.h
   data/font.cpp data/font.h
   data/menu_art.cpp data/menu_art.h
+  data/mirror.cpp data/mirror.h
   data/mission_file.cpp data/mission_file.h
   data/model.cpp data/model.h
   data/program_text.cpp data/program_text.h

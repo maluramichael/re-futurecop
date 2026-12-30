@@ -290,7 +290,9 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
         d->SetRenderState(D3DRS_ALPHAREF, reference);
         d->SetRenderState(D3DRS_ALPHABLENDENABLE, blend);
         d->SetRenderState(D3DRS_ZWRITEENABLE, !blend);
-        for (int page = 0; page < kModelPages; ++page) {
+        for (int i = 0; i < kModelPages; ++i) {
+            // What shiny faces reflect lies behind them: that page first.
+            const int page = i == 0 ? kMirrorPage : i <= kMirrorPage ? i - 1 : i;
             const bool textured = page < kPages;
             d->SetTexture(0, textured ? textures_[page] : nullptr);
             d->SetTextureStageState(0, D3DTSS_COLOROP, textured ? D3DTOP_MODULATE2X : D3DTOP_SELECTARG2);
@@ -309,6 +311,14 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     pass(D3DCMP_GREATEREQUAL, 1, false, false);
     models(D3DCMP_GREATEREQUAL, 1, false, Part::Solid);
     pass(D3DCMP_GREATEREQUAL, 0xFF, false, true);  // the solid texels of translucent faces
+    if (moving && !moving->mirrors.empty()) {
+        // Before the solid texels of the faces they lie behind.
+        d->SetRenderState(D3DRS_ALPHAREF, 1);
+        d->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+        d->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        d->SetTexture(0, textures_[kMirrorPage]);
+        draw_list(d, moving->mirrors);
+    }
     models(D3DCMP_GREATEREQUAL, 0xFF, false, Part::Translucent);
     // Taken off what is there: shadows on the ground, then dark smoke.
     const auto take_off = [&](bool on) {

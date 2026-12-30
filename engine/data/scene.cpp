@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "data/chunks.h"
+#include "data/mirror.h"
 
 namespace fcop {
 namespace {
@@ -662,7 +663,7 @@ Scene build_scene(const MissionFile& mission, const Terrain& terrain) {
 }
 
 bool is_animated(const Model& model) {
-    return model.frames > 1 || !model.uv_animations.empty() || !model.effects.empty();
+    return model.frames > 1 || !model.uv_animations.empty() || !model.effects.empty() || model.mirrors;
 }
 
 void add_model(SceneMesh& out, const Model& model, const Transform& place, float time, const Camera& eye) {
@@ -961,6 +962,7 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
     const ListSizes had = list_sizes(out);
     std::vector<Vec3> points, normals;
     pose_at(model, place, frame, points, normals);
+    add_mirrors(out, model, place, frame, points, normals, eye);
     for (const ModelFace& face : model.faces) {
         if (face.group != 0) continue;
         TerrainVertex v[4] = {};

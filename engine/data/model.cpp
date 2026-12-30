@@ -89,9 +89,9 @@ void shade_face(ModelFace& face, std::uint8_t flags, const FaceType& type) {
     face.blend = blend_of((flags >> 3) & 15, face.page >= 0);
 }
 
-// 12 bytes: flags, kind and group, u16 texture entry, 4 vertex numbers, 4 normal numbers. Effects reuse the last
-// eight for their own values. 3DAL (u32 count, then face number, speed and two colours) animates the middle colour of
-// a glow and overwrites the one in the face.
+// 12 bytes: flags, kind and group (bit 7: shiny), u16 texture entry, 4 vertex numbers, 4 normal numbers. Effects reuse
+// the last eight for their own values. 3DAL (u32 count, then face number, speed and two colours) animates the middle
+// colour of a glow and overwrites the one in the face.
 const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>& types, const Chunk& swings) {
     if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 12) return "has a short face list";
     const std::size_t vertices = model.shapes.front().size();
@@ -130,6 +130,7 @@ const char* read_faces(Model& model, const Chunk& c, const std::vector<FaceType>
                 face.vertex[k] = e[4 + k];
                 face.normal[k] = e[8 + k];
             }
+            face.mirrors = model.mirrors && (e[1] & 0x80);
             for (int k = 0; k < face.corners; ++k)
                 if (face.vertex[k] >= vertices) return "has a face with a vertex it does not have";
             model.faces.push_back(face);
@@ -241,6 +242,8 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
             if (length > 0) n = {n.x / length, n.y / length, n.z / length};
         }
 
+    model.mirrors = le32(info.data + 4) & 0x40000000;
+    model.mirrors_mix = le32(info.data + 4) & 0x20000000;
     std::vector<FaceType> types;
     if (!read_face_types(types_chunk, types)) return "has a texture entry of unknown kind";
     if (const char* bad = read_faces(model, faces, types, find_chunk(chunks, "3DAL"))) return bad;
