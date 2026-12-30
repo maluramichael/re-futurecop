@@ -16,6 +16,7 @@ constexpr std::uint32_t kCarried = 0x80000000u, kServed = 0xFFFFFFFFu;
 
 constexpr std::size_t kMostParticles = 700;  // program: points of showers
 constexpr float kShortest = 0.1f;            // seconds a particle shows at least
+constexpr float kHalfBody = 0.5f;            // of what has no model, the program's own value
 
 // What an event names besides the four columns of a damage table.
 constexpr int kTorn = 4, kFalls = 5, kShocked = 6;
@@ -198,10 +199,8 @@ private:
     // Whether the chain of that effect comes round to it again.
     bool looped(int bank, int effect) const;
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
-    // Class 94 (sim/showers.cpp): throws the points of a shower. middle: where one that pulls draws them. floor: where
-    // they end without a map. seed: the same one draws the same points, only scattered anew.
-    void shower(const EffectDef& look, const Vec3& at, const Vec3& middle, float floor, const ModelPoints& points,
-                std::uint32_t seed);
+    // Class 94 (sim/showers.cpp): throws the points of a shower around at, for what stands at place.
+    void shower(const EffectDef& d, const Vec3& place, const Vec3& at, const Source& from);
     void step_shower_points();
     // Class 90: throws the pieces of the body. Nothing without one, as in the program.
     void shatter(int bank, const EffectDef& look, const Vec3& place, int depth, const Source& from);

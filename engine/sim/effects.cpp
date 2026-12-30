@@ -15,7 +15,6 @@ constexpr std::size_t kMostLater = 200;
 constexpr std::size_t kMostArcs = 64, kMostHalos = 64, kMostDiscs = 200, kMostRipples = 200;
 // A ring with a positive acceleration never grows slower than this (program: 4096, cells per second).
 constexpr float kSlowestRipple = 4096 / 512.0f * 300 / 256;
-constexpr float kHalfBody = 0.5f;                          // of what has no model, the program's own value
 constexpr int kDeepest = 12;                               // chains of the CD go nine deep
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
@@ -170,9 +169,8 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
 }
 
 void Effects::hang(std::uint32_t actor, int effect, const Vec3& at, float size, Shape shape, const Vec3& own) {
-    Source from{kCarried | actor, false, effect, size, {}, std::move(shape)};
-    from.own = own;
-    spawn(0, effect, at, false, 0, from);
+    spawn(0, effect, at, false, 0,
+          {kCarried | actor, false, effect, size, {}, std::move(shape), false, 0, {}, false, {}, 255, {}, own});
 }
 
 void Effects::take_down(std::uint32_t actor, int effect) {
@@ -303,7 +301,9 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
             particles_.push_back(p);
         }
     } else {
-        shower(d, at, place + own, place.y - (below > 0 ? below : size > 0 ? size : kHalfBody), points, points_seed);
+        Source again = from;
+        again.seed = points_seed;
+        shower(d, place, at, again);
     }
     if (alone || copy) return;
     // Program: the repeats. An endless one stops with what made it; at a place that is gone at once, so it shows once.

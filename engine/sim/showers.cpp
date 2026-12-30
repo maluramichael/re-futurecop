@@ -34,22 +34,39 @@ bool under_floor(const Vec3& at, const Ground& ground) {
     return at.y < below;
 }
 
+// What all points of a shower have in common.
+Particle point_of(const EffectDef& d) {
+    Particle p;
+    p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
+    p.fade = d.fade;
+    p.size = d.size;
+    p.from = d.from;
+    p.to = d.to;
+    p.lift = d.lift;
+    p.pull = d.pull;
+    p.drag = d.drag;
+    p.drift = d.drift;
+    p.colours = d.shape;
+    p.glows = d.glows;
+    return p;
+}
+
 }  // namespace
 
-void Effects::shower(const EffectDef& d, const Vec3& at, const Vec3& middle, float floor, const ModelPoints& points,
-                     std::uint32_t seed) {
+void Effects::shower(const EffectDef& d, const Vec3& place, const Vec3& at, const Source& from) {
     const auto picked = [this](int angle) { return (angle < 0 ? random() * -angle : angle) * kAngle; };
     const float axis_around = picked(d.axis[0]), axis_tip = 1024 * kAngle - picked(d.axis[1]);
     // Program (ComputeEffectPlacement 0x42c850): with its flags the shower turns with the model it is made on.
     const auto placed = [&](const Vec3& v) {
         const Vec3 local = turned(v, axis_around, axis_tip);
-        return d.point_turns ? apply(points.turn, local) : Vec3{local.z, local.y, -local.x};
+        return d.point_turns ? apply(from.points.turn, local) : Vec3{local.z, local.y, -local.x};
     };
     const auto shaken = [this](const Vec3& v, float most) {
         const auto off = [&] { return (random() * 2 - 1) * most; };
         const float x = off(), y = off(), z = off();
         return Vec3{v.x + x, v.y + y, v.z + z};
     };
+    std::uint32_t seed = from.seed;
     const auto drawn = [&] {
         std::swap(seed, seed_);
         const float value = random();
@@ -62,23 +79,12 @@ void Effects::shower(const EffectDef& d, const Vec3& at, const Vec3& middle, flo
         const Vec3 out = turned({0, 1, 0}, around, tip);
         const float speed = d.speed + drawn() * (d.rise - d.speed);
         const float start = d.radius < 0 ? -d.radius * drawn() : d.radius;
-        Particle p;
-        p.middle = middle;
+        Particle p = point_of(d);
+        p.middle = place + from.own;
         p.at = at + placed(shaken(out * start, d.jitter[1]));
         p.way = placed(shaken(out * speed, d.jitter[0]));
-        p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
-        p.fade = d.fade;
-        p.size = d.size;
-        p.from = d.from;
-        p.to = d.to;
-        p.lift = d.lift;
-        p.pull = d.pull;
-        p.drag = d.drag;
-        p.drift = d.drift;
-        p.colours = d.shape;
-        p.glows = d.glows;
         p.dots = d.dots > 0 ? d.dots : 1 + static_cast<int>(random() * (-d.dots - 0.01f));
-        p.floor = floor;
+        p.floor = place.y - (from.below > 0 ? from.below : from.size > 0 ? from.size : kHalfBody);
         particles_.push_back(p);
     }
 }
