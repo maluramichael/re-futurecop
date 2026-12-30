@@ -259,6 +259,37 @@ bool load_art(const MissionFile& common, Art& out) {
     const Resource* font = find_resource(common.resources, "Cfnt", 3);
     if (!sheet || !font) return false;
     out.sheet.width = out.sheet.height = kTextureSize;
+// The overview at the top left of the map screen: the whole area, the player, the marks and the view over them. The
+// program counts in 54 units an axis, two pixels each (ProjectToRadar, FCopLAPD.exe 0x455d30).
+void overview(Overlay& out, const State& state, const MapView& view, const Frame& f) {
+    constexpr float kUnits = 54, kViewEast = 32, kViewSouth = 24;  // the last two in cells
+    constexpr std::uint32_t kGround = 0x80203050, kBrown = 0x80805000, kView = 0x80F8F8F8;
+    const float east_scale = kUnits / std::max(view.high_east - view.low, 1.0f);
+    const float south_scale = kUnits / std::max(view.high_south - view.low, 1.0f);
+    const auto unit = [&](float at, float scale) {
+        return std::clamp(std::floor((at - view.low) * scale + 0.5f), 0.0f, kUnits - 1);
+    };
+    const auto box = [&](float x, float y, float right, float bottom, std::uint32_t c) {
+        out.rect(f.x(x), f.top(y), f.x(right), f.top(bottom), c);
+    };
+    box(6, 6, 114, 114, kGround);
+    for (const float y : {4.0f, 114.0f}) box(4, y, 116, y + 2, kBrown);
+    for (const float x : {4.0f, 114.0f}) box(x, 6, x + 2, 114, kBrown);
+
+    const auto dot = [&](float east, float south, std::uint32_t c) {
+        const float x = 2 * unit(east, east_scale) + 6, y = 2 * unit(south, south_scale) + 6;
+        box(x, y, x + 4, y + 4, c);
+    };
+    dot(state.east, state.south, kWhite);
+    for (const Marker& m : state.markers)
+        if (m.flags & 2) dot(m.east, m.south, colour_of(m.colour));
+
+    const float wide = std::floor(kViewEast * east_scale), tall = std::floor(kViewSouth * south_scale);
+    const float x = std::min(unit(view.east - kViewEast / 2, east_scale), std::max(kUnits - 1 - wide, 0.0f));
+    const float y = std::min(unit(view.south - kViewSouth / 2, south_scale), std::max(kUnits - 1 - tall, 0.0f));
+    box(2 * x + 6, 2 * y + 6, 2 * (x + wide) + 6, 2 * (y + tall) + 6, kView);
+}
+
     return load_page(*sheet, out.sheet.pixels) && parse_font(font->data, out.font);
 }
 
@@ -380,39 +411,19 @@ void draw_map(Overlay& out, const State& state, const MapView& view, int width, 
     // The walker, three times its box.
     arrow(state.east, state.south, state.heading, 0.8f, 0.96f, kWhite);
 
-    // Marks glow and grow again and again, adding their light to what lies under them.
+    // Marks glow and grow again and again, adding twice their light to what lies under them, the triangles too.
     for (const Marker& m : state.markers) {
         if (!(m.flags & 2)) continue;
         const float x = screen_x(m.east), y = screen_y(m.south), radius = 2 * (state.ticks & 0xFF) / 4.0f * s;
         const std::uint32_t c = colour_of(m.colour);
-        for (int i = 0; i < 32; ++i) {
+        for (int i = 0; i < 2 * 32; ++i) {
             const float a = i * kPi / 16, b = (i + 1) * kPi / 16;
             out.triangle(0, {x, y, c, 0, 0}, {x + std::cos(a) * radius, y + std::sin(a) * radius, 0xFF000000, 0, 0},
                          {x + std::cos(b) * radius, y + std::sin(b) * radius, 0xFF000000, 0, 0}, true);
         }
     }
 
-    // The overview at the top left: the whole area, the view in it, the player and the marks.
-    out.rect(f.x(6), f.top(6), f.x(114), f.top(114), 0x80101828);
-    constexpr std::uint32_t kBrown = 0x80402800;
-    for (const float y : {4.0f, 114.0f}) out.rect(f.x(4), f.top(y), f.x(116), f.top(y + 2), kBrown);
-    for (const float x : {4.0f, 114.0f}) out.rect(f.x(x), f.top(6), f.x(x + 2), f.top(114), kBrown);
-    const float east_span = std::max(view.high_east - view.low, 1.0f);
-    const float south_span = std::max(view.high_south - view.low, 1.0f);
-    {
-        const float wide = std::min(32 / east_span * 108, 108.0f), tall = std::min(24 / south_span * 108, 108.0f);
-        const float x = std::clamp((view.east - 16 - view.low) / east_span * 108 + 6, 6.0f, 114 - wide);
-        const float y = std::clamp((view.south - 12 - view.low) / south_span * 108 + 6, 6.0f, 114 - tall);
-        out.rect(f.x(x), f.top(y), f.x(x + wide), f.top(y + tall), 0x60FFFFFF);
-    }
-    const auto dot = [&](float east, float south, std::uint32_t c) {
-        const float x = 2 * std::clamp(std::floor((east - view.low) / east_span * 54), 0.0f, 53.0f) + 6;
-        const float y = 2 * std::clamp(std::floor((south - view.low) / south_span * 54), 0.0f, 53.0f) + 6;
-        out.rect(f.x(x), f.top(y), f.x(x + 4), f.top(y + 4), c);
-    };
-    for (const Marker& m : state.markers)
-        if (m.flags & 2) dot(m.east, m.south, colour_of(m.colour));
-    dot(state.east, state.south, kWhite);
+    overview(out, state, view, f);
 }
 
 }  // namespace hud
