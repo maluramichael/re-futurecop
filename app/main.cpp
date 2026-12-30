@@ -364,6 +364,12 @@ SIZE window_setup(const Options& o, fcop::Settings& settings, fcop::WindowOption
     return size;
 }
 
+// -shot: the first picture. false when it was asked for and cannot be written.
+bool save_shot(fcop::Window& window, const Options& o) {
+    fcop::Image frame;
+    return o.shot.empty() || (window.capture(frame) && fcop::save_bmp(o.shot, frame));
+}
+
 bool original_controls(const Options& o, const fcop::Settings& settings) {
     return o.controls.empty() ? settings.original_controls : o.controls == L"original";
 }
@@ -403,10 +409,7 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     };
     auto mission = start(std::move(level));
     script.mission = mission.get();
-    if (!o.shot.empty()) {
-        fcop::Image frame;
-        if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
-    }
+    if (!save_shot(window, o)) return fail(2, L"Cannot write " + o.shot);
     DWORD last = GetTickCount();
     while (window.pump()) {
         const std::vector<fcop::Input> inputs = window.take_input();
@@ -504,10 +507,7 @@ int run_level(const Options& o, const fcop::GameData& game, fcop::Settings& sett
     animate();
     window.set_scene([&](int width, int height) { return view_of_level.draw(width, height, camera, &still, &moving); });
 
-    if (!o.shot.empty()) {
-        fcop::Image frame;
-        if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
-    }
+    if (!save_shot(window, o)) return fail(2, L"Cannot write " + o.shot);
     DWORD last = GetTickCount();
     bool dragging = false;
     int drag_x = 0, drag_y = 0;
@@ -602,10 +602,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
     flow.compose(picture);
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, picture, view);
     shown = &window;
-    if (!o.shot.empty()) {
-        fcop::Image frame;
-        if (!window.capture(frame) || !fcop::save_bmp(o.shot, frame)) return fail(2, L"Cannot write " + o.shot);
-    }
+    if (!save_shot(window, o)) return fail(2, L"Cannot write " + o.shot);
 
     std::unique_ptr<Mission> mission;
     std::unique_ptr<Level> loaded;  // read, waiting for the loading picture to have been seen

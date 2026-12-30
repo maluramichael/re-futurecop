@@ -5,13 +5,13 @@ add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp 
   test_sim.cpp test_terrain.cpp
   test_script.cpp test_precinct.cpp test_sides.cpp test_movers.cpp test_mission.cpp ${CMAKE_SOURCE_DIR}/app/mission.cpp
   ${CMAKE_SOURCE_DIR}/app/mission_music.cpp test_music.cpp
-  test_settings.cpp test_launcher.cpp
+  test_settings.cpp test_internal_menu.cpp test_launcher.cpp
   test_opponent.cpp test_showcase.cpp test_broken_files.cpp test_reports.cpp)
 target_include_directories(futurecop_test PRIVATE ${CMAKE_SOURCE_DIR}/app)
 target_compile_definitions(futurecop_test PRIVATE FUTURECOP_ROUTES="${CMAKE_CURRENT_SOURCE_DIR}/playthrough")
 target_compile_definitions(futurecop_test PRIVATE FUTURECOP_SOURCE="${CMAKE_SOURCE_DIR}")
 target_link_libraries(futurecop_test PRIVATE fcop_engine futurecop_launcher_model)
-# test_picture.cpp and test_launcher.cpp start the programs next to the test: one folder for all of them
+# test_picture.cpp, test_internal_menu.cpp and test_launcher.cpp start the programs next to the test: one folder for all of them
 # (tools/build.py, the check builds, elsewhere CMAKE_RUNTIME_OUTPUT_DIRECTORY).
 add_dependencies(futurecop_test futurecop futurecop_launcher)
 re_test_main(futurecop_test FUTURECOP FCopLAPD/missions/GlblData)

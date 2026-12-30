@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <string>
 
 #include "core/os.h"
@@ -125,6 +126,21 @@ inline int run_program(const std::wstring& exe, const std::wstring& args, std::s
     }
     DeleteFileW(log.c_str());
     return static_cast<int>(code);
+}
+
+// Runs futurecop.exe next to the test, its stderr goes into text. Returns the exit code, -1 when it did not start.
+inline int run_app(const std::wstring& args, std::string& text) {
+    return run_program(exe_folder() + L"\\futurecop.exe", args, text);
+}
+
+// Writes a file, no bytes delete it.
+inline void put(const std::wstring& path, const std::string& bytes) {
+    if (bytes.empty()) {
+        DeleteFileW(path.c_str());
+        return;
+    }
+    const std::unique_ptr<FILE, int (*)(FILE*)> file(_wfopen(path.c_str(), L"wb"), &std::fclose);
+    if (file) std::fwrite(bytes.data(), 1, bytes.size(), file.get());
 }
 
 }  // namespace fcop::test

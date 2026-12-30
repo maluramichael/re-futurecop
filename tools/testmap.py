@@ -22,17 +22,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
-GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "launcher", "menu", "mission",
-          "mission_file", "model", "movers", "music", "opponent", "picture", "precinct", "radio", "script",
+GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "internal_menu", "launcher", "menu",
+          "mission", "mission_file", "model", "movers", "music", "opponent", "picture", "precinct", "radio", "script",
           "settings", "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
 # What only shows. No autopilot mission, no Precinct Assault match.
-DRAWING = ["broken_files", "effects", "mission", "model", "picture", "showcase", "terrain"]
-HUD = ["broken_files", "mission", "picture", "showcase", "supplies"]
-MENU = ["broken_files", "menu", "mission", "picture", "reports", "settings"]
-DESKTOP = ["launcher", "menu", "picture", "reports", "settings"]  # dialogs, windows beside the game
-PLATFORM = ["broken_files", "effects", "menu", "model", "music", "picture", "radio", "reports", "showcase",
-            "terrain"]
+DRAWING = ["broken_files", "effects", "mission", "model", "internal_menu", "picture", "showcase", "terrain"]
+HUD = ["broken_files", "mission", "internal_menu", "picture", "showcase", "supplies"]
+MENU = ["broken_files", "menu", "mission", "internal_menu", "picture", "reports", "settings"]
+DESKTOP = ["launcher", "menu", "internal_menu", "picture", "reports", "settings"]  # dialogs, windows beside the game
+PLATFORM = ["broken_files", "effects", "menu", "model", "music", "internal_menu", "picture", "radio",
+            "reports", "showcase", "terrain"]
 # Movement, fire, enemies, mission scripts: whatever plays the game.
 PLAY = [g for g in GROUPS if g not in ("formats", "game_data", "launcher", "menu", "mission_file", "settings",
                                        "terrain")]
@@ -57,7 +57,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("engine/data/scene_mesh.cpp", DRAWING),
     ("engine/sim/effects.*", DRAWING), ("engine/sim/debris.cpp", DRAWING), ("engine/sim/gun_view.*", DRAWING),
     ("engine/gfx/*", DRAWING), ("engine/gfx_gl/*", DRAWING), ("engine/platform/terrain_view.*", DRAWING),
-    ("engine/sim/chase_camera.*", ["mission", "picture", "sim"]),
+    ("engine/sim/chase_camera.*", ["internal_menu", "mission", "picture", "sim"]),
     ("engine/sim/*", PLAY), ("app/mission.*", PLAY), ("engine/data/effects.*", PLAY),
     ("engine/data/speech.*", PLAY),
     ("engine/data/music.*", ["mission", "music", "showcase"]),
@@ -69,7 +69,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("app/main.cpp", [*DESKTOP, "showcase"]), ("app/settings_*", DESKTOP), ("app/dialog.*", DESKTOP),
     ("app/system*", DESKTOP), ("launcher/*", ["launcher", "reports", "settings"]), ("setup/*", ["launcher", "reports", "settings"]),
     ("app/showcase.*", ["mission", "showcase"]), ("app/stages.h", ["mission", "showcase"]),
-    ("engine/platform/controls*", ["menu", "mission", "picture", "sim"]),
+    ("engine/platform/controls*", ["internal_menu", "menu", "mission", "picture", "sim"]),
     ("engine/platform/*", PLATFORM),
 ]
 

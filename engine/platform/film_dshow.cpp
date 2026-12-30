@@ -198,8 +198,9 @@ bool start(Player& p, Graph& g) {
            SUCCEEDED(g.control->Run());
 }
 
-// Hands the picture due now and the end of the film to the caller.
+// Takes a new volume and hands the picture due now and the end of the film to the caller.
 void poll(Player& p, Graph& g, std::vector<uint32_t>& buffer, Image& next) {
+    apply_volume(p, g);
     long size = static_cast<long>(buffer.size()) * static_cast<long>(sizeof(uint32_t));
     if (SUCCEEDED(g.grabber->GetCurrentBuffer(&size, reinterpret_cast<long*>(buffer.data())))) {
         next.width = g.width;
@@ -231,10 +232,7 @@ void play(const std::shared_ptr<Player>& p) {
             if (p->opened) {
                 std::vector<uint32_t> buffer(static_cast<size_t>(g.width) * g.height);
                 Image next;
-                while (WaitForSingleObject(p->stop, 10) == WAIT_TIMEOUT) {
-                    apply_volume(*p, g);
-                    poll(*p, g, buffer, next);
-                }
+                while (WaitForSingleObject(p->stop, 10) == WAIT_TIMEOUT) poll(*p, g, buffer, next);
             }
             if (g.control.p) g.control->Stop();
         }
