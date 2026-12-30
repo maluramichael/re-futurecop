@@ -64,7 +64,7 @@ Alles **belegt** durch den Test (die Route läuft durch, er prüft auch die vier
 | Türme | 345 vom Auslöser aus, 110 von Westen |
 | Boss | Kanone 358 von der Kante nördlich der Senke, sechs Sekunden nach ihrem Tod ist der Einsatz gewonnen |
 
-Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route nimmt Panzerung an den Stationen 421, 220, 104 und 637 (bei der Sternwarte). Turm 110 fällt durch den Mörser, den der Unterboss übrig lässt, dann füllt ihn die Station 743 (nur einmal) für Turm 345. Am tiefsten steht die Panzerung bei 23 Prozent, am Ende sind es etwa 55.
+Alle Schalter und Aufzüge nehmen die Aktionstaste (`hold action 1`). Die Route nimmt Panzerung an den Stationen 421, 220, 104 und 637 (bei der Sternwarte). Turm 110 fällt durch den Mörser, den der Unterboss übrig lässt, dann füllt ihn die Station 743 (nur einmal) für Turm 345. Am tiefsten steht die Panzerung bei 10 Prozent, am Ende sind es etwa 81.
 
 Die Kanone lässt sich erfassen wie im Original (`kampf.md`), ihre Schildblätter nicht. Aus der Senke verdeckt eine Kante die Schusslinie, deshalb steht der Walker oben (am Original nachgemessen: dort trifft die Mini-Gun, aus der Senke nicht).
 
@@ -81,12 +81,12 @@ Alles **belegt** durch den Test, er prüft auch, dass kein unbekanntes Skriptbyt
 | Panzerzone | die Panzer 182, 183 und 251 vom Tor aus, danach Panzerung |
 | Arena | die vier Anlagen 58, 140, 69 und 70 schalten den Magneten ab |
 | Lockdown | die Schalter 222, 224, 298 und 153 öffnen die Türen nach Osten |
-| Fahrzeugzone | die Flieger 85, 36 und 40, dann die Panzer; Munition, verstärkte Raketen und Panzerung von den Stationen |
+| Fahrzeugzone | die Flieger 85, 36 und 40, dann die Panzer; das Tor zur Panzerung öffnet, wenn alle sechs der Gruppe 57 gefallen sind; Munition, verstärkte Raketen und Panzerung von den Stationen |
 | Öfen | Schalter 248 stellt die Flammen ab |
 | Unterboss | der Riesenpanzer; der Gitterboden bricht mit ihm weg, der Spieler fällt in den Tunnel |
 | Turm | Schild 198, Schaft 199 von der oberen Ebene, dann die fliegende Kanzel 288 |
 
-Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung bei 26 Prozent, am Ende sind es etwa 33: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
+Die Stationen sind fest und stehen in einem Graben: der Walker läuft von der Seite heran und drückt, bis sie dient. Panzerung von 117, 176 und 150, die Mini-Gun von 305 und 229, Raketen von 306, 297 und 201. Am tiefsten steht die Panzerung am Ende, bei etwa 32 Prozent: Änderungen an Schaden, Wegen oder Gegnern können die Route brechen. Jede Versorgungsstation dient hier nur einmal.
 
 ## Weg durch La Brea Tar Pits
 
@@ -106,7 +106,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 | Laufsteg | als Hover mit Anlauf über das Ende |
 | Boss | Panzerung oben, die Gegner am Fuß der Rampe, dann die Priesterin 84 von der Tür aus |
 
-Panzerung von den Stationen 381, 267, 82 und 355, Spezial von 53, Torpedos von 354. Am tiefsten steht die Panzerung bei 17 Prozent, am Ende sind es etwa 29 und nur noch Schüsse der Mini-Gun.
+Panzerung von den Stationen 381, 267, 82 und 355, Spezial von 53, Torpedos von 354. Am tiefsten steht die Panzerung bei 14 Prozent, am Ende sind es etwa 61 und nur noch Schüsse der Mini-Gun.
 
 ## Weg durch Venice Beach
 
@@ -164,7 +164,7 @@ Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. A
 | Abschnitt | Was nötig ist |
 |---|---|
 | Teil 1, Höfe | die Schalter in den zwei Höfen in der Reihenfolge, in der sie aufleuchten (181, 52, 218, 214, 337, 336, 333, 39): jeder schaltet Laser vor dem nächsten ab. Danach Panzerung (Station 16) |
-| Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, erst die Geschütze an den Gruben im Osten, dann die Sperre 128 in der Lücke der Mauer und Panzerung (Station 103). Am Ende des Teils bleiben etwa 65 Prozent |
+| Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, erst die Geschütze an den Gruben im Osten, dann die Sperre 128 in der Lücke der Mauer und Panzerung (Station 103). Am Ende des Teils bleiben etwa 73 Prozent |
 | Teil 1, Insel | die Rampe hinauf, von der Insel in die Lücke springen, die zwei Schalter, die zählen, der dritte vor dem Katapult |
 | Teil 1, Katapult | als Hover in das Feld: die Box 6 gewinnt den Teil, Teil 2 lädt |
 | Teil 2, Wasser | als Hover um die Mauern im Wasser nach Osten, auf die Box der Schleuse, die sich füllt (300 Schritte warten) |
