@@ -35,3 +35,5 @@ Engine and launcher also build natively on Linux ([linux.md](linux.md)) and on m
     sh tools/build-mac.sh -t
 
 GitHub builds Linux on every push (`.github/workflows/platforms.yml`). A second job builds it with AddressSanitizer and UndefinedBehaviorSanitizer of clang and runs the tests without game data. `tests/test_broken_files.cpp` damages files with a fixed seed: a new file reader gets a case there, and `FUTURECOP_TEST_BROKEN_ROUNDS=<n>` runs each case longer.
+
+`tests/test_reports.cpp` holds the faults players reported in the other game rebuilds, so that they do not show up here: each case is named `report_<kind>`, and the family check looks for these names.

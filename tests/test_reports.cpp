@@ -1,0 +1,251 @@
+// What players of the other game rebuilds reported and this game must not get (docs/building.md). The names
+// report_... are looked for by the family check.
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <random>
+#include <regex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "core/background.h"
+#include "core/os.h"
+#include "core/settings.h"
+#include "data/game_data.h"
+#include "flow/save.h"
+#include "menu/menu.h"
+#include "platform/film.h"
+#include "platform/window.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+std::string content(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void write(const std::wstring& path, const std::string& bytes) {
+    std::ofstream out(std::filesystem::path(path), std::ios::binary);
+    check(static_cast<bool>(out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()))),
+          "write " + fcop::utf8(path));
+}
+
+// The folders of the path below the test exe, made one by one; the full path comes back.
+std::wstring folder(const std::vector<std::wstring>& names) {
+    std::wstring path = fcop::test::exe_folder();
+    for (const std::wstring& name : names) {
+        path += L"\\" + name;
+        CreateDirectoryW(path.c_str(), nullptr);
+    }
+    return path;
+}
+
+// The longest list of numbers or run of \x escapes outside comments, and whether there is inline assembly.
+struct Scan {
+    int table = 0;
+    bool assembly = false;
+};
+
+bool word(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+// Past the quote that closes what opens at i, counting the \x escapes on the way.
+size_t past_quote(const std::string& text, size_t i, int& escapes) {
+    const char quote = text[i];
+    for (++i; i < text.size() && text[i] != quote && text[i] != '\n'; ++i) {
+        if (text[i] != '\\' || i + 1 >= text.size()) continue;
+        if (text[++i] == 'x') ++escapes;
+    }
+    return i + 1;
+}
+
+// Past the comment that starts at i, i itself when none does.
+size_t past_comment(const std::string& text, size_t i) {
+    if (text.compare(i, 2, "//") == 0) return std::min(text.size(), text.find('\n', i));
+    if (text.compare(i, 2, "/*") != 0) return i;
+    const size_t end = text.find("*/", i + 2);
+    return end == std::string::npos ? text.size() : end + 2;
+}
+
+Scan scan(const std::string& text) {
+    const std::set<std::string> assembly = {"asm", "_asm", "__asm", "__asm__"};
+    Scan out;
+    int run = 0;
+    for (size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        const size_t after = past_comment(text, i);
+        int escapes = 0;
+        if (after != i) {
+            i = after;
+        } else if (c == '"') {
+            i = past_quote(text, i, escapes);
+            out.table = std::max(out.table, escapes);
+            run = 0;
+        } else if (c == '\'' || std::isdigit(static_cast<unsigned char>(c))) {
+            if (c == '\'') i = past_quote(text, i, escapes);
+            while (c != '\'' && i < text.size() && (word(text[i]) || text[i] == '.' || text[i] == '\'')) ++i;
+            out.table = std::max(out.table, ++run);
+        } else if (word(c)) {
+            const size_t from = i;
+            while (i < text.size() && word(text[i])) ++i;
+            out.assembly = out.assembly || assembly.count(text.substr(from, i - from)) > 0;
+            run = 0;
+        } else {
+            // What may stand between two numbers of a list.
+            if (!std::isspace(static_cast<unsigned char>(c)) && std::string(",{}+-").find(c) == std::string::npos)
+                run = 0;
+            ++i;
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+RE_TEST(report_long_uptime_frame_time_at_28_days_and_across_the_wrap) {
+    const DWORD days28 = 28u * 24 * 60 * 60 * 1000;
+    check(fcop::passed_ms(days28 + 16, days28) == 16, "28 days after the start of the system");
+    check(fcop::passed_ms(10, 0xFFFFFFF0u) == 26, "across the wrap after 49.7 days");
+}
+
+RE_TEST(report_long_uptime_a_script_wait_ends_across_the_wrap) {
+    const fcop::Pause none;
+    check(!none.running(0) && !none.running(28u * 24 * 60 * 60 * 1000), "no wait, however long the system runs");
+    const fcop::Pause pause{0xFFFFFF00u, 1000};
+    check(pause.running(0xFFFFFF10u) && pause.running(200), "still waiting on both sides of the wrap");
+    check(!pause.running(1000), "and over after its length");
+}
+
+RE_TEST(report_wide_screen_the_picture_is_centred_and_the_mouse_reaches_its_corners) {
+    // Full screen, and the client area of a maximised window: the title bar and the task bar take some rows.
+    for (const SIZE client : {SIZE{3440, 1440}, SIZE{5120, 1440}, SIZE{3440, 1369}, SIZE{5120, 1369}})
+        for (const bool whole : {false, true}) {
+            const std::string label =
+                std::to_string(client.cx) + "x" + std::to_string(client.cy) + (whole ? " integer" : " fitted") + ": ";
+            const re::Fit fit = fcop::picture_fit(client, fcop::kMenuWidth, fcop::kMenuHeight, whole);
+            const RECT to = fcop::picture_rect(fit, client, fcop::kMenuWidth, fcop::kMenuHeight);
+            const LONG w = to.right - to.left, h = to.bottom - to.top;
+            check(to.left >= 0 && to.top >= 0 && to.right <= client.cx && to.bottom <= client.cy,
+                  label + "inside the client area");
+            check(std::abs(to.left - (client.cx - to.right)) <= 1 && std::abs(to.top - (client.cy - to.bottom)) <= 1,
+                  label + "centred");
+            check(std::abs(3 * w - 4 * h) <= 4, label + "4:3, " + std::to_string(w) + "x" + std::to_string(h));
+            for (const int x : {0, fcop::kMenuWidth - 1})
+                for (const int y : {0, fcop::kMenuHeight - 1}) {
+                    const POINT back = fcop::picture_of(fit, fcop::client_of(fit, x, y));
+                    check(back.x == x && back.y == y, label + "a menu corner comes back");
+                }
+            // The outermost pixels of the drawn picture are the outermost of the menu.
+            const POINT first = fcop::picture_of(fit, {to.left, to.top});
+            const POINT last = fcop::picture_of(fit, {to.right - 1, to.bottom - 1});
+            check(first.x == 0 && first.y == 0 && last.x == fcop::kMenuWidth - 1 && last.y == fcop::kMenuHeight - 1,
+                  label + "the edges of the picture are the edges of the menu");
+        }
+}
+
+RE_TEST(report_folder_names_space_and_alphabets) {
+    // Umlauts, Cyrillic and a space in one path, for the game and for the program.
+    const std::wstring name = L"report \u00C4\u00F6\u00FC \u0418\u0433\u0440\u044B";
+    const std::wstring game = folder({name, L"game"}), program = folder({name, L"program"});
+
+    const std::wstring missions = folder({name, L"game", L"missions"});
+    std::vector<std::wstring> files = {L"Load.BMP"};
+    for (const wchar_t* mission : {L"ConFt", L"GlblData", L"HK", L"JOKE", L"LAX1", L"LAX2", L"M1A1", L"M2C", L"M3A",
+                                   L"M3B", L"M4A1", L"Mp", L"OV", L"OVMP", L"Slim", L"Un"})
+        files.emplace_back(mission);
+    for (const std::wstring& file : files) write(missions + L"\\" + file, "LRTC");
+    const fcop::GameData data = fcop::find_game_data(game);
+    check(data.error.empty() && data.root == game, "the game is found: " + fcop::utf8(data.error));
+
+    const std::wstring ini = program + L"\\futurecop.ini", sav = program + L"\\futurecop.sav";
+    const std::wstring log = program + L"\\futurecop.log";
+    fcop::Settings settings = fcop::load_settings(ini);
+    settings.data = game;
+    check(fcop::save_settings(ini, settings) && fcop::data_folder(ini) == game, "futurecop.ini");
+    fcop::Choice choice, loaded;
+    choice.progress = 3;
+    check(fcop::save_game(sav, choice) && fcop::load_game(sav, loaded) && loaded.progress == 3, "futurecop.sav");
+
+    constexpr bool kUnseen = false;
+    fcop::open_log(program, kUnseen);
+    re::log_line("report line");
+    re::log_open("");  // shuts the file again
+    check(content(std::filesystem::path(log)).find("report line") != std::string::npos, "futurecop.log");
+
+    for (const std::wstring& path : {ini, sav, log}) DeleteFileW(path.c_str());
+    for (const std::wstring& file : files) DeleteFileW((missions + L"\\" + file).c_str());
+    for (const std::wstring& dir : {missions, game, program, folder({name})}) RemoveDirectoryW(dir.c_str());
+}
+
+RE_TEST(report_movies_broken_film_is_skipped) {
+    const std::wstring data = folder({L"report-film"}), videos = folder({L"report-film", L"Video"});
+    std::mt19937 random(1998);
+    std::string noise(1 << 16, '\0');
+    for (char& byte : noise) byte = static_cast<char>(random() & 0xFF);
+    // Pure noise, and noise behind the start of an MPEG stream: the second gets further into the decoder.
+    for (const std::string& bytes : {noise, std::string("\0\0\x01\xBA", 4) + noise}) {
+        const std::wstring path = videos + L"\\intro.mpg";
+        write(path, bytes);
+        const DWORD begin = GetTickCount();
+        {
+            constexpr bool kWithSound = false;
+            const auto film = fcop::Film::open(path, kWithSound);
+            // No film at all is the game going on at once. A film has to end by itself.
+            bool done = !film;
+            for (int i = 0; i < 3000 && !done; ++i, Sleep(10)) done = film->finished();
+            check(done, "the film ends, the program does not stay on it");
+        }
+        check(fcop::passed_ms(GetTickCount(), begin) < 60 * 1000, "and soon, closing it too");
+        DeleteFileW(path.c_str());
+    }
+    RemoveDirectoryW(videos.c_str());
+    RemoveDirectoryW(data.c_str());
+}
+
+RE_TEST(report_no_original_content_no_assembly_and_no_byte_tables) {
+    std::string list;
+    for (int i = 0; i < 300; ++i) list += "0x" + std::to_string(i % 10) + ", ";
+    check(scan("int a[] = {" + list + "};").table == 300 && scan("__asm { nop }").assembly &&
+              scan("// __asm\nint b[] = {1, 2}; /* {" + list + "} */").table == 2,
+          "the search finds what it looks for, and not in comments");
+
+    const std::set<std::string> code = {".cpp", ".h", ".c", ".mm", ".inl", ".rc"};
+    int files = 0;
+    for (const char* top : {"engine", "app", "launcher", "setup"}) {
+        const std::filesystem::path root = std::filesystem::u8path(FUTURECOP_SOURCE) / top;
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
+            const std::string kind = entry.path().extension().string();
+            const std::string name = std::string(top) + "/" + entry.path().filename().string();
+            check(kind != ".asm" && kind != ".s", name + " is machine code");
+            if (!code.count(kind)) continue;
+            ++files;
+            const Scan found = scan(content(entry.path()));
+            check(!found.assembly, name + " has inline assembly");
+            check(found.table <= 256, name + " has a table of " + std::to_string(found.table) + " numbers");
+        }
+    }
+    check(files > 50, "the sources were read: " + std::to_string(files));
+}
+
+RE_TEST(report_no_original_content_the_setup_carries_only_our_files) {
+    // What the setup writes is what it carries, its own copy, futurecop.ini and shortcuts: nothing of the game.
+    const std::filesystem::path setup = std::filesystem::u8path(FUTURECOP_SOURCE) / "setup";
+    const std::string cmake = content(setup / "CMakeLists.txt");
+    const std::regex payload("RCDATA \\\\\"(.*?)\\\\\"");
+    std::set<std::string> carried;
+    for (std::sregex_iterator at(cmake.begin(), cmake.end(), payload), end; at != end; ++at) carried.insert((*at)[1]);
+    const std::set<std::string> ours = {"$<TARGET_FILE:futurecop>", "$<TARGET_FILE:futurecop_launcher>",
+                                        "${CMAKE_SOURCE_DIR}/LICENSE", "${CMAKE_SOURCE_DIR}/NOTICE",
+                                        "${anvil_SOURCE_DIR}/third_party/archivo/OFL.txt"};
+    check(carried == ours, "the payload of the setup: " + std::to_string(carried.size()) + " files");
+    check(content(setup / "setup.rc").find("RCDATA") == std::string::npos, "and none in setup.rc");
+}

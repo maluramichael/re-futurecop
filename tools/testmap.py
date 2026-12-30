@@ -24,14 +24,14 @@ REPO = Path(__file__).resolve().parent.parent
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
 GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "game_data", "launcher", "menu", "mission",
           "mission_file", "model", "movers", "opponent", "picture", "precinct", "radio", "script", "settings",
-          "showcase", "sides", "sim", "supplies", "terrain", "matches", "secrets", *MISSIONS]
+          "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
 # What only shows. No autopilot mission, no Precinct Assault match.
 DRAWING = ["broken_files", "effects", "mission", "model", "picture", "showcase", "terrain"]
 HUD = ["broken_files", "mission", "picture", "showcase", "supplies"]
-MENU = ["broken_files", "menu", "mission", "picture", "settings"]
-DESKTOP = ["launcher", "menu", "picture", "settings"]  # dialogs, windows beside the game
-PLATFORM = ["broken_files", "effects", "menu", "model", "picture", "radio", "showcase", "terrain"]
+MENU = ["broken_files", "menu", "mission", "picture", "reports", "settings"]
+DESKTOP = ["launcher", "menu", "picture", "reports", "settings"]  # dialogs, windows beside the game
+PLATFORM = ["broken_files", "effects", "menu", "model", "picture", "radio", "reports", "showcase", "terrain"]
 # Movement, fire, enemies, mission scripts: whatever plays the game.
 PLAY = [g for g in GROUPS if g not in ("formats", "game_data", "launcher", "menu", "mission_file", "settings",
                                        "terrain")]
@@ -62,7 +62,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("engine/menu/*", MENU), ("engine/flow/*", MENU), ("engine/data/menu_art.*", MENU),
     ("app/internal_menu.*", MENU), ("engine/core/settings.*", [*MENU, "launcher"]),
     ("app/main.cpp", [*DESKTOP, "showcase"]), ("app/settings_*", DESKTOP), ("app/dialog.*", DESKTOP),
-    ("app/system*", DESKTOP), ("launcher/*", ["launcher", "settings"]), ("setup/*", ["launcher", "settings"]),
+    ("app/system*", DESKTOP), ("launcher/*", ["launcher", "reports", "settings"]), ("setup/*", ["launcher", "reports", "settings"]),
     ("app/showcase.*", ["mission", "showcase"]), ("app/stages.h", ["mission", "showcase"]),
     ("engine/platform/controls*", ["menu", "mission", "picture", "sim"]),
     ("engine/platform/*", PLATFORM),
