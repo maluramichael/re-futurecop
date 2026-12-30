@@ -4,7 +4,8 @@
 // off by patching the imports of the game's exe. The game draws in software; Direct3D is not replaced.
 //   ORACLE_OUT    folder for pictures and logs
 //   ORACLE_STEPS  steps separated by ";" (wait, shot, click, key, mission, weapons, lock, run, place, onto, ahead,
-//                 set, watch, combat, mute, peek, actors, corners, glows, fragments), the process ends after the last one
+//                 set, watch, combat, mute, peek, actors, corners, glows, showers, fragments), the process ends after
+//                 the last one
 // All addresses and offsets below belong to FCopLAPD.exe of the CD of 1998-10-29 (run.py checks its SHA256).
 #include <windows.h>
 
@@ -240,6 +241,24 @@ void record_glows() {
     std::fflush(g_glows);
 }
 
+// The showers step: every point of every shower (class 94, list 0x4a137c): effect, the place of its actor, then place
+// (from there) and speed in 512ths of a cell, life in ticks, size in pixels and colour.
+FILE* g_showers = nullptr;
+
+void record_showers() {
+    if (!g_showers) return;
+    for (DWORD e = at<DWORD>(0x4a137c), n = 0; e && n < 200; e = at<DWORD>(e), ++n) {
+        int i = 0;
+        for (DWORD p = at<DWORD>(e + 0x68); p && i < 700; p = at<DWORD>(p), ++i)
+            std::fprintf(g_showers, "%d,%08lx,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", g_step, e,
+                         at<BYTE>(at<DWORD>(e + 0x20) + 0x14), i, at<int>(e + 0x28), at<int>(e + 0x2c),
+                         at<int>(e + 0x30), at<short>(p + 4), at<short>(p + 6), at<short>(p + 8), at<short>(p + 0xc),
+                         at<short>(p + 0xe), at<short>(p + 0x10), at<WORD>(p + 0x18) & 0x1fff, at<WORD>(p + 0x18) >> 13,
+                         at<BYTE>(p + 0x15), at<BYTE>(p + 0x16), at<BYTE>(p + 0x17));
+    }
+    std::fflush(g_showers);
+}
+
 // The fragments step: every part of every model that flies apart limb by limb (handler 0x429910): the place and the
 // middle of the actor, how deep the floor is under the middle, how many parts still fly, then offset, speed, turn, fall
 // (0 landed) and spin of the part, and which faces show (a bit each).
@@ -284,6 +303,7 @@ void record() {
     record_watched();
     record_combat();
     record_glows();
+    record_showers();
     record_fragments();
     static bool boxed = false;
     if (boxed) return;
@@ -749,6 +769,12 @@ DWORD WINAPI drive(void*) {
                 std::fputs("step,glow,flags,point,x,y,z,vx,vy,vz,size,stage,red,green,blue\n", g_glows);
             }
             say("glows");
+        } else if (step == "showers") {
+            if (!g_showers) {
+                g_showers = std::fopen((g_out + "\\showers.csv").c_str(), "w");
+                std::fputs("step,shower,effect,point,x,y,z,px,py,pz,vx,vy,vz,life,size,red,green,blue\n", g_showers);
+            }
+            say("showers");
         } else if (step == "fragments") {
             if (!g_fragments) {
                 g_fragments = std::fopen((g_out + "\\fragments.csv").c_str(), "w");

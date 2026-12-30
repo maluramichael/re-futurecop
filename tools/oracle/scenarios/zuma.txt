@@ -17,7 +17,8 @@ actors generator
 place 983040 720896 3072
 run 90
 shot gate
-# the magnet arena and the lockdown switch
+# the magnet arena and the lockdown switch, the sparks of the magnet in showers.csv
+showers
 place 688128 671744 3072
 run 90
 shot arena

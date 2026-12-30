@@ -57,6 +57,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `peek <actor> <offset> <count> [<skip>]` | writes that many bytes of the actor's object, from the hex offset on, to `oracle.log`; skip passes over that many actors of the number (a turret is its base, then its gun) |
 | `middle <actor>` | writes to `oracle.log` what the walker is locked on to, and every actor of that number with class, flags, place, the middle it is aimed at (+0x5c) and heading |
 | `glows` | from the next step on, every point of every glow (class 87) to `glows.csv`: place, velocity, size, colour stage, colour |
+| `showers` | from the next step on, every point of every shower (class 94) to `showers.csv`: place of the actor, place from there, speed, life, size, colour |
 | `fragments` | from the next step on, every limb of a model that flies apart (class 90 with flag `0x10`) to `fragments.csv`: place, speed, turn, fall, spin and the faces that show |
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
