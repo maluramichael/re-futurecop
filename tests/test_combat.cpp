@@ -974,38 +974,42 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
     check(g.combat.shots().back().start.z == -15.75f, "then the left one");
 }
 
+namespace {
+
 // The arm guns beside a walker that looks east, the right one first.
 constexpr std::array<fcop::Vec3, 2> kArms{{{4, 0.75f, -16.25f}, {4, 0.75f, -15.75f}}};
+constexpr fcop::Vec3 kMount{4, 0.75f, -16};
 
 // The cockpit leans toward the lock, in steps of 1/4096 turn.
 bool near_to(float a, float b) {
     return std::fabs(a - b) < 0.01f;
 }
 
-// The shots of the gun and the special slot too (0x4590d0, 0x4595e0): a ray aims from the arm, a shell starts there.
+// Four rays, each made at the arm by the parity of what is left and aimed from there at the target straight ahead.
+void rays_leave_the_arms_in_turn(Game& g) {
+    for (int shot = 0; shot < 4; ++shot) {
+        const float side = (g.power() ? g.power() : g.ammo(0)) % 2 ? -15.75f : -16.25f;
+        g.combat.take_events();
+        g.hold(fcop::kGun, 1);
+        const std::vector<fcop::EffectEvent> events = g.combat.take_events();
+        check(!events.empty() && near_to(events[0].at.z, side), "at its arm");
+        check(!events.empty() && near_to(events[0].way.z, -16 - side), "aimed from its arm");
+    }
+}
+
+}  // namespace
+
+// The shots of the gun and the special slot too (0x4590d0, 0x4595e0).
 RE_TEST(gun_and_special_shots_leave_the_arms_in_turn) {
     Range r;
     r.turret(10, 8, 0, 5000);
     r.scene.actors.push_back(weapon(5, kLaser));
-    Game mini(r), laser(r, kLaser);
-    for (Game* g : {&mini, &laser}) {
-        g->combat.arms(kArms, {4, 0.75f, -16});
-        g->hold(0, 1);
-        for (const bool boosted : {false, true}) {
-            if (boosted && g == &mini) break;  // the range gives it no boosted block
-            if (boosted) g->boost();
-            for (int shot = 0; shot < 4; ++shot) {
-                const float side = (boosted ? g->power() : g->ammo(0)) % 2 ? -15.75f : -16.25f;
-                g->combat.take_events();
-                g->hold(fcop::kGun, 1);
-                const std::vector<fcop::EffectEvent> events = g->combat.take_events();
-                check(!events.empty() && near_to(events[0].at.z, side) && near_to(events[0].way.z, -16 - side),
-                      "aimed from its arm");
-            }
-        }
-    }
-    Game mortar(r);
-    mortar.combat.arms(kArms, {4, 0.75f, -16});
+    Game mini(r), laser(r, kLaser), mortar(r);
+    for (Game* g : {&mini, &laser, &mortar}) g->combat.arms(kArms, kMount);
+    rays_leave_the_arms_in_turn(mini);
+    rays_leave_the_arms_in_turn(laser);
+    laser.boost();
+    rays_leave_the_arms_in_turn(laser);
     for (int shot = 0; shot < 4; ++shot) {
         const float side = mortar.ammo(2) % 2 ? -15.75f : -16.25f;
         mortar.hold(fcop::kSpecial, 1);
@@ -1026,8 +1030,8 @@ RE_TEST(electric_gun_and_flames_stay_on_the_right_arm) {
     r.scene.actors.push_back(weapon(5, kElectric));
     r.scene.actors.push_back(weapon(6, kFlames));
     Game electric(r, kElectric), flames(r, kFlames, &effects);
-    electric.combat.arms(kArms, {4, 0.75f, -16});
-    flames.combat.arms(kArms, {4, 0.75f, -16});
+    electric.combat.arms(kArms, kMount);
+    flames.combat.arms(kArms, kMount);
     for (int step = 0; step < 6; ++step) {
         const int left = electric.ammo(0);
         electric.combat.take_events();
