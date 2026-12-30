@@ -69,7 +69,9 @@ if(WIN32)
   target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)
 else()
   target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp platform/controls_sdl.cpp
-                 platform/film_ffmpeg.cpp platform/sound_sdl.cpp platform/window_sdl.cpp)
+                 platform/decoder_ffmpeg.cpp platform/decoder_ffmpeg.h platform/film_ffmpeg.cpp
+                 platform/film_sound_ffmpeg.cpp platform/film_sound_ffmpeg.h platform/sound_sdl.cpp
+                 platform/window_sdl.cpp)
   target_include_directories(fcop_engine PUBLIC gfx_gl)
   target_link_libraries(fcop_engine PUBLIC anvil::core anvil::sdl)
   if(APPLE)

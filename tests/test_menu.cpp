@@ -1,5 +1,11 @@
 // Menu pictures, menu logic, mouse mapping, settings, films and sounds.
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
+
+#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -456,6 +462,54 @@ RE_TEST_DATA(a_film_that_hangs_is_given_up) {
     }
     _putenv_s("FUTURECOP_FILM_HANG", "");
     check(GetTickCount() - begin < 60 * 1000, "closing it does not wait for the stuck thread");
+}
+#endif
+
+#ifndef _WIN32
+// The 5.46 s of the logo and the 67 ms in front of them are all handed out, the pictures wait for the sound, and no
+// decoder stays behind.
+RE_TEST_DATA(a_film_with_sound_plays_to_its_end_and_leaves_no_process) {
+    const std::wstring path = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\Video\\ea_logo.mpg";
+    constexpr bool kWithSound = true;
+    const DWORD begin = GetTickCount();
+    {
+        const auto film = fcop::Film::open(path, kWithSound, 0.5F);
+        check(film != nullptr, "opens");
+        if (!film) return;
+        bool done = false;
+        for (int i = 0; i < 3000 && !done; ++i, Sleep(10)) done = film->finished();
+        const fcop::Film::Sound sound = film->sound();
+        check(done && sound.seconds > 5.5 && sound.seconds < 5.55 && sound.peak > 100,
+              std::to_string(sound.seconds) + " s of sound, peak " + std::to_string(sound.peak));
+        const int ms = fcop::passed_ms(GetTickCount(), begin);
+        check(ms > 5400 && ms < 9000, "in its own time: " + std::to_string(ms) + " ms");
+    }
+    {
+        const auto film = fcop::Film::open(path, kWithSound);
+        Sleep(300);  // the decoder of the sound waits for room, the one of the pictures too
+        check(film != nullptr, "opens again");
+    }
+    check(waitpid(-1, nullptr, WNOHANG) < 0 && errno == ECHILD, "both decoders are gone");
+}
+
+// The sound track cut off: it plays as without sound.
+RE_TEST_DATA(a_film_without_a_sound_track_plays) {
+    const std::string from =
+        fcop::test::utf8(fcop::test::full_path(fcop::test::wide(game_dir) + L"/Video/ea_logo.mpg"));
+    const std::wstring silent = fcop::test::exe_folder() + L"\\silent-film.mpg";
+    const std::string to = fcop::test::utf8(fcop::test::full_path(silent));
+    const std::string command = "ffmpeg -v error -nostdin -y -i '" + from + "' -an -c copy -t 2 -f mpeg '" + to + "'";
+    check(std::system(command.c_str()) == 0, "ffmpeg cuts the sound off");
+    constexpr bool kWithSound = true;
+    const auto film = fcop::Film::open(silent, kWithSound);
+    check(film != nullptr, "opens");
+    bool done = false;
+    const DWORD begin = GetTickCount();
+    for (int i = 0; i < 1000 && film && !done; ++i, Sleep(10)) done = film->finished();
+    const int ms = fcop::passed_ms(GetTickCount(), begin);
+    check(done && ms > 1500 && ms < 5000, "ends in its own time: " + std::to_string(ms) + " ms");
+    check(film && film->sound().seconds == 0, "no sound");
+    DeleteFileW(silent.c_str());
 }
 #endif
 

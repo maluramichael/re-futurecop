@@ -40,7 +40,7 @@ CMake picks the files. Only a few headers, tests and entry points carry an `#ifd
 | Window, mouse, keys | `platform/window_win32.cpp` | `platform/window_sdl.cpp` |
 | Gamepad | `platform/controls_win32.cpp` (winmm) | `platform/controls_sdl.cpp`, numbered like winmm |
 | Sound | `platform/sound_win32.cpp` (one waveOut device) | `platform/sound_sdl.cpp` (`re::sdl::AudioOutput`); both play what the one mixer of `platform/sound.cpp` renders, which also reads the menu sounds out of the exe of the CD |
-| Films | `platform/film_dshow.cpp` | `platform/film_ffmpeg.cpp`: pictures from the program `ffmpeg` |
+| Films | `platform/film_dshow.cpp` | `platform/film_ffmpeg.cpp`: pictures and sound from two processes of the program `ffmpeg`; `platform/film_sound_ffmpeg.cpp` plays the sound on a device of its own (`re::sdl::AudioOutput`), and the pictures follow the samples it took |
 | Entry point, message boxes | `app/system_win32.cpp` | `app/system_sdl.cpp` |
 
 A Direct3D state that `gfx_gl` does not know returns an error instead of drawing something else: whoever needs a new one adds it to `gfx_gl/d3d9.h` and `gl_device.cpp`.
@@ -59,7 +59,7 @@ The mixer was checked by writing its output into a file: a test tone comes out w
 
 ## Known gaps
 
-- Films have no sound, and without `ffmpeg` in the `PATH` they are skipped.
+- Without `ffmpeg` in the `PATH` films are skipped. Their sound was checked in the samples that reach the device, nobody has listened yet whether it is in step with the pictures.
 - The Preferences button only names `futurecop.ini`, there is no dialog.
 - No setup, no app bundle. Settings and the saved game are next to the program.
 - The launcher was only built and tested without a window (GitHub, macOS 15), not used on a real Mac.

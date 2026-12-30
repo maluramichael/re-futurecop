@@ -1,26 +1,16 @@
-#include <fcntl.h>
-#include <poll.h>
-#include <signal.h>
-#include <spawn.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
-#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <vector>
 
 #include "core/os.h"
+#include "platform/decoder_ffmpeg.h"
 #include "platform/film.h"
+#include "platform/film_sound_ffmpeg.h"
 
-extern char** environ;
-
-// macOS has no decoder for MPEG-1, so the program ffmpeg from the PATH decodes the video into a pipe. Without it the
-// films are skipped. ponytail: no sound, a decoder of our own would bring both.
+// macOS has no decoder for MPEG-1, so the program ffmpeg from the PATH decodes the film, one process for the pictures
+// and one for the sound. Without it the films are skipped.
 namespace fcop {
 namespace {
-
-constexpr int kStallMs = 10 * 1000;  // the decoder delivers nothing for this long: the film is over
 
 // Size and pictures a second from the sequence header, the first bytes 00 00 01 B3 of the file.
 bool read_header(const std::wstring& path, int& width, int& height, double& rate) {
@@ -44,86 +34,61 @@ bool read_header(const std::wstring& path, int& width, int& height, double& rate
 }  // namespace
 
 struct Film::Graph {
-    int width = 0, height = 0;
-    double rate = 0;
-    pid_t decoder = 0;
-    int pipe = -1;
+    Graph(const std::string& file, int film_width, int film_height, double film_rate)
+        : width(film_width),
+          height(film_height),
+          rate(film_rate),
+          decoder(file, {"-an", "-f", "rawvideo", "-pix_fmt", "bgr0"}),
+          picture(static_cast<std::size_t>(width) * static_cast<std::size_t>(height)) {}
+
+    int width, height;
+    double rate;
+    Decoder decoder;
+    std::unique_ptr<FilmSound> sound;  // null: the film was opened without
     std::chrono::steady_clock::time_point start;
     long long shown = 0;  // pictures read so far
     bool ended = false;
     std::vector<std::uint32_t> picture;
 
     double due() const {
+        if (sound) return sound->seconds() * rate;
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() * rate;
     }
     // The next picture; at the end of the film the last one stays.
     void next() {
         std::vector<std::uint32_t> in(picture.size());
-        auto* bytes = reinterpret_cast<char*>(in.data());
-        const std::size_t size = in.size() * sizeof(std::uint32_t);
-        for (std::size_t at = 0; at < size;) {
-            pollfd ready = {pipe, POLLIN, 0};
-            if (::poll(&ready, 1, kStallMs) == 0) {
-                ended = true;
-                return;
-            }
-            const ssize_t n = ::read(pipe, bytes + at, size - at);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) {
-                ended = true;
-                return;
-            }
-            at += static_cast<std::size_t>(n);
-        }
+        ended = !decoder.read_all(in.data(), in.size() * sizeof(std::uint32_t));
+        if (ended) return;
         picture.swap(in);
         ++shown;
+    }
+    void catch_up() {
+        while (!ended && static_cast<double>(shown) <= due()) next();
     }
 };
 
 Film::Film(std::unique_ptr<Graph> graph) : graph_(std::move(graph)) {}
 
-Film::~Film() {
-    ::kill(graph_->decoder, SIGKILL);  // before the pipe goes, or it complains
-    ::close(graph_->pipe);
-    ::waitpid(graph_->decoder, nullptr, 0);
-}
+Film::~Film() = default;
 
-std::unique_ptr<Film> Film::open(const std::wstring& path, bool /*with_sound*/, float /*volume*/) {
-    auto g = std::make_unique<Graph>();
-    if (!read_header(path, g->width, g->height, g->rate)) return nullptr;
-    int ends[2];
-    if (::pipe(ends) != 0) return nullptr;
-    ::fcntl(ends[0], F_SETFD, FD_CLOEXEC);
-    ::fcntl(ends[1], F_SETFD, FD_CLOEXEC);
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0);
-    posix_spawn_file_actions_adddup2(&actions, ends[1], 1);
-    std::string file = utf8(full_path(path));
-    std::vector<std::string> words = {"ffmpeg", "-v",       "error",    "-i",   file, "-an",
-                                      "-f",     "rawvideo", "-pix_fmt", "bgr0", "-"};
-    std::vector<char*> args;
-    for (std::string& word : words) args.push_back(word.data());
-    args.push_back(nullptr);
-    const bool started = posix_spawnp(&g->decoder, "ffmpeg", &actions, nullptr, args.data(), environ) == 0;
-    posix_spawn_file_actions_destroy(&actions);
-    ::close(ends[1]);
-    if (!started) {
-        ::close(ends[0]);
-        return nullptr;
-    }
-    g->pipe = ends[0];
-    g->picture.resize(static_cast<std::size_t>(g->width) * static_cast<std::size_t>(g->height));
-    auto film = std::unique_ptr<Film>(new Film(std::move(g)));
-    film->graph_->next();
-    if (film->graph_->ended) return nullptr;
-    film->graph_->start = std::chrono::steady_clock::now();
-    return film;
+std::unique_ptr<Film> Film::open(const std::wstring& path, bool with_sound, float volume) {
+    int width = 0, height = 0;
+    double rate = 0;
+    if (!read_header(path, width, height, rate)) return nullptr;
+    const std::string file = utf8(full_path(path));
+    auto g = std::make_unique<Graph>(file, width, height, rate);
+    if (!g->decoder.started()) return nullptr;
+    if (with_sound) g->sound = std::make_unique<FilmSound>(file, volume);
+    g->next();
+    if (g->ended) return nullptr;
+    g->start = std::chrono::steady_clock::now();
+    if (g->sound) g->sound->start();
+    return std::unique_ptr<Film>(new Film(std::move(g)));
 }
 
 bool Film::frame(Image& out) {
     Graph& g = *graph_;
-    while (!g.ended && static_cast<double>(g.shown) <= g.due()) g.next();
+    g.catch_up();
     out.width = g.width;
     out.height = g.height;
     out.pixels = g.picture;
@@ -132,15 +97,17 @@ bool Film::frame(Image& out) {
 }
 
 Film::Sound Film::sound() const {
-    return {};
+    return graph_->sound ? graph_->sound->given() : Sound{};
 }
 
-void Film::set_volume(float /*volume*/) {}
+void Film::set_volume(float volume) {
+    if (graph_->sound) graph_->sound->set_volume(volume);
+}
 
 bool Film::finished() {
     Graph& g = *graph_;
-    while (!g.ended && static_cast<double>(g.shown) <= g.due()) g.next();
-    return g.ended && g.due() >= static_cast<double>(g.shown);
+    g.catch_up();
+    return g.ended && g.due() >= static_cast<double>(g.shown) && (!g.sound || g.sound->finished());
 }
 
 }  // namespace fcop

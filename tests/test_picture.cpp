@@ -538,9 +538,8 @@ RE_TEST_DATA(headless_shot_of_a_mission_shows_the_radio_picture) {
     DeleteFileW(script.c_str());
 }
 
-#ifdef _WIN32
-// The films of the real start, not of a viewer: the program hands their sound to the audio device (muted here). Films
-// elsewhere have no sound (docs/macos.md), and a machine without a sound device fails this.
+// The films of the real start, not of a viewer: the program hands their sound to the audio device (muted here). On
+// Windows a machine without a sound device fails this.
 RE_TEST_DATA(the_films_of_the_start_have_sound) {
     const std::wstring script = fcop::test::exe_folder() + L"\\film-sound.txt";
     FILE* f = _wfopen(script.c_str(), L"w");
@@ -562,7 +561,6 @@ RE_TEST_DATA(the_films_of_the_start_have_sound) {
         check(read && seconds >= 1 && peak > 100, name + " has sound: " + text);
     }
 }
-#endif
 
 namespace {
 

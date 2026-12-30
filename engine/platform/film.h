@@ -6,8 +6,8 @@
 
 namespace fcop {
 
-// One film of the game (MPEG-1), decoded by DirectShow of Windows, elsewhere by the program ffmpeg and without sound
-// (docs/macos.md). Video arrives as pictures, so the window draws
+// One film of the game (MPEG-1), decoded by DirectShow of Windows, elsewhere by the program ffmpeg (docs/macos.md).
+// Video arrives as pictures, so the window draws
 // films like everything else; sound goes straight to the default device, muted in background mode. No call here waits
 // for ever: a film that does not open in time is refused, one that stops delivering counts as finished.
 class Film {
