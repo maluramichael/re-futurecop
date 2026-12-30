@@ -107,21 +107,10 @@ void Effects::play(const EffectEvent& e) {
 void Effects::show_table(const EffectEvent& e) {
     const auto found = data_.damage.find(e.table);
     const DamageTable t = found == data_.damage.end() ? DamageTable{} : found->second;
+    Source from{e.shot, e.alone, 0, e.radius > 0 ? e.radius : e.half, e.way, {}, false, e.half, e.body};
+    from.away = e.away;
     const auto show = [&](int effect) {
-        spawn(e.bank, effect, e.at, e.player, 0,
-              {e.shot,
-               e.alone,
-               0,
-               e.radius > 0 ? e.radius : e.half,
-               e.way,
-               {},
-               false,
-               e.half,
-               e.body,
-               false,
-               {},
-               255,
-               e.away});
+        spawn(e.bank, effect, e.at, e.player, 0, from);
         return effect != 0;
     };
     if (e.effect && (e.column == 0 || e.column == kFalls)) {
@@ -400,7 +389,6 @@ void Effects::step() {
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
         particles_.end());
     step_pieces();
-    limbs_.erase(std::remove_if(limbs_.begin(), limbs_.end(), [](Limbs& l) { return !step_limbs(l); }), limbs_.end());
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;

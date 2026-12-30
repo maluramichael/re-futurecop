@@ -1468,6 +1468,13 @@ RE_TEST_DATA(soldiers_draw_every_way_to_fall) {
     check(drawn == std::set<int>{58, 59, 60, 61, 62, 63, 64, 65, 66, 68}, "all ten tracks are drawn");
 }
 
+// Whether a death flies away from the walker.
+static bool thrown(const std::vector<fcop::EffectEvent>& events) {
+    return std::any_of(events.begin(), events.end(), [](const fcop::EffectEvent& e) {
+        return std::abs(std::hypot(e.away.x, e.away.y, e.away.z) - 1) < 0.001f;
+    });
+}
+
 // Program: run over by the walker, or with four times its 3 hit points below zero, it is torn apart at once. Class 27
 // falls whatever hits it.
 RE_TEST_DATA(what_tears_a_soldier_apart) {
@@ -1489,11 +1496,7 @@ RE_TEST_DATA(what_tears_a_soldier_apart) {
         const auto events = g.combat.take_events();
         int column = -1;
         for (const fcop::EffectEvent& e : events) column = std::max(column, e.column);
-        // Only who is run over flies away from the walker.
-        const bool thrown = std::any_of(events.begin(), events.end(), [](const fcop::EffectEvent& e) {
-            return std::abs(std::hypot(e.away.x, e.away.y, e.away.z) - 1) < 0.001f;
-        });
-        check(thrown == (damage == 0 && column == fcop::kTorn), "thrown by damage " + std::to_string(damage));
+        check(thrown(events) == (damage == 0 && column == fcop::kTorn), "only who is run over is thrown");
         return std::string(body->alive ? "alive" : body->falling ? "falls" : "torn") + " " + std::to_string(column);
     };
     const std::string falls = "falls " + std::to_string(fcop::kFalls), torn = "torn " + std::to_string(fcop::kTorn);

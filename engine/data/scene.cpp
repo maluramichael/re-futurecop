@@ -620,7 +620,7 @@ std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& 
 
 namespace {
 
-std::vector<PosedLimb> posed_limbs(const Model& model, int frame, float time, const Shift& shift) {
+std::vector<PosedLimb> posed_limbs(const Model& model, int frame, double time, const Shift& shift) {
     std::vector<Vec3> points, normals;
     pose_at(model, {}, frame, points, normals);
     const std::vector<Transform> bones = bone_transforms(model, frame);
@@ -632,7 +632,7 @@ std::vector<PosedLimb> posed_limbs(const Model& model, int frame, float time, co
             if (!std::all_of(face.vertex, face.vertex + face.corners, [&](int v) { return v >= first && v < end; }))
                 continue;
             PosedLimb::Face posed{{face, {}}, {}};
-            pose_face(model, face, points, normals, time, shift, posed.posed.v);
+            pose_face(model, face, points, normals, static_cast<float>(time), shift, posed.posed.v);
             for (int i = 0; i < face.corners; ++i)
                 if (const std::size_t n = face.normal[face.smooth ? i : 0]; n < normals.size())
                     posed.normal[i] = normals[n];

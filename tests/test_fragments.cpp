@@ -1,5 +1,5 @@
-#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -113,47 +113,58 @@ RE_TEST(a_torn_soldier_flies_from_what_touched_him) {
     }
 }
 
-// Program (DebrisEffectHandler 0x4384c0): debris with flag 0x10 tears what has a skeleton, everything else flies as
-// its faces.
-RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
-    const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD\\";
-    fcop::TileShapes shapes{};
-    if (!fcop::load_tile_shapes(root + L"FCopLAPD.exe", shapes)) return check(false, "face shapes");
-    const fcop::MissionFile file = fcop::load_mission(root + L"missions\\M2C");
-    const fcop::EffectData data = fcop::load_effects(fcop::load_mission(root + L"missions\\GlblData"), file);
-    fcop::Scene scene = fcop::build_scene(file, fcop::build_terrain(file, shapes));
-    for (const auto& [bank, id] : {std::pair{0, 91}, {0, 99}, {1, 8}})
-        check(data.defs[bank].at(id).debris.limbs, "effect " + std::to_string(id));
-    check(!data.defs[0].at(10).debris.limbs, "a turret flies as faces");
+namespace {
 
-    static constexpr std::uint32_t kSoldier = 182;
-    const auto stands = std::find_if(scene.instances.begin(), scene.instances.end(),
-                                     [](const fcop::Instance& i) { return i.actor == kSoldier; });
-    if (stands == scene.instances.end()) return check(false, "the soldier is there");
-    stands->still = 60;  // as in the recording
-    fcop::EffectEvent death;
-    death.actor = kSoldier;
-    death.column = fcop::kTorn;
-    // From the middle of the cockpit, which touched him (the walker at 1020235, 0, 1129260 looks north, the cockpit is
-    // 64 ahead and 389 up, 512 a cell), to that of the soldier: x south, z east there.
-    constexpr float kFrom[3] = {1019211, 6224, 1129260}, kTo[3] = {1015680, 2720, 1129213};
-    death.away = fcop::combat_math::unit({kTo[2] - kFrom[2], kTo[1] - kFrom[1], kFrom[0] - kTo[0]});
-    const std::vector<fcop::EffectEvent> parts = fcop::by_part(scene, death, 0);
-    check(parts.size() == 1 && parts[0].body && parts[0].body->limbs.size() == 12, "twelve limbs");
+// That soldier as he dies in the recording, and what an event of his death says.
+struct Death {
+    fcop::EffectData data;
+    fcop::EffectEvent event;  // without a body when something is missing
+
+    explicit Death(const std::string& game_dir) {
+        const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD\\";
+        fcop::TileShapes shapes{};
+        if (!fcop::load_tile_shapes(root + L"FCopLAPD.exe", shapes)) return;
+        const fcop::MissionFile file = fcop::load_mission(root + L"missions\\M2C");
+        data = fcop::load_effects(fcop::load_mission(root + L"missions\\GlblData"), file);
+        fcop::Scene scene = fcop::build_scene(file, fcop::build_terrain(file, shapes));
+        event.actor = 182;  // the same model
+        event.column = fcop::kTorn;
+        for (fcop::Instance& i : scene.instances)
+            if (i.actor == event.actor) i.still = 60;
+        // From the middle of the cockpit, which touched him (the walker at 1020235, 0, 1129260 looks north, the cockpit
+        // is 64 ahead and 389 up, 512 a cell), to that of the soldier: x south, z east there.
+        constexpr float kFrom[3] = {1019211, 6224, 1129260}, kTo[3] = {1015680, 2720, 1129213};
+        event.away = fcop::combat_math::unit({kTo[2] - kFrom[2], kTo[1] - kFrom[1], kFrom[0] - kTo[0]});
+        const std::vector<fcop::EffectEvent> parts = fcop::by_part(scene, event, 0);
+        if (parts.size() == 1) event = parts[0];
+    }
+    bool whole() const {
+        const bool is = event.body && event.body->limbs.size() == std::size(kTorn);
+        check(is, "twelve limbs");
+        return is;
+    }
+};
+
+}  // namespace
+
+RE_TEST_DATA(a_torn_soldier_leaves_along_his_joints) {
+    const Death death(game_dir);
+    if (!death.whole()) return;
+    const fcop::PosedBody& body = *death.event.body;
     std::size_t faces = 0;
-    for (const fcop::PosedLimb& limb : parts[0].body->limbs) faces += limb.faces.size();
+    for (const fcop::PosedLimb& limb : body.limbs) faces += limb.faces.size();
     check(faces == 72, "of 76 faces four reach over a joint: " + std::to_string(faces));
-    check(std::lround(parts[0].body->middle * -1024) == kTornFloor, "twice as deep as the middle of the model is high");
+    check(std::lround(body.middle * -1024) == kTornFloor, "twice as deep as the middle of the model is high");
 
     // Without what the walker gives it (400 units) every limb of the recording leaves along the line from the origin
     // of the model to its joint, upwards, at the speed of the definition.
-    const fcop::EffectDef& def = data.defs[0].at(91);
+    const fcop::EffectDef& def = death.data.defs[0].at(91);
     for (std::size_t i = 0; i < 12; ++i) {
         using namespace fcop::combat_math;
-        const fcop::Vec3 joint = parts[0].body->limbs[i].joint;
+        const fcop::Vec3 joint = body.limbs[i].joint;
         const fcop::Vec3 own = fcop::Vec3{static_cast<float>(kTorn[i][2]), static_cast<float>(kTorn[i][1]),
                                           static_cast<float>(-kTorn[i][0])} -
-                               death.away * 400;
+                               death.event.away * 400;
         const fcop::Vec3 out = unit({joint.z, std::abs(joint.y), -joint.x});
         const float speed = length(own) * fcop::kDebrisSpeed;
         check(dot(unit(own), out) > 0.99f,
@@ -161,16 +172,26 @@ RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
         check(speed > def.speed * 0.98f && speed < (def.speed + def.debris.spread) * 1.02f,
               "limb " + std::to_string(i) + " speed " + std::to_string(speed));
     }
+}
 
-    fcop::Effects effects(data);
-    effects.play(parts[0]);
+// Program (DebrisEffectHandler 0x4384c0): debris with flag 0x10 tears what has a skeleton, everything else flies as
+// its faces.
+RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
+    const Death death(game_dir);
+    if (!death.whole()) return;
+    for (const auto& [bank, id] : {std::pair{0, 91}, {0, 99}, {1, 8}})
+        check(death.data.defs[bank].at(id).debris.limbs, "effect " + std::to_string(id));
+    check(!death.data.defs[0].at(10).debris.limbs, "a turret flies as faces");
+
+    fcop::Effects effects(death.data);
+    effects.play(death.event);
     check(effects.limbs().size() == 1 && effects.pieces().empty(), "in limbs, not in faces");
     if (effects.limbs().empty()) return;
     check(effects.limbs()[0].floor == kTornFloor, "floor " + std::to_string(effects.limbs()[0].floor));
     float along = 0;
     for (const fcop::Limb& l : effects.limbs()[0].limbs) {
         check(l.fall >= 1280 && l.fall <= 1528, "fall " + std::to_string(l.fall));
-        along += -l.way[0] * death.away.z + l.way[2] * death.away.x;
+        along += -l.way[0] * death.event.away.z + l.way[2] * death.event.away.x;
     }
     check(along / 12 > 100, "away from the walker: " + std::to_string(along / 12));
     fcop::SceneMesh mesh;
@@ -180,12 +201,15 @@ RE_TEST_DATA(a_torn_soldier_flies_apart_limb_by_limb) {
     check(corners >= 72 * 3 && corners <= 72 * 6, "every face once: " + std::to_string(corners));
     for (int n = 0; n < 100; ++n) effects.step();
     check(effects.limbs().empty(), "gone within three seconds");
+}
 
-    // The same effect on a model without a skeleton.
-    auto stiff = std::make_shared<fcop::PosedBody>(*parts[0].body);
+RE_TEST_DATA(what_has_no_skeleton_flies_in_faces) {
+    Death death(game_dir);
+    if (!death.whole()) return;
+    auto stiff = std::make_shared<fcop::PosedBody>(*death.event.body);
     stiff->limbs.clear();
-    fcop::EffectEvent other = parts[0];
-    other.body = stiff;
-    effects.play(other);
-    check(effects.limbs().empty() && !effects.pieces().empty(), "what has no skeleton flies in faces");
+    death.event.body = stiff;
+    fcop::Effects effects(death.data);
+    effects.play(death.event);
+    check(effects.limbs().empty() && !effects.pieces().empty(), "in faces, not in limbs");
 }

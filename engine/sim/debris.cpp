@@ -79,23 +79,23 @@ std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, double s
 }
 
 // Program (InitParticleVelocity 0x437b20).
-Vec3 Effects::thrown(const EffectDef& d, const Vec3& out, const Vec3& away) {
+Vec3 Effects::thrown(const EffectDef& look, const Vec3& out, const Vec3& away) {
     // What CheckActorDeath 0x41ba80 passes on for a soldier the player tears apart.
     constexpr float kAway = 50 * 8 * kDebrisSpeed;
     const float far = std::hypot(out.x, out.y, out.z);
-    const float speed = far > 0 ? (d.speed + random() * d.debris.spread) / far : 0;
+    const float speed = far > 0 ? (look.speed + random() * look.debris.spread) / far : 0;
     // vermutet: angle[0] runs from east towards north.
-    const float around = d.angle[0] * kTurnAround / 4096, up = d.angle[1] * kTurnAround / 4096;
-    const float push = between(d.debris.push), with = d.debris.along * kAway;
+    const float around = look.angle[0] * kTurnAround / 4096, up = look.angle[1] * kTurnAround / 4096;
+    const float push = between(look.debris.push), with = look.debris.along * kAway;
     Vec3 way{out.x * speed, std::abs(out.y * speed), out.z * speed};
     way.x += std::cos(around) * std::cos(up) * push + away.x * with;
     way.y += std::sin(up) * push + away.y * with;
     way.z += std::sin(around) * std::cos(up) * push + away.z * with;
-    if (d.debris.level) way.y = 0;
+    if (look.debris.level) way.y = 0;
     return way;
 }
 
-void Effects::tear(const EffectDef& d, const Source& from, float floor) {
+void Effects::tear(const EffectDef& look, const Source& from, float floor) {
     if (limbs_.size() >= kMostLimbs) return;
     const auto units = [](float v, float unit) { return static_cast<int>(std::lround(v / unit)); };
     Limbs torn;
@@ -105,11 +105,11 @@ void Effects::tear(const EffectDef& d, const Source& from, float floor) {
     torn.floor = units(floor - from.body->origin.y - from.body->middle, kLimbUnit / 2);
     for (const PosedLimb& limb : from.body->limbs) {
         Limb l;
-        const Vec3 way = thrown(d, apply(stand({}, kLimbHeading), limb.joint), from.away);
+        const Vec3 way = thrown(look, apply(stand({}, kLimbHeading), limb.joint), from.away);
         // Back into the axes of the model.
         l.way = {units(-way.z, kDebrisSpeed), units(way.y, kDebrisSpeed), units(way.x, kDebrisSpeed)};
-        l.spin = units(between(d.debris.spin), kDebrisSpin) >> 4;
-        l.fall = units(between(d.debris.fall), kDebrisFall);
+        l.spin = units(between(look.debris.spin), kDebrisSpin) >> 4;
+        l.fall = units(between(look.debris.fall), kDebrisFall);
         torn.limbs.push_back(l);
     }
     limbs_.push_back(std::move(torn));
@@ -180,6 +180,7 @@ void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth
 }
 
 void Effects::step_pieces() {
+    limbs_.erase(std::remove_if(limbs_.begin(), limbs_.end(), [](Limbs& l) { return !step_limbs(l); }), limbs_.end());
     std::vector<Piece> ended;
     std::size_t kept = 0;
     for (Piece& p : pieces_) {
