@@ -434,57 +434,63 @@ const Enemy* Enemies::find(std::uint32_t actor) const {
     return nullptr;
 }
 
-// Program (ChooseNextPathNode 0x440f70): the way on from the node ahead, at the start from the node it stands at.
-// Mode 0 takes any link. 1 to 5 head for the nearest actor in range of a class, number, group, team or mask of teams
-// (the value), 9 to 13 away from it, 6 and 14 for the node of that number. With a chance in 4096, or nobody in range,
-// any link after all. A link weighs by the highest bit of its dot product with the way there, a tie is a coin toss.
-// No map has the modes 7, 8 and 15, here they take any link. The range counts from where the actor is, not from the
-// node. Unless it may turn back, the node it comes from is out, and the one before that is the last resort, shut or
-// not. -1: no way on.
+// Where the way mode of a path follower heads. Mode 0 takes any link. 1 to 5 head for the nearest actor in range of a
+// class, number, group, team or mask of teams (the value), 9 to 13 away from it, 6 and 14 for the node of that number.
+// With a chance in 4096, or nobody in range, any link after all. No map has the modes 7, 8 and 15, here they take any
+// link. The range counts from where the actor is, not from the node.
+std::optional<Vec3> Enemies::sought(const Enemy& e, const Combat& combat, const Player& player) {
+    const Enemy::Seek& s = e.seek;
+    const int kind = s.mode > 8 ? s.mode - 8 : s.mode;
+    if (kind == 0) return {};
+    if (s.chance > 0 && static_cast<int>((random() >> 16) & 0xFFF) < s.chance) return {};
+    if (kind == 6 && s.value >= 0 && s.value < static_cast<int>(e.path->size())) return (*e.path)[s.value].at;
+    if (kind > 5) return {};
+    std::optional<Vec3> mark;
+    float nearest = s.range;
+    const auto consider = [&](const Vec3& at) {
+        if (flat(e.at, at) >= nearest) return;
+        nearest = flat(e.at, at);
+        mark = at;
+    };
+    GunBlock who;
+    who.target_type = kind;
+    who.target = s.value;
+    if (player.state != State::Dead && wants_player(e, who, combat)) consider({player.x, player.y, player.z});
+    combat.nearby(e.at, s.range, [&](const Body& b) {
+        if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(who, b))
+            consider(b.centre());
+    });
+    return mark;
+}
+
+namespace {
+
+// A link weighs by the highest bit of its dot product with the way to the mark, in 32nds of a cell.
+int weight(const Vec3& here, const Vec3& there, const Vec3& mark, bool away) {
+    int dot = static_cast<int>(
+        std::lround(((there.x - here.x) * (mark.x - here.x) + (there.z - here.z) * (mark.z - here.z)) * 1024));
+    if (away) dot = -dot;
+    const int bit = dot ? std::ilogb(std::abs(static_cast<double>(dot))) : 0;
+    return dot < 0 ? 31 - bit : 32 + bit;
+}
+
+}  // namespace
+
+// Program (ChooseNextPathNode 0x440f70): the way on from the node ahead, at the start from the node it stands at, a tie
+// is a coin toss. Unless it may turn back, the node it comes from is out, and the one before that is the last resort,
+// shut or not. -1: no way on.
 int Enemies::way_on(const Enemy& e, const Combat& combat, const Player& player) {
     const std::vector<PathNode>& net = *e.path;
     const int node = e.starting ? e.from : e.to;
-    const Vec3& here = net[node].at;
-    const Enemy::Seek& s = e.seek;
-    const int kind = s.mode > 8 ? s.mode - 8 : s.mode;
-    const bool by_chance = kind != 0 && s.chance > 0 && static_cast<int>((random() >> 16) & 0xFFF) < s.chance;
-    Vec3 mark;
-    bool heads = false;
-    if (!by_chance && kind == 6 && s.value >= 0 && s.value < static_cast<int>(net.size())) {
-        mark = net[s.value].at;
-        heads = true;
-    } else if (!by_chance && kind >= 1 && kind <= 5) {
-        float nearest = s.range;
-        const auto consider = [&](const Vec3& at) {
-            if (flat(e.at, at) >= nearest) return;
-            nearest = flat(e.at, at);
-            mark = at;
-            heads = true;
-        };
-        GunBlock who;
-        who.target_type = kind;
-        who.target = s.value;
-        if (player.state != State::Dead && wants_player(e, who, combat)) consider({player.x, player.y, player.z});
-        combat.nearby(e.at, s.range, [&](const Body& b) {
-            if (b.part < 0 && b.actor != e.actor && !(b.vitals.flags & kNotLookedFor) && wants(who, b))
-                consider(b.centre());
-        });
-    }
+    const std::optional<Vec3> mark = sought(e, combat, player);
+    const bool away = e.seek.mode > 8 && e.seek.mode < 14;
     int best = -1, most = -2;
     for (int k = 3; k >= 0; --k) {
         const int link = net[node].link[k];
         const bool last_resort = link == e.before && !e.may_return;
         if (link < 0 || (link == e.from && !e.may_return) || (net[link].blocked && !last_resort)) continue;
         int score = last_resort ? -1 : static_cast<int>(random() >> 16);
-        if (heads && !last_resort) {
-            const Vec3& there = net[link].at;
-            // In the program's units, 32nds of a cell.
-            int dot = static_cast<int>(
-                std::lround(((there.x - here.x) * (mark.x - here.x) + (there.z - here.z) * (mark.z - here.z)) * 1024));
-            if (s.mode > 8 && s.mode < 14) dot = -dot;
-            const int bit = dot ? std::ilogb(std::abs(static_cast<double>(dot))) : 0;
-            score = dot < 0 ? 31 - bit : 32 + bit;
-        }
+        if (mark && !last_resort) score = weight(net[node].at, net[link].at, *mark, away);
         if (score < most || (score == most && (random() >> 16) & 1)) continue;
         most = score;
         best = link;
@@ -663,13 +669,19 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
         if (world.floor(e.at.x, e.at.z, e.at.y + 2, f)) e.at.y = f.height;
     }
     if (length > 1e-3f) e.heading = towards(a, b);
-    // Program (AdvancePathMover 0x4402a0): it chooses the way on from the next node as soon as the turn at the last one
-    // is behind it, and sticks to it even when a script shuts that node. A turn takes as much of the way after the node
-    // as before it, at most half of each.
-    if (e.next >= 0 || e.along < e.bend) return;
+    if (e.next < 0 && e.along >= e.bend) look_ahead(e, combat, player);
+}
+
+// Program (AdvancePathMover 0x4402a0): it chooses the way on from the next node as soon as the turn at the last one is
+// behind it, and sticks to it even when a script shuts that node. A turn takes as much of the way after the node as
+// before it, at most half of each.
+void Enemies::look_ahead(Enemy& e, const Combat& combat, const Player& player) {
     e.next = way_on(e, combat, player);
     if (e.next < 0) return;
     using combat_math::operator-;
+    const std::vector<PathNode>& net = *e.path;
+    const Vec3 &a = net[e.from].at, &b = net[e.to].at;
+    const float length = flat(a, b);
     Vec3 in = b - a, out = net[e.next].at - b;
     if (e.level) in.y = out.y = 0;
     const Vec3 turn = combat_math::unit(out) - combat_math::unit(in);

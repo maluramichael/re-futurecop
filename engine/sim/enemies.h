@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -264,7 +265,9 @@ private:
     // Its weapons that shoot at another actor.
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);
+    std::optional<Vec3> sought(const Enemy& e, const Combat& combat, const Player& player);
     int way_on(const Enemy& enemy, const Combat& combat, const Player& player);
+    void look_ahead(Enemy& e, const Combat& combat, const Player& player);
     // What an aircraft starts with, and its step (sim/aircraft.cpp).
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);
