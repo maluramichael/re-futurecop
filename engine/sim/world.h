@@ -121,6 +121,10 @@ private:
         Transform place;
         float push;                     // per axis, in the units of a speed
         std::vector<FrameBound> boxes;  // of the frame it shows: the whole, then its parts
+        // The whole box in the world, kept here for the rough test: the path search spends most of its time in it.
+        Vec3 middle{};
+        float ground = 0, tall = 0;
+        void find_middle();  // after place or boxes changed
     };
     static void stand_at(Solid& solid, const Model& model, const Transform& place, int frame);
     // Calls hit(part) for every part box of the solid that the body is in.

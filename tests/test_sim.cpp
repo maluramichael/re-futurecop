@@ -797,6 +797,9 @@ RE_TEST(an_exchanged_model_is_touched_with_its_own_boxes) {
     w.exchange(7, 1, 2, posts, fcop::stand({10, 0, -10}, 0));
     check(pushed(w, 10.6f, 0, -10).n == 0, "the middle is free");
     check(pushed(w, 8.4f, 0, -10).n == 1, "the post is not");
+    // Moved far: the rough test goes along (the World keeps the middle of the whole box).
+    w.shift(7, {10, 0, 0});
+    check(pushed(w, 18.4f, 0, -10).n == 1, "the post came along");
 }
 
 RE_TEST(the_push_of_an_actor_throws_and_turns_the_walker) {

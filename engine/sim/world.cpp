@@ -99,6 +99,13 @@ void World::stand_at(Solid& s, const Model& model, const Transform& place, int f
     s.place = place;
     // The original holds heights in 1/512 cells: items 34 and 37 of M2C end exactly under the hover.
     s.place.t.y = std::floor(s.place.t.y * 512) / 512;
+    s.find_middle();
+}
+
+void World::Solid::find_middle() {
+    middle = apply(place, boxes[0].centre);
+    ground = boxes[0].ground;
+    tall = boxes[0].half.y;
 }
 
 World::World(const Terrain& terrain, const Scene& scene)
@@ -377,10 +384,9 @@ World::Contact World::strike(const std::array<Vec3, 4>& from, const std::array<V
 // 0x44f640).
 template <class Fn>
 void World::meet(const Solid& s, const Body& body, Fn hit) {
-    const FrameBound& whole = s.boxes[0];
-    const Vec3 middle = body.middle, mid = apply(s.place, whole.centre);
-    if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + whole.ground) return;
-    if (std::abs(middle.y - mid.y) >= body.tall + whole.half.y) return;
+    const Vec3 middle = body.middle, mid = s.middle;
+    if (std::abs(middle.y - mid.y) >= body.tall + s.tall) return;  // the cheaper test first
+    if (octagonal(middle.x - mid.x, middle.z - mid.z) >= body.ground + s.ground) return;
     const Vec3 box = apply(body.place, body.centre);  // only past the rough test: the path search runs through here
     float both[3][3];                                 // body model space to actor model space
     for (int i = 0; i < 3; ++i)
@@ -434,7 +440,8 @@ void World::push(const Body& body, Contact& out) const {
 }
 
 bool World::meets(const FrameBound& box, const Transform& place, const Body& body) {
-    const Solid s{0, 0, -1, false, place, 0, {box}};
+    Solid s{0, 0, -1, false, place, 0, {box}};
+    s.find_middle();
     bool hit = false;
     meet(s, body, [&](const FrameBound&) { hit = true; });
     return hit;
@@ -534,7 +541,10 @@ void World::raise(std::uint32_t actor, float dy) {
 
 void World::shift(std::uint32_t actor, const Vec3& by) {
     for (Solid& s : solids_)
-        if (s.actor == actor) s.place.t = s.place.t + by;
+        if (s.actor == actor) {
+            s.place.t = s.place.t + by;
+            s.find_middle();
+        }
 }
 
 void World::remove_part(std::uint32_t actor, int mount) {
