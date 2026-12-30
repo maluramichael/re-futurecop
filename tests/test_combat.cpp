@@ -975,7 +975,7 @@ RE_TEST(heavy_shots_leave_the_arms_in_turn) {
 
 // Program (FireHitscanWeapon 0x4595e0): so does the flash of the mini-gun, the radius of the arm's model is its size.
 RE_TEST(mini_gun_flashes_at_the_arms_in_turn) {
-    Range r;
+    const Range r;
     Game g(r, kFusion);
     g.combat.arms({fcop::Vec3{4, 0.75f, -16.25f}, fcop::Vec3{4, 0.75f, -15.75f}}, {4, 0.75f, -16}, 0.25f);
     std::vector<float> sides;
