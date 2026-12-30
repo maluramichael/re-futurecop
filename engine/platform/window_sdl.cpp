@@ -84,7 +84,10 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
         throw;
     }
-    if (background) return;
+    if (background) {
+        set_fullscreen(options_.fullscreen);
+        return;
+    }
     int points = 0, pixels = 0, unused = 0;
     SDL_GetWindowSize(sdl(sdl_), &points, &unused);
     SDL_GL_GetDrawableSize(sdl(sdl_), &pixels, &unused);
@@ -155,9 +158,9 @@ bool Window::capture(Image& out, bool shown) {
 }
 
 void Window::set_fullscreen(bool on) {
-    // Never in background mode: a test run must not cover the screen.
-    if (on == fullscreen_ || background_mode()) return;
+    if (on == fullscreen_) return;
     fullscreen_ = on;
+    if (background_mode()) return;  // only the flag: a test run must not cover the screen
     SDL_SetWindowFullscreen(sdl(sdl_), on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
     update_size();
 }

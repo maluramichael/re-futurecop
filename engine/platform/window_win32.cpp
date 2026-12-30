@@ -21,13 +21,19 @@ void release(T*& p) {
     p = nullptr;
 }
 
-bool fill(IDirect3DSurface9* surface, const Image& image) {
+// Every pixel becomes a square of times x times.
+bool fill(IDirect3DSurface9* surface, const Image& image, int times = 1) {
     D3DLOCKED_RECT locked = {};
     if (FAILED(surface->LockRect(&locked, nullptr, 0))) return false;
-    for (int y = 0; y < image.height; ++y)
-        std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch,
-                    image.pixels.data() + static_cast<size_t>(y) * image.width,
-                    static_cast<size_t>(image.width) * sizeof(uint32_t));
+    std::vector<uint32_t> row(static_cast<size_t>(image.width) * times);
+    for (int y = 0; y < image.height * times; ++y) {
+        if (y % times == 0) {
+            const uint32_t* from = image.pixels.data() + static_cast<size_t>(y / times) * image.width;
+            for (size_t x = 0; x < row.size(); ++x) row[x] = from[x / times];
+        }
+        std::memcpy(static_cast<char*>(locked.pBits) + static_cast<ptrdiff_t>(y) * locked.Pitch, row.data(),
+                    row.size() * sizeof(uint32_t));
+    }
     return SUCCEEDED(surface->UnlockRect());
 }
 
@@ -119,20 +125,20 @@ void Window::set_picture(const Image& picture) {
     changed_ = true;
 }
 
-bool Window::upload() {
+bool Window::upload(int times) {
     const Image& image = shown();
+    const UINT width = image.width * times, height = image.height * times;
     D3DSURFACE_DESC held = {};
-    if (surface_ && (FAILED(surface_->GetDesc(&held)) || held.Width != static_cast<UINT>(image.width) ||
-                     held.Height != static_cast<UINT>(image.height)))
+    if (surface_ && (FAILED(surface_->GetDesc(&held)) || held.Width != width || held.Height != height))
         release_surfaces();
-    if (!surface_ && FAILED(device_->CreateOffscreenPlainSurface(image.width, image.height, D3DFMT_X8R8G8B8,
-                                                                 D3DPOOL_DEFAULT, &surface_, nullptr)))
+    if (!surface_ && FAILED(device_->CreateOffscreenPlainSurface(width, height, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT,
+                                                                 &surface_, nullptr)))
         return false;
     if (options_.blur_borders && !blur_ &&
         FAILED(device_->CreateOffscreenPlainSurface(kBlurW, kBlurH, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &blur_, nullptr)))
         return false;
     if (!changed_) return true;
-    changed_ = !(fill(surface_, image) && (!blur_ || fill(blur_, blurred(image))));
+    changed_ = !(fill(surface_, image, times) && (!blur_ || fill(blur_, blurred(image))));
     return !changed_;
 }
 
@@ -158,16 +164,17 @@ bool Window::draw() {
         if (FAILED(device_->Reset(&params_))) return false;
     }
     if (scene_ && cover_.pixels.empty()) return scene_(client.right, client.bottom);
-    if (!upload()) return false;
-
     const re::Fit f = fit();
+    // Whole multiples are magnified here and copied 1:1: StretchRect of NVIDIA drivers puts the first and the last
+    // pixel on the edges and moves those between, so the squares came out uneven (FUT-7568).
+    const bool sharp = f.scale == std::floor(f.scale);
+    if (!upload(sharp ? static_cast<int>(f.scale) : 1)) return false;
     const RECT dst = picture_rect(f, {client.right, client.bottom}, shown().width, shown().height);
 
     IDirect3DSurface9* back = nullptr;
     if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) return false;
     device_->Clear(0, nullptr, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
     if (blur_ && options_.blur_borders) device_->StretchRect(blur_, nullptr, back, nullptr, D3DTEXF_LINEAR);
-    const bool sharp = f.scale == std::floor(f.scale);
     const HRESULT hr = device_->StretchRect(surface_, nullptr, back, &dst, sharp ? D3DTEXF_POINT : D3DTEXF_LINEAR);
     release(back);
     return SUCCEEDED(hr);
@@ -209,18 +216,29 @@ bool Window::capture(Image& out, bool shown) {
 }
 
 void Window::set_fullscreen(bool on) {
-    // Never in background mode: a test run must not cover the screen.
-    if (on == fullscreen_ || background_mode()) return;
+    if (on == fullscreen_) return;
     fullscreen_ = on;
+    // Background mode: style and size are the same, but the window stays off all screens, below the others and without
+    // the focus. SetWindowPlacement would bring it back onto a screen.
+    const bool background = background_mode();
+    const HWND above = background ? HWND_BOTTOM : HWND_TOP;
+    const UINT flags = SWP_FRAMECHANGED | (background ? SWP_NOACTIVATE : 0);
     if (on) {
         GetWindowPlacement(hwnd_, &placement_);
         MONITORINFO info = {sizeof(info)};
         GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &info);
         SetWindowLongW(hwnd_, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         const RECT& r = info.rcMonitor;
-        SetWindowPos(hwnd_, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED);
+        const POINT at = background ? POINT{re::kBackgroundPos, re::kBackgroundPos} : POINT{r.left, r.top};
+        SetWindowPos(hwnd_, above, at.x, at.y, r.right - r.left, r.bottom - r.top, flags);
     } else {
         SetWindowLongW(hwnd_, GWL_STYLE, kStyle | WS_VISIBLE);
+        if (background) {
+            const RECT& r = placement_.rcNormalPosition;
+            SetWindowPos(hwnd_, above, re::kBackgroundPos, re::kBackgroundPos, r.right - r.left, r.bottom - r.top,
+                         flags);
+            return;
+        }
         SetWindowPlacement(hwnd_, &placement_);
         SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }

@@ -111,7 +111,7 @@ private:
     void add(Input::Type type, POINT client);
     void key(int virtual_key, bool down, bool repeat);
 #ifdef _WIN32
-    bool upload();
+    bool upload(int times);
     void release_surfaces();
     static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 #else
@@ -135,7 +135,7 @@ private:
     HWND hwnd_ = nullptr;
     IDirect3D9* d3d_ = nullptr;
     // Both in the default pool: gone before every Reset.
-    IDirect3DSurface9* surface_ = nullptr;  // the picture
+    IDirect3DSurface9* surface_ = nullptr;  // the picture, magnified when it is shown in a whole multiple
     IDirect3DSurface9* blur_ = nullptr;     // the picture at 32x24, for the borders
     WINDOWPLACEMENT placement_ = {sizeof(WINDOWPLACEMENT)};
 #else

@@ -80,6 +80,173 @@ RE_TEST(window_shows_picture_with_black_borders_off_screen) {
     check(inner == 0, "picture is 1:1 in the middle");
 }
 
+namespace {
+
+struct Place {
+    int x = 0, y = 0, w = 0, h = 0;
+};
+
+// A picture and how far a colour channel may be off it.
+struct Wanted {
+    fcop::Image image = {};
+    int tolerance = 0;
+};
+
+// A picture of 160x120 in a window: how many pixels of it, and of the borders around it, are not as they should be.
+struct Wrong {
+    size_t inner = 0, borders = 0;
+};
+
+Wrong compare_fitted(const fcop::Image& frame, const Place& at, const Wanted& inside, const Wanted& around) {
+    Wrong wrong;
+    for (int y = 0; y < frame.height; ++y)
+        for (int x = 0; x < frame.width; ++x) {
+            const size_t i = static_cast<size_t>(y) * frame.width + x;
+            const int px = x - at.x, py = y - at.y;
+            if (px < 0 || py < 0 || px >= at.w || py >= at.h) {
+                wrong.borders += difference(frame.pixels[i], around.image.pixels[i]) > around.tolerance;
+                continue;
+            }
+            const size_t from = static_cast<size_t>(py * 120 / at.h) * 160 + px * 160 / at.w;
+            wrong.inner += difference(frame.pixels[i], inside.image.pixels[from]) > inside.tolerance;
+        }
+    return wrong;
+}
+
+// Every pixel far from its neighbours: mixed or moved by one it is wrong at once. Its blur is one grey.
+fcop::Image checkerboard() {
+    fcop::Image image{160, 120, std::vector<uint32_t>(160u * 120u)};
+    for (int i = 0; i < 160 * 120; ++i) image.pixels[i] = (i + i / 160) % 2 ? 0xE0E0E0 : 0x202020;
+    return image;
+}
+
+// What the borders show: black, or the picture over the whole window at half brightness.
+fcop::Image borders_of(int w, int h, bool sharp, bool blur) {
+    fcop::Image image = gradient(w, h);
+    for (uint32_t& p : image.pixels) p = !blur ? 0 : sharp ? 0x404040 : (p >> 1) & 0x7F7F7F;
+    return image;
+}
+
+void check_scaling(fcop::Window& window, SIZE size, const Place& at, const fcop::WindowOptions& options) {
+    const bool sharp = options.integer_scale && at.w % 160 == 0;
+    const fcop::Image source = sharp ? checkerboard() : gradient(160, 120);
+    window.set_picture(source);
+    window.set_scaling(options.integer_scale, options.blur_borders);
+    const std::string what = std::to_string(size.cx) + "x" + std::to_string(size.cy) +
+                             (options.integer_scale ? ", whole multiples" : "") +
+                             (options.blur_borders ? ", blurred" : ", black");
+    fcop::Image frame;
+    const bool captured = window.capture(frame) && frame.width == size.cx && frame.height == size.cy;
+    check(captured, what + ": the picture has the size of the window");
+    if (!captured) return;
+    const Wanted around = {borders_of(frame.width, frame.height, sharp, options.blur_borders),
+                           options.blur_borders ? 8 : 0};
+    const Wrong wrong = compare_fitted(frame, at, {source, sharp ? 2 : 4}, around);
+    check(wrong.inner == 0, what + ": " + std::to_string(wrong.inner) + " wrong pixels in the picture");
+    check(wrong.borders == 0, what + ": " + std::to_string(wrong.borders) + " wrong pixels in the borders");
+}
+
+}  // namespace
+
+// One window through sizes of 4:3, 16:9, 21:9, upright and small: the whole picture in the middle, as large as it fits
+// or in whole multiples, and around it black or the picture at half brightness.
+RE_TEST(window_takes_any_size_and_scales_as_asked) {
+    struct Case {
+        SIZE size = {};
+        Place fitted, whole;
+    };
+    const Case cases[] = {{{760, 570}, {0, 0, 760, 570}, {60, 45, 640, 480}},
+                          {{960, 540}, {120, 0, 720, 540}, {160, 30, 640, 480}},
+                          {{1008, 432}, {216, 0, 576, 432}, {264, 36, 480, 360}},
+                          {{500, 600}, {0, 112, 500, 375}, {10, 120, 480, 360}},
+                          // 1.5 times: a whole multiple would lose more than a quarter, so it stays (re/scale.h).
+                          {{240, 200}, {0, 10, 240, 180}, {0, 10, 240, 180}}};
+    fcop::Window window(L"test", 320, 240, gradient(160, 120));
+    for (const Case& c : cases) {
+        window.resize(c.size.cx, c.size.cy);
+        for (const int variant : {0, 1, 2, 3}) {
+            fcop::WindowOptions options;
+            options.integer_scale = (variant & 1) != 0;
+            options.blur_borders = (variant & 2) != 0;
+            check_scaling(window, c.size, options.integer_scale ? c.whole : c.fitted, options);
+        }
+    }
+}
+
+namespace {
+
+enum class Press { Fresh, Repeated };
+enum class Mode { Framed, Fullscreen };
+
+// As the keyboard sends it, straight to the window: Window::post_key knows no Alt.
+void alt_enter(fcop::Window& window, Press press) {
+#ifdef _WIN32
+    constexpr LPARAM kAltDown = 1 << 29, kWasDown = 1 << 30;
+    PostMessageW(window.handle(), WM_SYSKEYDOWN, VK_RETURN, 1 | kAltDown | (press == Press::Repeated ? kWasDown : 0));
+#else
+    SDL_Event e = {};
+    e.type = SDL_KEYDOWN;
+    e.key.state = SDL_PRESSED;
+    e.key.repeat = press == Press::Repeated;
+    e.key.keysym.sym = SDLK_RETURN;
+    e.key.keysym.mod = KMOD_LALT;
+    e.key.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window.handle()));
+    SDL_PushEvent(&e);
+#endif
+    window.pump();
+}
+
+// Full screen or not, with the size that belongs to it, and never to be seen.
+void check_mode(fcop::Window& window, Mode mode, const std::string& when) {
+    const bool fullscreen = mode == Mode::Fullscreen;
+    check(window.fullscreen() == fullscreen, when + ": full screen or not");
+    int width = 500, height = 300;
+#ifdef _WIN32
+    const LONG style = GetWindowLongW(window.handle(), GWL_STYLE);
+    check((style & WS_OVERLAPPEDWINDOW) == (fullscreen ? 0 : WS_OVERLAPPEDWINDOW), when + ": frame and title bar");
+    check(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONULL) == nullptr, when + ": off all screens");
+    check(GetForegroundWindow() != window.handle(), when + ": no focus");
+    if (fullscreen) {
+        MONITORINFO info = {sizeof(info)};
+        GetMonitorInfoW(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONEAREST), &info);
+        width = info.rcMonitor.right - info.rcMonitor.left;
+        height = info.rcMonitor.bottom - info.rcMonitor.top;
+    }
+#else
+    // Unseen only the flag changes there, the size stays.
+    check((SDL_GetWindowFlags(static_cast<SDL_Window*>(window.handle())) & SDL_WINDOW_HIDDEN) != 0, when + ": hidden");
+#endif
+    fcop::Image frame;
+    const bool captured = window.capture(frame);
+    check(captured && frame.width == width && frame.height == height,
+          when + ": " + std::to_string(frame.width) + "x" + std::to_string(frame.height) + ", wanted " +
+              std::to_string(width) + "x" + std::to_string(height));
+}
+
+}  // namespace
+
+RE_TEST(alt_enter_toggles_borderless_full_screen) {
+    const fcop::Image source = gradient(320, 240);
+    fcop::Window window(L"test", 500, 300, source);
+    check_mode(window, Mode::Framed, "at the start");
+    alt_enter(window, Press::Fresh);
+    check_mode(window, Mode::Fullscreen, "Alt+Enter");
+    alt_enter(window, Press::Repeated);
+    check_mode(window, Mode::Fullscreen, "held down");
+    window.resize(400, 200);
+    check_mode(window, Mode::Fullscreen, "another window size chosen meanwhile");
+    alt_enter(window, Press::Fresh);
+    check_mode(window, Mode::Framed, "Alt+Enter again");
+    check(window.take_input().empty(), "the game sees none of it");
+
+    fcop::WindowOptions options;
+    options.fullscreen = true;
+    fcop::Window started(L"test", 500, 300, source, options);
+    check_mode(started, Mode::Fullscreen, "started in full screen");
+    alt_enter(started, Press::Fresh);
+    check_mode(started, Mode::Framed, "Alt+Enter after that");
+}
+
 RE_TEST_DATA(loading_picture_decodes_like_the_file) {
     const std::wstring path = fcop::test::wide(game_dir) + L"\\FCopLAPD\\missions\\Load.BMP";
     fcop::Image image;
@@ -543,4 +710,69 @@ RE_TEST_DATA(menu_takes_its_keys_and_changes_settings_at_once) {
     // Unseen and not asked for, the menu stays shut.
     code = run_menu(game_dir, "wait 300;key f10;wait 100;quit", L"-cheats", text, false);
     check(code == 0 && times(text, "internal menu") == 0, "shut in background mode: " + text);
+}
+
+namespace {
+
+struct From {
+    const fcop::Image& image;
+    int x;
+};
+
+// Of a part of two pictures, at another x in each: how many of its pixels are the same, in percent.
+int same(const From& a, const From& b, const Place& part) {
+    int n = 0;
+    for (int y = part.y; y < part.y + part.h; ++y)
+        for (int x = part.x; x < part.x + part.w; ++x)
+            n += difference(a.image.pixels[static_cast<size_t>(y) * a.image.width + a.x + x],
+                            b.image.pixels[static_cast<size_t>(y) * b.image.width + b.x + x]) <= 6;
+    return n * 100 / (part.w * part.h);
+}
+
+size_t colours(const fcop::Image& image, const Place& part) {
+    std::vector<uint32_t> all;
+    for (int y = part.y; y < part.y + part.h; ++y)
+        for (int x = part.x; x < part.x + part.w; ++x)
+            all.push_back(image.pixels[static_cast<size_t>(y) * image.width + x]);
+    std::sort(all.begin(), all.end());
+    return static_cast<size_t>(std::unique(all.begin(), all.end()) - all.begin());
+}
+
+}  // namespace
+
+// A wide window shows more of the mission at both sides: its middle is the picture of a 4:3 window of the same height.
+// The displays keep their size and their distance to the corner.
+RE_TEST_DATA(a_mission_fills_a_wide_window) {
+    const std::wstring folder = fcop::test::exe_folder();
+    const std::wstring shot = folder + L"\\test-wide.bmp", script = folder + L"\\test-wide.txt";
+    const std::wstring data = fcop::test::full_path(fcop::test::wide(game_dir));
+    put(script, "hold none 8\nshot " + fcop::test::utf8(shot) + "\nquit\n");
+    const auto picture = [&](int width) {
+        DeleteFileW(shot.c_str());
+        std::string text;
+        const std::wstring args = L"-level M2C -play -res " + std::to_wstring(width) + L"x720 -script \"" + script +
+                                  L"\" -data \"" + data + L"\"";
+        check(run_app(args, text) == 0, "exit 0: " + text);
+        fcop::Image image;
+        check(fcop::load_bmp(shot, image) && image.width == width && image.height == 720, "the picture is written");
+        DeleteFileW(shot.c_str());
+        return image;
+    };
+    const fcop::Image wide = picture(1280), narrow = picture(960);
+    DeleteFileW(script.c_str());
+    if (wide.pixels.size() != 1280u * 720u || narrow.pixels.size() != 960u * 720u) return;
+
+    const int middle = same({wide, 400}, {narrow, 240}, {0, 180, 480, 320});
+    check(middle >= 99, "the middle is the view of the 4:3 window: " + std::to_string(middle) + " %");
+    // With borders these two strips would be black or a blurred copy.
+    for (const int left : {0, 1120}) {
+        const size_t many = colours(wide, {left, 180, 160, 320});
+        check(many > 1000,
+              "the view reaches the side at " + std::to_string(left) + ": " + std::to_string(many) + " colours");
+    }
+    // 1.5 times the places in docs/anzeige.md, inside the frame of the bar.
+    const int armour = same({wide, 0}, {narrow, 0}, {18, 530, 18, 100}),
+              radio = same({wide, 1280 - 198}, {narrow, 960 - 198}, {0, 570, 192, 144});
+    check(armour >= 95, "the armour bar is at the left and the bottom: " + std::to_string(armour) + " %");
+    check(radio >= 95, "the radio picture is at the right and the bottom: " + std::to_string(radio) + " %");
 }
