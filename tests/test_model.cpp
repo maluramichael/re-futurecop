@@ -233,7 +233,7 @@ RE_TEST(shiny_faces_get_a_picture_behind_them) {
         m.normals = {{{0, 1, 0}}};
         check(m.mirrors == (flags != 0) && m.faces[1].mirrors == m.mirrors && !m.faces[0].mirrors, "which are shiny");
         fcop::SceneMesh mesh;
-        fcop::add_frame(mesh, m, {}, 0, 0, {0, 5, -5}, {}, false);
+        fcop::add_frame(mesh, m, {}, 0, 0, {0, 5, -5});
         const fcop::TerrainMesh& picture = mesh.pages[fcop::kMirrorPage];
         check(picture.solid.size() == (flags == 0x40 ? 3u : 0u) && mesh.mirrors.size() == (flags == 0x60 ? 3u : 0u),
               "flags " + std::to_string(flags) + ": the picture");

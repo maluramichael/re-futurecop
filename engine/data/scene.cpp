@@ -962,7 +962,7 @@ void add_frame(SceneMesh& out, const Model& model, const Transform& place, int f
     const ListSizes had = list_sizes(out);
     std::vector<Vec3> points, normals;
     pose_at(model, place, frame, points, normals);
-    add_mirrors(out, model, place, frame, points, normals, eye);
+    add_mirrors(out, model, {place, frame, points, normals}, eye);
     for (const ModelFace& face : model.faces) {
         if (face.group != 0) continue;
         TerrainVertex v[4] = {};

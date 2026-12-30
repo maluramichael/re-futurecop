@@ -13,8 +13,13 @@ namespace fcop {
 // normal, both along the axes of the model; turn: how the model stands in the world.
 std::array<std::uint8_t, 2> mirror_texel(const Vec3& to_eye, const Vec3& normal, const Transform& turn);
 
-// The pictures behind the shiny faces of a model in this frame. normals: those of the frame, in the world.
-void add_mirrors(SceneMesh& out, const Model& model, const Transform& place, int frame, const std::vector<Vec3>& points,
-                 const std::vector<Vec3>& normals, const Camera& eye);
+// A model as it stands in the world in one frame, its points and unit normals there.
+struct Standing {
+    const Transform& place;
+    int frame;
+    const std::vector<Vec3>&points, &normals;
+};
+// The pictures behind the shiny faces of a model.
+void add_mirrors(SceneMesh& out, const Model& model, const Standing& at, const Camera& eye);
 
 }  // namespace fcop

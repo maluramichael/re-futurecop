@@ -41,42 +41,36 @@ std::array<std::uint8_t, 2> mirror_texel(const Vec3& to_eye, const Vec3& normal,
     return {static_cast<std::uint8_t>(across(-ray.z) + 1), static_cast<std::uint8_t>(across(ray.x) + 125)};
 }
 
-void add_mirrors(SceneMesh& out, const Model& model, const Transform& place, int frame, const std::vector<Vec3>& points,
-                 const std::vector<Vec3>& normals, const Camera& eye) {
-    if (!model.mirrors || normals.empty()) return;
+void add_mirrors(SceneMesh& out, const Model& model, const Standing& at, const Camera& eye) {
+    if (!model.mirrors || at.normals.empty()) return;
+    const Transform& place = at.place;
     // Two oddities of the program: the eye counts at a quarter of its distance, and a model with a skeleton takes its
     // corners as they are before the bones move them, but its normals along the axes of the camera.
     Vec3 near_eye = turned_back(place, {eye.x - place.t.x, eye.y - place.t.y, eye.z - place.t.z});
     near_eye = {near_eye.x / 4, near_eye.y / 4, near_eye.z / 4};
     const bool skeleton = !model.bones.empty();
     const auto last_shape = static_cast<int>(model.shapes.size()) - 1;
-    const std::vector<Vec3>& corners = model.shapes[skeleton ? 0 : std::clamp(frame, 0, last_shape)];
+    const std::vector<Vec3>& corners = model.shapes[skeleton ? 0 : std::clamp(at.frame, 0, last_shape)];
+    const auto corner = [&](std::size_t vertex, std::size_t number) {
+        const Vec3 normal = number < at.normals.size() ? at.normals[number] : Vec3{};
+        const Vec3 &from = corners[vertex], &p = at.points[vertex];
+        const std::array<std::uint8_t, 2> texel =
+            mirror_texel({near_eye.x - from.x, near_eye.y - from.y, near_eye.z - from.z},
+                         skeleton ? seen_from(eye, normal) : turned_back(place, normal), place);
+        return TerrainVertex{p.x,
+                             p.y,
+                             p.z,
+                             0xFF808080,
+                             texel[0] / static_cast<float>(kTextureSize),
+                             texel[1] / static_cast<float>(kTextureSize)};
+    };
+    std::vector<TerrainVertex>& list = model.mirrors_mix ? out.mirrors : out.pages[kMirrorPage].solid;
     for (const ModelFace& face : model.faces) {
         if (!face.mirrors || face.group != 0) continue;
-        ModelFace picture;
-        picture.corners = face.corners;
-        picture.page = kMirrorPage;
         TerrainVertex v[4] = {};
-        for (int i = 0; i < face.corners; ++i) {
-            const Vec3 normal = face.normal[i] < normals.size() ? normals[face.normal[i]] : Vec3{};
-            const Vec3 &corner = corners[face.vertex[i]], &at = points[face.vertex[i]];
-            const std::array<std::uint8_t, 2> texel =
-                mirror_texel({near_eye.x - corner.x, near_eye.y - corner.y, near_eye.z - corner.z},
-                             skeleton ? seen_from(eye, normal) : turned_back(place, normal), place);
-            v[i] = {at.x,
-                    at.y,
-                    at.z,
-                    0xFF000000 | picture.color,
-                    texel[0] / static_cast<float>(kTextureSize),
-                    texel[1] / static_cast<float>(kTextureSize)};
-        }
-        if (!model.mirrors_mix) {
-            add_face(out, picture, v);
-            continue;
-        }
-        const int last = face.corners - 1;
-        out.mirrors.insert(out.mirrors.end(), {v[0], v[1], v[last]});
-        if (face.corners == 4) out.mirrors.insert(out.mirrors.end(), {v[1], v[2], v[3]});
+        for (int i = 0; i < face.corners; ++i) v[i] = corner(face.vertex[i], face.normal[i]);
+        list.insert(list.end(), {v[0], v[1], v[face.corners - 1]});
+        if (face.corners == 4) list.insert(list.end(), {v[1], v[2], v[3]});
     }
 }
 
