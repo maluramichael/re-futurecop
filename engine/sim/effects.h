@@ -237,7 +237,10 @@ void add_shell(std::vector<TerrainVertex>& list, const Vec3& middle, const Vec3&
 // A round glow turned to the eye, whose right and up these are: as bright up to core of its radius, black at its edge.
 void add_glow(std::vector<TerrainVertex>& list, const Vec3& at, float radius, float core, std::uint32_t color,
               const Vec3& right, const Vec3& up);
-// The pieces of what broke, lit and textured as they were.
+// What an actor's event shows, with the faces that fly: the event itself, and when a turret breaks one more for each of
+// its other models. Those are actors of their own in the original, with their own size, place and draw.
+std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, float time);
+// The pieces of what broke, textured as they were.
 void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces, const Camera& eye);
 // The particles as they look from eye: sprites into out.sprites, points into the untextured light.
 void add_particles(SceneMesh& out, const Effects& effects, const Camera& eye);

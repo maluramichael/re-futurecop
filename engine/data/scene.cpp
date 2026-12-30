@@ -618,9 +618,10 @@ std::optional<std::array<Vec3, 2>> walker_arms(const Scene& scene, const Actor& 
     return std::array<Vec3, 2>{points[1], points[0]};  // the pod on bone 4 is the right one
 }
 
-std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time) {
+std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time, const Instance* only) {
     std::shared_ptr<PosedBody> body;
     for (const Instance& i : scene.instances) {
+        if (only && &i != only) continue;
         const auto model = i.actor == actor && !i.hidden ? scene.models.find(i.model) : scene.models.end();
         if (model == scene.models.end()) continue;
         std::vector<Vec3> points, normals;

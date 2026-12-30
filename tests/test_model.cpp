@@ -309,7 +309,9 @@ RE_TEST(standing_models_and_pieces_cover_too) {
 
     const auto body = std::make_shared<fcop::PosedBody>();
     body->faces = {{scene.models[1].faces[0], {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}}};
+    const fcop::EffectDef look;
     fcop::Piece piece;
+    piece.look = &look;
     piece.body = body;
     piece.count = 1;
     fcop::SceneMesh flying;

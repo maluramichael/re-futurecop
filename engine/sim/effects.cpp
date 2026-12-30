@@ -511,6 +511,15 @@ std::uint32_t swung(std::uint32_t from, std::uint32_t to, float age, float over,
     return mix(from, to, std::min(t, 1.0f));
 }
 
+// Program (RasterizePolygon 0x40d3d0): no channel of a corner goes below 7, so a disc with a black rim still has an
+// edge.
+std::uint32_t with_edge(std::uint32_t color) {
+    constexpr std::uint32_t kLeast = 7;
+    std::uint32_t out = color & 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) out |= std::max(color >> shift & 0xFF, kLeast) << shift;
+    return out;
+}
+
 // The disc of class 89 as the program cuts it: four quarters of wedges around the middle, or thin spikes.
 void add_disc(std::vector<TerrainVertex>& list, const Disc& disc, const Vec3& right, const Vec3& up, const Vec3& eye) {
     using namespace combat_math;
@@ -519,9 +528,8 @@ void add_disc(std::vector<TerrainVertex>& list, const Disc& disc, const Vec3& ri
     const int quarter = d.sides / 4;
     if (radius <= 0 || quarter <= 0) return;
     const bool swings = (d.shape & 1) != 0;
-    const std::uint32_t rim = swung(d.rim_from, d.rim_to, disc.age, d.stages[1], swings);
-    // Seen at the running original (effect 234 of M3A): it shades red and green across a disc, blue is the rim's.
-    const std::uint32_t middle = (swung(d.from, d.to, disc.age, d.stages[0], swings) & 0xFFFFFF00u) | (rim & 0xFFu);
+    const std::uint32_t rim = with_edge(swung(d.rim_from, d.rim_to, disc.age, d.stages[1], swings));
+    const std::uint32_t middle = with_edge(swung(d.from, d.to, disc.age, d.stages[0], swings));
     constexpr float kNearer = 1;  // cells towards the eye, the program's sorting depth of a disc
     const auto vertex = [&](float angle, float r, std::uint32_t color) {
         const Vec3 at = disc.centre + right * (std::cos(angle) * r) - up * (std::sin(angle) * r);  // clockwise

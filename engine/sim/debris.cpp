@@ -2,6 +2,7 @@
 #include <cmath>
 #include <numeric>
 
+#include "data/scene_parts.h"
 #include "sim/effects.h"
 #include "sim/player.h"
 
@@ -24,7 +25,56 @@ float away(const TerrainVertex& v, const Vec3& from) {
     return std::hypot(v.x - from.x, v.y - from.y, v.z - from.z);
 }
 
+// Program (AddPolygonCommand 0x427dd0): a flying face is lit by the normal of its first corner alone. One that takes a
+// gray for each corner keeps in the others what the draw command held before: twice the texture in the second and the
+// third (measured, left there by shadows and the HUD), anything in the fourth (assumption: as the first).
+void light_piece(const ModelFace& face, TerrainVertex* v) {
+    if (!face.smooth) return;
+    for (int i = 1; i < face.corners; ++i) v[i].color = v[0].color;
+    const bool gray = face.color == (face.color & 0xFF) * 0x010101;
+    if (gray) v[1].color = v[2].color = scene_parts::vertex_color(face, 0xFFFFFF);
+}
+
 }  // namespace
+
+std::vector<EffectEvent> by_part(const Scene& scene, EffectEvent event, float time) {
+    const auto found = std::find_if(scene.actors.begin(), scene.actors.end(),
+                                    [&](const Actor& a) { return a.number == (event.actor & 0xFFFF); });
+    const int kind = found != scene.actors.end() ? found->kind : 0;
+    const bool path_turret = kind == 20;
+    if (event.column != 0 || !(path_turret || kind == 8 || kind == 33 || kind == 36)) {
+        event.body = posed_body(scene, event.actor, time);
+        return {event};
+    }
+    // Program (InitTurretActor 0x41bf90, CreateTurretPart 0x425fa0): two flags of a turret take the damage table from
+    // its gun or from what stands below it, the gun of a path turret names its own.
+    constexpr std::size_t kTurretFlags = 44, kGunTable = 57;
+    constexpr int kSilentBase = 0x40, kSilentGun = 0x80;
+    const int flags = path_turret ? 0 : found->u8(kTurretFlags);
+    const auto shows = [](EffectEvent& e, int number) { (e.effect ? e.effect : e.table) = number; };
+    std::vector<EffectEvent> out{event};
+    for (const Instance& i : scene.instances) {
+        if (i.actor != event.actor) continue;
+        // The actor itself is the model of its first slot: the gun of a turret, the vehicle of a path turret.
+        const bool itself = !found->slots.empty() && i.model == found->slots[0].number;
+        EffectEvent part = event;
+        if (!itself) part.kinds = 0, part.drops = 0;  // only what is hit remembers by what
+        if (path_turret && !itself) shows(part, found->u8(kGunTable));
+        if (flags & (itself ? kSilentGun : kSilentBase)) shows(part, 0);
+        const Model& model = scene.models.at(i.model);
+        if (!model.bounds.empty()) {
+            part.at = apply(i.place, model.bounds[0].centre);
+            part.radius = model.bounds[0].radius;
+            part.half = model.bounds[0].half.y;
+        }
+        part.body = posed_body(scene, event.actor, time, &i);
+        if (itself)
+            out[0] = part;
+        else
+            out.push_back(part);
+    }
+    return out;
+}
 
 void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth, const Source& from) {
     if (!from.body || from.body->faces.empty()) return;
@@ -139,6 +189,7 @@ void add_pieces(SceneMesh& out, const std::vector<Piece>& pieces, const Camera& 
                 v[i].y = p.at.y + high;
                 v[i].z = p.at.z - x * st + deep * ct;
             }
+            if (!p.look->debris.whole) light_piece(face.face, v);
             add_face(out, face.face, v, true);
         }
     }

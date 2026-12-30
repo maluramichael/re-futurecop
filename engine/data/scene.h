@@ -223,8 +223,10 @@ struct PosedBody {
     Vec3 origin;  // of the model, where it stands
     std::vector<PosedFace> faces;
 };
-// What the actor shows after time seconds, face by face: that flies when it breaks. Null without a model.
-std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time);
+// What the actor shows after time seconds, face by face: that flies when it breaks. Null without a model. With only it
+// is that one of its models.
+std::shared_ptr<const PosedBody> posed_body(const Scene& scene, std::uint32_t actor, float time,
+                                            const Instance* only = nullptr);
 // The video screens, only for the time a radio picture is on show (TerrainView::set_video).
 void add_screens(SceneMesh& out, const Scene& scene);
 // The instances that move (animated) or the ones that stand still, as they look from eye after time seconds. The

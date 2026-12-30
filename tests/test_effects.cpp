@@ -8,6 +8,7 @@
 #include "data/effects.h"
 #include "data/mission_file.h"
 #include "data/scene.h"
+#include "data/terrain.h"
 #include "platform/sound.h"
 #include "re/test.h"
 #include "sim/effects.h"
@@ -451,8 +452,8 @@ RE_TEST(an_effect_made_at_a_place_repeats_by_its_definition) {
     check(effects.take_sounds().empty() && effects.particles().empty(), "and ends with it");
 }
 
-// 89: a radius below 0 is that many 4096ths of half the height of its owner, 0 is half the height. The renderer of the
-// original shades red and green across a disc, blue is the rim's.
+// 89: a radius below 0 is that many 4096ths of half the height of its owner, 0 is half the height. All three channels
+// run from the middle to the rim (discs drawn by the running original itself, blue among them), none below 7.
 RE_TEST(a_disc_is_as_wide_as_its_owner) {
     const auto wide = [](const std::vector<std::pair<int, int>>& bytes) {
         fcop::EffectData data;
@@ -465,8 +466,8 @@ RE_TEST(a_disc_is_as_wide_as_its_owner) {
     check(wide({{0x36, 16}}) == 2, "0: half the height");
     check(wide({{0x35, 2}, {0x36, 16}}) == 1, "one cell");
     const auto disc = shape(def(89, {{0x22, 1}, {0x35, 2}, {0x36, 16}, {0x46, 0x60}}));
-    check(disc.size() == 16 * 3 * 2 && disc[0].color == 0xFF000060u && disc[1].color == 0xFF000060u,
-          "black middle and blue rim show as one blue");
+    check(disc.size() == 16 * 3 * 2 && disc[0].color == 0xFF070707u && disc[1].color == 0xFF070760u,
+          "black in the middle, blue at the rim");
 }
 
 // Effect 234 of M3A, the blue shields of the four generators of the lockdown (seen at the running original): a disc
@@ -948,6 +949,77 @@ RE_TEST(debris_is_the_faces_of_what_broke) {
     death.effect = 3;
     effects.play(death);
     check(effects.pieces().size() == 1 && effects.pieces()[0].count == 8, "or the model in one piece");
+}
+
+// Program (AddPolygonCommand 0x427dd0): a flying face has the light of its first corner. Of one lit corner by corner
+// the second and the third show twice the texture, seen in the draw commands of the running original.
+RE_TEST(a_flying_face_lit_by_corners_shines_in_two_of_them) {
+    fcop::EffectData data;
+    data.defs[0][1] = def(90, {});
+    data.defs[0][2] = def(90, {{0x4a, 8}});
+    const auto colours = [&](int effect, bool smooth, std::uint32_t color) {
+        auto body = std::make_shared<fcop::PosedBody>();
+        fcop::PosedFace f;
+        f.face.corners = 4;
+        f.face.page = 2;
+        f.face.lit = true;
+        f.face.smooth = smooth;
+        f.face.color = color;
+        for (int i = 0; i < 4; ++i)
+            f.v[i] = {i == 1 || i == 2 ? 1.0f : 0.0f, i > 1 ? 2.0f : 1.0f, 0, 0xFF202020u + i * 0x111111u, 0, 0};
+        body->faces.push_back(f);
+        fcop::Effects effects(data);
+        fcop::EffectEvent death{{}, effect};
+        death.body = body;
+        effects.play(death);
+        fcop::SceneMesh mesh;
+        fcop::add_particles(mesh, effects, {});
+        // The quad is drawn as 0 1 3 and 1 2 3.
+        const std::vector<fcop::TerrainVertex>& drawn = mesh.pages[2].solid;
+        check(drawn.size() >= 6, "drawn");
+        return std::vector<std::uint32_t>{drawn[0].color, drawn[1].color, drawn[4].color, drawn[2].color};
+    };
+    using Colours = std::vector<std::uint32_t>;
+    check(colours(1, true, 0x808080) == Colours({0xFF202020, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF202020}), "gray");
+    check(colours(1, true, 0x804020) == Colours({0xFF202020, 0xFF202020, 0xFF202020, 0xFF202020}), "coloured");
+    const Colours own{0xFF202020, 0xFF313131, 0xFF424242, 0xFF535353};
+    check(colours(1, false, 0x808080) == own, "a flat one as it was");
+    check(colours(2, true, 0x808080) == own, "and the model in one piece too");
+}
+
+// Actor 90 of M2C in the running original: base and gun each show the death of the table, sized by their own model
+// (radii 252 and 243 of 512). Turrets with flag 0x80 keep the gun out of it, the gun of a path turret has its own
+// table.
+RE_TEST_DATA(base_and_gun_of_a_turret_break_each_on_their_own) {
+    const auto breaks = [](const fcop::Scene& scene, std::uint32_t actor) {
+        fcop::EffectEvent death;
+        death.actor = actor;
+        death.column = 0;
+        death.kinds = 2;
+        const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
+                                    [actor](const fcop::Actor& one) { return one.number == actor; });
+        death.table = a->u8(12);
+        return fcop::by_part(scene, death, 0);
+    };
+    const std::wstring root = fcop::test::wide(game_dir) + L"\\FCopLAPD\\";
+    fcop::TileShapes shapes;
+    if (!fcop::load_tile_shapes(root + L"FCopLAPD.exe", shapes)) return check(false, "face shapes");
+    const auto scene_of = [&](const wchar_t* map) {
+        const fcop::MissionFile file = fcop::load_mission(root + L"missions\\" + map);
+        return fcop::build_scene(file, fcop::build_terrain(file, shapes));
+    };
+    const fcop::Scene zuma = scene_of(L"M2C");
+    const std::vector<fcop::EffectEvent> both = breaks(zuma, 90);
+    check(both.size() == 2 && both[0].table == 26 && both[1].table == 26, "the table for each");
+    check(both[0].kinds == 2 && both[1].kinds == 0, "the gun was hit");
+    const auto size = [](const fcop::EffectEvent& e) { return static_cast<int>(std::lround(e.radius * 512)); };
+    check(std::minmax(size(both[0]), size(both[1])) == std::minmax(252, 243),
+          "sizes " + std::to_string(size(both[0])) + " " + std::to_string(size(both[1])));
+    check(both[0].body && both[1].body && both[0].body->faces.size() != both[1].body->faces.size(), "own faces");
+    const std::vector<fcop::EffectEvent> path = breaks(zuma, 87);
+    check(path.size() == 2 && path[0].table == 23 && path[1].table == 0, "the gun of a path turret goes quietly");
+    const std::vector<fcop::EffectEvent> silent = breaks(scene_of(L"M3A"), 137);
+    check(silent.size() == 2 && silent[0].table == 0 && silent[1].table != 0, "only the base shows it");
 }
 
 // Two ribbons step by step as the running original colours them (oracle step glows, glows.csv), from the first step
