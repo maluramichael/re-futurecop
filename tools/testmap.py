@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
 GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "fragments", "game_data", "hud", "internal_menu",
-          "launcher", "menu", "mission", "mission_file", "model", "movers", "music", "opponent", "picture", "precinct",
+          "launcher", "menu", "mission", "mission_end", "mission_file", "model", "movers", "music", "opponent", "picture", "precinct",
           "radio", "script", "settings", "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
 # What only shows. No autopilot mission, no Precinct Assault match.

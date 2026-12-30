@@ -168,7 +168,7 @@ Hat eine Nachricht keinen lebenden Empfänger mehr, steht `nobody there` in der 
 
 ### Ende des Einsatzes
 
-Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist. `var 23` = 1 heißt Precinct Assault: dort geht das Programm in einen anderen Zustand (den Endbildschirm der zwei Seiten), am Vergleich ändert das nichts. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Nach dem Sieg spielt die Engine den Abschlussfilm der Karte und geht ins Menü, verloren beginnt der Einsatz von vorn.
+Am Programm abgelesen. Die zweite Zeigervariable ist der Countdown des Endes in 1/300 s. Läuft er auf 0, ist der Einsatz vorbei: gewonnen, wenn `var 16` gleich `var 17` ist. `var 23` = 1 heißt Precinct Assault: dort geht das Programm in einen anderen Zustand (den Endbildschirm der zwei Seiten), am Vergleich ändert das nichts. **Belegt** an `M2C` (`tests/test_movers.cpp`): Aktion des Spieler-Aktors setzt `var 17` = 1, die Kanone 358 bei ihrem Tod `var 16` = 1 und den Countdown auf 1800 (6 s). Was dabei zu sehen ist: [menue.md](../menue.md), Ende eines Einsatzes.
 
 ### Aufzüge und bewegte Gegenstände
 

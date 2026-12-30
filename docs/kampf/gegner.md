@@ -84,4 +84,4 @@ Waffenart 13 bei einem Aktor (der Zwischenboss von Long Beach) schießt nicht. J
 - **Überfahren:** Fußsoldaten haben 3 bis 5 Trefferpunkte und sind nach wenigen Schritten tot. Klasse 26 wird dabei zerrissen, Klasse 27 fällt um.
 - **Minen** sind keine eigene Klasse. Vermutet: die Requisiten der Klasse 11 mit dem Modell `Cobj111`, 1 Trefferpunkt und Kontaktschaden 150. Sie wirken über dieselbe Regel.
 - **Menschenmengen:** vermutet die Läufer aus den Erzeugern (bis zu 7 gleichzeitig).
-- Panzerung auf null: nach zwei Sekunden beginnt die Mission von vorn, mit allen Gegnern. In Precinct Assault kommt nach vier Sekunden nur der Walker zurück (`precinct-assault.md`).
+- Panzerung auf null: nach drei Sekunden beginnt die Mission von vorn, mit allen Gegnern. In Precinct Assault kommt nach vier Sekunden nur der Walker zurück (`precinct-assault.md`).

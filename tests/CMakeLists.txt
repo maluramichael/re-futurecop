@@ -3,7 +3,8 @@
 add_executable(futurecop_test test_formats.cpp test_game_data.cpp test_menu.cpp test_mission_file.cpp test_model.cpp
   test_picture.cpp test_radio.cpp test_combat.cpp test_effects.cpp test_enemies.cpp test_supplies.cpp test_hud.cpp
   test_sim.cpp test_terrain.cpp
-  test_script.cpp test_precinct.cpp test_sides.cpp test_movers.cpp test_mission.cpp ${CMAKE_SOURCE_DIR}/app/mission.cpp
+  test_script.cpp test_precinct.cpp test_sides.cpp test_movers.cpp test_mission.cpp test_mission_end.cpp
+  ${CMAKE_SOURCE_DIR}/app/mission.cpp
   ${CMAKE_SOURCE_DIR}/app/mission_music.cpp test_music.cpp
   test_settings.cpp test_internal_menu.cpp test_launcher.cpp
   test_fragments.cpp test_opponent.cpp test_showcase.cpp test_broken_files.cpp test_reports.cpp)

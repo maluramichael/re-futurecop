@@ -136,7 +136,7 @@ Die PC-Fassung hat einen einzigen Hauptbildschirm ohne Namenseingabe, siehe `men
 - Hauptmenü: Crime War (solo, kooperativ), Precinct Assault (solo, gegeneinander), Laden.
 - Danach: Name und Schwierigkeit, Zonenwahl auf einer Stadtkarte (Briefing abspielen, Optionen, Speichern, Passwort, Beenden), Briefing-Video, Waffenwahl, Spiel.
 - Geschaffte Zonen werden grün, die nächste wird frei.
-- Nach einer Mission: Abschlussbanner mit dem Polizeicode 4, Video, dann speichern, Passwort ansehen, weiter oder beenden.
+- Nach einer Mission: Abschlussbanner mit dem Polizeicode 4 (auf dem PC das Bild eines Funkspruchs, [menue.md](../menue.md)), Video, dann speichern, Passwort ansehen, weiter oder beenden.
 - Speichern nur zwischen Missionen: benannte Plätze auf Memory Card (Slot 1), für Crime War und Solo-Precinct-Assault. Alternativ Passwörter.
 - Optionen: Lautstärke Effekte, Musik, Videos (regelt auch die Stimmen im Spiel), Stereo/Mono, Steuerung. Im Spiel über Start, dann Select.
 

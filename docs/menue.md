@@ -41,6 +41,27 @@ Menümusik hat die PC-Fassung nicht (aus der EXE gelesen): sie importiert aus `w
 
 MPEG-1 aus `Video/`, gesucht neben `missions` oder eine Ebene darüber. Gespielt über DirectShow von Windows: Bilder gehen durch den Sample-Grabber an das eigene Fenster, der Ton über einen zweiten Sample-Grabber, der mitzählt, an das Standardgerät (im Hintergrundmodus stumm gestellt). Nach jedem Film steht `film <name> sound: <s> s, peak <n>` im Log. **Belegt:** alle 27 Filme liefern ein Bild, ein Film meldet sein Ende, und beim echten Start gehen die Proben von `ea_logo` und `intro` ans Gerät (`the_films_of_the_start_have_sound`, braucht unter Windows ein Audiogerät). Auf macOS und Linux liefert das Programm `ffmpeg` Bild und Ton ([macos.md](macos.md)).
 
+## Ende eines Einsatzes
+
+Gilt für Crime War. Einen eigenen Endbildschirm gibt es nur in Precinct Assault ([precinct-assault.md](precinct-assault.md)): `DrawResultsScreen` (`FCopLAPD.exe 0x4080a0`) läuft nur im Spielzustand 13, und den setzt `UpdateMissionCountdown` (`0x407fe0`) nur, wenn `var 23` = 1 ist.
+
+**Gewonnen**
+
+- Das Skript, das den Einsatz entscheidet, stellt einen Funkspruch an und setzt den Countdown des Endes ([missionslogik.md](formate/missionslogik.md)). Das Spiel läuft weiter, unten rechts steht 3 Sekunden lang das Bild des Funkspruchs: Polizeicode 4, Auftrag erledigt. Das ist das "Banner", das für die PS1-Fassung beschrieben ist.
+- Läuft der Countdown ab, endet der Einsatz ohne weiteres Bild: schwarzer Schirm, Abschlussfilm der Karte, dann das Menü. In Einsatz 1 sind das 6 Sekunden. Der erste Teil von Einsatz 7 hat kein solches Bild und geht nach 0,1 Sekunden ohne Film in den zweiten über.
+- Keine Taste kürzt den Countdown ab (im Programm gelesen). Den Film bricht eine Taste ab.
+- Daten: das `canm` im Strom des Funkspruchs, in allen Karten dasselbe, und seine Stimme (`snds`).
+
+**Verloren**
+
+- Verlieren kann man nur durch den Tod des Walkers: jedes Skript, das den Countdown setzt, setzt auch `var 16` = 1, also gewonnen.
+- Kein Text, kein Bild, kein Film. Ton `0x18` (nicht beim Ertrinken), der Walker fliegt auseinander, Anzeigen und Radar bleiben stehen. Nach 900 Takten (3 Sekunden, `UpdateScreenFlash`, `0x4075b0`) lädt das Programm den Einsatz neu, der Ladebalken steht dabei auf dem letzten Bild. Keine Taste kürzt das ab (im Programm gelesen).
+- Käme ein Einsatz mit `var 16` ungleich `var 17` ans Ende, ginge das Original ohne Film ins Menü (im Programm gelesen, `0x409630`). In den Dateien kommt das nicht vor.
+
+**Belegt am laufenden Original** (`tools/oracle/scenarios/mission_end.txt`): die Kanone 358 fällt, im selben Schritt wartet Funkspruch 12, 225 Schritte später ist gewonnen (Zustand 11, `var 16` = `var 17`). Nach dem Tod des Walkers vergehen 113 Schritte bis zum Laden. Das Bild von Funkspruch 12 zeichnet das Original dort, wo die Engine es zeichnet (Software-Darstellung: ohne die letzte Bildspalte, für 3D-Karten ganz, so auch die Engine). **Belegt in der Engine:** `mission_end_of_a_win_shows_the_picture_of_its_radio_message`, `mission_end_of_every_map_has_the_same_picture`, `mission_end_of_a_death_is_the_restart_after_three_seconds`.
+
+**Nicht belegt:** Bild und Sieg im selben Lauf des Originals. Ohne Ton lädt es nur den ersten Funkspruch, das Szenario setzt deshalb Funkspruch 12 an dessen Stelle. Den Ladebalken nach dem Tod zeigt die Engine nicht, sie lädt nicht neu.
+
 ## Vergleich mit dem Original
 
 Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nur im Speicher zeichnet. Ton, Meldungsfenster, Cursor und Registry-Schreiben waren abgeschaltet, die Bilder kamen aus den Oberflächen des Spiels, nie vom Bildschirm. Das Werkzeug liegt in `tools/oracle/` ([oracle.md](oracle.md)).
@@ -48,5 +69,5 @@ Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nu
 ## Offen
 
 - Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`). Speichern, Laden und Preferences: `installer.md`.
-- Nach einem gewonnenen Einsatz spielt die Engine den Abschlussfilm der Karte und geht ins Menü. Der Fortschritt bleibt erst mit "Save game" über das Beenden hinaus erhalten, wie im Original.
+- Der Fortschritt bleibt nach einem gewonnenen Einsatz erst mit "Save game" über das Beenden hinaus erhalten, wie im Original.
 - Rechtehinweis, Ladebild und Filme sind nicht gegen das Original verglichen.

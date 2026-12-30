@@ -16,14 +16,15 @@
 namespace {
 
 constexpr int kPlayerClass = 1;
-constexpr std::size_t kYaw = 16;   // field of the player actor
-constexpr int kStepMs = 80;        // 8 ticks of 1/300 s are 80/3 ms
-constexpr int kRespawnSteps = 75;  // two seconds
+constexpr std::size_t kYaw = 16;    // field of the player actor
+constexpr int kStepMs = 80;         // 8 ticks of 1/300 s are 80/3 ms
+constexpr int kRespawnSteps = 113;  // three seconds (program: UpdateScreenFlash 0x4075b0, 900 ticks)
 // The white flash of a teleporter and what a step takes from it (program, and seen so in the original).
 constexpr int kFlash = 300, kFlashFade = 12;
 // Program: in Precinct Assault the walker comes back 1200 ticks after its death.
 constexpr int kWalkerBackSteps = 150;
 constexpr int kWalkerLost = 0x41;  // program: the sound of a walker lost in Precinct Assault
+constexpr int kWalkerDown = 0x18;  // and in Crime War (WarnPlayer 0x405bf0)
 constexpr std::size_t kLegsTransform = 12;
 constexpr std::size_t kPilot = 5;       // slot of the player
 constexpr float kActorEarshot = 17;     // cells: the original ends an actor's sound beyond that
@@ -650,6 +651,7 @@ void Mission::step(unsigned buttons, int turn) {
         }
         return;
     }
+    if (player_.state == fcop::State::Dead && !dead_ && !player_.drowning()) player_.sound.once.push_back(kWalkerDown);
     if ((player_.state == fcop::State::Dead && ++dead_ > kRespawnSteps) || script_->outcome() == fcop::Outcome::Lost) {
         start();
         ++restarts_;
