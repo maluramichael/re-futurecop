@@ -49,7 +49,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `key <vk>` | key by window message (virtual-key code, decimal) |
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission, whose file and walker it writes to `oracle.log`. Once more after a change of the part it checks that the new one is there |
 | `run <n> [vk ...]` | n simulation steps with these keys held; loading screens do not count, so a run over a change of the part ends in the new one |
-| `place <x> <z> <heading>` | moves the walker and stops it; original units, heading 4096 a turn |
+| `place <x> <z> <heading> [<height>]` | moves the walker and stops it, without a height it keeps its own; original units, heading 4096 a turn. Far away give it twice with a few steps between, a lift or bridge there is only switched on once the walker is near |
 | `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
 | `actors <name>` | writes `<name>.csv`: every actor of the active list with class, health, flags, radar byte and position |
 | `combat` | from the next step on, hit points of vehicles, turrets and aircraft to `combat.csv` (vehicles also their place every 25 steps) and every shot of an actor to `shots.csv` |
@@ -59,8 +59,8 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `corners` | writes the four corners of the walker's body to `oracle.log` |
 | `watch <actor> ...` | from the next step on, speed, target speed, brake timer and way of these actors to `actors.csv`, every call of the braking routine to `brakes.csv` |
 | `ahead <actor> <forward> <side> [<other>]` | moves the walker, or the other actor, to that far in front of the actor and to its right, original units, at its height |
-| `set <actor> <offset> <bytes> <value>` | writes 1, 2 or 4 bytes into the actor's object at the hex offset |
-| `floors` | writes to `oracle.log` the walker's place, the actor that carries it and every actor on the program's floor list with transform and model boxes |
+| `set <actor> <offset> <bytes> <value>` | writes 1, 2 or 4 bytes into the actor's object at the hex offset; of several actors with the number the first, for the player that is its upper body |
+| `floors` | writes to `oracle.log` the walker's place, the actor that carries it, how high it floats over its floor (0 as walker, 4096 as hover) and every actor on the program's floor list with transform and model boxes |
 
 | Scenario | What it does |
 |---|---|
@@ -71,6 +71,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 | `tanks.txt` | Precinct Assault on `ConFt`: eight bought tanks against the turrets of the blue base |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
+| `venice_floors.txt`, `park_floors.txt` | mission 4 and 1: the walker on lifts, a lowered drawbridge, walkways and the submarine, with `floors` at each ([kampf/floors.md](kampf/floors.md)) |
 | `hell.txt` | mission 5: pictures of three spots, then the walker shoots in the warden's yard |
 | `studio.txt` | mission 6: teleporter 31 and switch 81 with their white flash |
 | `spaceport.txt` | mission 7: the start and the switch yard of the first part, then the second part from its first step on: the start, the floor list and the lock that fills with water |

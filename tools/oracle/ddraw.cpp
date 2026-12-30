@@ -691,9 +691,11 @@ DWORD WINAPI drive(void*) {
             for (int i = 0, loading = 0; g_left > 0 && i < 3000 && loading < 60000; Sleep(1))
                 ++(at<DWORD>(0x511fd0) ? i : loading);
             if (g_left > 0) say("run stalled, %ld steps left, now %lld calls %d", g_left, g_now, g_calls);
-        } else if (std::sscanf(step.c_str(), "place %d %d %d", &x, &y, &z) == 3) {
+        } else if ((f = std::sscanf(step.c_str(), "place %d %d %d %d", &x, &y, &z, &o)) >= 3) {
+            // place <x> <z> <heading> [<height>]: without a height the walker keeps its own
             const DWORD p = at<DWORD>(0x511fd0);
             if (p) {
+                if (f == 4) *reinterpret_cast<int*>(p + 0x54) = o;
                 *reinterpret_cast<int*>(p + 0x50) = x;
                 *reinterpret_cast<int*>(p + 0x58) = y;
                 *reinterpret_cast<short*>(p + 0xb0) = static_cast<short>(z);
@@ -778,8 +780,9 @@ DWORD WINAPI drive(void*) {
             // (boxes a frame, x, y, z, half sizes in 1/512 cell) to oracle.log
             const DWORD count = at<DWORD>(0x4a3020);
             const DWORD p = at<DWORD>(0x511fd0), ref = at<DWORD>(p + 0xc4);
-            say("floors: %lu, walker at %d %d %d, carried by %d", count, at<int>(p + 0x50), at<int>(p + 0x54),
-                at<int>(p + 0x58), ref ? at<WORD>(ref + 0x14) : 0);
+            // +0xf2 is how high it floats over its floor: 0 as walker, 4096 as hover
+            say("floors: %lu, walker at %d %d %d, carried by %d, floating %d", count, at<int>(p + 0x50),
+                at<int>(p + 0x54), at<int>(p + 0x58), ref ? at<WORD>(ref + 0x14) : 0, at<short>(p + 0xf2));
             for (DWORD i = 0; i < count && i < 24; ++i) {
                 const DWORD a = at<DWORD>(0x4a39c8 + i * 8), boxes = at<DWORD>(at<DWORD>(a + 0x28) + 0x34);
                 say("floor %d class %d at %d %d %d frame %d radius %d boxes %d", at<WORD>(a + 0x14), at<BYTE>(a + 0x16),
@@ -789,7 +792,7 @@ DWORD WINAPI drive(void*) {
                 for (int w = 0x2c; w < 0x68; w += 4) words += " " + std::to_string(at<int>(a + w));
                 say(" matrix:%s", words.c_str());
                 for (int k = 0; k < at<int>(boxes) && k < 8; ++k) {
-                    const DWORD b = boxes + 8 + k * 16;
+                    const DWORD b = boxes + 8 + at<short>(a + 0x70) * 16 + k * at<int>(boxes + 4);
                     say(" box %d: %d %d %d half %d %d %d", k, at<short>(b), at<short>(b + 2), at<short>(b + 4),
                         at<short>(b + 6), at<short>(b + 8), at<short>(b + 10));
                 }

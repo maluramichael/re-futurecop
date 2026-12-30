@@ -1,0 +1,31 @@
+# Mission 1 (M2C), Griffith Park: how high the walker stands on lifts and walkways (docs/kampf/floors.md). Each place
+# is given twice: the actors around the new spot are only switched on a step after the walker is there.
+wait 9000
+click 495 312
+wait 20000
+lock
+run 30
+# lifts 61 and 484
+place 1142832 741750 0 5152
+run 6
+place 1142832 741750 0 5152
+run 30
+floors
+place 708528 929798 0 17376
+run 6
+place 708528 929798 0 17376
+run 30
+floors
+# walkway 284, then 233 from the south and on it
+place 742272 765958 0 -15636
+run 6
+place 742272 765958 0 -15636
+run 30
+floors
+place 1183744 946182 3072 0
+run 90
+shot walkway
+place 1142784 946182 3072 9216
+run 30
+floors
+shot on_walkway
