@@ -44,16 +44,24 @@ std::uint32_t half(std::uint32_t c) {
     return (c & 0xFF000000) | ((c >> 1) & 0x7F7F7F);
 }
 
+// The colours of a triangle on the map, at its back and at its tip. The program lets the double colour run out to the
+// single one, and its software renderer cuts off what is above 255: a colour from 0x80 on runs out to black.
+struct Shades {
+    std::uint32_t back = 0xFF000000, tip = 0xFF000000;
+};
+Shades map_shades(int byte) {
+    Shades out;
+    for (const int shift : {0, 8, 16}) {
+        const std::uint32_t v = (kPalette[byte & 31] >> shift) & 255;
+        out.back |= std::min(255u, v * 2) << shift;
+        if (v < 0x80) out.tip |= v << shift;
+    }
+    return out;
+}
+
 std::uint32_t rgb(float r, float g, float b) {
     const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.0f, 255.0f)); };
     return 0xFF000000 | (byte(r) << 16) | (byte(g) << 8) | byte(b);
-}
-
-// The colour of a triangle on the map: 0x80 of the table is full light.
-std::uint32_t map_colour(int byte) {
-    const std::uint32_t c = kPalette[byte & 31];
-    const auto full = [](std::uint32_t v) { return std::min(255u, v * 2); };
-    return 0xFF000000 | (full(c >> 16) << 16) | (full((c >> 8) & 255) << 8) | full(c & 255);
 }
 
 // Places of the 640x480 picture in the frame: scaled to fit, at the left edge (the radio window at the right one)
@@ -251,14 +259,6 @@ void reticle(Overlay& out, const State& state, const Frame& f) {
              kReticlePage, 0, v, size, v + size);
 }
 
-}  // namespace
-
-bool load_art(const MissionFile& common, Art& out) {
-    const Resource* sheet = find_resource(common.resources, "Cbmp", 11);
-    // The third font is the one the program uses at 640x480.
-    const Resource* font = find_resource(common.resources, "Cfnt", 3);
-    if (!sheet || !font) return false;
-    out.sheet.width = out.sheet.height = kTextureSize;
 // The overview at the top left of the map screen: the whole area, the player, the marks and the view over them. The
 // program counts in 54 units an axis, two pixels each (ProjectToRadar, FCopLAPD.exe 0x455d30).
 void overview(Overlay& out, const State& state, const MapView& view, const Frame& f) {
@@ -290,6 +290,14 @@ void overview(Overlay& out, const State& state, const MapView& view, const Frame
     box(2 * x + 6, 2 * y + 6, 2 * (x + wide) + 6, 2 * (y + tall) + 6, kView);
 }
 
+}  // namespace
+
+bool load_art(const MissionFile& common, Art& out) {
+    const Resource* sheet = find_resource(common.resources, "Cbmp", 11);
+    // The third font is the one the program uses at 640x480.
+    const Resource* font = find_resource(common.resources, "Cfnt", 3);
+    if (!sheet || !font) return false;
+    out.sheet.width = out.sheet.height = kTextureSize;
     return load_page(*sheet, out.sheet.pixels) && parse_font(font->data, out.font);
 }
 
@@ -395,21 +403,21 @@ void draw_map(Overlay& out, const State& state, const MapView& view, int width, 
     const auto screen_x = [&](float east) { return width / 2.0f + (east - view.east) * scale; };
     const auto screen_y = [&](float south) { return height / 2.0f + (south - view.south) * scale; };
 
-    // Who is there: a triangle over its footprint, the tip half as bright.
-    const auto arrow = [&](float east, float south, float heading, float half_width, float half_length,
-                           std::uint32_t c) {
+    // Who is there: a triangle over the box of its model, `factor` its size.
+    const auto arrow = [&](const Footprint& box, float heading, int byte, float factor) {
         const float cos = std::cos(heading), sin = std::sin(heading);
         const auto at = [&](float ahead, float right, std::uint32_t colour) {
-            return OverlayVertex{screen_x(east + ahead * cos - right * sin),
-                                 screen_y(south + ahead * sin + right * cos), colour, 0, 0};
+            ahead *= box.half_length * factor;
+            right *= box.half_width * factor;
+            return OverlayVertex{screen_x(box.east + ahead * cos - right * sin),
+                                 screen_y(box.south + ahead * sin + right * cos), colour, 0, 0};
         };
-        out.triangle(0, at(half_length, 0, half(c)), at(-half_length, half_width, c), at(-half_length, -half_width, c));
+        const Shades c = map_shades(byte);
+        out.triangle(0, at(1, 0, c.tip), at(-1, 1, c.back), at(-1, -1, c.back));
     };
+    arrow(state.box, state.heading, kPlayerByte, 3);
     for (const Contact& c : state.contacts)
-        if (c.on_map && (c.byte & 31))
-            arrow(c.east, c.south, c.heading, c.half_width, c.half_length, map_colour(c.byte));
-    // The walker, three times its box.
-    arrow(state.east, state.south, state.heading, 0.8f, 0.96f, kWhite);
+        if (c.byte & 31) arrow(c.box, c.heading, c.byte, 1);
 
     // Marks glow and grow again and again, adding twice their light to what lies under them, the triangles too.
     for (const Marker& m : state.markers) {

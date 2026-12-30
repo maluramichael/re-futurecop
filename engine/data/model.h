@@ -103,6 +103,8 @@ struct Model {
     int boxes = 1;  // how many a frame has
     std::vector<UvAnimation> uv_animations;
 };
+// The box around the whole model in one frame, nullptr without any.
+const FrameBound* frame_bound(const Model& model, int frame);
 
 Model parse_model(const std::vector<std::uint8_t>& data);
 
