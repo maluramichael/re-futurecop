@@ -20,14 +20,17 @@ Unten rechts das Bild des laufenden Funkspruchs, 128 x 96 ab (508, 380), ohne Sp
 
 ## Radar
 
-Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand (Radius 48 bis 60) zeigt nach Norden.
+Scheibe oben links (4 bis 116), 3 Pixel je Zelle, die Blickrichtung zeigt nach oben. Ein weißer Strich am Rand (Radius 48 bis 60) zeigt nach Norden.
 
 - Der Strich fehlt, solange der Spieler fast genau entlang einer Achse schaut (Norden, Osten, Süden, Westen). Das Programm gibt ihn immer in Auftrag (`FCopLAPD.exe` `0x44a2b0`), sein Software-Renderer verwirft aber jede Linie, deren Enden in derselben Pixelspalte oder derselben Pixelzeile liegen (`0x40cc30`). Bis etwa 3 Grad neben der Achse kommt und geht er, je nachdem, auf welche Pixel die Enden fallen.
 - **Belegt** am laufenden Original bei 640 × 480: kein Strich bei Blickrichtung 0, 1024, 2048, 3068, 3072 und 3088, ein Strich bei 1994, 2560, 2596, 2952, 3060, 3084 und 3096 (`radar_north_stroke_as_the_original_draws_it`).
 - Der Weg für 3D-Karten (`0x456270`) verwirft Linien nicht, gelesen, nicht gesehen. Die Engine folgt dem Software-Renderer und rechnet in jeder Fenstergröße mit den Pixeln von 640 × 480.
 
-- Jeder Aktor bringt ein Byte mit: Bit 0 bis 4 Farbe (0 heißt unsichtbar), Bit 5 bis 7 Form (0 Punkt, 1 Dreieck, 2 und höher Raute). Farben ab 23 blinken.
-- Aktoren mit Flag `0x10` (aus den Daten, das Programm ändert es nie) oder `0x20` (unsichtbar) stehen weder im Radar noch auf der Karte. **Belegt** am laufenden Original in `M3A` (`the_radar_leaves_out_the_sunk_turrets_of_mission_2`).
+- Reichweite 18,67 Zellen (`0x25555`), gemessen mit der achteckigen Schätzung des Programms (`engine/core/octagonal.h`), also fast ein Kreis.
+- Reihenfolge: Pfeile und Nordstrich, der Spieler, die Aktoren in der Folge ihrer Liste, zuletzt die Marken. Alle anderen liegen also über dem Spieler. Stationen kommen vor den Geschützen der Türme und vor allem, was ein Erzeuger gesetzt hat.
+- Jeder Aktor bringt ein Byte mit: Bit 0 bis 4 Farbe (0 heißt unsichtbar), Bit 5 bis 7 Form (0 Punkt, 1 Dreieck, 2 und höher Raute). Farben ab 23 blinken. Der Punkt ist 6 x 6 Pixel groß und sitzt ein Pixel tiefer als die anderen Formen.
+- Aktoren mit Flag `0x10` oder `0x20` (unsichtbar) in den Daten stehen weder im Radar noch auf der Karte. **Belegt** an den Aktorlisten des laufenden Originals in `M3A`: 11 Türme fehlen (`the_radar_leaves_out_hidden_actors`).
+- Ein Turm (Klassen 8, 33, 36) besteht im Programm aus zwei Aktoren. Der Sockel bekommt beim Laden `0x10`, zu sehen ist also das Geschütz, mit seinem Ort und seinem kleineren Kasten. **Belegt** in `M3A`.
 - In Mission 1: Gegner rote Punkte, Versorgungsstationen gelbe Dreiecke, der Spieler ein weißes Dreieck in der Mitte.
 - Die Kartenmarken (Klasse 35) zeigen Ziele, außerhalb als Pfeil am Rand.
 - Eine Station verschwindet, sobald sie benutzt wird.
@@ -37,9 +40,11 @@ Scheibe oben links (4 bis 116), 3 Pixel je Zelle, Reichweite 18,7 Zellen, die Bl
 Taste M (`steuerung.md`), das Spiel steht so lange. Senkrecht von oben auf das Gelände, 20 Pixel je Zelle, Norden oben.
 
 - Die Richtungstasten schieben den Ausschnitt (bis 75 Zellen je Sekunde), die Aktionstaste springt zurück zum Spieler.
-- Aktoren mit Trefferpunkten sind Dreiecke so groß wie ihr Modell, der Spieler eines in Weiß, dreimal so groß. Versorgungsstationen haben keine Trefferpunkte und fehlen dort.
-- Kartenmarken sind wachsende Leuchtscheiben.
-- Oben links die Übersicht: die ganze Karte, der Ausschnitt, Spieler und Marken.
+- Wer im Radar stehen darf, ist auch hier zu sehen, Versorgungsstationen eingeschlossen (`0x4516e0`): ein Dreieck über dem Kasten seines Modells im gezeigten Bild (`3DBB`), die Spitze vorn. Farben blinken hier nicht.
+- Der Spieler ist das unterste Dreieck, weiß und dreimal so groß wie der Kasten, mit dem er anstößt (`0x441cf0`). Als Hover ist es deshalb etwa doppelt so lang: 79 x 37 statt 37 x 30 Pixel.
+- Farben: hinten das Doppelte der Tabelle, zur Spitze hin das Einfache. Was über 255 geht, schneidet der Software-Renderer ab, helle Farben laufen deshalb zur Spitze nach Schwarz aus.
+- Kartenmarken sind wachsende Leuchtscheiben, Radius (Takte und 255) / 2 Pixel, mit doppeltem Licht über den Dreiecken.
+- Oben links die Übersicht (`0x44a5b0`, `0x455d30`): 54 Einheiten je Achse zu 2 Pixeln, gerundet. Darin der Punkt des Spielers, die Marken und über ihnen halb durchsichtig der Ausschnitt.
 
 ## Nachladen und Verstärken
 
@@ -70,13 +75,17 @@ Gleich:
 - Station: öffnet, gibt 750 verstärkte Schüsse, nach 8 Schritten Feuern 742, die Munition bleibt 7500.
 - Nachladen: Kamera (`steuerung.md`), gelbe Blitze, die zwei blauen Ringe und der Ton (`kampf.md`), Bilder 6, 15 und 30 Schritte nach Beginn nebeneinander.
 
+Radar und Karte in Mission 1 und `M3A`, Bild neben Bild (`tools/oracle/scenarios/radar.txt`, `radar_zuma.txt`), jeweils am Start, dazu Station 478, Ecke der Karte, Arena und Panzer: Orte, Formen, Farben und Reihenfolge der Punkte, wer fehlt, Größe und Farbverlauf der Dreiecke, Leuchtscheiben, Übersicht, Anschlag beim Schieben.
+
 Unterschiede:
 
 - Der Name der Kameraansicht (3 s nach dem Wechsel) fehlt.
-- Die Karte zeichnet alle Flächen des Geländes, das Original lässt Wände weg und sortiert nach Höhe.
-- Das "P" auf dem Dreieck des Spielers fehlt, im Original ist es schwarz und kaum zu sehen.
+- Die Karte zeichnet alle Flächen des Geländes und darüber die Dreiecke. Das Original lässt Wände weg und sortiert nach Höhe: Gitter und höherer Boden verdecken dort Dreiecke zum Teil (in `M3A` die Türme am Panzer). Dafür muss der Boden der Karte anders gezeichnet werden.
+- Das Programm schreibt ein "P" auf den Spieler. Auf keinem Bild ist es zu sehen, die Engine lässt es weg.
+- Das Original setzt Punkte und Dreiecke auf ganze Pixel von 640 × 480, die Engine nicht. Dreiecke im Radar sind im Original deshalb 14 x 7 statt 16 x 8 Pixel groß.
+- Fehler des Software-Renderers sind nicht nachgebaut: ein bis zwei helle Pixel an der Spitze heller Dreiecke auf der Karte und ein senkrechter Strich durch die Leuchtscheiben.
 - Die Engine füllt das ganze Fenster, die Anzeige bleibt links und unten.
-- Die Zahl der roten Punkte weicht zu einzelnen Zeitpunkten ab, weil Gegner fahren und erst erscheinen.
+- Die Zahl der roten Punkte weicht zu einzelnen Zeitpunkten ab, weil Gegner fahren und erst erscheinen. Das Original läuft vor der ersten Aufnahme schon einige Sekunden.
 - Beim Nachladen steht der Walker still, das Original schiebt ihn zusätzlich aus dem Kasten der Station.
 - Am Start erfasst das Original sofort ein Ziel, die Engine erst später.
 

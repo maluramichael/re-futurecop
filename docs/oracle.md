@@ -73,6 +73,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `cross.txt`, `zone.txt` | mission 1: the walker crosses camera trigger boxes |
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 | `tanks.txt` | Precinct Assault on `ConFt`: eight bought tanks against the turrets of the blue base |
+| `radar.txt`, `radar_zuma.txt` | mission 1 and 2: radar and map screen at the start, at a station, in the arena and at the tank, with the actor lists ([anzeige.md](anzeige.md)) |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
 | `venice_floors.txt`, `park_floors.txt` | mission 4 and 1: the walker on lifts, a lowered drawbridge, walkways and the submarine, with `floors` at each ([kampf/floors.md](kampf/floors.md)) |
 | `hell.txt` | mission 5: pictures of three spots, then the walker shoots in the warden's yard |

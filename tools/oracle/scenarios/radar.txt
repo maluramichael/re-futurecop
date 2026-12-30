@@ -1,0 +1,35 @@
+# Mission 1 (M2C), Griffith Park: radar and map screen (docs/anzeige.md). The heading is in trace.csv, M (77) opens and
+# shuts the map, numpad 8 and 4 scroll it. Positions are x south, z east in original units.
+wait 9000
+mission 1
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+actors start
+run 16
+shot start_later
+run 3 77
+run 6
+shot map_start
+run 12
+shot map_start_later
+# the map scrolls into the north west corner and is held there
+run 120 104 100
+shot map_corner
+run 3 77
+run 6
+# station 478, looking across the axes
+place 1121894 746783 2560
+run 6
+place 1121894 746783 2560
+run 40
+shot station
+actors station
+run 16
+shot station_later
+run 3 77
+run 6
+shot map_station
+run 3 77

@@ -1,0 +1,34 @@
+# Mission 2 (M3A), Zuma Beach: radar and map screen beside the actors with flag 0x10, the sunk turrets around the arena
+# and the tank (docs/anzeige.md). M (77) opens and shuts the map. Positions are x south, z east in original units.
+wait 9000
+mission 2
+click 495 312
+wait 20000
+lock
+run 30
+shot start
+actors start
+run 3 77
+run 6
+shot map_start
+run 3 77
+run 6
+place 688128 671744 2560
+run 60
+shot arena
+actors arena
+run 3 77
+run 6
+shot map_arena
+run 3 77
+run 6
+place 589824 1024000 1900
+run 6
+place 589824 1024000 1900
+run 60
+shot tank
+actors tank
+run 3 77
+run 6
+shot map_tank
+run 3 77
