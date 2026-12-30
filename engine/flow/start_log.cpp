@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 
 #include "core/os.h"
 #include "menu/menu.h"
@@ -21,7 +22,8 @@ std::vector<std::string> log_head(const std::string& version, const std::string&
 
 std::string edition_of(const std::wstring& root) {
     if (root.empty()) return "unknown, no game data";
-    FILE* f = _wfopen((root + L"\\FCopLAPD.exe").c_str(), L"rb");
+    const std::unique_ptr<FILE, int (*)(FILE*)> file(_wfopen((root + L"\\FCopLAPD.exe").c_str(), L"rb"), &std::fclose);
+    FILE* f = file.get();
     if (!f) return "unknown, no FCopLAPD.exe";
     // Size and the time stamp of the PE header tell the releases of the program apart.
     std::uint32_t pe = 0, stamp = 0;
@@ -30,7 +32,6 @@ std::string edition_of(const std::wstring& root) {
         stamp = 0;
     std::fseek(f, 0, SEEK_END);
     const long size = std::ftell(f);
-    std::fclose(f);
     if (size == 672256 && stamp == 0x3639201A) return "English US CD";
     char text[96];
     std::snprintf(text, sizeof(text), "not tried (FCopLAPD.exe of %ld bytes, stamp %08x)", size,

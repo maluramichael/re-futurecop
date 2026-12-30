@@ -347,6 +347,7 @@ bool parse(const std::vector<std::wstring>& args, Options& o, std::wstring& bad)
 // Window options and size from the command line, else from futurecop.ini.
 // settings has to outlive the window: the key of the performance display changes it.
 SIZE window_setup(const Options& o, fcop::Settings& settings, fcop::WindowOptions& view) {
+    say("step: opening the window");
     view.performance = settings.performance;
     view.performance_corner = settings.performance_corner;
     view.performance_changed = [&settings](re::perf::Level level) {
@@ -382,7 +383,6 @@ int difficulty(const Options& o, const fcop::Choice& choice) {
 // -level -play: the mission itself, without the menu.
 int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& settings) {
     Level level;
-    say("step: loading level " + fcop::utf8(o.level));
     const std::wstring error = load_level(game, o.level, level);
     if (!error.empty()) return fail(1, error);
     if (!Mission::has_player(level)) return fail(2, o.level + L" has no player");
@@ -393,7 +393,6 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     const SIZE size = window_setup(o, settings, view);
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
-    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     std::wstring name = o.level;
     const auto start = [&](Level next) {
@@ -484,7 +483,6 @@ int run_level(const Options& o, const fcop::GameData& game, fcop::Settings& sett
     const SIZE size = window_setup(o, settings, view);
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
-    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
     const fcop::TerrainView view_of_level(window.device(), o.model >= 0 ? bare : terrain);
     fcop::SceneMesh still, moving, sorted;
@@ -599,7 +597,6 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
 
     fcop::Image picture;
     flow.compose(picture);
-    say("step: opening the window");
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, picture, view);
     shown = &window;
     if (!o.shot.empty()) {
@@ -925,6 +922,7 @@ int run_program(const std::vector<std::wstring>& args) {
     else
         settings = fcop::load_settings(ini);
 
+    if (!o.level.empty()) say("step: level " + fcop::utf8(o.level));
     say("step: starting the media system");
     if (!start_media()) return fail(2, L"COM is not available.");
     int code = 2;

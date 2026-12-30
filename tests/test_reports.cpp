@@ -132,6 +132,10 @@ struct MadeUp {
             if (mission != without) files.push_back(missions + L"\\" + mission);
         for (const std::wstring& file : files) write(file, "LRTC");
     }
+    MadeUp(const MadeUp&) = delete;
+    MadeUp(MadeUp&&) = delete;
+    MadeUp& operator=(const MadeUp&) = delete;
+    MadeUp& operator=(MadeUp&&) = delete;
     ~MadeUp() {
         for (const std::wstring& file : files) DeleteFileW(file.c_str());
         RemoveDirectoryW(missions.c_str());
