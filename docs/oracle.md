@@ -77,6 +77,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `studio.txt` | mission 6: teleporter 31 and switch 81 with their white flash |
 | `spaceport.txt` | mission 7: the start and the switch yard of the first part, then the second part from its first step on: the start, the floor list and the lock that fills with water |
 | `brake.txt` | mission 2: highway cars brake for each other, for a prop put in front of them and for the walker |
+| `hunters.txt` | mission 1: which way four vehicles take at the junctions of net 18, with and without the chance to take any ([kampf/gegner.md](kampf/gegner.md)) |
 | `beach.txt` | mission 8: the start, the pit of the barrels and the yard of the computer |
 
 In the menu the screen is `<name>-0.bmp`, in a mission the one with the highest number. Keys held by `run` are those of the first key layout of the game, listed as "original" in [steuerung.md](steuerung.md).

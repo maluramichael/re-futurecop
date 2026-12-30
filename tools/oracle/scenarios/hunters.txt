@@ -1,0 +1,25 @@
+# Mission 1 (M2C), Griffith Park: which way the vehicles on net 18 take at a junction (docs/kampf/gegner.md, "Which way"),
+# see goal, next and last in actors.csv. 31 drives on its own, the stop flag 0x40 of 71, 219 and 243 is taken off
+# (+0x118). First with the chance of the map to take any way (2048 of 4096), then without one (+0x116).
+wait 9000
+mission 1
+click 495 312
+wait 20000
+lock
+watch 31 71 219 243
+place 655360 819200 0
+run 6
+place 655360 819200 0
+set 71 118 1 1
+set 219 118 1 1
+set 243 118 1 1
+run 700
+set 31 116 2 0
+set 71 116 2 0
+set 219 116 2 0
+set 243 116 2 0
+run 700
+place 819200 819200 0
+run 6
+place 819200 819200 0
+run 700

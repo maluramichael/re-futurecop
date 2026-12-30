@@ -105,8 +105,8 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 
 | Nummer | Empfänger | Wirkung |
 |---|---|---|
-| 2 | Aktor auf Weg | 1: er hängt dem Walker nach, an jeder Kreuzung der Nachbar, der am weitesten zu ihm zeigt, bis eine 7 ihm wieder einen Knoten gibt. Das Programm kennt auch 2 bis 6 (Klasse, Nummer, Gruppe, Team, Teammaske v), die Dateien senden nur 1. `M4A1`: Aktor 66 schickt bei seinem Tod 250 los (Test `a_vehicle_of_mission_8_comes_after_the_walker`). **Vermutet:** Sichtweite und zufälliges Übersehen des Programms sind nicht nachgebaut |
-| 7 | Aktor auf Weg | fährt zum Knoten v seines Netzes: an jeder Kreuzung der Nachbar, der am weitesten dorthin zeigt |
+| 2 | Actor on a path | heads at every junction for the nearest actor of class v (1: the walker). The message replaces mode (number - 1) and value of its path record, range and chance stay ([kampf/gegner.md](../kampf/gegner.md), Which way). The program knows 1 to 7 and 10 to 15, the files send only 2 and 7. `M4A1`: actor 66 sends 250 when it is destroyed (test `a_vehicle_of_mission_8_comes_after_the_walker`) |
+| 7 | Actor on a path | heads for node v of its net, like message 2 |
 | 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
 | 22 | Aktor auf Weg | Tempo: (v × 10496 / 300) / 16 Einheiten je Takt |
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
