@@ -1,4 +1,5 @@
 #include "sim/world.h"
+#include "core/octagonal.h"
 #include "core/sim_math.h"
 
 #include <algorithm>
@@ -45,18 +46,6 @@ Vec3 spread(const float (&m)[3][3], const Vec3& half) {
 }
 bool overlap(const Vec3& apart, const Vec3& a, const Vec3& b) {
     return std::abs(apart.x) < a.x + b.x && std::abs(apart.y) < a.y + b.y && std::abs(apart.z) < a.z + b.z;
-}
-// The distance on the ground as the original estimates it.
-float octagonal(float a, float b) {
-    a = std::abs(a);
-    b = std::abs(b);
-    float major = std::max(a, b), rest = std::min(a, b);
-    if (rest > major / 2) {
-        const float minor = rest;
-        rest = major - minor;
-        major = (major * 75 + minor * 106) / 128;
-    }
-    return major + rest * (0.25f - 1.0f / 64);
 }
 
 Vec3 normal_of(const Vec3& a, const Vec3& b, const Vec3& c) {

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/octagonal.h"
+
 namespace fcop {
 namespace hud {
 namespace {
@@ -31,7 +33,8 @@ constexpr std::uint32_t kPalette[32] = {0,        0xF80000, 0x0000F8, 0x00F800, 
                                         0xF87800, 0x780000, 0x000078, 0x007800, 0x007878, 0x787800, 0x780078, 0x787878,
                                         0x783800, 0xF80000, 0x0000F8, 0x00F800, 0xF88080, 0x7080F8, 0x80F880, 0xF80000,
                                         0x0000F8, 0x00F800, 0x00F8F8, 0xF8F800, 0xF800F8, 0xF8F8F8, 0xF87800, 0x787878};
-constexpr int kBlinking = 23;  // on the radar this colour and those above it
+constexpr int kBlinking = 23;          // on the radar this colour and those above it
+constexpr int kPlayerByte = 0x20 | 7;  // a white triangle
 
 std::uint32_t colour_of(int byte) {
     return 0xFF000000 | kPalette[byte & 31];
@@ -73,7 +76,8 @@ void blip_shape(Overlay& out, float x, float y, float s, int byte) {
     if (shape == 0) {
         constexpr float u = 128.0f / kTextureSize, v = 201.0f / kTextureSize, size = 3.0f / kTextureSize;
         const std::uint32_t tint = 0xFF000000 | (c & 0xFFFFFF);
-        out.rect(x - 3 * s, y - 3 * s, x + 3 * s, y + 3 * s, tint, kBlipPage, u, v, u + size, v + size);
+        // The program puts it a pixel lower than the other two shapes (FCopLAPD.exe 0x44a950).
+        out.rect(x - 3 * s, y - 2 * s, x + 3 * s, y + 4 * s, tint, kBlipPage, u, v, u + size, v + size);
     } else if (shape == 1) {
         out.triangle(0, {x, y - 4 * s, c, 0, 0}, {x + 8 * s, y + 4 * s, c, 0, 0}, {x - 8 * s, y + 4 * s, c, 0, 0});
     } else {
@@ -119,16 +123,13 @@ void radar(Overlay& out, const Art& art, const State& state, const Frame& f) {
     const bool blink = (state.ticks & 0x80) != 0;
     const auto blip = [&](float east, float south, int byte) {
         const float de = east - state.east, ds = south - state.south;
-        const float far = std::max(std::abs(de), std::abs(ds)) + std::min(std::abs(de), std::abs(ds)) / 2;
-        if (!(byte & 31) || std::abs(de) > kRange || std::abs(ds) > kRange || far > kRange) return;
+        if (!(byte & 31) || octagonal(de, ds) > kRange) return;
         if ((byte & 31) >= kBlinking && !blink) return;
         float x = 0, y = 0;
         turn(de, ds, x, y);
         blip_shape(out, f.x(kCentre + x * kPixels), f.top(kCentre + y * kPixels), s, byte);
     };
-    for (const Contact& c : state.contacts) blip(c.east, c.south, c.byte);
     for (const Marker& m : state.markers) {
-        if (m.flags & 4) blip(m.east, m.south, m.colour);
         const float de = m.east - state.east, ds = m.south - state.south;
         if (!(m.flags & 1) || (std::abs(de) <= 1 && std::abs(ds) <= 1) || !(state.ticks & 0x180)) continue;
         // An arrow from radius 48 to 60 towards the mark.
@@ -144,7 +145,11 @@ void radar(Overlay& out, const Art& art, const State& state, const Frame& f) {
         };
         out.triangle(0, at(48, -6), at(60, 0), at(48, 6));
     }
-    blip_shape(out, f.x(kCentre), f.top(kCentre), s, 0x20 | 7);  // the player: a white triangle
+    // The player, a white triangle, is the first in the program's list, so all others lie on top of it.
+    blip_shape(out, f.x(kCentre), f.top(kCentre), s, kPlayerByte);
+    for (const Contact& c : state.contacts) blip(c.east, c.south, c.byte);
+    for (const Marker& m : state.markers)
+        if (m.flags & 4) blip(m.east, m.south, m.colour);
 }
 
 // x(v) places it at the left or the right edge.
