@@ -197,6 +197,17 @@ void Effects::later(const Later& next) {
     if (later_.size() < kMostLater) later_.push_back(next);
 }
 
+// What the repeats and the chain of an effect go with: point the one it named, seed the points of a shower.
+Effects::Source Effects::handed_on(const Source& from, int point, bool copy, std::uint32_t seed) {
+    Source next = from;
+    next.alone = false;
+    next.copy = copy;
+    next.point = point;
+    next.away = {};
+    next.seed = seed;
+    return next;
+}
+
 const EffectDef* Effects::look_up(int bank, int effect) const {
     for (const int b : {bank, 1 - bank})
         if (const auto found = data_.defs[b].find(effect); found != data_.defs[b].end()) return &found->second;
@@ -233,22 +244,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
-        if (trails_.size() < kMostTrails) {
-            Trail t;
-            t.shot = shot;
-            t.look = &d;
-            t.head = t.last = at;
-            // Program (UpdateGlows 0x449430): a resting emitter does not go with the shot. The only one is the walker's
-            // backblast (glow 79), whose definition turns its points half a turn, against the shot.
-            if (d.rests) {
-                using combat_math::operator*;
-                t.shot = 0, t.lasts = d.lasts, t.floor = at.y;
-                t.jet = combat_math::unit(way) * -d.speed;
-            }
-            t.points.push_back({at, t.jet, 0, random() * kTurnAround});  // the ribbon is there from the start
-            t.fed = true;
-            trails_.push_back(t);
-        }
+        start_trail(d, at, shot, way);
     } else if (d.kind == 88) {
         if (arcs_.size() < kMostArcs) {
             arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, size, shape));
@@ -257,49 +253,13 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos) halos_.push_back({&d, shot, at, sized(d.start, size), 0, true});
     } else if (d.kind == 89) {
-        // Without an end of its own there is one per actor, however often it repeats.
-        if (d.life <= 0)
-            discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
-                                        [&, with = shot](const Disc& o) { return o.with == with && o.look == &d; }),
-                         discs_.end());
-        const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
-        if (discs_.size() < kMostDiscs)
-            discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true, off});
+        start_disc(d, at, off, shot, size);
     } else if (d.kind == 92) {
-        const float radius = sized(d.start, size);
-        // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
-        // it: an upright ring then stands across that way, a level one lies along it.
-        const auto angle = [&](int i) { return d.angle[i] < 0 ? random() * -d.angle[i] : d.angle[i]; };
-        float turned = angle(0), tipped = angle(1);
-        if (d.faces && (way.x != 0 || way.z != 0)) {
-            turned += std::atan2(-way.z, way.x) * 4096 / kTurnAround;
-            tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
-        }
-        if (ripples_.size() < kMostRipples)
-            ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped, 0, true, off});
+        start_ripple(d, at, off, shot, size, way);
     } else if (d.kind == 90) {
         shatter(bank, d, place, depth, from);
     } else if (d.kind == 93) {
-        if (particles_.size() < kMostParticles) {
-            Particle p;
-            p.at = at;
-            p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
-            p.fade = d.fade > 0 ? d.fade : p.life;
-            p.size = d.size < 0 ? -d.size * (size > 0 ? size : kHalfBody) : d.size;
-            p.from = d.from;
-            p.to = d.to;
-            p.sprite = d.sprite;
-            p.grow = d.grow;
-            p.lift = d.lift;
-            p.spin = d.spin;
-            p.dark = d.dark;
-            p.level = d.level;
-            const float around = random() * kTurnAround, steep = d.angle[1] * kTurnAround / 4096;
-            p.angle = (d.turned < 0 ? random() * -d.turned : d.turned) * kTurnAround / 4096;
-            const float out = std::cos(steep) * d.speed;
-            p.way = {std::cos(around) * out, std::sin(steep) * d.speed, std::sin(around) * out};
-            particles_.push_back(p);
-        }
+        if (particles_.size() < kMostParticles) particles_.push_back(particle(d, at, size));
     } else {
         Source again = from;
         again.seed = points_seed;
@@ -311,29 +271,80 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     const bool endless = d.again == 0;
     const int times = !endless ? d.again : (hung || shot) ? kAlways : 1;
     if (times > 1)
-        later({place,
-               effect,
-               bank,
-               times - 1,
-               d.pause,
-               d.pause,
-               {shot, false, hung, size, way, shape, true, below, body, landed, points, point, {}, own, points_seed},
+        later({place, effect, bank, times - 1, d.pause, d.pause, handed_on(from, point, true, points_seed),
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
     const float delay = d.closes ? d.again * d.pause : d.delay;
     if (delay > 0)
-        later({place,
-               d.chain,
-               bank,
-               1,
-               delay,
-               0,
-               {shot, false, hung, size, way, shape, false, below, body, landed, points, point, {}, own},
-               hung || d.beam.ends});
+        later({place, d.chain, bank, 1, delay, 0, handed_on(from, point, false, 0), hung || d.beam.ends});
     else
-        spawn(bank, d.chain, place, player, depth + 1,
-              {shot, false, hung, size, way, shape, false, below, body, landed, points, point, {}, own});
+        spawn(bank, d.chain, place, player, depth + 1, handed_on(from, point, false, 0));
+}
+
+void Effects::start_trail(const EffectDef& d, const Vec3& at, std::uint32_t shot, const Vec3& way) {
+    if (trails_.size() >= kMostTrails) return;
+    Trail t;
+    t.shot = shot;
+    t.look = &d;
+    t.head = t.last = at;
+    // Program (UpdateGlows 0x449430): a resting emitter does not go with the shot. The only one is the walker's
+    // backblast (glow 79), whose definition turns its points half a turn, against the shot.
+    if (d.rests) {
+        using combat_math::operator*;
+        t.shot = 0, t.lasts = d.lasts, t.floor = at.y;
+        t.jet = combat_math::unit(way) * -d.speed;
+    }
+    t.points.push_back({at, t.jet, 0, random() * kTurnAround});  // the ribbon is there from the start
+    t.fed = true;
+    trails_.push_back(t);
+}
+
+void Effects::start_disc(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size) {
+    // Without an end of its own there is one per actor, however often it repeats.
+    if (d.life <= 0)
+        discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
+                                    [&, with = shot](const Disc& o) { return o.with == with && o.look == &d; }),
+                     discs_.end());
+    const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
+    if (discs_.size() < kMostDiscs)
+        discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true, off});
+}
+
+void Effects::start_ripple(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size,
+                           const Vec3& way) {
+    const float radius = sized(d.start, size);
+    // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
+    // it: an upright ring then stands across that way, a level one lies along it.
+    const auto angle = [&](int i) { return d.angle[i] < 0 ? random() * -d.angle[i] : d.angle[i]; };
+    float turned = angle(0), tipped = angle(1);
+    if (d.faces && (way.x != 0 || way.z != 0)) {
+        turned += std::atan2(-way.z, way.x) * 4096 / kTurnAround;
+        tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
+    }
+    if (ripples_.size() < kMostRipples)
+        ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped, 0, true, off});
+}
+
+Particle Effects::particle(const EffectDef& d, const Vec3& at, float size) {
+    Particle p;
+    p.at = at;
+    p.life = std::max(d.life > 0 ? d.life : d.fade, kShortest);
+    p.fade = d.fade > 0 ? d.fade : p.life;
+    p.size = d.size < 0 ? -d.size * (size > 0 ? size : kHalfBody) : d.size;
+    p.from = d.from;
+    p.to = d.to;
+    p.sprite = d.sprite;
+    p.grow = d.grow;
+    p.lift = d.lift;
+    p.spin = d.spin;
+    p.dark = d.dark;
+    p.level = d.level;
+    const float around = random() * kTurnAround, steep = d.angle[1] * kTurnAround / 4096;
+    p.angle = (d.turned < 0 ? random() * -d.turned : d.turned) * kTurnAround / 4096;
+    const float out = std::cos(steep) * d.speed;
+    p.way = {std::cos(around) * out, std::sin(steep) * d.speed, std::sin(around) * out};
+    return p;
 }
 
 void Effects::step() {

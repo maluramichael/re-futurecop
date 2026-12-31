@@ -199,6 +199,13 @@ private:
     // Whether the chain of that effect comes round to it again.
     bool looped(int bank, int effect) const;
     void spawn(int bank, int effect, const Vec3& at, bool player, int depth, const Source& from);
+    static Source handed_on(const Source& from, int point, bool copy, std::uint32_t seed);
+    // What spawn() starts of classes 87, 89, 92 and 93.
+    void start_trail(const EffectDef& d, const Vec3& at, std::uint32_t shot, const Vec3& way);
+    void start_disc(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size);
+    void start_ripple(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size,
+                      const Vec3& way);
+    Particle particle(const EffectDef& d, const Vec3& at, float size);
     // Class 94 (sim/showers.cpp): throws the points of a shower around at, for what stands at place.
     void shower(const EffectDef& d, const Vec3& place, const Vec3& at, const Source& from);
     void step_shower_points();
