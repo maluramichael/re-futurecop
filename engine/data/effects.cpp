@@ -122,10 +122,9 @@ bool effect_def(const Actor& a, int& id, EffectDef& d) {
     d.chain = a.u8(1);
     d.sound = a.u8(2);
     d.delay = a.i32(16) / 65536.0f;
-    // Program: the place is offset by word 0x1c, 512 to a cell, in the direction of the angles 0x18 and 0x1a.
-    // ponytail: only the upright part (0x1a 1024 is straight up); the sideways one needs the program's axes, and a
-    // random angle (below 0) counts as none.
-    if (word(0x1a) > 0) d.raise = std::sin(word(0x1a) * 6.2831853f / 4096) * word(0x1c) / 512.0f;
+    d.offset_angle[0] = word(0x18);
+    d.offset_angle[1] = word(0x1a);
+    d.offset_length = cells(word(0x1c));
     d.again = (byte(0x28) ^ 0x80) - 0x80;
     d.pause = seconds(word(0x2a));
     if (d.again < 0 || d.pause <= 0) d.again = 1;

@@ -3,6 +3,7 @@
 #include <numeric>
 
 #include "data/scene_parts.h"
+#include "sim/combat_math.h"
 #include "sim/effects.h"
 #include "sim/player.h"
 
@@ -115,12 +116,14 @@ void Effects::tear(const EffectDef& look, const Source& from, float floor) {
     limbs_.push_back(std::move(torn));
 }
 
-void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, int depth, const Source& from) {
+void Effects::shatter(int bank, const EffectDef& d, const Vec3& place, const Vec3& effect_offset, int depth,
+                      const Source& from) {
+    using combat_math::operator+;
     if (!from.body || from.body->faces.empty()) return;
     const PosedBody& body = *from.body;
     const std::size_t faces = body.faces.size();
     // Where the model stands, or what is left of it lies.
-    const Vec3 origin = from.landed ? place : body.origin;
+    const Vec3 origin = from.landed ? place : body.origin + effect_offset;
     float floor = origin.y;
     if (around_.ground) {
         float best = -1e9f;
