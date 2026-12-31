@@ -387,6 +387,17 @@ void Enemies::place_solids(const Scene& scene, World& world) const {
     }
 }
 
+static bool order_pop_up(PopUp& p, int message, int value) {
+    if (!p.on) return false;
+    if (message == kPace)
+        p.pace = value;
+    else if (!value && (p.state == Hide::Rising || p.state == Hide::Up))
+        p.enter(Hide::Ducking, kMoving);
+    else if (value && (p.state == Hide::Down || p.state == Hide::Ducking))
+        p.enter(Hide::Rising, kMoving);
+    return true;
+}
+
 bool Enemies::order(std::uint32_t actor, int message, int value) {
     for (Enemy& e : enemies_) {
         if (e.actor != actor) continue;
@@ -419,17 +430,7 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
             }
             return !e.weapons.empty();
         }
-        if (message == kPace || message == kHideOrShow) {
-            PopUp& p = e.popup;
-            if (!p.on) return false;
-            if (message == kPace)
-                p.pace = value;
-            else if (!value && (p.state == Hide::Rising || p.state == Hide::Up))
-                p.enter(Hide::Ducking, kMoving);
-            else if (value && (p.state == Hide::Down || p.state == Hide::Ducking))
-                p.enter(Hide::Rising, kMoving);
-            return true;
-        }
+        if (message == kPace || message == kHideOrShow) return order_pop_up(e.popup, message, value);
         if (!e.path) return false;
         // Program (ApplyPathCommands 0x440120): it heads for the new speed only when the next turn or brake ends.
         if (message == kSpeed) {
