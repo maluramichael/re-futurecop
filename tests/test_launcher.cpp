@@ -118,32 +118,32 @@ RE_TEST(launcher_every_switch_has_a_control) {
     const std::set<std::string> read = in_source("app/main.cpp", "arg == L\"(-[a-z-]+)\"");
     // The tools of developers, started by hand or with -set -NAME[=VALUE] through the launcher. -background: the
     // launcher hands it on by itself and a control for it would leave a hidden game behind.
-    const std::set<std::string> kCommandLineOnly = {"-background",
-                                                    "-camera",
-                                                    "-difficulty",
-                                                    "-level",
-                                                    "-model",
-                                                    "-opponent",
-                                                    "-play",
-                                                    "-quit",
-                                                    "-script",
-                                                    "-shot",
-                                                    "-showcase-nomusic",
-                                                    "-showcase-record",
-                                                    "-showcase-speed",
-                                                    "-time",
-                                                    "-weapons"};
+    const std::set<std::string> command_line_only = {"-background",
+                                                     "-camera",
+                                                     "-difficulty",
+                                                     "-level",
+                                                     "-model",
+                                                     "-opponent",
+                                                     "-play",
+                                                     "-quit",
+                                                     "-script",
+                                                     "-shot",
+                                                     "-showcase-nomusic",
+                                                     "-showcase-record",
+                                                     "-showcase-speed",
+                                                     "-time",
+                                                     "-weapons"};
     std::vector<std::string> switches;
-    std::set_difference(read.begin(), read.end(), kCommandLineOnly.begin(), kCommandLineOnly.end(),
+    std::set_difference(read.begin(), read.end(), command_line_only.begin(), command_line_only.end(),
                         std::back_inserter(switches));
     check(read.size() > 20, "the parser of the game was read:" + listed({read.begin(), read.end()}));
-    Rig rig;
+    const Rig rig;
     const std::vector<std::string> missing = rig.own.model.uncovered_switches(switches);
     check(missing.empty(), "no control for" + listed(missing));
     for (const Control& control : rig.own.model.controls())
         check(!control.has_arg || control.arg.name.empty() || read.count(control.arg.name),
               "the game does not know " + control.arg.name);
-    for (const std::string& name : kCommandLineOnly) {
+    for (const std::string& name : command_line_only) {
         check(read.count(name), "the game does not know " + name);
         check(rig.own.model.uncovered_switches({name}).size() == 1, "a control for " + name);
     }
@@ -181,7 +181,7 @@ RE_TEST(launcher_shows_the_values_of_the_last_release) {
     };
     check(shown() == "0 windowed 1280x960 1 black original F11 1 ", "as the player left them: " + shown());
     check(rig.own.save(), "save");
-    std::string expected = ascii(content(rig.ini));
+    const std::string expected = ascii(content(rig.ini));
     const size_t at = expected.find("window=windowed\r\n");
     check(at != std::string::npos && expected.find("skip_intro=0") != std::string::npos &&
               expected.find("menu_key=F11") != std::string::npos,
@@ -317,7 +317,7 @@ RE_TEST(launcher_reads_ini_beside_the_program) {
 }
 
 RE_TEST(report_start_failure) {
-    Folder folder;
+    const Folder folder;
     FailureView view{fcop::launcher::theme()};
     Info info = fcop::launcher::info();
     check(info.log_file == "futurecop.log", "the launcher names the game log");
