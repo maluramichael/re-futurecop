@@ -579,6 +579,35 @@ RE_TEST_DATA(hit_boxes_of_mission_3_ride_on_actors) {
     check(found == rides.size(), std::to_string(found) + " boxes ride");
 }
 
+// Recorded from the original (tools/oracle/scenarios/spawners.txt): the four cars come at step 188, a whole interval
+// after the start. The crowd of the magnet arena waits for the walker, who is there from step 301 on: 19 soldiers come
+// one after another within an interval of 1500 ticks, the last at step 496.
+RE_TEST_DATA(the_crowd_of_mission_2_comes_one_after_another) {
+    const Mission1 m(game_dir, L"M3A");
+    Sim s(m);
+    constexpr int kArrival = 301, kInterval = 188;
+    std::map<std::uint32_t, int> came;
+    for (int step = 1; step <= kArrival + kInterval + 1; ++step) {
+        if (step == kArrival) s.player.place(82, -80, 0, s.world);  // in box 146, which sets flag 9
+        live(s);
+        for (const fcop::Enemy& e : s.enemies.all())
+            if (e.spawner >= 0) came.emplace(e.actor & 0xffff, step);
+    }
+    for (const std::uint32_t car : {28, 29, 272, 282})
+        check(came.count(car) && came[car] == kInterval,
+              "car " + std::to_string(car) + " at " + std::to_string(came[car]));
+    std::set<int> steps;
+    for (const std::uint32_t one :
+         {39, 42, 43, 44, 45, 81, 100, 106, 107, 108, 109, 120, 126, 132, 138, 141, 154, 155, 156}) {
+        const int step = came.count(one) ? came[one] : 0;
+        check(step > kArrival && step <= kArrival + kInterval + 1,
+              "soldier " + std::to_string(one) + " at " + std::to_string(step));
+        steps.insert(step);
+    }
+    check(steps.size() >= 14, "they come one by one, at " + std::to_string(steps.size()) + " different steps");
+    check(!steps.empty() && *steps.rbegin() - *steps.begin() > kInterval / 2, "spread over the interval");
+}
+
 // The statues of the temple come out of spawners of class 11.
 RE_TEST_DATA(spawners_of_mission_3_put_up_props) {
     const Mission1 m(game_dir, L"M3B");

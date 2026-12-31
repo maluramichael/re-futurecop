@@ -137,7 +137,8 @@ Enemies::Enemies(Scene& scene) {
         if (a.spawner) {
             Spawner s{a, parts};
             for (const Instance& i : parts) enclose(s.box, scene.models.at(i.model), i.place);
-            s.wait = a.spawn_every;
+            // RegisterSpawner (FCopLAPD.exe 0x44eff0): the spawners of a crowd do not all come at once.
+            s.wait = a.spawn_full || a.spawn_every <= 0 ? a.spawn_every : phase() % a.spawn_every;
             s.off = a.disabled;
             spawners_.push_back(std::move(s));
             auto& all = scene.instances;
@@ -300,7 +301,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             if (room()) spawn(n, scene, combat, world, script);
         if (s.off || !room()) continue;
         s.wait -= kStepTicks;
-        if (s.wait > 0) continue;
+        if (s.wait >= 0) continue;
         s.wait += s.actor.spawn_every;
         spawn(n, scene, combat, world, script);
     }

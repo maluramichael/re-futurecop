@@ -57,7 +57,6 @@ kill 228
 clear 200
 goto 132.6 -140.2
 kill 136
-clear 300
 goto 133.7 -137.5
 kill 246
 goto 136.6 -137.5

@@ -42,7 +42,7 @@ kill 174
 goto 68 -127
 kill 171
 goto 80 -136
-kill 86
+# Barrel 86 only comes back when a tank happens to bring it, on this way none does.
 kill 83
 goto 85 -144.5
 kill 274
@@ -60,7 +60,6 @@ goto 71.5 -144
 kill 79
 kill 178
 goto 80 -136
-kill 86
 hold none 300
 
 # The ammunition station east of the pit fills the gun.
@@ -121,7 +120,7 @@ hold none 60
 goto 97 -119
 goto 101 -118
 # The jumps up to it are only found from a few spots, this is one of them.
-goto 100.3 -114.5
+goto 100.4 -114.9
 goto 106.1 -114.3
 hold action 1
 hold none 180
@@ -159,7 +158,7 @@ goto 150 -105
 goto 135.5 -100.4
 # The way leads over moving platforms. Without this wait the walker asks for a way while one carries it, the goal is
 # out of reach then, and the search tries all its places for nothing (FUT-6723).
-hold none 200
+hold none 300
 goto 128.56 -99
 hold action 1
 hold none 40

@@ -21,6 +21,7 @@ struct Actor {
     bool disabled = false;  // a spawner that waits for a script
     // A spawner's tSAC: ticks of 1/300 s between two actors, how many live at once and how many in all.
     int spawn_every = 0, spawn_alive = 0, spawn_total = 0;
+    bool spawn_full = false;    // the first one takes the whole interval, else a random part of it
     float east = 0, south = 0;  // position in cells
     std::vector<ActorSlot> slots;
     std::vector<std::uint8_t> fields;  // the class's own part of tACT

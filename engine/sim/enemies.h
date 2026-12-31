@@ -73,6 +73,7 @@ private:
     };
     template <class Fn>
     int each_spawner(std::uint32_t who, bool group, Fn fn);
+    int phase();  // a random number for the first wait of a spawner
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);
     void move(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
@@ -158,6 +159,7 @@ private:
     unsigned sparks_ = 1;
     unsigned blocks_ = 1;  // of the waits after blocked shots
     unsigned strays_ = 1;  // of the guns that spread their aim
+    unsigned phases_ = 5;  // of the first waits of the spawners, the routes in tests/playthrough are tuned to it
     int ticks_ = 0;        // of the mission, for when an animation started
 };
 

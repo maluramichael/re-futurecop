@@ -63,6 +63,11 @@ std::vector<Taken> Enemies::take_over(Scene& scene, Combat& combat, const Player
     return out;
 }
 
+int Enemies::phase() {
+    phases_ = phases_ * 1103515245u + 12345u;
+    return static_cast<int>(phases_ >> 16 & 0x7fff);
+}
+
 template <class Fn>
 int Enemies::each_spawner(std::uint32_t who, bool group, Fn fn) {
     int heard = 0;

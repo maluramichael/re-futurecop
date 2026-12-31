@@ -33,7 +33,9 @@ bool read_actor(const Resource& r, Actor& out) {
         if (spawn.size < 12) return false;
         out.spawner = true;
         // The interval counts in fives of a tick; a negative one starts full.
-        out.spawn_every = std::abs(static_cast<std::int16_t>(le16(spawn.data + 4))) * 5;
+        const int every = static_cast<std::int16_t>(le16(spawn.data + 4));
+        out.spawn_every = std::abs(every) * 5;
+        out.spawn_full = every < 0;
         out.spawn_alive = le16(spawn.data + 6);
         out.spawn_total = le16(spawn.data + 10);
         out.disabled = (le16(spawn.data + 8) & 1) != 0;

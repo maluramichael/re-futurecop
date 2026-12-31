@@ -273,10 +273,9 @@ goto 160 -88
 goto 160 -84
 clear 40
 goto 162 -80
+clear 40
 goto 162 -72
 goto 170 -72
-# A few steps by hand: without them the way to the door further on fails.
-hold forward 30
 goto 177.5 -71.5
 goto 177.9 -69.4
 hold forward 12
