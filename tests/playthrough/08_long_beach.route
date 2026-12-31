@@ -120,7 +120,7 @@ hold none 60
 goto 97 -119
 goto 101 -118
 # The jumps up to it are only found from a few spots, this is one of them.
-goto 100.4 -114.9
+goto 100.4 -117
 goto 106.1 -114.3
 hold action 1
 hold none 180
@@ -146,7 +146,7 @@ kill 162
 # Along the pier to control centre 3.
 goto 152 -138
 goto 165 -138
-goto 173.8 -145.7
+goto 173.8 -146.1
 goto 166.25 -133
 hold action 1
 hold none 100
