@@ -288,22 +288,7 @@ const Enemy* Enemies::find(std::uint32_t actor) const {
 
 void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
     ticks_ += kStepTicks;
-    for (Spawner& s : spawners_) s.alive = 0;
-    for (const Enemy& e : enemies_) {
-        const Body* b = e.spawner < 0 ? nullptr : combat.body(e.actor);
-        if (b && (b->alive || b->falling)) ++spawners_[e.spawner].alive;
-    }
-    for (std::size_t n = 0; n < spawners_.size(); ++n) {
-        Spawner& s = spawners_[n];
-        const auto room = [&] { return s.made < s.actor.spawn_total && s.alive < s.actor.spawn_alive; };
-        for (; s.asked > 0; --s.asked)
-            if (room()) spawn(n, scene, combat, world, script);
-        if (s.off || !room()) continue;
-        s.wait -= kStepTicks;
-        if (s.wait >= 0) continue;
-        s.wait += s.actor.spawn_every;
-        spawn(n, scene, combat, world, script);
-    }
+    run_spawners(scene, combat, world, script);
     combat.sort();
     for (const auto& [owner, mount] : combat.take_lost()) {
         const auto lost = [actor = owner, part = mount](const Instance& i) {
