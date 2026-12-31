@@ -53,7 +53,7 @@ add_library(fcop_engine STATIC
   sim/showers.cpp
   sim/aircraft.cpp
   sim/opponent.cpp sim/opponent.h sim/sky_captain.cpp
-  sim/enemies.cpp sim/enemies.h sim/enemies_guns.cpp sim/enemies_parts.h sim/enemies_paths.cpp
+  sim/enemies.cpp sim/enemies.h sim/enemies_guns.cpp sim/enemies_parts.h sim/enemies_paths.cpp sim/enemy.h
   sim/enemies_popup.cpp sim/enemies_spawn.cpp
   sim/messages.cpp
   sim/movers.cpp sim/movers.h
