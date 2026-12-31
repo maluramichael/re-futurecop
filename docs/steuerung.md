@@ -157,7 +157,11 @@ Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 
 Die Cheats der PC-Fassung: F10 halten, die Folge auf F1 bis F4 tippen, mit F5 anwenden, F6 verwirft (`spielablauf.md`, 4.3 und 4.5). Am Mac liegen die Tasten je nach Einstellung hinter fn.
 
-Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad (über `winmm`, das erste Gerät): linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
+Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad: linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
+
+Gelesen wird das erste angeschlossene Pad über anvil (`Window::gamepad`): unter Windows XInput, sonst SDL, nur wenn das Fenster den Fokus hat. Ein Pad, das unter Windows nur `winmm` kennt (kein XInput), wird seit 0.6.0 nicht mehr gelesen. `raw_from_gamepad` (`engine/platform/controls.cpp`) rechnet in die Achsen und Tastennummern von `winmm` um, in denen die Belegungen zählen.
+
+In den Menüs: A ist Enter, B ist Esc. A und B überspringen so Rechtshinweis und Filme, B fragt im Hauptmenü nach dem Beenden; Knöpfe wählt dort nur die Maus. Im offenen F10-Menü bewegt das Steuerkreuz die Auswahl, LB und RB blättern die Seiten. Eine Taste, die beim Schließen noch gedrückt ist, zählt im Spiel erst nach dem Loslassen. Mit einem echten Pad ist das nicht ausprobiert.
 
 ## Boden, der schadet
 

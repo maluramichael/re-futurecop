@@ -7,6 +7,7 @@
 
 #include "core/background.h"
 #include "platform/window.h"
+#include "re/sdl/gamepad.h"
 #include "re/sdl/keymap.h"
 
 // The window outside Windows (docs/macos.md): SDL2 with OpenGL below gfx_gl/d3d9.h. All sizes are real pixels, on a
@@ -98,6 +99,7 @@ Window::Window(const wchar_t* title, int client_w, int client_h, const Image& pi
     SDL_GL_SetSwapInterval(1);
     SDL_ShowWindow(sdl(sdl_));
     SDL_RaiseWindow(sdl(sdl_));
+    pads_ = std::make_unique<re::sdl::Gamepads>();
     update_size();
     set_fullscreen(options_.fullscreen);
 }
@@ -178,6 +180,12 @@ void Window::resize(int client_w, int client_h) {
     update_size();
 }
 
+re::GamepadState Window::gamepad() const {
+    for (int seat = 0; pads_ && seat < re::sdl::Gamepads::kSeats; ++seat)
+        if (const re::GamepadState state = pads_->read(seat); state.present) return state;
+    return {};
+}
+
 bool Window::pump() {
     std::vector<Posted> posted;
     posted.swap(posted_);
@@ -188,7 +196,10 @@ bool Window::pump() {
             key(p.virtual_key, p.down, p.repeat);
     }
     SDL_Event e;
-    while (SDL_PollEvent(&e)) handle(&e);
+    while (SDL_PollEvent(&e)) {
+        if (pads_) pads_->handle_event(&e);
+        handle(&e);
+    }
     return !closed_;
 }
 

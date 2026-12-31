@@ -38,7 +38,7 @@ CMake picks the files. Only a few headers, tests and entry points carry an `#ifd
 | Files, time, ini, paths | `core/os_win32.cpp` | `core/os_posix.cpp`; `core/os.h` declares the few Win32 types and calls that shared code uses |
 | Drawing | Direct3D 9 | `gfx_gl/`: the part of Direct3D 9 the engine uses, over OpenGL 4.1. `platform/terrain_view.cpp` is the same file for both |
 | Window, mouse, keys | `platform/window_win32.cpp` | `platform/window_sdl.cpp` |
-| Gamepad | `platform/controls_win32.cpp` (winmm) | `platform/controls_sdl.cpp`, numbered like winmm |
+| Gamepad | `Window::gamepad` in `platform/window_win32.cpp` (`re::win32::read_gamepad`, XInput) | the same in `platform/window_sdl.cpp` (`re::sdl::Gamepads`) |
 | Sound | `platform/sound_win32.cpp` (one waveOut device) | `platform/sound_sdl.cpp` (`re::sdl::AudioOutput`); both play what the one mixer of `platform/sound.cpp` renders, which also reads the menu sounds out of the exe of the CD |
 | Films | `platform/film_dshow.cpp` | `platform/film_ffmpeg.cpp`: pictures and sound from two processes of the program `ffmpeg`; `platform/film_sound_ffmpeg.cpp` plays the sound on a device of its own (`re::sdl::AudioOutput`), and the pictures follow the samples it took |
 | Entry point, message boxes | `app/system_win32.cpp` | `app/system_sdl.cpp` |

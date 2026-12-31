@@ -14,6 +14,8 @@ Enemies drive and aim as in the original.
 - Every mission and arena plays its music.
 - Volume for effects, music, radio messages and films, in the launcher and in the F10 menu. They start at the level of
   the original, so the game is quieter than before.
+- Gamepads are read through XInput on Windows. A and B skip the legal notice and the films, and the F10 menu works with
+  the d-pad, A, B, LB and RB. An old gamepad or joystick without XInput is no longer read.
 
 **New since 0.4.0**
 

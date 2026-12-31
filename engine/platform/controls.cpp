@@ -45,10 +45,58 @@ unsigned key_buttons(const std::function<bool(int)>& held, bool original) {
     return out;
 }
 
-Pad read_pad(bool original) {
+RawPad raw_from_gamepad(const re::GamepadState& state) {
+    constexpr float kStickEnd = 32767.0f, kTriggerEnd = 255.0f;
+    constexpr re::GamepadButton kNumbers[] = {
+        re::kPadA,    re::kPadB,     re::kPadX,         re::kPadY,         re::kPadLeftShoulder, re::kPadRightShoulder,
+        re::kPadBack, re::kPadStart, re::kPadLeftThumb, re::kPadRightThumb};
+    RawPad out;
+    out.x = state.left_x / kStickEnd;
+    out.y = -state.left_y / kStickEnd;
+    out.z = (state.left_trigger - state.right_trigger) / kTriggerEnd;
+    unsigned bit = 1;
+    for (const re::GamepadButton button : kNumbers) {
+        if (state.buttons & button) out.buttons |= bit;
+        bit <<= 1;
+    }
+    const auto down = [&](re::GamepadButton button) { return (state.buttons & button) ? 1 : 0; };
+    const int right = down(re::kPadRight) - down(re::kPadLeft), up = down(re::kPadUp) - down(re::kPadDown);
+    constexpr int kHat[3][3] = {{22500, 18000, 13500}, {27000, -1, 9000}, {31500, 0, 4500}};
+    out.hat = kHat[up + 1][right + 1];
+    return out;
+}
+
+std::vector<Input> pad_menu_keys(const re::GamepadState& before, const re::GamepadState& now) {
+    struct MenuKey {
+        re::GamepadButton button;
+        Input::Type type;
+        int vk;
+    };
+    constexpr MenuKey kMenuKeys[] = {
+        {re::kPadA, Input::Confirm, VK_RETURN},
+        {re::kPadB, Input::Escape, VK_ESCAPE},
+        {re::kPadUp, Input::Key, VK_UP},
+        {re::kPadDown, Input::Key, VK_DOWN},
+        {re::kPadLeft, Input::Key, VK_LEFT},
+        {re::kPadRight, Input::Key, VK_RIGHT},
+        {re::kPadLeftShoulder, Input::Key, VK_PRIOR},
+        {re::kPadRightShoulder, Input::Key, VK_NEXT},
+    };
+    const unsigned pressed = re::pressed(before, now);
+    std::vector<Input> out;
+    for (const MenuKey& k : kMenuKeys)
+        if (pressed & k.button) out.push_back({k.type, 0, 0, k.vk});
+    return out;
+}
+
+void drop_spent(re::GamepadState& state, std::uint16_t& spent) {
+    spent = static_cast<std::uint16_t>(spent & state.buttons);
+    state.buttons = static_cast<std::uint16_t>(state.buttons & ~spent);
+}
+
+Pad read_pad(const re::GamepadState& state, bool original) {
     Pad pad;
-    RawPad raw;
-    if (!read_raw_pad(raw)) return pad;
+    const RawPad raw = raw_from_gamepad(state);
     const float x = raw.x, y = raw.y;
     if (std::abs(x) > kDeadZone) pad.turn = static_cast<int>(x * 32);
     if (y < -kDeadZone) pad.buttons |= kForward;
@@ -75,7 +123,7 @@ Pad read_pad(bool original) {
         if (down(5)) pad.buttons |= kTarget;
         if (down(8)) pad.buttons |= kMapKey;
     } else {
-        // An Xbox pad as winmm numbers it: A B X Y, LB RB, Back Start, the sticks. Both triggers are one axis.
+        // An Xbox pad. Both triggers are one axis.
         if (raw.z < -0.5f) pad.buttons |= kGun;   // right trigger
         if (raw.z > 0.5f) pad.buttons |= kHeavy;  // left trigger
         if (down(2)) pad.buttons |= kSpecial;

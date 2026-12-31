@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "core/background.h"
+#include "re/win32/gamepad.h"
 
 namespace fcop {
 namespace {
@@ -259,6 +260,14 @@ bool Window::pump() {
         DispatchMessageW(&msg);
     }
     return IsWindow(hwnd_) != FALSE;
+}
+
+re::GamepadState Window::gamepad() const {
+    constexpr int kSeats = 4;  // of XInput; a pad plugged in again may come back on another one
+    for (int seat = 0; seat < kSeats; ++seat)
+        if (const re::GamepadState state = re::win32::read_gamepad(seat, hwnd_, "FUTURECOP_BACKGROUND"); state.present)
+            return state;
+    return {};
 }
 
 void Window::post_mouse(Input::Type type, POINT client) {

@@ -7,12 +7,20 @@
 
 #include <array>
 #include <functional>
+#include <memory>
 #include <vector>
 
 #include "core/os.h"
 #include "gfx/image.h"
+#include "re/gamepad.h"
 #include "re/perf.h"
 #include "re/scale.h"
+
+#ifndef _WIN32
+namespace re::sdl {
+class Gamepads;
+}
+#endif
 
 namespace fcop {
 
@@ -68,6 +76,8 @@ public:
     IDirect3DDevice9* device() const { return device_; }
     // Whether a key is held down right now.
     bool held(int virtual_key) const { return held_[virtual_key & 0xFF]; }
+    // The first gamepad right now. Not present without the focus and in background mode.
+    re::GamepadState gamepad() const;
     // Handles pending messages; false once the window was closed.
     bool pump();
     std::vector<Input> take_input();
@@ -147,9 +157,10 @@ private:
         bool down, repeat;
     };
     std::vector<Posted> posted_;
-    void* sdl_ = nullptr;         // SDL_Window*
-    void* context_ = nullptr;     // SDL_GLContext
-    int width_ = 0, height_ = 0;  // of the client area in real pixels
+    std::unique_ptr<re::sdl::Gamepads> pads_;  // none in background mode
+    void* sdl_ = nullptr;                      // SDL_Window*
+    void* context_ = nullptr;                  // SDL_GLContext
+    int width_ = 0, height_ = 0;               // of the client area in real pixels
     bool closed_ = false;
 #endif
 };

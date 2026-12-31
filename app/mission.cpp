@@ -839,7 +839,9 @@ void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool device
     int stick = 0;
     if (devices) {
         buttons = fcop::key_buttons([this](int vk) { return window_.held(vk); }, original_);
-        const fcop::Pad pad = fcop::read_pad(original_);
+        re::GamepadState state = window_.gamepad();
+        fcop::drop_spent(state, pad_spent_);
+        const fcop::Pad pad = fcop::read_pad(state, original_);
         buttons |= pad.buttons;
         stick = pad.turn;
         // The cheat keys of the PC version, only with F10.

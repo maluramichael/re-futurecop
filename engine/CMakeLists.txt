@@ -65,12 +65,12 @@ add_library(fcop_engine STATIC
 target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # One implementation per platform for what only the system can do.
 if(WIN32)
-  target_sources(fcop_engine PRIVATE core/os_win32.cpp platform/controls_win32.cpp platform/film_dshow.cpp
+  target_sources(fcop_engine PRIVATE core/os_win32.cpp platform/film_dshow.cpp
                  platform/sound_win32.cpp platform/window_win32.cpp)
-  # strmiids, ole32: films through DirectShow. winmm: sound and gamepad.
-  target_link_libraries(fcop_engine PUBLIC anvil::core d3d9 strmiids ole32 winmm)
+  # strmiids, ole32: films through DirectShow. winmm: sound. anvil::win32: gamepad.
+  target_link_libraries(fcop_engine PUBLIC anvil::core anvil::win32 d3d9 strmiids ole32 winmm)
 else()
-  target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp platform/controls_sdl.cpp
+  target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp
                  platform/decoder_ffmpeg.cpp platform/decoder_ffmpeg.h platform/film_ffmpeg.cpp
                  platform/film_sound_ffmpeg.cpp platform/film_sound_ffmpeg.h platform/sound_sdl.cpp
                  platform/window_sdl.cpp)

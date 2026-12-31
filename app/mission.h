@@ -86,6 +86,12 @@ public:
         hush();
         music_.pause();
     }
+    // A menu lies over the mission: it stands still, and a pad button that is still down when the menu closes does
+    // nothing until it was let go.
+    void menu_opened() {
+        pause();
+        pad_spent_ = 0xFFFF;
+    }
     void set_controls(bool original) { original_ = original; }
     void set_volumes(const fcop::Volumes& volumes);
     // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
@@ -200,6 +206,7 @@ private:
     fcop::SceneMesh still_, moving_;
     fcop::SceneMesh sorted_;  // of still_, for its cover: see cover_standing
     bool original_;
+    std::uint16_t pad_spent_ = 0;  // buttons that belong to the menu until they are let go
     fcop::Loadout weapons_;
     int difficulty_;
     bool destroyed_ = false;  // still_ has to be built again

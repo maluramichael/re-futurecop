@@ -1,6 +1,10 @@
 #pragma once
+#include <cstdint>
 #include <functional>
+#include <vector>
 
+#include "platform/window.h"
+#include "re/gamepad.h"
 #include "sim/player.h"
 
 // Keys and gamepad to the buttons of the simulation. Two layouts: the one the original ships with and a modern one.
@@ -13,17 +17,24 @@ struct Pad {
     unsigned buttons = 0;
     int turn = 0;  // of the heading per step, from how far the stick is pushed
 };
-// The first gamepad. Nothing when there is none.
-Pad read_pad(bool original);
+// Of what Window::gamepad() returns. Nothing when there is no pad.
+Pad read_pad(const re::GamepadState& state, bool original);
 
-// The first gamepad as winmm shows it, which also works on Windows XP.
+// A gamepad with the axes and button numbers of winmm, which the layouts count in: A B X Y, LB RB, Back Start, the
+// sticks.
 struct RawPad {
     float x = 0, y = 0;  // the left stick, -1 to 1, down is positive
     float z = 0;         // both triggers, -1 the right one, 1 the left one
     int hat = -1;        // hundredths of a degree clockwise from up, -1: at rest or none
     unsigned buttons = 0;
 };
-// controls_win32.cpp, controls_sdl.cpp. false: there is none.
-bool read_raw_pad(RawPad& out);
+RawPad raw_from_gamepad(const re::GamepadState& state);
+
+// What went down on the pad between two states, as the keys that do the same in the menus: A Enter, B Escape, the
+// d-pad the arrows, LB and RB Page Up and Page Down.
+std::vector<Input> pad_menu_keys(const re::GamepadState& before, const re::GamepadState& now);
+
+// Takes the buttons out of state that are in spent and still held since; one that was let go counts again.
+void drop_spent(re::GamepadState& state, std::uint16_t& spent);
 
 }  // namespace fcop

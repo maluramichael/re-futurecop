@@ -53,7 +53,7 @@ Audio | Volume of effects, music, radio and films | volume_scales_the_sounds,mis
 Audio | Sound effects and voices | sound_table_picks_the_bank_and_clamps,effect_sounds_of_the_first_mission,radio_messages_play_one_after_another
 Game | Save and load | saved_game_comes_back_and_a_broken_one_is_refused,save_and_load_buttons_keep_the_progress
 Game | Settings and key bindings | settings_are_saved_and_keep_what_the_player_wrote,settings_dialog_shows_and_returns_the_settings,keys_of_both_layouts
-Game | Gamepad | -
+Game | Gamepad | pad_reads_like_before,pad_presses_become_menu_keys
 Game | Two player co-op and versus | -
 Game | Cheats and unlockables | cheat_codes_are_typed_with_f10_held,cheats_of_the_pc_version_work_in_a_mission,the_secret_weapons_are_found_and_the_saved_game_keeps_them,every_weapon_of_the_walker_fires
 Extras | Launcher | launcher_every_switch_has_a_control,launcher_every_key_of_the_ini_has_a_control,launcher_keeps_ini_files_of_players,launcher_draws_itself_off_screen,launcher_starts_the_game_with_the_chosen_settings

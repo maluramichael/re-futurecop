@@ -6,6 +6,8 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 #include "core/sim_math.h"
 #include "data/mission_file.h"
@@ -642,6 +644,120 @@ RE_TEST(keys_of_both_layouts) {
         pressed({'W', 'A', VK_SPACE, VK_SHIFT}, false) == (fcop::kForward | fcop::kLeft | fcop::kJump | fcop::kAction),
         "modern layout");
     check(pressed({'F'}, false) == fcop::kTransform && pressed({'V'}, false) == fcop::kView, "transform and view");
+}
+
+// The numbers winmm gave for an Xbox pad, which both layouts were made for.
+RE_TEST(pad_reads_like_before) {
+    const auto raw_buttons = [](unsigned buttons) {
+        re::GamepadState state;
+        state.buttons = static_cast<std::uint16_t>(buttons);
+        return fcop::raw_from_gamepad(state).buttons;
+    };
+    struct Numbered {
+        unsigned button, modern, original;
+    };
+    const Numbered in_order[] = {
+        {re::kPadA, fcop::kJump, fcop::kGun},
+        {re::kPadB, fcop::kAction, fcop::kHeavy},
+        {re::kPadX, fcop::kSpecial, fcop::kSpecial},
+        {re::kPadY, fcop::kTransform, fcop::kJump},
+        {re::kPadLeftShoulder, fcop::kJinkLeft, fcop::kAction},
+        {re::kPadRightShoulder, fcop::kJinkRight, fcop::kTarget},
+        {re::kPadBack, fcop::kView, fcop::kJinkLeft},
+        {re::kPadStart, fcop::kMapKey, fcop::kJinkRight},
+        {re::kPadLeftThumb, 0, fcop::kMapKey},
+        {re::kPadRightThumb, fcop::kTarget, fcop::kView},
+    };
+    const auto game_buttons = [](unsigned buttons, bool original) {
+        re::GamepadState state;
+        state.buttons = static_cast<std::uint16_t>(buttons);
+        return fcop::read_pad(state, original).buttons;
+    };
+    unsigned number = 0;
+    for (const Numbered& n : in_order) {
+        const std::string name = "button " + std::to_string(number);
+        check(raw_buttons(n.button) == 1u << number, name + " keeps its number");
+        check(game_buttons(n.button, false) == n.modern, name + " in the modern layout");
+        check(game_buttons(n.button, true) == n.original, name + " in the original layout");
+        ++number;
+    }
+    check(game_buttons(re::kPadLeftShoulder | re::kPadRightShoulder, true) ==
+              (fcop::kAction | fcop::kTarget | fcop::kTransform),
+          "both shoulders transform in the original layout");
+
+    re::GamepadState state;
+    state.left_x = 32767;
+    state.left_y = 32767;  // up
+    state.left_trigger = 255;
+    fcop::RawPad raw = fcop::raw_from_gamepad(state);
+    check(raw.x == 1 && raw.y == -1 && raw.z == 1 && raw.hat == -1, "right, up, left trigger, d-pad at rest");
+    fcop::Pad pad = fcop::read_pad(state, false);
+    check(pad.turn == 32 && pad.buttons == (fcop::kForward | fcop::kHeavy), "and what the walker does");
+    state = {};
+    state.left_x = 8191;  // just inside the dead zone of a quarter
+    state.left_y = -32767;
+    state.right_trigger = 255;
+    raw = fcop::raw_from_gamepad(state);
+    check(raw.y == 1 && raw.z == -1, "down and the right trigger");
+    pad = fcop::read_pad(state, false);
+    check(pad.turn == 0 && pad.buttons == (fcop::kBack | fcop::kGun), "the dead zone, back and gun");
+
+    const std::pair<unsigned, int> hats[] = {{re::kPadUp, 0},       {re::kPadUp | re::kPadRight, 4500},
+                                             {re::kPadRight, 9000}, {re::kPadDown | re::kPadRight, 13500},
+                                             {re::kPadDown, 18000}, {re::kPadDown | re::kPadLeft, 22500},
+                                             {re::kPadLeft, 27000}, {re::kPadUp | re::kPadLeft, 31500}};
+    for (const auto& [buttons, hat] : hats) {
+        state = {};
+        state.buttons = static_cast<std::uint16_t>(buttons);
+        check(fcop::raw_from_gamepad(state).hat == hat, "d-pad at " + std::to_string(hat));
+    }
+    check(fcop::read_pad({}, false).buttons == 0 && fcop::read_pad({}, false).turn == 0, "no pad, nothing");
+}
+
+RE_TEST(pad_presses_become_menu_keys) {
+    const auto state = [](unsigned buttons) {
+        re::GamepadState out;
+        out.present = true;
+        out.buttons = static_cast<std::uint16_t>(buttons);
+        return out;
+    };
+    struct MenuKey {
+        unsigned button;
+        fcop::Input::Type type;
+        int vk;
+    };
+    const MenuKey menu_keys[] = {
+        {re::kPadA, fcop::Input::Confirm, VK_RETURN},
+        {re::kPadB, fcop::Input::Escape, VK_ESCAPE},
+        {re::kPadUp, fcop::Input::Key, VK_UP},
+        {re::kPadDown, fcop::Input::Key, VK_DOWN},
+        {re::kPadLeft, fcop::Input::Key, VK_LEFT},
+        {re::kPadRight, fcop::Input::Key, VK_RIGHT},
+        {re::kPadLeftShoulder, fcop::Input::Key, VK_PRIOR},
+        {re::kPadRightShoulder, fcop::Input::Key, VK_NEXT},
+    };
+    for (const MenuKey& k : menu_keys) {
+        const std::vector<fcop::Input> keys = fcop::pad_menu_keys(state(0), state(k.button));
+        check(keys.size() == 1 && keys[0].type == k.type && keys[0].key == k.vk, "key " + std::to_string(k.vk));
+        check(fcop::pad_menu_keys(state(k.button), state(k.button)).empty(), "held: once");
+        check(fcop::pad_menu_keys(state(k.button), state(0)).empty(), "let go: nothing");
+    }
+    check(fcop::pad_menu_keys(state(0), state(re::kPadX | re::kPadY | re::kPadStart | re::kPadBack)).empty(),
+          "the other buttons do nothing");
+
+    // B closed the menu over a mission and is still down.
+    std::uint16_t spent = 0xFFFF;
+    re::GamepadState now = state(re::kPadB);
+    fcop::drop_spent(now, spent);
+    check(now.buttons == 0, "the press of the menu does nothing in the mission");
+    now = state(re::kPadB | re::kPadA);
+    fcop::drop_spent(now, spent);
+    check(now.buttons == re::kPadA, "a new button counts at once");
+    now = state(0);
+    fcop::drop_spent(now, spent);
+    now = state(re::kPadB);
+    fcop::drop_spent(now, spent);
+    check(now.buttons == re::kPadB, "let go and pressed again, it counts");
 }
 
 // The first mission: from the start, by inputs and on its own up to the first gate.

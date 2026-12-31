@@ -68,6 +68,7 @@
 #include "flow/start_log.h"
 #include "internal_menu.h"
 #include "mission.h"
+#include "platform/controls.h"
 #include "platform/film.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
@@ -635,6 +636,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
     std::string row = "closed";
     fcop::Choice own;  // the choice of the player, while a level of the teleporter is played
     bool jumped = false, boosted = false;
+    re::GamepadState pad;
     // The settings as they count: a switch of the command line goes before futurecop.ini.
     const auto now_set = [&] {
         fcop::Settings s = settings;
@@ -679,6 +681,12 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
     DWORD last = GetTickCount();
     while (window.pump()) {
         std::vector<fcop::Input> inputs = window.take_input();
+        if (o.script.empty()) {
+            const re::GamepadState before = std::exchange(pad, window.gamepad());
+            // In a mission the pad plays, unless the menu lies over it.
+            if (!mission || (internal && internal->is_open()))
+                for (const fcop::Input& key : fcop::pad_menu_keys(before, pad)) inputs.push_back(key);
+        }
         if (jumped && !mission && flow.screen() == fcop::Screen::Menu) {
             flow.menu.choice = own;  // a jump changes nothing of the player's game
             jumped = false;
@@ -713,7 +721,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
                 // The game stands still behind it.
                 if (behind.pixels.empty()) {
                     if (!window.capture(behind)) flow.compose(behind);
-                    if (mission) mission->pause();
+                    if (mission) mission->menu_opened();
                 }
                 fcop::Image over = behind;
                 internal->draw(over);
