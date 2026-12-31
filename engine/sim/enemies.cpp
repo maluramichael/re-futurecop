@@ -54,10 +54,10 @@ bool Enemy::sees() const {
 }
 
 // Program (SetActorMode 0x41b4e0, UpdateClass26 0x41ad90): below five hit points a foot soldier no longer stands still
-// to shoot, it walks on at a quarter of its pace. Bit 1 of byte 79 would keep it standing, no record has it.
+// to shoot but walks on, unless its record says otherwise (soldiers of spawner 612 in M2C, recorded).
 // ponytail: whoever is hurt also runs from who did it, and to a node to hide at where the net has one.
 bool Enemy::stands_to_shoot(int hit_points) const {
-    return kind == 26 && sees() && hit_points > 4;
+    return kind == 26 && sees() && (hit_points > 4 || (soldier_bits & 2));
 }
 
 bool Enemy::sees_player() const {
@@ -165,6 +165,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
                 if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
             e.stopped = (a.i16(at) & 0x40) != 0;
             e.cruise = path_speed(a.i16(at + 2));
+            if (a.kind == 26) e.soldier_bits = a.u8(59);
             e.gain = path_change(a.i16(at + 8));
             e.loss = path_change(a.i16(at + 10));
             e.never_brakes = a.i16(at) & kNeverBrakes;

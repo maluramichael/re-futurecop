@@ -1342,6 +1342,20 @@ RE_TEST(walkers_follow_their_path_and_stop_to_shoot) {
     const float walked = std::abs(g.enemies.find(10)->at.x - stood);
     check(g.enemies.find(10)->sees_player() && std::abs(walked - 0.256f) < 0.02f,
           "badly hurt it walks on, two seconds: " + std::to_string(walked));
+
+    // Bit 1 of field 59: the soldiers of spawner 612 in mission 1 stand and shoot with three hit points.
+    for (fcop::Actor& actor : r.scene.actors)
+        if (actor.number == 10) {
+            put16(actor.fields, 4, 3);
+            actor.fields[59] = 2;
+        }
+    Game held(r, 30);
+    held.run(375);
+    held.player.place(held.enemies.find(10)->at.x + 3, -32, 0, held.world);
+    held.step();
+    const float stays = held.enemies.find(10)->at.x;
+    held.run(100);
+    check(held.enemies.find(10)->sees_player() && held.enemies.find(10)->at.x == stays, "with bit 1 it stands");
 }
 
 // Contact damage is actor field 6, both ways, unless flag 0x80. A soldier of 3 hit points loses the player's 1 every

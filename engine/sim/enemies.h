@@ -157,7 +157,8 @@ struct Enemy {
     bool halted = false;  // a script has stopped its turning
     bool sees() const;    // anybody
     bool stands_to_shoot(int hit_points) const;
-    Vec3 mounts[2];  // of a post of an electric fence, from its feet: where the beams leave
+    int soldier_bits = 0;  // field 59 of a foot soldier: 1 always at full pace, 2 stands to shoot however badly hurt
+    Vec3 mounts[2];        // of a post of an electric fence, from its feet: where the beams leave
     bool sees_player() const;
 };
 

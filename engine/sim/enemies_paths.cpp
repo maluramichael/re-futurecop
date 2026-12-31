@@ -233,7 +233,8 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
     }
     // While it brakes it only gets slower.
     e.braking = std::max(0, e.braking - kStepTicks);
-    const float wanted = e.braking ? e.wanted : e.kind == 26 && e.sees() ? e.cruise / 4 : e.cruise;
+    const bool slow = e.kind == 26 && e.sees() && !(e.soldier_bits & 1);
+    const float wanted = e.braking ? e.wanted : slow ? e.cruise / 4 : e.cruise;
     if (e.speed > wanted)
         e.speed = std::max({e.speed - e.loss, wanted, 0.0f});
     else if (!e.braking)
