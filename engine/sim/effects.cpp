@@ -262,9 +262,9 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     } else if (d.kind == 92 && hung && d.swell == 0) {
         if (halos_.size() < kMostHalos) halos_.push_back({&d, shot, at, sized(d.start, size), 0, true});
     } else if (d.kind == 89) {
-        start_disc(d, at, off, shot, size);
+        start_disc(d, at, off, from);
     } else if (d.kind == 92) {
-        start_ripple(d, at, off, shot, size, way);
+        start_ripple(d, at, off, from);
     } else if (d.kind == 90) {
         shatter(bank, d, place, depth, from);
     } else if (d.kind == 93) {
@@ -309,20 +309,20 @@ void Effects::start_trail(const EffectDef& d, const Vec3& at, std::uint32_t shot
     trails_.push_back(t);
 }
 
-void Effects::start_disc(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size) {
+void Effects::start_disc(const EffectDef& d, const Vec3& at, const Vec3& off, const Source& from) {
     // Without an end of its own there is one per actor, however often it repeats.
     if (d.life <= 0)
         discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
-                                    [&, with = shot](const Disc& o) { return o.with == with && o.look == &d; }),
+                                    [&](const Disc& o) { return o.with == from.shot && o.look == &d; }),
                      discs_.end());
     const float turned = d.turned < 0 ? random() : d.turned / 4096.0f;
     if (discs_.size() < kMostDiscs)
-        discs_.push_back({&d, shot, at, sized(d.radius, size), 0, turned * kTurnAround, true, off});
+        discs_.push_back({&d, from.shot, at, sized(d.radius, from.size), 0, turned * kTurnAround, true, off});
 }
 
-void Effects::start_ripple(const EffectDef& d, const Vec3& at, const Vec3& off, std::uint32_t shot, float size,
-                           const Vec3& way) {
-    const float radius = sized(d.start, size);
+void Effects::start_ripple(const EffectDef& d, const Vec3& at, const Vec3& off, const Source& from) {
+    const Vec3& way = from.way;
+    const float radius = sized(d.start, from.size);
     // Program: the plane is set once, from the angles of the definition, for some from the direction of what made
     // it: an upright ring then stands across that way, a level one lies along it.
     const auto angle = [&](int i) { return d.angle[i] < 0 ? random() * -d.angle[i] : d.angle[i]; };
@@ -332,7 +332,7 @@ void Effects::start_ripple(const EffectDef& d, const Vec3& at, const Vec3& off, 
         tipped += std::atan2(way.y, std::hypot(way.x, way.z)) * 4096 / kTurnAround;
     }
     if (ripples_.size() < kMostRipples)
-        ripples_.push_back({&d, shot, at, radius, d.swell, turned, tipped, 0, true, off});
+        ripples_.push_back({&d, from.shot, at, radius, d.swell, turned, tipped, 0, true, off});
 }
 
 Particle Effects::particle(const EffectDef& d, const Vec3& at, float size) {
