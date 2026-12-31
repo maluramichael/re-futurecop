@@ -74,6 +74,7 @@ private:
     template <class Fn>
     int each_spawner(std::uint32_t who, bool group, Fn fn);
     int first_wait(const Actor& spawner);  // ticks until its first actor
+    void drop_lost_parts(Scene& scene, Combat& combat, World& world);
     void run_spawners(Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);

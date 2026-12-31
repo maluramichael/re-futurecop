@@ -286,10 +286,7 @@ const Enemy* Enemies::find(std::uint32_t actor) const {
     return nullptr;
 }
 
-void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
-    ticks_ += kStepTicks;
-    run_spawners(scene, combat, world, script);
-    combat.sort();
+void Enemies::drop_lost_parts(Scene& scene, Combat& combat, World& world) {
     for (const auto& [owner, mount] : combat.take_lost()) {
         const auto lost = [actor = owner, part = mount](const Instance& i) {
             return i.actor == actor && i.mount == part;
@@ -303,6 +300,13 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
                                                [part = mount](const EnemyWeapon& w) { return w.part == part; }),
                                 e.weapons.end());
     }
+}
+
+void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, const SpawnScript& script) {
+    ticks_ += kStepTicks;
+    run_spawners(scene, combat, world, script);
+    combat.sort();
+    drop_lost_parts(scene, combat, world);
     for (const std::uint32_t actor : combat.take_falling())
         for (Enemy& e : enemies_)
             if (e.actor == actor) fall(e, combat.body(actor)->kinds == combat_math::kShock, scene);
