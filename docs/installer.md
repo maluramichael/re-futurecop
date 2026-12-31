@@ -1,48 +1,48 @@
-# Setup, Launcher, Spielstand
+# Setup, saved game and releases
 
-## Was ein Spieler bekommt
+The launcher is described in [launcher.md](launcher.md).
 
-`re-futurecop-setup.exe` trägt `futurecop.exe`, `re-futurecop-launcher.exe`, `LICENSE`, `NOTICE` und `OFL.txt` (Schriften des Launchers) in sich, keine Spieldateien. Es installiert für den angemeldeten Benutzer nach `%LOCALAPPDATA%\Programs\re-futurecop`, ohne Adminrechte, legt eine Verknüpfung im Startmenü (auf Wunsch auch auf dem Desktop) auf den Launcher an und trägt sich unter Apps ein. Den Ordner der CD oder Installation merkt es sich als `data=` in `futurecop.ini`, dort wird nichts geändert.
+## What a player gets
 
-Deinstallieren entfernt Programme und Verknüpfungen. `futurecop.ini` und `futurecop.sav` bleiben, dann bleibt auch der Ordner. Eine Neuinstallation über eine alte behält alle Einstellungen.
+`re-futurecop-setup.exe` (`setup/setup.cpp`) carries `futurecop.exe`, `re-futurecop-launcher.exe`, `LICENSE`, `NOTICE` and `OFL.txt` (the fonts of the launcher), no game files. It installs for the current user, without admin rights, to `%LOCALAPPDATA%\Programs\re-futurecop`:
 
-| Aufruf | Wirkung |
+- the programs, the three licence files and a copy of itself to uninstall with,
+- `futurecop.ini` with the folder of the CD or installation as `data=`, the game folder itself is not changed,
+- a shortcut to the launcher in the Start menu, and on the desktop if wanted (checked in the window),
+- an entry under Apps (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\re-futurecop`).
+
+The window starts with the folder of an earlier install, else with a drive that holds the CD. Installing over an old version keeps all settings.
+
+Uninstalling removes the programs, licence files, shortcuts and the Apps entry. `futurecop.ini` and `futurecop.sav` stay, and then the folder stays too.
+
+The programs are not signed, so Windows SmartScreen warns before the first start.
+
+## Switches
+
+| Call | Effect |
 |---|---|
-| ohne Schalter | Fenster: Ordner wählen, installieren, deinstallieren |
-| `/S /game <Ordner> [/desktop]` | ohne Fenster installieren |
-| `/S /uninstall` | ohne Fenster deinstallieren |
+| no switch | the window: choose the folder, Install, Uninstall |
+| `/S /game <folder> [/desktop]` | install without a window |
+| `/S /uninstall` | uninstall without a window |
+| `/uninstall` | ask, then uninstall (what Windows Apps calls) |
+| `/testroot <folder>` | for tests: program, Start menu and desktop below this folder, the Apps entry under `HKCU\Software\re-futurecop-test` |
+| `-background`, `-shot <file.bmp>`, `-quit` | for tests: the window unseen, with a picture of it |
 
-Rückgabewerte: 0 in Ordnung, 1 gescheitert, 3 keine Spieldaten im Ordner. Protokoll in `%TEMP%\re-futurecop-setup.log`. Für Tests legt `/testroot <Ordner>` Programm, Startmenü und Desktop darunter an und den Apps-Eintrag unter `HKCU\Software\re-futurecop-test`.
+Exit codes: 0 ok, 1 failed or unknown switch, 3 no game data in the folder (with `/S`). The log is `%TEMP%\re-futurecop-setup.log`.
 
-Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim ersten Start.
+## The whole way in one run
 
-## Launcher
+`uv run --no-project python -I tools/slice.py` goes the way of a player without a player: builds the setup from this tree, installs it into the empty folder `.local/slice` (`/testroot`), presses Play in the installed launcher (`-play` waits unseen for the game and returns its exit code), clicks Start in the main menu, lets the autopilot win the first mission and uninstalls. Unseen, without sound, under the memory limit of `tools/guard.py`, log in `.local/slice/slice.log`. It needs Windows and the game data and takes about two minutes.
 
-`re-futurecop-launcher.exe` ist der Launcher von anvil (`anvil::launcher_ui`, ab 0.9.0); im Repo liegt nur, was Future Cop dazu beiträgt (`launcher/`). Er zeigt, was in `futurecop.ini` neben der EXE steht, schreibt nur geänderte Werte zurück (Kommentare und fremde Schlüssel bleiben) und startet mit "Play" die `futurecop.exe` neben sich. "Play" geht nur, wenn die Spieldaten vollständig sind, sonst steht der Grund beim Spielordner und im Fuß der Einstellungsseiten.
+**Proven** by this run on 22 Dec 2026. Not covered: the windows of setup and launcher with the mouse, the films before the main menu (`-skipintro`), sound and the SmartScreen warning.
 
-| Seite | Inhalt |
-|---|---|
-| Game | Vorspann überspringen, Cheats (Tab Cheats im F10-Menü) |
-| Picture | Fenstergröße (auch frei eingetippt), randloses Vollbild, ganzzahlig skalieren, weiche Ränder |
-| Sound | Lautstärke: gesamt, Effekte, Musik, Funk, Filme |
-| Controls | moderne oder originale Tasten, Taste des F10-Menüs, eigene Tasten und Pad-Knöpfe je Aktion |
+## Saved game
 
-Jeder Schlüssel der ini und jeder Schalter der Engine hat ein Bedienelement, außer `-background` und den Werkzeugen für Entwickler ([switches.md](switches.md), durch den Launcher mit `-set -<Schalter>=<Wert>`). Das halten `launcher_every_switch_has_a_control` und `launcher_every_key_of_the_ini_has_a_control`. Läuft der Launcher selbst unsichtbar, gibt er die Einstellungen als Schalter an die Engine weiter, weil die im Hintergrund nur `data` aus der Datei liest; sonst liest die Engine die Datei selbst, damit "Preferences" im Spiel weiter gelten.
-
-Die Bilder in `launcher/art/` sind aus der Grafik des Spiels zusammengesetzt, nichts ist gezeichnet oder generiert: `title.png` randlos auf der Startseite, `lettering.png` darüber, `spine.png` als DVD-Rücken neben den Einstellungsseiten. Sie stehen in der EXE und brauchen keine Spieldaten. Schalter ohne Maus: `-data`, `-ini`, `-set id=wert`, `-save`, `-play`, `-tab`, `-shot <png>`, `-quit`, `-background`. Ohne `-ini` liest und schreibt ein unsichtbarer Lauf keine Einstellungen.
-
-Der Dialog "Preferences" im Hauptbild ist ein eigener, kleiner Windows-Dialog der Engine (`app/settings_dialog.cpp`). Aus dem Spiel heraus gilt die Steuerung ab dem nächsten Einsatz, Datenordner und Fenstereinstellungen ab dem nächsten Start.
-
-## Der ganze Weg in einem Lauf
-
-`uv run --no-project python -I tools/slice.py` geht den Weg eines Spielers ohne Spieler: Setup aus diesem Stand bauen, in den leeren Ordner `.local/slice` installieren (`/testroot`), im installierten Launcher "Play" drücken (`re-futurecop-launcher.exe -ini <Datei> -play` wartet unsichtbar auf das Spiel und gibt dessen Rückgabewert zurück), im Hauptbild auf Start klicken, den Autopiloten den ersten Einsatz gewinnen lassen und wieder deinstallieren. Unsichtbar, ohne Ton, unter der Speichergrenze aus `tools/guard.py`, Protokoll in `.local/slice/slice.log`. Braucht Spieldaten, etwa zwei Minuten.
-
-**Belegt** durch diesen Lauf am 22.12.2026. Nicht abgedeckt: die Fenster von Setup und Launcher mit der Maus, die Filme vor dem Hauptbild (`-skipintro`), Ton und die SmartScreen-Warnung.
-
-## Spielstand
-
-"Save game" schreibt `futurecop.sav` neben die EXE, "Load game" liest sie. Wie im Original gibt es einen Stand, gespeichert wird zwischen den Einsätzen: Modus, Spielerzahl, Schwierigkeit, Waffenwahl, gewählte und erreichte Zone, geschlagene Stufen in Precinct Assault. Das Format ist ein eigenes Textformat (`engine/flow/save.cpp`), Stände des Originals werden nicht gelesen. Eine unvollständige Datei oder Werte außerhalb der Bereiche werden abgelehnt, der Stand im Spiel bleibt dann unverändert.
+"Save game" writes `futurecop.sav` beside the program, "Load game" reads it. As in the original there is one, saved between missions: mode, number of players, difficulty, weapons, chosen and reached zone, beaten levels of Precinct Assault. It is a text format of its own (`engine/flow/save.cpp`), saved games of the original are not read. An incomplete file or a value out of range is rejected and the game in memory stays as it was.
 
 ## Release
 
-`uv run --no-project python -I tools/build_setup.py --version x.y.z` baut das Setup und lässt die Tests ohne Spieldaten laufen. `uv run --no-project python -I tools/release.py --version x.y.z` setzt das Tag `v<Version>`, der Workflow `.github/workflows/build.yml` baut daraus und legt das GitHub-Release an (Text in `tools/release-notes.md`).
+1. Write the text of the release in `tools/release-notes.md`, commit and push.
+2. `uv run --no-project python -I tools/build_setup.py --version x.y.z` builds the setup on Windows and runs the tests without game data (`--full`: with game data too).
+3. When the build of the push is green: `uv run --no-project python -I tools/release.py --version x.y.z` (`--dry-run` first if wanted). It refuses a dirty work tree, a commit that is not `origin/master` and an existing tag, then pushes the tag `v<version>`.
+4. `.github/workflows/build.yml` builds from that tag and creates the GitHub release with the setup, `LICENSE`, `NOTICE` and the notes.

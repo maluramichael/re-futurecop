@@ -68,6 +68,6 @@ Das Original lief auf einem eigenen Desktop mit einer Ersatz-`ddraw.dll`, die nu
 
 ## Offen
 
-- Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`). Speichern, Laden und Preferences: `installer.md`.
+- Host und Join haben noch keine Wirkung (spätere Schritte in `plan.md`). Speichern und Laden: `installer.md`, Preferences: `launcher.md`.
 - Der Fortschritt bleibt nach einem gewonnenen Einsatz erst mit "Save game" über das Beenden hinaus erhalten, wie im Original.
 - Rechtehinweis, Ladebild und Filme sind nicht gegen das Original verglichen.

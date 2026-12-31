@@ -35,7 +35,7 @@ Belegt (18.12.2026): `FCopLAPD.exe` enthält je Karte Dateiname, Briefing-Film, 
 | 7 LAX Spaceport | `LAX1`, `LAX2` | `brief7` | `po_space` | `LdLAX1`, `LdLAX2` | 5 |
 | 8 Long Beach | `M4A1` | `brief8` | `po_lbeach` | `LdLb` | 7 |
 
-Die Einsatznamen stammen aus `spielablauf.md`, ihre Zuordnung zur Nummer also von dort. `LAX2` steht nicht in der Tabelle der EXE, vermutlich ist es der zweite Teil.
+Die Einsatznamen stammen aus `spielablauf.md`, ihre Zuordnung zur Nummer also von dort. `LAX2` ist der zweite Teil von Einsatz 7 (`app/stages.h`), es steht nicht in der Tabelle der EXE.
 
 ### Precinct Assault
 
@@ -52,5 +52,5 @@ Die Einsatznamen stammen aus `spielablauf.md`, ihre Zuordnung zur Nummer also vo
 
 ## Regeln für die Umsetzung
 
-- Keine Fremdbibliothek außer dem gemeinsamen Code aus dem Playbook. Formate selbst an den Dateien prüfen (`formate.md`).
+- Keine Fremdbibliothek außer dem gemeinsamen Code aus dem Playbook und SDL2 auf macOS und Linux. Formate selbst an den Dateien prüfen (`formate.md`).
 - Kopflose Tests gegen die eigenen Spieldaten, ohne Fenster und Ton.

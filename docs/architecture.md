@@ -20,7 +20,7 @@ Dependencies point downwards only. `tools/sauber.py` checks the order in `LAYERS
 | `engine/flow` | order of the screens (notice, films, menu, loading), saved game, head of the log | `menu`, `data`, `gfx`, `core` |
 | `engine/platform` | window, input and key binding, drawing terrain and models, films, sound; `*_win32.cpp` and `*_dshow.cpp` on Windows, `*_sdl.cpp` and `*_ffmpeg.cpp` elsewhere ([macos.md](macos.md)) | `data`, `gfx`, `core`, key names of `sim` |
 | `app` | `futurecop.exe`: command line, main loop, scripts, playing a mission (`mission.cpp`), video. `fcdump.exe`: list and unpack a mission file | `engine` |
-| `launcher` | what the game adds to the launcher of anvil: controls, ini, game folder, art ([installer.md](installer.md)) | `engine`, anvil |
+| `launcher` | what the game adds to the launcher of anvil: controls, ini, game folder, art ([launcher.md](launcher.md)) | `engine`, anvil |
 | `setup` | the installer ([installer.md](installer.md)) | `engine`, dialog helpers of `app` |
 | `tests` | one program; cases with game data skip themselves without it | everything |
 
