@@ -106,7 +106,7 @@ void Launcher::declare() {
     model.add_page("game", "Game");
     passed(add_skip_intro(model, in, section)).with_help("The legal notice, logo and intro.").as_flag({"-skipintro"});
     passed(add_cheats(model, in, section))
-        .with_help("Adds the tab Teleporter to the menu behind F10.")
+        .with_help("Adds the tab Cheats, with the teleporter, to the menu behind F10.")
         .as_flag({"-cheats"});
     add_close_on_play(model, in, section);
 

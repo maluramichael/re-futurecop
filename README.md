@@ -34,6 +34,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Precinct Assault** against Sky Captain on all maps, at ten levels each.
 - **Modern screens and controls**: any window size, borderless full screen, modern or original keys, your own keys and gamepad buttons, a frame rate display on Ctrl+F11.
 - **A launcher** with a control for every setting. No admin rights needed.
+- **Windows XP SP3 to 11** as a download; on [macOS](docs/macos.md) (Apple Silicon) and [Linux](docs/linux.md) you build it from source.
 
 ## Status
 
@@ -143,6 +144,8 @@ It is made for Windows XP SP3 and later with Direct3D 9 and works on 64 bit Wind
 | Document | What is in it |
 |---|---|
 | [Manual](docs/manual.md) | setup, launcher, keys, saves |
+| [Launcher](docs/launcher.md) | pages, controls, ini keys and switches |
+| [Testing](docs/testing.md) | what to play, compare and report |
 | [Building](docs/building.md) | tools, build, tests |
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [Switches](docs/switches.md) | command line switches, script commands, settings |
@@ -172,4 +175,4 @@ Future Cop: L.A.P.D. is one of the classics we are rebuilding. You can find all 
 
 This repository contains no code from the original programs, no game files and no disc images; the banner, the launcher pictures and the screenshots show artwork of the original game. Future Cop and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
-Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Built on [anvil](https://github.com/maluramichael/anvil).
+Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). If you use it, please credit Michael Malura. Built on [anvil](https://github.com/maluramichael/anvil).

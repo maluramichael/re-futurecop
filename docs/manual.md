@@ -10,6 +10,37 @@ You need your own CD of the game, or an installation that contains `FCopLAPD\mis
 
 Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
 
+## Installing without questions
+
+On Windows the setup also runs without a window:
+
+```
+re-futurecop-setup.exe /S /game <game folder> [/desktop]
+re-futurecop-setup.exe /S /uninstall
+```
+
+`/desktop` adds the desktop shortcut. The setup returns 0 when it worked, 3 if the folder has no game data and 1 otherwise; its log is `%TEMP%\re-futurecop-setup.log`. All switches: [installer.md](installer.md).
+
+## macOS and Linux
+
+There is no download and no installer for them: you build game and launcher from the source code. On macOS (Apple Silicon):
+
+```
+brew install cmake sdl2 ffmpeg
+sh tools/build-mac.sh
+.local/bin-mac/re-futurecop-launcher
+```
+
+On Linux, install the packages listed in [linux.md](linux.md), then:
+
+```
+sh tools/build-linux.sh
+cp .local/bin-linux/futurecop .local/bin-linux/re-futurecop-launcher <game folder>/
+<game folder>/re-futurecop-launcher
+```
+
+In the launcher choose the folder of your game data if it did not find it, then press Play. Without `ffmpeg` films are skipped. The Preferences button of the game only names `futurecop.ini`, there is no dialog. What was tried and what is open: [macos.md](macos.md), [linux.md](linux.md).
+
 ## Launcher
 
 ![The launcher](images/launcher.png)
@@ -24,7 +55,11 @@ The legal notice, logo and intro are skipped by default; the launcher or `skip_i
 
 The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2C -play -weapons 0 0 3` (here the shockwave). The hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version (F10 with F1 to F5) work as in the original.
 
-**F10** opens a menu over the main menu or a level: the settings of the launcher, which count at once, and the game stands still meanwhile. F10 or Esc closes it. The key can be changed there or in the launcher (F1 to F12). The menu opens when the key comes up, so F10 held with F1 to F5 still types the cheats. With "Cheats" ticked in the launcher (`cheats=1` in `futurecop.ini`) a tab "Cheats" jumps into every level, with the weapons you carry, those of a new game or the hidden ones. A jump does not change your saved game.
+**F10** opens a menu over the main menu or a level: the settings of the launcher, which count at once, and the game stands still meanwhile. F10 or Esc closes it. The key can be changed there or in the launcher (F1 to F12). The menu opens when the key comes up, so F10 held with F1 to F5 still types the cheats.
+
+## The teleporter
+
+Tick "Cheats" in the launcher (or set `cheats=1` in `futurecop.ini`, or start with `-cheats`), then press F10: the tab "Cheats" jumps into every level, with the weapons you carry, those of a new game or the hidden ones. A jump does not change your saved game.
 
 ## Controls
 
