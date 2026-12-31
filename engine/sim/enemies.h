@@ -133,6 +133,12 @@ private:
     void turn_guns(Enemy& enemy, bool up, bool looks, float bearing, const Combat& combat);
     void fire_guns(Enemy& enemy, Combat& combat, Player& player, World& world);
     void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, World& world);
+    // The parts of peek() (sim/enemies_popup.cpp).
+    int hide_wait(const PopUp& popup, int ticks);
+    bool asked(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    void next_hide(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    void play_hide(Enemy& enemy, Combat& combat, Player& player, World& world);
+    void fire_shots(Enemy& enemy, Combat& combat, Player& player, World& world);
     // Its weapons that shoot at another actor.
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);
     void fall(Enemy& enemy, bool shocked, Scene& scene);

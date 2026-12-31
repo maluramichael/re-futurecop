@@ -113,56 +113,76 @@ void PopUp::enter(Hide next, int ticks) {
 // out at the frames of the animation that carry marker 1. Marker 2 of the firing animation lets the shot go.
 void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World& world) {
     PopUp& p = e.popup;
-    // A wait of up to half as long again, unless the flag asks for the exact one.
-    const auto wait = [&](int ticks) {
-        if ((p.flags & kExactWaits) || ticks < 2) return ticks;
-        return ticks + static_cast<int>((random() >> 16) % static_cast<unsigned>(ticks / 2));
-    };
-    // Every gun is asked, so that each one reloads.
-    const auto asked = [&] {
-        bool any = false;
-        for (EnemyWeapon& w : e.weapons) {
-            const auto flags = w.block.flags;
-            // Program (0x41d510): hidden, the sectors of the gun (1, 2, 4) do not count; it comes out for who it sees
-            // and turns then.
-            if (p.state == Hide::Down) w.block.flags &= ~7;
-            if (w.seen) {
-                Sight s = sight(e, w, w.target, combat, player, world);
-                if (ready(e, w, s)) any = true;
-            }
-            w.block.flags = flags;
-        }
-        return any;
-    };
-    const bool animated = p.tracks && !p.tracks->empty();
     if (!((p.flags & kForScript) && p.timer > 0)) {
         p.timer -= kStepTicks;
-        if (p.timer <= 0) switch (p.state) {
-                case Hide::Down: {
-                    if (!asked()) {
-                        p.timer = 0;
-                        break;
-                    }
-                    const bool at_end = !animated || static_cast<std::size_t>(p.playing) >= p.tracks->size() || [&] {
-                        const Track& t = (*p.tracks)[p.playing];
-                        const int n = t.mode && t.frame_time ? p.elapsed / int(t.frame_time) : 0;
-                        return frame_of(t, n) == t.to;
-                    }();
-                    if (!(p.flags & kAfterAnimation) || at_end) p.enter(Hide::Rising, kMoving);
-                    break;
-                }
-                case Hide::Rising:
-                    p.enter(Hide::Up, wait(p.up));
-                    break;
-                case Hide::Up:
-                    // A shot is finished first.
-                    if (!animated || p.playing != p.fire) p.enter(Hide::Ducking, kMoving);
-                    break;
-                case Hide::Ducking:
-                    p.enter(Hide::Down, wait(p.down));
-                    break;
-            }
+        if (p.timer <= 0) next_hide(e, combat, player, world);
     }
+    play_hide(e, combat, player, world);
+    const float out = p.travel ? static_cast<float>(p.moved) / p.travel : 0.0f;
+    e.at = {p.hidden.x + p.offset.x * out, p.hidden.y + p.offset.y * out, p.hidden.z + p.offset.z * out};
+    if (p.sounds) combat.sound(combat.body(e.actor)->centre(), p.sound);
+    p.sounds = false;
+    for (Instance& i : scene.instances)
+        if (i.actor == e.actor) show(scene, i, p, ticks_);
+}
+
+// A wait of up to half as long again, unless the flag asks for the exact one.
+int Enemies::hide_wait(const PopUp& p, int ticks) {
+    if ((p.flags & kExactWaits) || ticks < 2) return ticks;
+    return ticks + static_cast<int>((random() >> 16) % static_cast<unsigned>(ticks / 2));
+}
+
+// Every gun is asked, so that each one reloads.
+bool Enemies::asked(Enemy& e, const Combat& combat, const Player& player, const World& world) {
+    bool any = false;
+    for (EnemyWeapon& w : e.weapons) {
+        const auto flags = w.block.flags;
+        // Program (0x41d510): hidden, the sectors of the gun (1, 2, 4) do not count; it comes out for who it sees
+        // and turns then.
+        if (e.popup.state == Hide::Down) w.block.flags &= ~7;
+        if (w.seen) {
+            Sight s = sight(e, w, w.target, combat, player, world);
+            if (ready(e, w, s)) any = true;
+        }
+        w.block.flags = flags;
+    }
+    return any;
+}
+
+// The wait of the state is over.
+void Enemies::next_hide(Enemy& e, const Combat& combat, const Player& player, const World& world) {
+    PopUp& p = e.popup;
+    const bool animated = p.tracks && !p.tracks->empty();
+    switch (p.state) {
+        case Hide::Down: {
+            if (!asked(e, combat, player, world)) {
+                p.timer = 0;
+                break;
+            }
+            const bool at_end = !animated || static_cast<std::size_t>(p.playing) >= p.tracks->size() || [&] {
+                const Track& t = (*p.tracks)[p.playing];
+                const int n = t.mode && t.frame_time ? p.elapsed / int(t.frame_time) : 0;
+                return frame_of(t, n) == t.to;
+            }();
+            if (!(p.flags & kAfterAnimation) || at_end) p.enter(Hide::Rising, kMoving);
+            break;
+        }
+        case Hide::Rising:
+            p.enter(Hide::Up, hide_wait(p, p.up));
+            break;
+        case Hide::Up:
+            // A shot is finished first.
+            if (!animated || p.playing != p.fire) p.enter(Hide::Ducking, kMoving);
+            break;
+        case Hide::Ducking:
+            p.enter(Hide::Down, hide_wait(p, p.down));
+            break;
+    }
+}
+
+// One step of the state: its animation, how far out it is, and the shots of the firing animation.
+void Enemies::play_hide(Enemy& e, Combat& combat, Player& player, World& world) {
+    PopUp& p = e.popup;
     const int paced = p.pace ? kStepTicks * p.pace / 16 : kStepTicks;
     switch (p.state) {
         case Hide::Down:
@@ -182,31 +202,28 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
         }
         case Hide::Up: {
             const unsigned events = play(p, paced);
-            if ((events & kMayShoot) && p.timer > 0 && p.playing != p.fire && asked()) {
+            if ((events & kMayShoot) && p.timer > 0 && p.playing != p.fire && asked(e, combat, player, world)) {
                 p.playing = p.fire;
                 p.elapsed = 0;
                 p.fresh = true;
             }
-            if (events & kShotNow) {
-                for (EnemyWeapon& w : e.weapons) {
-                    if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
-                    Sight s = sight(e, w, w.target, combat, player, world);
-                    scatter(w, s);
-                    if (aimed(e, w, s))
-                        fire(e, w, s, combat, player, world);
-                    else
-                        hold_back(w);
-                }
-            }
+            if (events & kShotNow) fire_shots(e, combat, player, world);
             break;
         }
     }
-    const float out = p.travel ? static_cast<float>(p.moved) / p.travel : 0.0f;
-    e.at = {p.hidden.x + p.offset.x * out, p.hidden.y + p.offset.y * out, p.hidden.z + p.offset.z * out};
-    if (p.sounds) combat.sound(combat.body(e.actor)->centre(), p.sound);
-    p.sounds = false;
-    for (Instance& i : scene.instances)
-        if (i.actor == e.actor) show(scene, i, p, ticks_);
+}
+
+// Marker 2 of the firing animation: the guns that see somebody and are loaded.
+void Enemies::fire_shots(Enemy& e, Combat& combat, Player& player, World& world) {
+    for (EnemyWeapon& w : e.weapons) {
+        if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
+        Sight s = sight(e, w, w.target, combat, player, world);
+        scatter(w, s);
+        if (aimed(e, w, s))
+            fire(e, w, s, combat, player, world);
+        else
+            hold_back(w);
+    }
 }
 
 // Dying starts where it stands, by one of the ways its data gives.
