@@ -34,11 +34,11 @@ void advance(Trail::Point& p, const EffectDef& look) {
     p.at = {p.at.x + p.way.x * kSeconds, p.at.y + p.way.y * kSeconds, p.at.z + p.way.z * kSeconds};
 }
 
-// Where an effect of this definition stands when it is made at a place.
 Vec3 moved(const Vec3& at, const Vec3& way) {
     return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
 }
 
+// Where an effect of this definition stands when it is made at a place.
 Vec3 raised(const Vec3& at, const EffectDef* look) {
     return {at.x, at.y + look->raise, at.z};
 }
@@ -201,14 +201,19 @@ void Effects::later(const Later& next) {
     if (later_.size() < kMostLater) later_.push_back(next);
 }
 
-// What the repeats and the chain of an effect go with: point the one it named, seed the points of a shower.
-Effects::Source Effects::handed_on(const Source& from, int point, bool copy, std::uint32_t seed) {
+// What the chain of an effect goes with. point: the one the effect named.
+Effects::Source Effects::chained(const Source& from, int point) {
     Source next = from;
-    next.alone = false;
-    next.copy = copy;
+    next.alone = false, next.copy = false;
     next.point = point;
-    next.away = {};
-    next.seed = seed;
+    next.away = {}, next.seed = 0;
+    return next;
+}
+
+// What its repeats go with: copies, which throw the points of a shower that seed gives.
+Effects::Source Effects::repeated(const Source& from, int point, std::uint32_t seed) {
+    Source next = chained(from, point);
+    next.copy = true, next.seed = seed;
     return next;
 }
 
@@ -275,15 +280,15 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     const bool endless = d.again == 0;
     const int times = !endless ? d.again : (hung || shot) ? kAlways : 1;
     if (times > 1)
-        later({place, effect, bank, times - 1, d.pause, d.pause, handed_on(from, point, true, points_seed),
+        later({place, effect, bank, times - 1, d.pause, d.pause, repeated(from, point, points_seed),
                hung || endless || d.stops || d.beam.ends});
     // Program: with that flag the chain waits for the last repeat, after endless ones it never comes.
     if (!d.chain || d.chain == effect || (d.closes && endless)) return;
     const float delay = d.closes ? d.again * d.pause : d.delay;
     if (delay > 0)
-        later({place, d.chain, bank, 1, delay, 0, handed_on(from, point, false, 0), hung || d.beam.ends});
+        later({place, d.chain, bank, 1, delay, 0, chained(from, point), hung || d.beam.ends});
     else
-        spawn(bank, d.chain, place, player, depth + 1, handed_on(from, point, false, 0));
+        spawn(bank, d.chain, place, player, depth + 1, chained(from, point));
 }
 
 void Effects::start_trail(const EffectDef& d, const Vec3& at, std::uint32_t shot, const Vec3& way) {
