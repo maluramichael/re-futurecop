@@ -6,7 +6,7 @@ The engine, the launcher and the tests build natively on Linux with clang or gcc
 
 Download `re-futurecop-linux-x86_64.tar.gz` from the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest) and unpack it to a folder you can write to. Copy the `FCopLAPD` and `Video` folders from your own game installation beside the programs, then start `./re-futurecop-launcher` and choose the game folder. You can also start the game directly with `./futurecop -data <game folder>`.
 
-The archive needs a 64-bit system with glibc 2.28 or newer, X11 or Wayland, and a graphics driver with OpenGL 4.1. SDL2 is built into the programs. Keep the folder writable: `futurecop.ini`, `futurecop.sav` and `futurecop.log` are stored beside the programs. The Linux job builds the archive and starts it in a Debian 12 container without a game copy; it checks that the launcher and game start and that the game writes a picture using synthetic test data.
+The archive needs a 64-bit system with glibc 2.28 or newer, X11 or Wayland, and a graphics driver with OpenGL 4.1. SDL2 is built into the programs. Keep the folder writable: `futurecop.ini`, `futurecop.sav` and `futurecop.log` are stored beside the programs. The Linux job builds the archive and starts it in a Debian 12 container without a game copy; it checks that the launcher and game start and that the game writes a picture using synthetic test data. Steam Deck has not been tested.
 
 ## Build and start
 
