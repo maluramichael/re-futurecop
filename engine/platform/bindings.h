@@ -42,10 +42,15 @@ struct Bindings {
     bool keys_chord = false, pad_chord = false;
 };
 
-Bindings layout_bindings(bool original);
+enum class Layout { Modern, Original };
+inline Layout layout_of(bool original) {
+    return original ? Layout::Original : Layout::Modern;
+}
+
+Bindings layout_bindings(Layout layout);
 // The layout with the player's own choice over it: an action with a key of its own loses those of the layout, and a
 // key that got an action of its own does nothing else. Names that are unknown or cannot be used are left out.
-Bindings bindings_of(const Settings& settings, bool original);
+Bindings bindings_of(const Settings& settings, Layout layout);
 
 // Not the mouse, Escape, F10 and the cheat keys F1 to F6, which keep their meaning.
 bool can_bind(int virtual_key);

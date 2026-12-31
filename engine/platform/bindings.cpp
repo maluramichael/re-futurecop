@@ -75,8 +75,8 @@ std::vector<Binding> over_layout(std::vector<Binding> own, const std::vector<Bin
 
 }  // namespace
 
-Bindings layout_bindings(bool original) {
-    if (original)
+Bindings layout_bindings(Layout layout) {
+    if (layout == Layout::Original)
         return {{std::begin(kOriginalKeys), std::end(kOriginalKeys)},
                 {std::begin(kOriginalPad), std::end(kOriginalPad)},
                 true,
@@ -84,15 +84,15 @@ Bindings layout_bindings(bool original) {
     return {{std::begin(kModernKeys), std::end(kModernKeys)}, {std::begin(kModernPad), std::end(kModernPad)}};
 }
 
-Bindings bindings_of(const Settings& settings, bool original) {
+Bindings bindings_of(const Settings& settings, Layout layout) {
     std::vector<Binding> keys, pad;
     for (std::size_t i = 0; i < kActionCount; ++i) {
         for (const int key : own_keys(settings.keys[i])) keys.push_back({key, button_of(i)});
         if (const int input = pad_input(settings.pad_buttons[i])) pad.push_back({input, button_of(i)});
     }
-    const Bindings layout = layout_bindings(original);
-    return {over_layout(keys, layout.keys), over_layout(pad, layout.pad),
-            layout.keys_chord && !has_button(keys, kTransform), layout.pad_chord && !has_button(pad, kTransform)};
+    const Bindings base = layout_bindings(layout);
+    return {over_layout(keys, base.keys), over_layout(pad, base.pad), base.keys_chord && !has_button(keys, kTransform),
+            base.pad_chord && !has_button(pad, kTransform)};
 }
 
 bool can_bind(int virtual_key) {

@@ -173,7 +173,7 @@ RE_TEST(launcher_writes_the_bindings_the_game_reads) {
     rig.own.set("pad_view", "RT");
     check(rig.own.problems(false).empty() && rig.own.save(), "saved");
     const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
-    const fcop::Bindings bindings = fcop::bindings_of(game, false);
+    const fcop::Bindings bindings = fcop::bindings_of(game, fcop::Layout::Modern);
     check(fcop::keys_of(bindings, fcop::kAction) == "Comma,;" && fcop::keys_of(bindings, fcop::kMapKey) == "=" &&
               fcop::keys_of(bindings, fcop::kJump) == "Enter,K" && fcop::pad_of(bindings, fcop::kView) == "RT",
           "and the game reads them back: " + fcop::keys_of(bindings, fcop::kAction));

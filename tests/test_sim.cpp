@@ -635,7 +635,8 @@ RE_TEST(camera_comes_close_while_a_station_serves) {
 RE_TEST(keys_of_both_layouts) {
     const auto pressed = [](std::initializer_list<int> keys, bool original) {
         const std::set<int> down(keys);
-        return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; }, fcop::layout_bindings(original));
+        return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; },
+                                 fcop::layout_bindings(fcop::layout_of(original)));
     };
     check(pressed({VK_NUMPAD8, VK_NUMPAD6, 'Z'}, true) == (fcop::kForward | fcop::kRight | fcop::kJump),
           "number pad of the original");
@@ -683,7 +684,7 @@ void check_action_names() {
         fcop::Settings s;
         named(s.keys, name) = "X";
         named(s.pad_buttons, name) = "LS";  // both free in the modern layout
-        const fcop::Bindings own = fcop::bindings_of(s, false);
+        const fcop::Bindings own = fcop::bindings_of(s, fcop::Layout::Modern);
         check(pressed_with(own, {'X'}) == button && fcop::keys_of(own, button) == "X", std::string("key_") + name);
         check(fcop::pad_of(own, button) == "LS", std::string("pad_") + name);
     }
@@ -692,7 +693,7 @@ void check_action_names() {
 void check_own_keys() {
     fcop::Settings s;
     named(s.keys, "jump") = "f, nonsense ,Enter,F10,Escape,F1";
-    fcop::Bindings own = fcop::bindings_of(s, false);
+    fcop::Bindings own = fcop::bindings_of(s, fcop::Layout::Modern);
     check(pressed_with(own, {VK_SPACE}) == 0, "the key of the layout does nothing any more");
     check(pressed_with(own, {'F'}) == fcop::kJump && pressed_with(own, {VK_RETURN}) == fcop::kJump,
           "both new keys jump, F no longer transforms");
@@ -702,10 +703,10 @@ void check_own_keys() {
 
     s = {};
     named(s.keys, "target") = "R";
-    own = fcop::bindings_of(s, true);
+    own = fcop::bindings_of(s, fcop::Layout::Original);
     check(pressed_with(own, {VK_NUMPAD2, 'R'}) == (fcop::kAction | fcop::kTransform), "the two keys together, moved");
     named(s.keys, "transform") = "T";
-    own = fcop::bindings_of(s, true);
+    own = fcop::bindings_of(s, fcop::Layout::Original);
     check(pressed_with(own, {VK_NUMPAD2, 'R'}) == (fcop::kAction | fcop::kTarget) &&
               pressed_with(own, {'T'}) == fcop::kTransform,
           "a key of its own instead");
@@ -719,13 +720,11 @@ re::GamepadState pad_with(unsigned buttons) {
 }
 
 fcop::Pad read_modern(const re::GamepadState& state) {
-    constexpr bool kOriginal = false;
-    return fcop::read_pad(state, fcop::layout_bindings(kOriginal));
+    return fcop::read_pad(state, fcop::layout_bindings(fcop::Layout::Modern));
 }
 
 fcop::Pad read_original(const re::GamepadState& state) {
-    constexpr bool kOriginal = true;
-    return fcop::read_pad(state, fcop::layout_bindings(kOriginal));
+    return fcop::read_pad(state, fcop::layout_bindings(fcop::Layout::Original));
 }
 
 void check_pad_buttons() {
@@ -803,7 +802,7 @@ RE_TEST(own_bindings_replace_the_layout) {
     named(s.pad_buttons, "view") = "up";
     named(s.pad_buttons, "gun") = "A";
     named(s.pad_buttons, "map") = "Z";
-    const fcop::Bindings own = fcop::bindings_of(s, false);
+    const fcop::Bindings own = fcop::bindings_of(s, fcop::Layout::Modern);
     const auto pressed = [&](unsigned buttons) { return fcop::read_pad(pad_with(buttons), own).buttons; };
     check(pressed(re::kPadUp) == fcop::kView && pressed(re::kPadBack) == 0, "the d-pad for the camera");
     check(pressed(re::kPadA) == fcop::kGun, "A fires and no longer jumps");
@@ -815,8 +814,9 @@ RE_TEST(own_bindings_replace_the_layout) {
 
     s = {};
     named(s.pad_buttons, "transform") = "Y";
-    check(fcop::read_pad(pad_with(re::kPadLeftShoulder | re::kPadRightShoulder), fcop::bindings_of(s, true)).buttons ==
-              (fcop::kAction | fcop::kTarget),
+    check(fcop::read_pad(pad_with(re::kPadLeftShoulder | re::kPadRightShoulder),
+                         fcop::bindings_of(s, fcop::Layout::Original))
+                  .buttons == (fcop::kAction | fcop::kTarget),
           "a button of its own instead of the two shoulders");
 }
 

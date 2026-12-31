@@ -364,7 +364,7 @@ bool original_controls(const Options& o, const fcop::Settings& settings) {
 }
 
 fcop::Bindings bindings(const Options& o, const fcop::Settings& settings) {
-    return fcop::bindings_of(settings, original_controls(o, settings));
+    return fcop::bindings_of(settings, fcop::layout_of(original_controls(o, settings)));
 }
 
 // The weapons of player 1: from the command line, else the choice of the menu.

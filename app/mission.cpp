@@ -104,7 +104,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
       level_(std::move(level)),
       voices_(fcop::background_mode()),
       music_(std::move(level_.music)),
-      bindings_(fcop::layout_bindings(original_controls)),
+      bindings_(fcop::layout_bindings(fcop::layout_of(original_controls))),
       weapons_(weapons),
       difficulty_(difficulty),
       say_(say) {
