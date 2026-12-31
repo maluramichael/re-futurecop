@@ -52,10 +52,19 @@ struct Survey {
     Nearest own_dreadnought, own_tank;  // nearest to the player's base
     int own_tanks = 0, turrets = 0;
     bool own_fortress = false;
+    float home = 0;  // how far it is from its own base
+};
+
+// Who looks around: the opponent, where it stands and the numbers it draws its chances from.
+struct Lookout {
+    const Opponent& o;
+    const Vec3& self;
+    unsigned& seed;
 };
 
 // The other side, the neutral turrets it has not taken and every turret.
-void survey_others(Survey& u, const Opponent& o, const Seen& s, const Vec3& self, unsigned& seed) {
+void survey_others(Survey& u, const Lookout& l, const Seen& s) {
+    const Opponent& o = l.o;
     const bool enemy = s.team == o.against;
     const float from_base = combat_math::around(s.at, o.base);
     if (s.kind == kTankClass) u.threat_tank.consider(s, from_base, 64);
@@ -63,7 +72,7 @@ void survey_others(Survey& u, const Opponent& o, const Seen& s, const Vec3& self
     // In the program a turret is two actors of class 8, its body and its gun part, both are counted.
     if (s.kind == kTurretClass && s.team == o.team && from_base < 256) u.turrets += 2;
     const float farther = (9 - o.level) * 0.5f;  // at a low level everything seems farther away
-    const float away = combat_math::around(s.at, self) + farther;
+    const float away = combat_math::around(s.at, l.self) + farther;
     if (s.kind == kPlayerClass && !s.hidden) u.player.consider(s, away);
     if (s.kind == kTankClass) u.tank.consider(s, away);
     if (s.kind == kDreadnoughtClass) u.dreadnought.consider(s, away);
@@ -74,7 +83,7 @@ void survey_others(Survey& u, const Opponent& o, const Seen& s, const Vec3& self
         return;
     }
     // Program: the best so far grows by a chance with every one it looks at.
-    u.neutral.away += (roll(seed) & 0x3fff) / 8192.0f;
+    u.neutral.away += (roll(l.seed) & 0x3fff) / 8192.0f;
     if (!u.neutral.who || away < u.neutral.away) u.neutral = {&s, away};
 }
 
@@ -90,9 +99,11 @@ void survey_own(Survey& u, const Opponent& o, const Seen& s) {
 
 Survey survey(const Opponent& o, const std::vector<Seen>& seen, const Vec3& self, unsigned& seed) {
     Survey u;
+    u.home = combat_math::around(self, o.base);
+    const Lookout lookout{o, self, seed};
     for (const Seen& s : seen) {
         if (s.team == o.against || (s.kind == kNeutralClass && s.team != o.team) || s.kind == kTurretClass)
-            survey_others(u, o, s, self, seed);
+            survey_others(u, lookout, s);
         else if (s.team == o.team)
             survey_own(u, o, s);
     }
@@ -195,11 +206,18 @@ void shoot_player_in_passing(Steering& d, const Survey& u) {
     }
 }
 
-// What it buys. It takes the points and raises the orders, timers in the scripts make the units.
-void pay(ScriptMachine& v, int order, int units, int price, int count) {
-    add(v, order, units);
-    add(v, kPoints, -price);
-    if (count >= 0) add(v, count, units);
+// What it buys.
+struct Purchase {
+    int order = 0;  // the variable of the orders
+    int units = 0, price = 0;
+    int count = -1;  // the variable that counts the units, -1 none
+};
+
+// It takes the points and raises the orders, timers in the scripts make the units.
+void pay(ScriptMachine& v, const Purchase& p) {
+    add(v, p.order, p.units);
+    add(v, kPoints, -p.price);
+    if (p.count >= 0) add(v, p.count, p.units);
 }
 
 int room(const ScriptMachine& v, int count) {
@@ -220,16 +238,16 @@ void buy_outposts(const Opponent& o, ScriptMachine& v) {
     }
 }
 
-void buy_defence(const Opponent& o, ScriptMachine& v, const Survey& u, const Vec3& self, unsigned& seed) {
+void buy_defence(const Opponent& o, ScriptMachine& v, const Survey& u, unsigned& seed) {
     if (o.level > 8 && (u.threat_dreadnought.within(18) || u.threat_tank.within(16)) && v.variable(kTanks) < kUnits &&
         v.variable(kPoints) > 0)
-        pay(v, kBaseTanks, 1, 1, kTanks);
-    const float home = combat_math::around(self, o.base) - o.level * 8;
+        pay(v, {kBaseTanks, 1, 1, kTanks});
+    const float home = u.home - o.level * 8;
     if (v.variable(kChoppers) < (o.level >> 2) + 4) {
         if (home < 64) {
             int n = (roll(seed) & 3) + 4 + (o.level >> 2);
             n = std::min({n, room(v, kChoppers), v.variable(kPoints)}) - 4 + (o.level >> 2) * 2;
-            if (n > 0) pay(v, kBaseChoppers, n, n, kChoppers);
+            if (n > 0) pay(v, {kBaseChoppers, n, n, kChoppers});
         }
         if (home < 64 || v.variable(kChoppers) <= 9) {
             for (const int k : {2, 3}) {
@@ -237,12 +255,12 @@ void buy_defence(const Opponent& o, ScriptMachine& v, const Survey& u, const Vec
                 int n = std::min(roll(seed) & 3, room(v, kChoppers));
                 const int left = v.variable(kPoints) - 5;
                 if (left < n * 2) n = left / 2;
-                if (n > 0) pay(v, kOutpostChoppers + 2 * k, n, 2 * n, kChoppers);
+                if (n > 0) pay(v, {kOutpostChoppers + 2 * k, n, 2 * n, kChoppers});
             }
         }
     }
     if (home < 64 && !u.own_fortress && v.variable(kPoints) > (roll(seed) & 7) + 0x41)
-        pay(v, kFortress, 1, kBigPrice, -1);
+        pay(v, {kFortress, 1, kBigPrice, -1});
 }
 
 void buy_attack(const Opponent& o, ScriptMachine& v, unsigned& seed) {
@@ -250,7 +268,7 @@ void buy_attack(const Opponent& o, ScriptMachine& v, unsigned& seed) {
         for (const int k : {0, 1}) {
             if (!owns(o, v, k)) continue;
             const int n = std::min((roll(seed) & spread) + extra + (o.level >> 2), room(v, count));
-            if (n > at_least && n * 2 <= v.variable(kPoints)) pay(v, first_order + 2 * k, n, 2 * n, count);
+            if (n > at_least && n * 2 <= v.variable(kPoints)) pay(v, {first_order + 2 * k, n, 2 * n, count});
         }
     };
     group(kOutpostTanks, kTanks, 6, 7, 5);
@@ -263,23 +281,23 @@ void buy_tanks(const Opponent& o, ScriptMachine& v, unsigned& seed) {
     for (const int k : {0, 1}) {
         if (!owns(o, v, k)) continue;
         const int n = std::min((roll(seed) & 7) + o.level + 4 + (o.level >> 2), room(v, kTanks));
-        if (least <= n && n * 2 <= v.variable(kPoints)) pay(v, kOutpostTanks + 2 * k, n, 2 * n, kTanks);
+        if (least <= n && n * 2 <= v.variable(kPoints)) pay(v, {kOutpostTanks + 2 * k, n, 2 * n, kTanks});
     }
     if (((v.variable(kOutpostsTaken) == 0 && o.level < 5) || (owns(o, v, 0) && owns(o, v, 1))) &&
         v.variable(kTanks) < 2) {
         int n = (roll(seed) & 3) + 6 + o.level;
         if (v.variable(kRedOutposts) == 4) n += 6;
         n = std::min(n, room(v, kTanks));
-        if (least <= n && n <= v.variable(kPoints)) pay(v, kBaseTanks, n, n, kTanks);
+        if (least <= n && n <= v.variable(kPoints)) pay(v, {kBaseTanks, n, n, kTanks});
     }
 }
 
 void buy_free(const Opponent& o, ScriptMachine& v, const Survey& u, unsigned& seed) {
-    if (!u.own_dreadnought.who && v.variable(kPoints) >= kBigPrice) pay(v, kDreadnought, 1, kBigPrice, -1);
+    if (!u.own_dreadnought.who && v.variable(kPoints) >= kBigPrice) pay(v, {kDreadnought, 1, kBigPrice, -1});
     buy_tanks(o, v, seed);
     if (!o.coin && v.variable(kChoppers) < 1) {
         const int n = std::min({(roll(seed) & 1) + 1, room(v, kChoppers), v.variable(kPoints)});
-        if (n > 0) pay(v, kBaseChoppers, n, n, kChoppers);
+        if (n > 0) pay(v, {kBaseChoppers, n, n, kChoppers});
     }
 }
 
@@ -359,7 +377,7 @@ Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std:
     if (o.plan != kPlanDefence)
         buy_outposts(o, v);
     else
-        buy_defence(o, v, u, self, seed);
+        buy_defence(o, v, u, seed);
     if (o.plan == kPlanAttack) buy_attack(o, v, seed);
     if (o.plan == kPlanFree) buy_free(o, v, u, seed);
     return out;
