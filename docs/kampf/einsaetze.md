@@ -27,10 +27,21 @@ Vermutet: ein Aktor, der selbst keinen direkten Schaden nimmt (Flag `0x80`) und 
 
 - **Tempelstatuen:** kommen als Requisiten aus Spawnern der Klasse 11 (`spawners_of_mission_3_put_up_props`). Unter jeder liegt ein Schalter.
 - **Idol 346:** steht in zehn Ringen aus Licht (Effekt 232), die sich um zwei Achsen drehen. Sie hängen von Anfang an, das Skript nimmt sie ab, wenn alle vier Schalter gedrückt sind. Mit jeder Statue verschwindet einer der Funkeneffekte 235, 243, 245 und 247.
+- **Idol 346 measured in the running original** (`tools/oracle/scenarios/idol.txt`): it stands exactly where the engine puts it, there is no difference to correct.
+
+  | Actor 346, class 11, model 58 | Original | Engine |
+  |---|---|---|
+  | Place (x south, y up, z east), 8192 a cell | 721408, -17746, 786178 | the same |
+  | Turn | none (unit matrix) | none (yaw field 0) |
+  | Frame | 0, unchanged 125 steps later | 0 |
+  | Radius | 8416 | 8416 |
+
+  The height is the map's floor (-2.40625) plus field 20 of the class (1966 / 65536 of 8 cells), read from the program at `0x41cf70`. In pictures from the same spot the statue, the arch over it and the ground around it are shifted by the same 0 to 3 pixels (43 pixels a cell), which is the shake of the camera while the walker is hit.
+- **The 0.2 cells reported earlier** were the camera of the two pictures: everything in them is shifted by about 9 pixels (0.2 cells) and turned by about 3.6 degrees, the arch, roof and grating as much as the idol. A single `place` over a long way explains such a shift: the original pushes the walker back (measured at two spots: 0.16 cells on each axis and 0.44 on each axis, turned by 8 of 4096), the second `place` is exact. Assumption: the turn comes from a picture taken while the camera was still swinging round, the scripts of those pictures are not kept.
 - **Boss 84:** 1500 Trefferpunkte auf Normal, Auslöser 230 startet den Kampf. Unter 1100 bekommt er Waffe 13. Vier Auslöserboxen (353, 358, 359, 362) steuern Tempo, Waffen und die fallenden Felsen (357). Sein Tod gewinnt den Einsatz nach 10 s.
 - Die Statuen der Gruppe 22 um den Boss haben Flag `0x80`: sie nehmen keinen direkten Schaden und halten Torpedos auf. Mini-Gun und Mörser treffen ihn von (199,5, -82) aus.
 
-Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die Daten der PC-Fassung. Am laufenden PC-Original ist das nicht verglichen, ebenso wenig der Rest dieses Einsatzes.
+Offen: eine Aufnahme der PS1-Fassung zeigt die Ringe um das Idol höher als die Daten der PC-Fassung. Am laufenden PC-Original sind Idol und Ringe verglichen und gleich, der Rest dieses Einsatzes nicht.
 
 ## Venice Beach
 

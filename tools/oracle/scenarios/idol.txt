@@ -1,0 +1,26 @@
+# Mission 3 (M3B), La Brea Tar Pits: the idol 346 in its rings, its place, turn, middle and frame, seen from south of it
+# (docs/kampf/einsaetze.md). Positions are x south, z east in original units, the spot is 95.97 -90.6 in the engine.
+wait 9000
+mission 3
+click 495 312
+wait 20000
+lock
+run 30
+place 843341 1046036 0
+run 20
+# Twice: from far away the original pushes the walker back from the first place and turns it a little, the second is exact.
+place 742195 786178 3072
+run 60
+place 742195 786178 3072
+run 120
+shot idol
+actors idol
+middle 346
+# 2c turn, 50 place, 5c middle, 68 radius, 70 frame
+peek 346 0 144
+run 25
+shot idol_next
+run 100
+shot idol_later
+middle 346
+peek 346 0 144
