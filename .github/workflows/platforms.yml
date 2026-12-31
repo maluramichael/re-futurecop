@@ -1,7 +1,6 @@
 # Does the code build on Linux, and do the tests without game data pass under the sanitizers of clang there? No
 # artifacts. Windows XP is in build.yml. No macOS job: GitHub has too few runners for it, tools/build-mac.sh and the
 # pre-push hook build on a Mac.
-# Template: re-playbook/templates/.github/workflows/platforms.yml.
 name: platforms
 
 on:
@@ -28,7 +27,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       # One folder for all programs: the launcher starts the game beside it, the tests start the launcher beside them.
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-linux"
-      - run: cmake --build .local/build-linux --parallel "$(nproc)" -- -k
+      - run: |
+          jobs=$(( $(nproc) / 2 )); [ "$jobs" -gt 0 ] || jobs=1
+          cmake --build .local/build-linux --parallel "$jobs" -- -k
       # The launcher as players get it, without sanitizers. All other tests run in the job below.
       - run: .local/bin-linux/futurecop_test /nonexistent launcher_
         env:
@@ -36,6 +37,18 @@ jobs:
           SDL_VIDEODRIVER: offscreen
           SDL_AUDIODRIVER: dummy
           LIBGL_ALWAYS_SOFTWARE: 1
+
+      - name: Build and start the Linux archive
+        run: |
+          version="dev-${GITHUB_SHA:0:7}"
+          python3 -I tools/linux_package.py build --version "$version"
+          python3 -I tools/linux_smoke_data.py
+          python3 -I tools/linux_package.py try --image debian:12 --data .local/linux-smoke-data
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-futurecop-linux
+          path: .local/bin/re-futurecop-linux-x86_64.tar.gz
+          if-no-files-found: error
 
   sanitizers:
     concurrency:
@@ -49,7 +62,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-sanitizers -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-sanitizers"
-      - run: cmake --build .local/build-sanitizers --parallel "$(nproc)" -- -k
+      - run: |
+          jobs=$(( $(nproc) / 2 )); [ "$jobs" -gt 0 ] || jobs=1
+          cmake --build .local/build-sanitizers --parallel "$jobs" -- -k
       # Mesa stays loaded to the end, otherwise its leaks have no name in the report and the exceptions do not match.
       - run: LD_PRELOAD="$(ls /usr/lib/x86_64-linux-gnu/libgallium-*.so)" .local/bin-sanitizers/futurecop_test /nonexistent
         env:

@@ -34,7 +34,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Precinct Assault** against Sky Captain on all maps, at ten levels each.
 - **Modern screens and controls**: any window size, borderless full screen, modern or original keys, your own keys and gamepad buttons, a frame rate display on Ctrl+F11.
 - **A launcher** with a control for every setting. No admin rights needed.
-- **Windows XP SP3 to 11** as a download; on [macOS](docs/macos.md) (Apple Silicon) and [Linux](docs/linux.md) you build it from source.
+- **Windows XP SP3 to 11 and Linux** as downloads; on [macOS](docs/macos.md) (Apple Silicon) you build it from source.
 
 ## Status
 
@@ -135,7 +135,7 @@ It is made for Windows XP SP3 and later with Direct3D 9 and works on 64 bit Wind
 
 **Editions.** Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not tried. Without films or loading pictures the game starts and leaves them out.
 
-**Linux and macOS.** There is no download yet. On [Linux](docs/linux.md) you build game and launcher yourself, on [macOS](docs/macos.md) (Apple Silicon) too, and that build is for working on the engine.
+**Linux and macOS.** A Linux archive is attached to releases from the next version onward; check the [release page](https://github.com/maluramichael/re-futurecop/releases/latest) for downloads. See [Linux setup and build](docs/linux.md). On [macOS](docs/macos.md) (Apple Silicon), build the game and launcher from source for working on the engine.
 
 **When something goes wrong.** The game writes `futurecop.log` next to `futurecop.exe`, new with every start. It names the version, your system, your edition and how far the start came. Attach it to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml) or show it on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
