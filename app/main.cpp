@@ -169,52 +169,75 @@ struct Script {
         if (lines.empty()) return 1;
         const std::string line = lines.front();
         lines.pop_front();
-        int x = 0, y = 0;
-        char word[64] = {}, name[16] = {};
-        float east = 0, north = 0;
-        int heading = -1;
         if (line == "quit") return 1;
+        if (waits(line)) return 0;
+        const int done = mission ? mission_line(line, window) : -1;
+        return done >= 0 ? done : window_line(line, window);
+    }
+
+    // A line that waits for the game: put back until it has come, or dropped. false for every other line.
+    bool waits(const std::string& line) {
+        char word[64] = {};
+        float seconds = 0;
         // A loaded machine gets to a film late, so a fixed wait would end before its sound.
-        if (heard && std::sscanf(line.c_str(), "heard %63s %f", word, &east) == 2) {
-            if (!heard(word, east)) lines.push_front(line);
-            return 0;
+        if (heard && std::sscanf(line.c_str(), "heard %63s %f", word, &seconds) == 2) {
+            if (!heard(word, seconds)) lines.push_front(line);
+            return true;
         }
         // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
         // route asks for it.
         // The lines after the first part of mission 7 are for the second one.
         if (!mission && part_two) {
             lines.push_front(line);
-            return 0;
+            return true;
         }
         if (line == "mission") {
             if (!mission) lines.push_front(line);
-            return 0;
+            return true;
         }
-        if (!mission && mission_won && line == "won") return 0;
+        if (!mission && mission_won && line == "won") return true;
         if (mission && part_won && line == "won") {
             part_won = false;
-            return 0;
+            return true;
         }
-        fcop::Camera c;
-        if (mission && Mission::is_command(line)) {
-            if (!mission->command(line)) {
-                say("failed: " + line + " " + mission->where());
-                return 2;
-            }
-        } else if (mission && std::sscanf(line.c_str(), "place %f %f %d", &east, &north, &heading) >= 2) {
+        return false;
+    }
+
+    // A command of the mission: 0 done, 2 failed, -1 no such command.
+    int mission_line(const std::string& line, fcop::Window& window) {
+        int x = 0, y = 0;
+        char word[64] = {};
+        float east = 0, north = 0;
+        int heading = -1;
+        if (Mission::is_command(line)) {
+            if (mission->command(line)) return 0;
+            say("failed: " + line + " " + mission->where());
+            return 2;
+        }
+        if (std::sscanf(line.c_str(), "place %f %f %d", &east, &north, &heading) >= 2) {
             mission->place(east, north, heading);
-        } else if (mission && std::sscanf(line.c_str(), "radio %63s", word) == 1) {
+        } else if (std::sscanf(line.c_str(), "radio %63s", word) == 1) {
             if (!mission->radio(word)) return 2;
-        } else if (mission && std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {
+        } else if (std::sscanf(line.c_str(), "film %d %n", &x, &y) == 1 && x > 0 && line[y]) {
             film(window, fcop::wide(line.c_str() + y), x);
-        } else if (mission && line == "die") {
+        } else if (line == "die") {
             mission->die();
-        } else if (mission && line == "boost") {
+        } else if (line == "boost") {
             mission->boost();
-        } else if (mission && line == "where") {
+        } else if (line == "where") {
             say(mission->where());
-        } else if (camera &&
-                   std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
+        } else {
+            return -1;
+        }
+        return 0;
+    }
+
+    // A command of the camera, the clock, the mouse, the keys or the pictures: 0 done, 2 failed or unknown.
+    int window_line(const std::string& line, fcop::Window& window) {
+        int x = 0, y = 0;
+        char word[64] = {}, name[16] = {};
+        fcop::Camera c;
+        if (camera && std::sscanf(line.c_str(), "camera %f %f %f %f %f", &c.x, &c.y, &c.z, &c.yaw, &c.pitch) == 5) {
             *camera = c;
         } else if (std::sscanf(line.c_str(), "wait %d", &x) == 1) {
             wait = {GetTickCount(), static_cast<DWORD>(std::max(x, 0))};
