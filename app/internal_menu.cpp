@@ -92,7 +92,8 @@ std::vector<Entry> InternalMenu::entries(const std::vector<const char*>& levels)
     constexpr const char* kSection = "futurecop";
     std::vector<Entry> out = {re::menu::skip_intro_entry(kSection)};
     const auto add = [&out](const std::vector<Entry>& rows) { out.insert(out.end(), rows.begin(), rows.end()); };
-    std::vector<Entry> picture = re::menu::window_entries(kSection, false);
+    constexpr bool kExclusiveFullscreen = false;  // the game has none
+    std::vector<Entry> picture = re::menu::window_entries(kSection, kExclusiveFullscreen);
     picture.insert(picture.begin() + 1, choice("size", re::menu::kTabPicture, "size", kSizes));
     add(picture);
     add(re::perf::menu_entries(re::menu::kTabPicture, kSection));
