@@ -220,6 +220,7 @@ struct Mark {
     bool all = false;               // the shot hits everybody on its way (flag 0x200 of the gun block)
     const Vec3* at = nullptr;       // of a flamethrower: a place instead
     const Vec3* carried = nullptr;  // not aimed: a grenade with this velocity, dropped by a moving actor
+    Vec3 stray{};                   // added to the unit way of a shot that is aimed
 };
 
 class Combat {

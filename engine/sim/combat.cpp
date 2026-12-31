@@ -405,7 +405,7 @@ void Combat::shoot(std::uint32_t owner, const WeaponStats& stats, const Vec3& fr
         if (stats.type == kLeadType && stats.speed > 0 && (target >= 0 || player.stealth <= 0))
             ahead = lead(from, to, target >= 0 ? bodies_[target].way : Vec3{player.vx * kPace, 0, player.vz * kPace},
                          stats);
-        shot.way = unit(ahead - from);
+        shot.way = unit(ahead - from) + mark.stray;  // not made a unit again: the program flies it as it is
         shot.speed = stats.accel > 0 ? stats.speed / 8 : stats.speed;
         if (follows(stats.type)) shot.target = target < 0 ? kAtPlayer : target;
     }

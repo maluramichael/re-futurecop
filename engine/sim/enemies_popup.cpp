@@ -126,7 +126,10 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
             // Program (0x41d510): hidden, the sectors of the gun (1, 2, 4) do not count; it comes out for who it sees
             // and turns then.
             if (p.state == Hide::Down) w.block.flags &= ~7;
-            if (w.seen && ready(e, w, sight(e, w, w.target, combat, player, world))) any = true;
+            if (w.seen) {
+                Sight s = sight(e, w, w.target, combat, player, world);
+                if (ready(e, w, s)) any = true;
+            }
             w.block.flags = flags;
         }
         return any;
@@ -187,7 +190,8 @@ void Enemies::peek(Enemy& e, Scene& scene, Combat& combat, Player& player, World
             if (events & kShotNow) {
                 for (EnemyWeapon& w : e.weapons) {
                     if (!w.seen || w.burst <= 0 || w.timer < w.stats.delay) continue;
-                    const Sight s = sight(e, w, w.target, combat, player, world);
+                    Sight s = sight(e, w, w.target, combat, player, world);
+                    scatter(w, s);
                     if (aimed(e, w, s))
                         fire(e, w, s, combat, player, world);
                     else

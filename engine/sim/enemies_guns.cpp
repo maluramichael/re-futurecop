@@ -19,6 +19,8 @@ constexpr int kNarrowAhead = 0x800;  // fires only almost straight ahead, the fl
 constexpr int kByRank = 0x40;        // the most important target first, then the nearest
 constexpr int kHitsAll = 0x200;      // its shots hit everybody on their way
 constexpr int kLooksAgain = 0x4000;  // before each shot, though it has a target
+constexpr int kStraysUp = 8;         // the aim is spread at random up and down,
+constexpr int kStraysAside = 0x10;   // and level
 constexpr int kInTurn = 0x20;        // the shots leave the two mounts of the model in turn
 constexpr float kFenceSeen = 24;     // cells from the player: the beams of fences farther away are left out
 
@@ -112,15 +114,36 @@ bool Enemies::aimed(const Enemy& e, const EnemyWeapon& w, const Sight& s) {
     const bool past_walls = (type >= 8 && type <= 14) || type == 17;
     if (!s.clear && !past_walls) return false;
     if (w.arc >= 0) return std::abs(wrap(s.bearing - e.aim)) <= w.arc;
-    return lets_go(w.block.flags, facing(e.nose + w.pitch, wrap(s.bearing - e.aim), s.away, s.rise));
+    const float pitch = e.nose + w.pitch;
+    const Vec3 nose{sim_math::cos(pitch) * sim_math::sin(e.aim), sim_math::sin(pitch),
+                    sim_math::cos(pitch) * sim_math::cos(e.aim)};
+    return lets_go(w.block.flags,
+                   facing(pitch, wrap(s.bearing - e.aim), s.away, s.rise) + combat_math::dot(nose, s.stray));
+}
+
+// Program (FireEnemyWeapon 0x44d960): before the sector check flag 8 adds -0x1000 to 0xfff / 65536 to the upright part
+// of the unit way, 0x10 the same to both level parts, from two halves of one random number.
+void Enemies::scatter(const EnemyWeapon& w, Sight& s) {
+    const auto draw = [this] {
+        strays_ = strays_ * 1103515245u + 12345u;
+        return (static_cast<int>(strays_ >> 16 & 0x1fff) - 0x1000) / 65536.0f;
+    };
+    s.stray = {};
+    if (w.block.flags & kStraysUp) s.stray.y = draw();
+    if (w.block.flags & kStraysAside) {
+        s.stray.x = draw();
+        s.stray.z = draw();
+    }
 }
 
 bool Enemies::dropped(const Enemy& e, const EnemyWeapon& w) {
     return w.stats.type == combat_math::kSpreadType && e.speed > 0;
 }
 
-bool Enemies::ready(const Enemy& e, EnemyWeapon& w, const Sight& s) {
-    return load(w) && aimed(e, w, s);
+bool Enemies::ready(const Enemy& e, EnemyWeapon& w, Sight& s) {
+    if (!load(w)) return false;
+    scatter(w, s);
+    return aimed(e, w, s);
 }
 
 // Program (0x44d960, 0x44e5e0): a shot that is blocked when it is let go goes back into the burst, unloads the gun and
@@ -141,7 +164,7 @@ void Enemies::fire(const Enemy& e, EnemyWeapon& w, const Sight& s, Combat& comba
     const Vec3 way{e.speed * sim_math::cos(e.nose) * sim_math::sin(e.heading), e.speed * sim_math::sin(e.nose),
                    e.speed * sim_math::cos(e.nose) * sim_math::cos(e.heading)};
     combat.shoot(e.actor, w.stats, s.muzzle, player, world,
-                 {w.target, (w.block.flags & kHitsAll) != 0, nullptr, dropped(e, w) ? &way : nullptr});
+                 {w.target, (w.block.flags & kHitsAll) != 0, nullptr, dropped(e, w) ? &way : nullptr, s.stray});
 }
 
 bool Enemies::wants_player(const Enemy& e, const GunBlock& b, const Combat& combat) const {
@@ -228,7 +251,7 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
             --w.burst;
             const Vec3 from = muzzle(e, w, combat);
             const Vec3 to = plus(from, {w.stats.range * sim_math::sin(e.aim), 0, w.stats.range * sim_math::cos(e.aim)});
-            combat.shoot(e.actor, w.stats, from, player, world, {0, false, &to});
+            combat.shoot(e.actor, w.stats, from, player, world, {0, false, &to, nullptr, s.stray});
         }
         if (w.at_actor < 0) continue;
         const bool fence = w.stats.type == kBolt;
@@ -317,18 +340,22 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         // it is asked. A fence loads in flare().
         if (w.at_actor >= 0 || w.off || (e.popup.on && !w.seen)) continue;
         if (!load(w) || !w.seen) continue;
-        if (!aimed(e, w, see(w))) {
+        Sight s = see(w);
+        scatter(w, s);
+        if (!aimed(e, w, s)) {
             hold_back(w);
             continue;
         }
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
-            if (!aimed(e, w, see(w))) {
+            s = see(w);
+            scatter(w, s);
+            if (!aimed(e, w, s)) {
                 hold_back(w);
                 continue;
             }
         }
-        fire(e, w, see(w), combat, player, world);
+        fire(e, w, s, combat, player, world);
     }
 }
 

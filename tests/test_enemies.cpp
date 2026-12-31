@@ -233,6 +233,64 @@ RE_TEST_DATA(enemy_fires_by_sector) {
                                                          std::to_string(static_cast<int>(c.degrees)) + " degrees");
 }
 
+namespace {
+
+// The ways of 60 shots act44 of M2C fires with a weapon of type 1 straight at the walker 5 cells east, its gun block
+// with these flags.
+std::vector<fcop::Vec3> ways_of_shots(const Records& m2c, int flags) {
+    Range r;
+    check(m2c.range(44, r), "act44 is in M2C");
+    fcop::Actor& a = r.scene.actors.back();
+    put16(a.fields, 40, 0);
+    put16(a.fields, 18, (a.i16(18) & ~0x81f) | flags);
+    for (fcop::Actor& w : r.scene.actors)
+        if (w.kind == 98) w.fields[1] = 1;
+    Game g(r, 5);
+    std::vector<fcop::Vec3> out;
+    for (int i = 0; i < 20000 && out.size() < 60; ++i) {
+        g.player.health = 1;
+        g.step();
+        for (const fcop::EffectEvent& e : g.combat.take_events())
+            if (e.shot && (e.way.x != 0 || e.way.z != 0)) out.push_back(e.way);
+    }
+    check(out.size() == 60, "it keeps firing with flags " + std::to_string(flags));
+    return out;
+}
+
+// Whether one part of the ways strays from straight by up to 0x1000 / 65536 both ways, or not at all.
+void check_strays(std::vector<float> parts, float straight, bool on, const std::string& what) {
+    constexpr float kMost = 0x1000 / 65536.0f, kNear = 1e-4f;
+    const auto [low, high] = std::minmax_element(parts.begin(), parts.end());
+    const float least = *low - straight, most = *high - straight;
+    const bool wide = least < -kMost / 2 && most > kMost / 2, inside = least >= -kMost - kNear && most <= kMost + kNear;
+    check(on ? wide && inside : least > -kNear && most < kNear,
+          what + ": " + std::to_string(least) + " to " + std::to_string(most));
+}
+
+}  // namespace
+
+// Program (FireEnemyWeapon 0x44d960): the flags 8 and 0x10 of the gun block add -0x1000 to 0xfff / 65536 at random to
+// the unit way of a shot, 8 to the upright part, 0x10 to each of the two level ones with bits of its own.
+RE_TEST_DATA(enemy_gun_flags_spread_the_aim) {
+    const Records m2c(game_dir);
+    const fcop::Vec3 straight = ways_of_shots(m2c, 0).front();
+    for (const int flags : {0, 8, 0x10, 0x18}) {
+        std::vector<float> east, up, south, apart;
+        for (const fcop::Vec3& way : ways_of_shots(m2c, flags)) {
+            east.push_back(way.x);
+            up.push_back(way.y);
+            south.push_back(way.z);
+            apart.push_back(std::abs(way.x - straight.x - way.z + straight.z));
+        }
+        const std::string with = " with flags " + std::to_string(flags);
+        const bool level = (flags & 0x10) != 0;
+        check_strays(east, straight.x, level, "east" + with);
+        check_strays(up, straight.y, (flags & 8) != 0, "up" + with);
+        check_strays(south, straight.z, level, "south" + with);
+        check(!level || *std::max_element(apart.begin(), apart.end()) > 1 / 32.0f, "each level part on its own");
+    }
+}
+
 // Program (FireEnemyWeapon 0x44d960): a blocked shot goes back, the gun is unloaded and its timer set back 0 to 255
 // ticks, so the retry comes a delay and that much later, not at once when the way is free. act44 of M2C without its
 // turn speed: 60 degrees off its nose sector flags 6 block it, straight ahead they do not.

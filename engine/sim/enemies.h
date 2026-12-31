@@ -234,6 +234,7 @@ private:
         float away = 0, bearing = 0, rise = 0;  // rise: cells the target is over the muzzle
         float tilt = 0;                         // of the line from the actor's middle, radians
         bool clear = false;
+        Vec3 stray{};  // what the gun's flags add to the unit way there
     };
     // Hands a part of the actor to the guns that shoot from it.
     static void mount_guns(Enemy& enemy, const Scene& scene, const Instance& part, std::uint32_t last);
@@ -251,7 +252,8 @@ private:
     // ready does both.
     static bool load(EnemyWeapon& weapon);
     static bool aimed(const Enemy& enemy, const EnemyWeapon& weapon, const Sight& sight);
-    static bool ready(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight);
+    bool ready(const Enemy& enemy, EnemyWeapon& weapon, Sight& sight);
+    void scatter(const EnemyWeapon& weapon, Sight& sight);               // draws where the next shot strays to
     static bool dropped(const Enemy& enemy, const EnemyWeapon& weapon);  // type 8 on the move
     void hold_back(EnemyWeapon& weapon);                                 // a loaded shot that was blocked
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
@@ -290,6 +292,7 @@ private:
     unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
     unsigned sparks_ = 1;
     unsigned blocks_ = 1;  // of the waits after blocked shots
+    unsigned strays_ = 1;  // of the guns that spread their aim
     int ticks_ = 0;        // of the mission, for when an animation started
 };
 
