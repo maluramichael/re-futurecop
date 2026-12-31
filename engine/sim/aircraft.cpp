@@ -58,20 +58,37 @@ void Enemies::roam(Enemy& e) {
     e.flight.point.z += side(e.flight.roam_south);
 }
 
+// Where it starts, at once at its height over the ground, one that takes off with its underside on it. Here and not
+// in take_off(), so that its boxes go along.
+void Enemies::place_aircraft(Enemy& e, const World& world) {
+    Flight& f = e.flight;
+    f.placed = true;
+    const Vec3& from = f.flags & 1 ? f.point : f.home;
+    e.at.x = from.x;
+    e.at.z = from.z;
+    World::Floor floor;
+    if (world.floor(e.at.x, e.at.z, kHighest, floor))
+        e.at.y = floor.height + (f.state == kTakesOff ? e.extent.half : f.height + (f.flags & 2 ? kFromAbove : 0));
+}
+
+// Sky Captain flies where its decisions send it (sim/opponent.h).
+void Enemies::follow_mind(Enemy& e, const Combat& combat, const Player& player, const World& world) {
+    const Flight& f = e.flight;
+    const std::uint32_t who = e.lead.mind.chase;
+    const Body* body = who != kNobody && who ? combat.body(who) : nullptr;
+    Vec3 goal = f.point;
+    if (f.state == kChases && who == 0) goal = {player.x, player.y, player.z};
+    if (f.state == kChases && body) goal = body->centre();
+    // Nearer than it keeps, it flies the other way.
+    if (flat(e.at, goal) < f.keep) goal = {2 * e.at.x - goal.x, goal.y, 2 * e.at.z - goal.z};
+    steer(e, goal, world);
+}
+
 void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const World& world) {
     Flight& f = e.flight;
     const auto some = [this](int most) { return most > 0 ? static_cast<int>((random() >> 16) % most) : 0; };
+    if (!f.placed) place_aircraft(e, world);
     World::Floor floor;
-    if (!f.placed) {
-        // Where it starts, at once at its height over the ground, one that takes off with its underside on it. Here
-        // and not in take_off(), so that its boxes go along.
-        f.placed = true;
-        const Vec3& from = f.flags & 1 ? f.point : f.home;
-        e.at.x = from.x;
-        e.at.z = from.z;
-        if (world.floor(e.at.x, e.at.z, kHighest, floor))
-            e.at.y = floor.height + (f.state == kTakesOff ? e.extent.half : f.height + (f.flags & 2 ? kFromAbove : 0));
-    }
     const bool over = world.floor(e.at.x, e.at.z, e.at.y + 1, floor);
     const float above = e.at.y - e.extent.half - floor.height;
     if (f.state == kTakesOff) {
@@ -80,17 +97,7 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
         return;
     }
 
-    if (e.lead.on) {
-        const std::uint32_t who = e.lead.mind.chase;
-        const Body* body = who != kNobody && who ? combat.body(who) : nullptr;
-        Vec3 goal = f.point;
-        if (f.state == kChases && who == 0) goal = {player.x, player.y, player.z};
-        if (f.state == kChases && body) goal = body->centre();
-        // Nearer than it keeps, it flies the other way.
-        if (flat(e.at, goal) < f.keep) goal = {2 * e.at.x - goal.x, goal.y, 2 * e.at.z - goal.z};
-        steer(e, goal, world);
-        return;
-    }
+    if (e.lead.on) return follow_mind(e, combat, player, world);
     EnemyWeapon& eyes = f.eyes;
     const Body* body = eyes.seen && eyes.target ? combat.body(eyes.target) : nullptr;
     if (eyes.seen && (eyes.target ? !body || !body->alive : player.state == State::Dead)) {
