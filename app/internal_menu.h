@@ -53,6 +53,8 @@ public:
 private:
     void open(const fcop::Settings& now);
     void choose(const char* id);
+    // key: the menu key.
+    bool key_up(const fcop::Input& in, int key, bool may_open, const fcop::Settings& now);
     bool mouse(const fcop::Input& in);
     std::string hint(std::string_view id) const;
     std::string key_text(int key) const;

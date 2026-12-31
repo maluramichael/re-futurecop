@@ -253,17 +253,7 @@ bool InternalMenu::input(const fcop::Input& in, bool may_open, const fcop::Setti
     if (in.type == fcop::Input::Move || in.type == fcop::Input::Press || in.type == fcop::Input::Release)
         return is_open() && mouse(in);
     const int key = kF1 - 1 + (is_open() ? now_ : now).menu_key;
-    if (in.type == fcop::Input::KeyUp) {
-        if (in.key == VK_F10) f10_ = false;
-        if (in.key != key || !std::exchange(armed_, false)) return is_open();
-        if (is_open())
-            menu_.close();
-        else if (may_open)
-            open(now);
-        else
-            return false;
-        return true;
-    }
+    if (in.type == fcop::Input::KeyUp) return key_up(in, key, may_open, now);
     if (in.key == VK_F10) f10_ = true;
     // Another key while the menu key is held: that was a cheat code, not a wish for the menu.
     armed_ = in.key == key && (key == VK_F10 || !f10_);
@@ -284,6 +274,19 @@ bool InternalMenu::input(const fcop::Input& in, bool may_open, const fcop::Setti
         {VK_SPACE, Nav::Activate}, {VK_ESCAPE, Nav::Back}};
     const auto found = kNav.find(in.key);
     if (found != kNav.end()) menu_.nav(found->second);
+    return true;
+}
+
+// The menu key opens and closes the menu as it goes up.
+bool InternalMenu::key_up(const fcop::Input& in, int key, bool may_open, const fcop::Settings& now) {
+    if (in.key == VK_F10) f10_ = false;
+    if (in.key != key || !std::exchange(armed_, false)) return is_open();
+    if (is_open())
+        menu_.close();
+    else if (may_open)
+        open(now);
+    else
+        return false;
     return true;
 }
 
