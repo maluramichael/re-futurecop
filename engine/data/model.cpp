@@ -187,7 +187,7 @@ const char* read_uv_animations(Model& model, const Chunk& c) {
     return nullptr;
 }
 
-// The vertex, normal and size lists of every frame, the bounding boxes, and in which order 3DRF names the frames.
+// Vertex, normal and size sets by frame number, and the order in which 3DRF names the frames.
 struct FrameLists {
     std::vector<std::pair<std::uint32_t, std::vector<Vec3>>> vertex_sets, normal_sets;
     std::vector<std::pair<std::uint32_t, std::vector<float>>> radius_sets;
