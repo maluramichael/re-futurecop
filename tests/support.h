@@ -124,6 +124,8 @@ inline int run_program(const std::wstring& exe, const std::wstring& args, std::s
         for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, n);
         std::fclose(f);
     }
+    // Windows ends the lines with a carriage return as well.
+    text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
     DeleteFileW(log.c_str());
     return static_cast<int>(code);
 }
