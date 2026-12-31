@@ -101,6 +101,8 @@ struct Player {
     const std::vector<std::uint32_t>& touching() const { return contact_.actors; }
 
 private:
+    // The track the legs are asked for in this step.
+    int wanted_track(unsigned buttons, int turned) const;
     void move_walker(unsigned buttons, const World& world, unsigned pressed, int turn);
     // Of the walker on the ground: true when the windup of a jump begins.
     bool duck_or_jump(unsigned buttons, unsigned pressed, const World& world);

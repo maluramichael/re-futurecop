@@ -571,32 +571,25 @@ void Player::collide(unsigned buttons, const World& world, const std::array<Vec3
     if (health <= 0) state = State::Dead;
 }
 
-void Player::animate(unsigned buttons, int turned, const World& world) {
+int Player::wanted_track(unsigned buttons, int turned) const {
     const bool action = (buttons & kAction) != 0;
     const int ahead = axis(buttons, kForward, kBack), side = axis(buttons, kJinkRight, kJinkLeft);
-    int next = kIdle;
-    if (form == Form::Hover)
-        next = kHoverAnim;
-    else if (run_jump_)
-        next = kRunJumpAnim;
-    else if (state == State::Windup)
-        next = leap_ ? kLeapAnim : kJumpAnim;
-    else if (state == State::Air)
-        next = base_;  // a jump plays its own tracks on, a fall the ones it had
-    else if (state == State::Duck)
-        next = kDuckAnim;
-    else if (state == State::Landing)
-        next = kLandingAnim;
-    else if (ahead > 0)
-        next = action ? kSlowForward : kRunForward;
-    else if (ahead < 0)
-        next = action ? kSlowBack : kRunBack;
-    else if (side > 0)
-        next = action ? kSlowJinkRight : kJinkRightAnim;
-    else if (side < 0)
-        next = action ? kSlowJinkLeft : kJinkLeftAnim;
-    else if (turned)
-        next = turned > 0 ? kTurnRightAnim : kTurnLeftAnim;
+    if (form == Form::Hover) return kHoverAnim;
+    if (run_jump_) return kRunJumpAnim;
+    if (state == State::Windup) return leap_ ? kLeapAnim : kJumpAnim;
+    if (state == State::Air) return base_;  // a jump plays its own tracks on, a fall the ones it had
+    if (state == State::Duck) return kDuckAnim;
+    if (state == State::Landing) return kLandingAnim;
+    if (ahead > 0) return action ? kSlowForward : kRunForward;
+    if (ahead < 0) return action ? kSlowBack : kRunBack;
+    if (side > 0) return action ? kSlowJinkRight : kJinkRightAnim;
+    if (side < 0) return action ? kSlowJinkLeft : kJinkLeftAnim;
+    if (turned) return turned > 0 ? kTurnRightAnim : kTurnLeftAnim;
+    return kIdle;
+}
+
+void Player::animate(unsigned buttons, int turned, const World& world) {
+    const int next = wanted_track(buttons, turned);
     // anim is the track playing, base_ the one asked for: tracks follow each other in chains (a run is four).
     const bool finishing = stopping_ && state == State::Ground && !run_jump_ && (held_ || turned);
     if (!finishing) stopping_ = false;
