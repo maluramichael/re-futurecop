@@ -14,7 +14,7 @@
 Los Angeles has gone to the gangs, and you drive the one machine that can take it back.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-futurecop/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [All our games](https://games.devnetik.de)
+**[Download](https://github.com/maluramichael/re-futurecop/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [Roadmap](https://github.com/maluramichael/re-games) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -169,7 +169,7 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 
 ## More games
 
-Future Cop: L.A.P.D. is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
+Future Cop: L.A.P.D. is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned.
 
 ## Legal
 
