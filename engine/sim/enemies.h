@@ -105,12 +105,6 @@ struct Lead {
     std::vector<Instance> parts;
 };
 
-// Middle, radius and half height of a model as its first frame has them (3DBB). The middle counts from its origin.
-struct Extent {
-    Vec3 centre;
-    float radius = 0, half = 0;
-};
-
 struct Enemy {
     std::uint32_t actor = 0;
     int kind = 0;

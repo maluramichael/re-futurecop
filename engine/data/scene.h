@@ -101,6 +101,12 @@ struct TriggerBox {
     Vec3 to;
 };
 
+// Middle, radius and half height of a model as its first frame has them (3DBB). The middle counts from its origin.
+struct Extent {
+    Vec3 centre;
+    float radius = 0, half = 0;
+};
+
 struct Scene {
     std::string error;
     std::map<std::uint32_t, Model> models;                 // every Cobj of the mission
