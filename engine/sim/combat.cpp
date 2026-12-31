@@ -85,6 +85,25 @@ bool hits_at_once(int type) {
     return type >= kMiniGun && type < kShieldType;
 }
 
+// What a weapon shows at the gun or with its shell, or nothing.
+EffectDef flame_of(const EffectData* effects, const WeaponStats& s) {
+    const bool flies = lobbed(s.type) || s.type == kGrenadeType;
+    if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
+        return EffectDef{};
+    auto found = effects->defs[1].find(s.muzzle);
+    // With a shell flies the first picture of the chain, if it is one that goes along.
+    for (int n = 0; flies && n < 4 && found != effects->defs[1].end() && found->second.kind != 93; ++n)
+        found = effects->defs[1].find(found->second.chain);
+    const bool none = found == effects->defs[1].end() || (flies && !found->second.follows);
+    return none ? EffectDef{} : found->second;
+}
+
+// Half the height of the first box of a model, otherwise without one.
+float half_height(const Scene& scene, int model, float otherwise) {
+    const auto found = scene.models.find(static_cast<std::uint32_t>(model));
+    return found == scene.models.end() || found->second.bounds.empty() ? otherwise : found->second.bounds[0].half.y;
+}
+
 }  // namespace
 
 Vec3 combat_math::lob(const Vec3& from, const Vec3& to, float speed, float gravity) {
@@ -132,21 +151,6 @@ Vec3 Body::centre() const {
 
 Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* effects, int difficulty)
     : scene_(&scene), effects_(effects), difficulty_(difficulty) {
-    const auto flame = [effects](const WeaponStats& s) {
-        const bool flies = lobbed(s.type) || s.type == kGrenadeType;
-        if (!effects || (!flies && s.type != kFlamethrower && s.type != kBeamType && s.type != kRingType))
-            return EffectDef{};
-        auto found = effects->defs[1].find(s.muzzle);
-        // With a shell flies the first picture of the chain, if it is one that goes along.
-        for (int n = 0; flies && n < 4 && found != effects->defs[1].end() && found->second.kind != 93; ++n)
-            found = effects->defs[1].find(found->second.chain);
-        const bool none = found == effects->defs[1].end() || (flies && !found->second.follows);
-        return none ? EffectDef{} : found->second;
-    };
-    const auto half = [&scene](int model, float otherwise) {
-        const auto found = scene.models.find(static_cast<std::uint32_t>(model));
-        return found == scene.models.end() || found->second.bounds.empty() ? otherwise : found->second.bounds[0].half.y;
-    };
     walker_half_ = kWalkerHalf;
     for (const Actor& a : scene.actors) {
         PlayerWeapon w;
@@ -160,17 +164,17 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
                                       0,
                                       0,
                                       w.normal.burst,
-                                      flame(w.normal),
-                                      flame(w.powered),
-                                      half(w.normal.model, 0),
-                                      half(w.powered.model, 0)};
+                                      flame_of(effects, w.normal),
+                                      flame_of(effects, w.powered),
+                                      half_height(scene, w.normal.model, 0),
+                                      half_height(scene, w.powered.model, 0)};
         if (a.kind == kPlayerClass && team_ == 0) {
             const Vitals v = vitals(a);
             team_ = v.team;
             player_points_ = static_cast<float>(std::max(1, scaled(v.hit_points, difficulty)));
             player_contact_ = a.i16(6);
             if (!a.slots.empty() && a.slots[0].type == "Cobj")
-                walker_half_ = half(static_cast<int>(a.slots[0].number), kWalkerHalf);
+                walker_half_ = half_height(scene, static_cast<int>(a.slots[0].number), kWalkerHalf);
         }
     }
     for (const Actor& a : scene.actors) {
