@@ -78,6 +78,9 @@ private:
     void run_spawners(Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);
+    // The guns of an actor, one from the gun block at that field.
+    void arm(Enemy& enemy, const Actor& actor) const;
+    void add_gun(Enemy& enemy, const Actor& actor, std::size_t offset, int part = -1) const;
     void move(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     // Whoever could be in the way of a vehicle, and the braking of all that drive.
     struct Obstacle;

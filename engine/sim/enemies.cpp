@@ -171,91 +171,24 @@ int Enemies::moves(const Enemy& e, const Actor& a, const Instance& i) {
     return e.path || e.flight.on || e.popup.travel > 0 ? 1 : 0;
 }
 
-Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) {
-    Enemy e;
-    e.actor = a.number;
-    e.kind = a.kind;
-    e.gun_locked = turret(e) || locked_by_gun(a);
-    e.extent = extent(scene, parts.front().model);
-    // The gun stands last: its heading is where a turret looks.
-    const Transform& place = parts.back().place;
-    e.at = e.start = parts.front().place.t;
-    e.heading = e.heading0 = e.aim = e.aim0 = sim_math::atan2(place.m[0][2], place.m[2][2]);
+namespace {
 
-    if (a.kind == 27) {
-        e.popup = pop_up(a, scene.models.at(parts.front().model), e.at);
-        if (e.popup.on) e.at = e.start = e.popup.hidden;
+// Fields: 52 and 53 the teams of its sides, 54 and 55 their radar bytes, 56 and 57 the step of the texture, 58 how near
+// one has to come, to which the program adds two cells.
+void read_neutral(Enemy& e, const Actor& a) {
+    Neutral& n = e.neutral;
+    n.on = true;
+    for (std::size_t side = 0; side < 2; ++side) {
+        n.team[side] = a.u8(52 + side);
+        n.radar[side] = a.u8(54 + side);
     }
+    n.shift_u = a.u8(56);
+    n.shift_v = a.u8(57);
+    n.reach = (a.i16(58) + 1024) / 512.0f;
+}
 
-    if (a.kind == kProp) return e;  // it has neither weapon nor path
-
-    const auto add = [&](std::size_t offset, int part = -1) {
-        EnemyWeapon w;
-        w.part = part;
-        w.block = gun_block(a, offset);
-        const auto found = weapons_.find(w.block.weapon);
-        if (w.block.weapon < 0 || found == weapons_.end()) return;
-        // Without a kind of target it names the player, or an actor to burn towards. The post of an electric fence
-        // names the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's
-        // further guns are like that.
-        const bool fence = w.block.target_type == 2 && found->second.type == kBolt;
-        // Program: a gun with look mode 0 fires without looking for a target, and type 7 along the way it faces
-        // (0x44d960): the posts around the castle switches of mission 6, which name an actor that is not there.
-        w.ahead = w.block.mode == 0 && w.block.target_type == 0 && w.block.target != player_ &&
-                  found->second.type == kStraight;
-        if (fence || (!w.ahead && w.block.target_type == 0 && w.block.target != player_)) {
-            if (!fence && found->second.type != combat_math::kFlamethrower) return;
-            w.at_actor = w.block.target;
-        }
-        w.off = (w.block.flags & kOff) != 0;
-        w.stats = found->second;
-        if (w.block.flags & kSpinningShots) w.stats.flags |= combat_math::kSpins;
-        if (w.block.flags & kWeakens) w.stats.flags |= combat_math::kWearsOff;
-        w.burst = w.stats.burst;
-        w.timer = w.stats.delay;
-        // Program (InitTurretPart 0x425530, UpdatePathTurret 0x4258d0): flag 0x10 of a mounted gun's byte.
-        w.tilts = (a.kind == 20 || a.kind == 28) && (a.u8(56 + std::max(part, 0)) & 0x10);
-        e.weapons.push_back(w);
-    };
-    if (a.kind == kForceField) {
-        // No weapons; its path block starts at field 16 (program: InitForceField).
-        take_path(e, scene, a, 16);
-        return e;
-    }
-    if (a.kind == 28) {
-        // Guns on the slots 3 to 6, one block each; flag 4 of the gun's byte takes the weapon away.
-        for (std::size_t i = 0; i < 4; ++i)
-            if (3 + i < a.slots.size() && a.slots[3 + i].type == "Cobj" && !(a.u8(56 + i) & 4))
-                add(i ? 48 + 16 * i : 16, static_cast<int>(i));
-    } else {
-        add(16);
-        // Sky Captain has two more guns, fields 68 and 84.
-        if (a.kind == kOpponentClass) {
-            add(68);
-            add(84);
-        }
-    }
-
-    if (a.kind == 6)
-        for (int k = 0; k < 2; ++k) {
-            const Vec3 top = apply(place, top_of(scene.models.at(parts.back().model), k, 0));
-            e.mounts[k] = {top.x - e.at.x, top.y - e.at.y, top.z - e.at.z};
-        }
-
-    if (a.kind == kNeutralClass) {
-        // Fields: 52 and 53 the teams of its sides, 54 and 55 their radar bytes, 56 and 57 the step of the texture,
-        // 58 how near one has to come, to which the program adds two cells.
-        Neutral& n = e.neutral;
-        n.on = true;
-        for (std::size_t side = 0; side < 2; ++side) {
-            n.team[side] = a.u8(52 + side);
-            n.radar[side] = a.u8(54 + side);
-        }
-        n.shift_u = a.u8(56);
-        n.shift_v = a.u8(57);
-        n.reach = (a.i16(58) + 1024) / 512.0f;
-    }
-
+// How fast it turns, and whether its guns tilt. After the guns are made.
+void read_turn(Enemy& e, const Actor& a) {
     if (a.kind == 6 || a.kind == 8 || a.kind == 30 || a.kind == kNeutralClass) {
         // Field 40 is the turn speed (4096 the full turn, per tick after the program's two shifts), 0 cannot turn.
         e.turn = ((a.i16(40) * 16 / 218) >> 4) * 300 * 2 * kPi / 4096;
@@ -273,6 +206,86 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     } else {
         e.turn = kUnknownTurn;
     }
+}
+
+}  // namespace
+
+void Enemies::add_gun(Enemy& e, const Actor& a, std::size_t offset, int part) const {
+    EnemyWeapon w;
+    w.part = part;
+    w.block = gun_block(a, offset);
+    const auto found = weapons_.find(w.block.weapon);
+    if (w.block.weapon < 0 || found == weapons_.end()) return;
+    // Without a kind of target it names the player, or an actor to burn towards. The post of an electric fence
+    // names the other post. ponytail: in the program a gun without one shoots straight ahead, only the opponent's
+    // further guns are like that.
+    const bool fence = w.block.target_type == 2 && found->second.type == kBolt;
+    // Program: a gun with look mode 0 fires without looking for a target, and type 7 along the way it faces
+    // (0x44d960): the posts around the castle switches of mission 6, which name an actor that is not there.
+    w.ahead =
+        w.block.mode == 0 && w.block.target_type == 0 && w.block.target != player_ && found->second.type == kStraight;
+    if (fence || (!w.ahead && w.block.target_type == 0 && w.block.target != player_)) {
+        if (!fence && found->second.type != combat_math::kFlamethrower) return;
+        w.at_actor = w.block.target;
+    }
+    w.off = (w.block.flags & kOff) != 0;
+    w.stats = found->second;
+    if (w.block.flags & kSpinningShots) w.stats.flags |= combat_math::kSpins;
+    if (w.block.flags & kWeakens) w.stats.flags |= combat_math::kWearsOff;
+    w.burst = w.stats.burst;
+    w.timer = w.stats.delay;
+    // Program (InitTurretPart 0x425530, UpdatePathTurret 0x4258d0): flag 0x10 of a mounted gun's byte.
+    w.tilts = (a.kind == 20 || a.kind == 28) && (a.u8(56 + std::max(part, 0)) & 0x10);
+    e.weapons.push_back(w);
+}
+
+void Enemies::arm(Enemy& e, const Actor& a) const {
+    if (a.kind == 28) {
+        // Guns on the slots 3 to 6, one block each; flag 4 of the gun's byte takes the weapon away.
+        for (std::size_t i = 0; i < 4; ++i)
+            if (3 + i < a.slots.size() && a.slots[3 + i].type == "Cobj" && !(a.u8(56 + i) & 4))
+                add_gun(e, a, i ? 48 + 16 * i : 16, static_cast<int>(i));
+        return;
+    }
+    add_gun(e, a, 16);
+    // Sky Captain has two more guns, fields 68 and 84.
+    if (a.kind == kOpponentClass) {
+        add_gun(e, a, 68);
+        add_gun(e, a, 84);
+    }
+}
+
+Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instance>& parts) {
+    Enemy e;
+    e.actor = a.number;
+    e.kind = a.kind;
+    e.gun_locked = turret(e) || locked_by_gun(a);
+    e.extent = extent(scene, parts.front().model);
+    // The gun stands last: its heading is where a turret looks.
+    const Transform& place = parts.back().place;
+    e.at = e.start = parts.front().place.t;
+    e.heading = e.heading0 = e.aim = e.aim0 = sim_math::atan2(place.m[0][2], place.m[2][2]);
+
+    if (a.kind == 27) {
+        e.popup = pop_up(a, scene.models.at(parts.front().model), e.at);
+        if (e.popup.on) e.at = e.start = e.popup.hidden;
+    }
+
+    if (a.kind == kProp) return e;  // it has neither weapon nor path
+    if (a.kind == kForceField) {
+        // No weapons; its path block starts at field 16 (program: InitForceField).
+        take_path(e, scene, a, 16);
+        return e;
+    }
+    arm(e, a);
+
+    if (a.kind == 6)
+        for (int k = 0; k < 2; ++k) {
+            const Vec3 top = apply(place, top_of(scene.models.at(parts.back().model), k, 0));
+            e.mounts[k] = {top.x - e.at.x, top.y - e.at.y, top.z - e.at.z};
+        }
+    if (a.kind == kNeutralClass) read_neutral(e, a);
+    read_turn(e, a);
     if (a.kind == kAircraftClass || a.kind == kOpponentClass) take_off(e, a);
     e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
