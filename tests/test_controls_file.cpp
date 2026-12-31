@@ -1,5 +1,4 @@
 // controls.txt of the original: only made-up files, none of the game.
-#include <cstdio>
 #include <initializer_list>
 #include <set>
 #include <stdexcept>
@@ -21,20 +20,20 @@ using Lines = std::vector<std::string>;
 
 // Player 1 in the order of the file: forward, back, right, left, gun, action, special, jump, map, camera, side step
 // left and right, heavy, change target.
-const Lines kFirst = {"Keyboard: W",       "Keyboard: S",   "Keyboard: Right",   "Keyboard: NumPad4",
-                      "Keyboard: LCtrl",   "Keyboard: ]",   "Keyboard: Page Up", "Keyboard: Space",
-                      "Keyboard: 7",       "Keyboard: Tab", "Joystick: Button4", "Joystick: Right",
-                      "Keyboard: NumPad8", "Keyboard: F5"};
+const Lines first_player = {"Keyboard: W",       "Keyboard: S",   "Keyboard: Right",   "Keyboard: NumPad4",
+                            "Keyboard: LCtrl",   "Keyboard: ]",   "Keyboard: Page Up", "Keyboard: Space",
+                            "Keyboard: 7",       "Keyboard: Tab", "Joystick: Button4", "Joystick: Right",
+                            "Keyboard: NumPad8", "Keyboard: F5"};
 
 std::string file_of(const Lines& first, const char* line_end = "\r\n") {
     std::string text;
     for (const std::string& line : first) text += line + line_end;
-    for (std::size_t i = 0; i < kFirst.size(); ++i) text += std::string("Joystick: Button16") + line_end;
+    for (std::size_t i = 0; i < first_player.size(); ++i) text += std::string("Joystick: Button16") + line_end;
     return text;
 }
 
 std::string with_line(std::size_t at, const std::string& line) {
-    Lines lines = kFirst;
+    Lines lines = first_player;
     lines.at(at) = line;
     return file_of(lines);
 }
@@ -54,18 +53,10 @@ std::string refusal(const std::string& text) {
     return {};
 }
 
-void write(const std::wstring& path, const std::string& text) {
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    check(f != nullptr, "test file");
-    if (!f) return;
-    std::fwrite(text.data(), 1, text.size(), f);
-    std::fclose(f);
-}
-
 }  // namespace
 
 RE_TEST(controls_txt_becomes_bindings) {
-    const fcop::Bindings own = fcop::parse_controls(file_of(kFirst));
+    const fcop::Bindings own = fcop::parse_controls(file_of(first_player));
     const std::pair<int, unsigned> keys[] = {
         {'W', fcop::kForward},  {'S', fcop::kBack},    {VK_RIGHT, fcop::kRight},   {VK_NUMPAD4, fcop::kLeft},
         {VK_LEFT, fcop::kLeft},  // the 4 without Num Lock
@@ -79,13 +70,13 @@ RE_TEST(controls_txt_becomes_bindings) {
           "two actions on the gamepad, all others off it");
 
     // The same without carriage returns, without the last line end, and with more behind the 28 lines.
-    std::string plain = file_of(kFirst, "\n");
+    std::string plain = file_of(first_player, "\n");
     check(refusal(plain + "anything").empty(), "text behind the last line");
     plain.pop_back();
     check(pressed(fcop::parse_controls(plain), {'W'}) == fcop::kForward, "no line end at the end");
 
     // A device the file does not name stays as the layout has it.
-    Lines only_keys = kFirst;
+    Lines only_keys = first_player;
     only_keys[10] = "Keyboard: Q";
     only_keys[11] = "Keyboard: E";
     const fcop::Bindings no_pad = fcop::parse_controls(file_of(only_keys));
@@ -107,7 +98,7 @@ RE_TEST(controls_txt_becomes_bindings) {
 }
 
 RE_TEST(broken_controls_txt_is_refused) {
-    check(refusal(file_of(kFirst)).empty(), "the good one");
+    check(refusal(file_of(first_player)).empty(), "the good one");
     const std::string bad_lines[] = {"",
                                      "Unknown",
                                      "Keyboard",
@@ -122,18 +113,18 @@ RE_TEST(broken_controls_txt_is_refused) {
     for (const std::string& line : bad_lines)
         check(refusal(with_line(4, line)).find("line 5: ") == 0, "refused: " + line.substr(0, 20));
     check(!refusal("").empty() && !refusal(std::string(5000, '\0')).empty(), "empty, zeros");
-    std::string cut = file_of(kFirst);
+    std::string cut = file_of(first_player);
     cut.resize(cut.size() / 2);
     check(!refusal(cut).empty(), "the lines of player 2 are missing");
 
     const std::wstring path = fcop::test::exe_folder() + L"\\test-controls.txt";
     DeleteFileW(path.c_str());
     check(!fcop::load_controls(path), "no file, nothing chosen");
-    write(path, file_of(kFirst));
+    fcop::test::put(path, file_of(first_player));
     const auto good = fcop::load_controls(path);
     check(good && pressed(*good, {'W'}) == fcop::kForward, "read from the file");
-    for (const std::string& text : {with_line(2, "Unknown"), file_of(kFirst) + std::string(20000, 'x')}) {
-        write(path, text);
+    for (const std::string& text : {with_line(2, "Unknown"), file_of(first_player) + std::string(20000, 'x')}) {
+        fcop::test::put(path, text);
         std::string why;
         try {
             fcop::load_controls(path);

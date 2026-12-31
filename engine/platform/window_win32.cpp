@@ -278,7 +278,8 @@ void Window::post_mouse(Input::Type type, POINT client) {
 }
 
 // The messages only say Shift and Ctrl; the side is in the scan code and in the bit of the extended keys.
-void Window::hold_side(WPARAM virtual_key, LPARAM state, bool down) {
+void Window::hold_side(UINT message, WPARAM virtual_key, LPARAM state) {
+    const bool down = message == WM_KEYDOWN;
     if (virtual_key == VK_CONTROL) held_[(state & (1 << 24)) ? VK_RCONTROL : VK_LCONTROL] = down;
     if (virtual_key != VK_SHIFT) return;
     constexpr LPARAM kRightShift = 0x36;
@@ -313,14 +314,14 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 ReleaseCapture();
                 return 0;
             case WM_KEYUP:
-                self->hold_side(wparam, lparam, false);
+                self->hold_side(msg, wparam, lparam);
                 self->key(static_cast<int>(wparam), false, false);
                 return 0;
             case WM_KILLFOCUS:
                 self->held_.fill(false);
                 break;
             case WM_KEYDOWN:
-                self->hold_side(wparam, lparam, true);
+                self->hold_side(msg, wparam, lparam);
                 self->key(static_cast<int>(wparam), true, (lparam & (1 << 30)) != 0);
                 return 0;
             // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.

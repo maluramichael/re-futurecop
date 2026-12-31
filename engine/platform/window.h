@@ -121,7 +121,7 @@ private:
     void add(Input::Type type, POINT client);
     void key(int virtual_key, bool down, bool repeat);
 #ifdef _WIN32
-    void hold_side(WPARAM virtual_key, LPARAM state, bool down);
+    void hold_side(UINT message, WPARAM virtual_key, LPARAM state);
     bool upload(int times);
     void release_surfaces();
     static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);

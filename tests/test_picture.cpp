@@ -242,7 +242,9 @@ RE_TEST(left_and_right_shift_and_ctrl_are_told_apart) {
                           {VK_CONTROL, 0xA2, SDLK_LCTRL},
                           {VK_CONTROL, 0xA3, SDLK_RCTRL}};
 #endif
-    const auto send = [&](const Side& s, bool down) {
+    enum class Key { Down, Up };
+    const auto send = [&](const Side& s, Key key) {
+        const bool down = key == Key::Down;
 #ifdef _WIN32
         PostMessageW(window.handle(), down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(s.key), 1 | s.scan << 16);
 #else
@@ -255,11 +257,11 @@ RE_TEST(left_and_right_shift_and_ctrl_are_told_apart) {
         window.pump();
     };
     for (const Side& s : sides) {
-        send(s, true);
+        send(s, Key::Down);
         for (const Side& other : sides)
             check(window.held(other.side) == (other.side == s.side), "only that side: " + std::to_string(s.side));
         check(window.held(s.key), "and the key as such");
-        send(s, false);
+        send(s, Key::Up);
         check(!window.held(s.side) && !window.held(s.key), "released: " + std::to_string(s.side));
     }
 }

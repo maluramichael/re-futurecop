@@ -35,12 +35,12 @@ constexpr int row_of(std::size_t action) {
 
 // The choices of a pad button: "" is what the layout has.
 const std::vector<const char*>& pad_choices() {
-    static const std::vector<const char*> kChoices = [] {
+    static const std::vector<const char*> choices = [] {
         std::vector<const char*> out = {""};
         out.insert(out.end(), std::begin(fcop::kPadInputNames), std::end(fcop::kPadInputNames));
         return out;
     }();
-    return kChoices;
+    return choices;
 }
 
 template <std::size_t N>
