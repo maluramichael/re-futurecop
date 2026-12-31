@@ -151,7 +151,7 @@ private:
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);
     void fly(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
-    void place_aircraft(Enemy& enemy, const World& world);
+    static void place_aircraft(Enemy& enemy, const World& world);
     void follow_mind(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     // Its way towards the goal for one step, and its height over the ground.
     void steer(Enemy& enemy, const Vec3& goal, const World& world);
