@@ -5,7 +5,7 @@
 >
 > **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
-Enemies drive and aim as in the original.
+re-futurecop 0.6.0 is a new engine for Future Cop: L.A.P.D. (1998) that uses the files from your own copy.
 
 ## New since 0.5.0
 
@@ -25,6 +25,8 @@ Enemies drive and aim as in the original.
   menu key is set by pressing it.
 
 ### Changes already in 0.5.0
+
+Enemies drive and aim as in the original.
 
 - Vehicles and soldiers on paths choose their way at every junction as the original does, so many now come after you.
 - The walker leans its cockpit and arm guns toward the locked target. Vehicles, turrets and enemy shots aim at the
