@@ -312,7 +312,6 @@ void Player::strike() {
 
 void Player::move_walker(unsigned buttons, const World& world, unsigned pressed, int turn) {
     const bool action = (buttons & kAction) != 0;
-    const int ahead = axis(buttons, kForward, kBack), side = axis(buttons, kJinkRight, kJinkLeft);
     const bool grounded = state != State::Air;
 
     if (state == State::Landing && --timer_ <= 0) state = State::Ground;
@@ -328,29 +327,62 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
     strike();
 
     const bool run_jump = std::exchange(run_jump_, false) && state == State::Ground;
-    if (!run_jump && state == State::Ground && !transforming) {
-        if (action && (buttons & kJump)) {
-            state = State::Duck;
-        } else if (pressed & kJump) {
-            if (base_ == kRunForward && !stopping_ && !action) {  // the run goes on for this step
-                run_jump_ = true;
-            } else {
-                // Onto something higher a cell ahead: straight up and then forward, else a leap forward.
-                World::Floor f;
-                const float px = x + sim_math::cos(heading * kRadian), pz = z - sim_math::sin(heading * kRadian);
-                const float rise = world.floor(px, pz, y + 8, f) ? f.height - y : 0;
-                leap_ = rise < 0xAE2 / 8192.0f;
-                boost_ = !leap_ && rise <= 0x2333 / 8192.0f;
-                state = State::Windup;
-                timer_ = leap_ ? kLeapWindup : kJumpWindup;
-                vx = ux;
-                vz = uz;
-                return;  // the windup starts with this step
-            }
-        }
+    if (!run_jump && state == State::Ground && !transforming && duck_or_jump(buttons, pressed, world)) {
+        vx = ux;
+        vz = uz;
+        return;  // the windup starts with this step
     }
 
     float forward = 0, right = 0;
+    push(buttons, run_jump, forward, right);
+    const float c = sim_math::cos(heading * kRadian), s = sim_math::sin(heading * kRadian);
+    float ax = c * forward - s * right;
+    float az = -s * forward - c * right;
+
+    float grip = state == State::Air ? kAirGrip : kGrip;
+    if (grounded && surface_ >= 3 && surface_ <= 5) {  // slippery, 4 the most
+        const int level = surface_ == 4 ? 1 : surface_ == 3 ? 2 : 3;
+        ax *= 5 * level / 128.0f;
+        az *= 5 * level / 128.0f;
+        grip = kGrip * (4 - level) / 32;
+    }
+    // Downhill on slopes steeper than 0.3 (the horizontal part of the normal).
+    const float lean = sim_math::hypot(normal_.x, normal_.z);
+    if (grounded && lean > 0.3f) {
+        const float force = sim_math::pow(lean - 0.3f, 3.0f) * 40 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
+        ax += normal_.x * force;
+        az += normal_.z * force;
+    }
+    vx += ax - ux * grip;
+    vz += az - uz * grip;
+    if (grounded && !contact_.any() && ax == 0 && az == 0 && sim_math::hypot(vx, vz) < kStopped) vx = vz = 0;
+}
+
+bool Player::duck_or_jump(unsigned buttons, unsigned pressed, const World& world) {
+    const bool action = (buttons & kAction) != 0;
+    if (action && (buttons & kJump)) {
+        state = State::Duck;
+        return false;
+    }
+    if (!(pressed & kJump)) return false;
+    if (base_ == kRunForward && !stopping_ && !action) {  // the run goes on for this step
+        run_jump_ = true;
+        return false;
+    }
+    // Onto something higher a cell ahead: straight up and then forward, else a leap forward.
+    World::Floor f;
+    const float px = x + sim_math::cos(heading * kRadian), pz = z - sim_math::sin(heading * kRadian);
+    const float rise = world.floor(px, pz, y + 8, f) ? f.height - y : 0;
+    leap_ = rise < 0xAE2 / 8192.0f;
+    boost_ = !leap_ && rise <= 0x2333 / 8192.0f;
+    state = State::Windup;
+    timer_ = leap_ ? kLeapWindup : kJumpWindup;
+    return true;
+}
+
+void Player::push(unsigned buttons, bool run_jump, float& forward, float& right) {
+    const bool action = (buttons & kAction) != 0;
+    const int ahead = axis(buttons, kForward, kBack), side = axis(buttons, kJinkRight, kJinkLeft);
     if (run_jump) {
         forward = kRun;
         vy = kRunJumpUp + (super_jump ? kSuperRunJumpUp : 0);
@@ -373,27 +405,6 @@ void Player::move_walker(unsigned buttons, const World& world, unsigned pressed,
             right = static_cast<float>(side) * (action ? kWalk : kRun) * kDiagonal;
         }
     }
-    const float c = sim_math::cos(heading * kRadian), s = sim_math::sin(heading * kRadian);
-    float ax = c * forward - s * right;
-    float az = -s * forward - c * right;
-
-    float grip = state == State::Air ? kAirGrip : kGrip;
-    if (grounded && surface_ >= 3 && surface_ <= 5) {  // slippery, 4 the most
-        const int level = surface_ == 4 ? 1 : surface_ == 3 ? 2 : 3;
-        ax *= 5 * level / 128.0f;
-        az *= 5 * level / 128.0f;
-        grip = kGrip * (4 - level) / 32;
-    }
-    // Downhill on slopes steeper than 0.3 (the horizontal part of the normal).
-    const float lean = sim_math::hypot(normal_.x, normal_.z);
-    if (grounded && lean > 0.3f) {
-        const float force = sim_math::pow(lean - 0.3f, 3.0f) * 40 * kGravity * std::min(normal_.y + 0.15f, 1.0f);
-        ax += normal_.x * force;
-        az += normal_.z * force;
-    }
-    vx += ax - ux * grip;
-    vz += az - uz * grip;
-    if (grounded && !contact_.any() && ax == 0 && az == 0 && sim_math::hypot(vx, vz) < kStopped) vx = vz = 0;
 }
 
 void Player::move_hover(unsigned buttons, int turn) {

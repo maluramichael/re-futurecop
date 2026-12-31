@@ -102,6 +102,10 @@ struct Player {
 
 private:
     void move_walker(unsigned buttons, const World& world, unsigned pressed, int turn);
+    // Of the walker on the ground: true when the windup of a jump begins.
+    bool duck_or_jump(unsigned buttons, unsigned pressed, const World& world);
+    // How hard the legs drive in this step, and the start of a jump's flight.
+    void push(unsigned buttons, bool run_jump, float& forward, float& right);
     void move_hover(unsigned buttons, int turn);
     void collide(unsigned buttons, const World& world, const std::array<Vec3, 4>& before);
     void animate(unsigned buttons, int turned, const World& world);
