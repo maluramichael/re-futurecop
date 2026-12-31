@@ -214,7 +214,11 @@ private:
     // How a piece leaves that lies that far from the middle of what broke, cells a second.
     Vec3 thrown(const EffectDef& look, const Vec3& out, const Vec3& away);
     void tear(const EffectDef& look, const Source& from, float floor);  // limb by limb
+    void step_particles();
     void step_pieces();
+    void step_trails();
+    void step_rings();
+    void run_later();  // the chains that wait and the repeats
     void later(const Later& next);
     void sound(int code, const Vec3& at, bool player);
     float random();  // 0 to 1

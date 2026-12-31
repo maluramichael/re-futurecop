@@ -35,6 +35,10 @@ void advance(Trail::Point& p, const EffectDef& look) {
 }
 
 // Where an effect of this definition stands when it is made at a place.
+Vec3 moved(const Vec3& at, const Vec3& way) {
+    return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
+}
+
 Vec3 raised(const Vec3& at, const EffectDef* look) {
     return {at.x, at.y + look->raise, at.z};
 }
@@ -348,10 +352,20 @@ Particle Effects::particle(const EffectDef& d, const Vec3& at, float size) {
 }
 
 void Effects::step() {
-    const auto moved = [](const Vec3& at, const Vec3& way) {
-        return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
-    };
     step_shower_points();
+    step_particles();
+    step_pieces();
+    step_trails();
+    const Chance chance = [this] { return random(); };
+    arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&](Arc& a) { return !step_arc(a, chance, around_); }),
+                arcs_.end());
+    halos_.erase(std::remove_if(halos_.begin(), halos_.end(), [](const Halo& h) { return !h.fed; }), halos_.end());
+    for (Halo& h : halos_) h.ticks += kStepTicks, h.fed = false;
+    step_rings();
+    run_later();
+}
+
+void Effects::step_particles() {
     for (Particle& p : particles_) {
         if (p.dots) continue;
         p.age += kSeconds;
@@ -364,7 +378,9 @@ void Effects::step() {
     particles_.erase(
         std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.age >= p.life; }),
         particles_.end());
-    step_pieces();
+}
+
+void Effects::step_trails() {
     for (Trail& t : trails_) {
         if (!t.fed) t.shot = 0;
         t.fed = false;
@@ -395,11 +411,10 @@ void Effects::step() {
     trails_.erase(std::remove_if(trails_.begin(), trails_.end(),
                                  [](const Trail& t) { return !t.shot && t.points.empty() && t.age >= t.lasts; }),
                   trails_.end());
-    const Chance chance = [this] { return random(); };
-    arcs_.erase(std::remove_if(arcs_.begin(), arcs_.end(), [&](Arc& a) { return !step_arc(a, chance, around_); }),
-                arcs_.end());
-    halos_.erase(std::remove_if(halos_.begin(), halos_.end(), [](const Halo& h) { return !h.fed; }), halos_.end());
-    for (Halo& h : halos_) h.ticks += kStepTicks, h.fed = false;
+}
+
+// The discs and the ripples.
+void Effects::step_rings() {
     discs_.erase(std::remove_if(discs_.begin(), discs_.end(),
                                 [](Disc& o) {
                                     const bool gone = o.with && !o.fed;
@@ -423,6 +438,9 @@ void Effects::step() {
                                       return d.fade > 0 ? w.ticks >= d.fade * 300 : !w.with || gone;
                                   }),
                    ripples_.end());
+}
+
+void Effects::run_later() {
     // spawn() may add to the list while it is walked.
     std::vector<Later> waiting;
     waiting.swap(later_);
