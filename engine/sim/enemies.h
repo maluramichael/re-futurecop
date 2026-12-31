@@ -73,7 +73,7 @@ private:
     };
     template <class Fn>
     int each_spawner(std::uint32_t who, bool group, Fn fn);
-    int phase();  // a random number for the first wait of a spawner
+    int first_wait(const Actor& spawner);  // ticks until its first actor
     void spawn(std::size_t n, Scene& scene, Combat& combat, World& world, const SpawnScript& script);
     Enemy make(const Scene& scene, const Actor& actor, const std::vector<Instance>& parts);
     void move(Enemy& enemy, const Combat& combat, const Player& player, const World& world);

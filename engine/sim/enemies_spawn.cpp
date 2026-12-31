@@ -63,9 +63,11 @@ std::vector<Taken> Enemies::take_over(Scene& scene, Combat& combat, const Player
     return out;
 }
 
-int Enemies::phase() {
+// RegisterSpawner (FCopLAPD.exe 0x44eff0): the spawners of a crowd do not all come at once.
+int Enemies::first_wait(const Actor& spawner) {
+    if (spawner.spawn_full || spawner.spawn_every <= 0) return spawner.spawn_every;
     phases_ = phases_ * 1103515245u + 12345u;
-    return static_cast<int>(phases_ >> 16 & 0x7fff);
+    return static_cast<int>(phases_ >> 16 & 0x7fff) % spawner.spawn_every;
 }
 
 template <class Fn>
