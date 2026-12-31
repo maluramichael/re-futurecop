@@ -87,6 +87,7 @@ public:
 private:
     Widget widget(int id, int x, int y, int normal, int pressed) const;
     MenuResult activate(int id);
+    MenuResult push_button(int id);
     int hit(int x, int y) const;  // index into widgets(), -1 none
     bool locked_weapon(int slot, int index) const;
 

@@ -246,54 +246,61 @@ MenuResult Menu::activate(int id) {
         level = next;
         r.sound = kSoundLevel;
     } else {
-        switch (id) {
-            case kNewGame:
-                r.action = MenuAction::NewGame;
-                break;
-            case kLoad:
-                r.action = MenuAction::Load;
-                break;
-            case kSave:
-                r.action = MenuAction::Save;
-                break;
-            case kHost:
-                r.action = MenuAction::Host;
-                break;
-            case kJoin:
-                r.action = MenuAction::Join;
-                break;
-            case kPreferences:
-                r.action = MenuAction::Preferences;
-                break;
-            case kQuit:
-                r.action = MenuAction::Quit;
-                break;
-            case kHelp:
-                r = {MenuAction::Film, choice.crime_war ? "cwrules" : "multibrf", kSoundClick};
-                break;
-            case kBriefing:
-                r = {MenuAction::Film, kCrime[choice.mission].briefing, kSoundClick};
-                break;
-            case kZoneFilm:
-                r = {MenuAction::Film, (choice.crime_war ? kCrime[choice.mission] : kArena[choice.arena]).after,
-                     kSoundClick};
-                break;
-            case kStart:
-                r = {MenuAction::Start, nullptr, kSoundStart};
-                break;
-            case kPlayers:
-                choice.players = 3 - choice.players;
-                r.sound = kSoundPlayers;
-                break;
-            case kMap:
-                choice.crime_war = !choice.crime_war;
-                for (auto& player : choice.weapon)
-                    for (int& w : player) w = 0;
-                r.sound = kSoundMode;
-                break;
-            default:
-                break;
-        }
+        r = push_button(id);
+    }
+    return r;
+}
+
+// The buttons that are no zone, weapon, difficulty or opponent level.
+MenuResult Menu::push_button(int id) {
+    MenuResult r{MenuAction::None, nullptr, kSoundClick};
+    switch (id) {
+        case kNewGame:
+            r.action = MenuAction::NewGame;
+            break;
+        case kLoad:
+            r.action = MenuAction::Load;
+            break;
+        case kSave:
+            r.action = MenuAction::Save;
+            break;
+        case kHost:
+            r.action = MenuAction::Host;
+            break;
+        case kJoin:
+            r.action = MenuAction::Join;
+            break;
+        case kPreferences:
+            r.action = MenuAction::Preferences;
+            break;
+        case kQuit:
+            r.action = MenuAction::Quit;
+            break;
+        case kHelp:
+            r = {MenuAction::Film, choice.crime_war ? "cwrules" : "multibrf", kSoundClick};
+            break;
+        case kBriefing:
+            r = {MenuAction::Film, kCrime[choice.mission].briefing, kSoundClick};
+            break;
+        case kZoneFilm:
+            r = {MenuAction::Film, (choice.crime_war ? kCrime[choice.mission] : kArena[choice.arena]).after,
+                 kSoundClick};
+            break;
+        case kStart:
+            r = {MenuAction::Start, nullptr, kSoundStart};
+            break;
+        case kPlayers:
+            choice.players = 3 - choice.players;
+            r.sound = kSoundPlayers;
+            break;
+        case kMap:
+            choice.crime_war = !choice.crime_war;
+            for (auto& player : choice.weapon)
+                for (int& w : player) w = 0;
+            r.sound = kSoundMode;
+            break;
+        default:
+            break;
     }
     return r;
 }
