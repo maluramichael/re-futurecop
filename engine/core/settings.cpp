@@ -167,8 +167,8 @@ Settings load_settings(const std::wstring& path) {
         return _wcsicmp(text(path, key).c_str(), value) == 0;
     };
     s.data = text(path, L"data");
-    s.skip_intro = on(L"skip_intro", true);
-    s.integer_scale = on(L"integer_scale", false);
+    s.skip_intro = on(L"skip_intro", s.skip_intro);
+    s.integer_scale = on(L"integer_scale", s.integer_scale);
     s.width = number(L"width", 0);
     s.height = number(L"height", 0);
     s.fullscreen = word(L"window", L"borderless");
@@ -178,7 +178,7 @@ Settings load_settings(const std::wstring& path) {
         s.keys[i] = utf8(text(path, wide(kActionSettings[i].key).c_str()));
         s.pad_buttons[i] = utf8(text(path, wide(kActionSettings[i].pad).c_str()));
     }
-    s.cheats = on(L"cheats", false);
+    s.cheats = on(L"cheats", s.cheats);
     s.performance = re::perf::level_from(utf8(text(path, L"performance_display")));
     s.performance_corner = re::perf::corner_from(utf8(text(path, L"performance_corner")));
     for (const VolumeSetting& v : kVolumeSettings)
