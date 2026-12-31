@@ -5,7 +5,7 @@
 #include "core/settings.h"
 
 // Which key and which button of the pad does what. Two layouts, the one the original ships with and a modern one, and
-// over them what the player chose in futurecop.ini.
+// over them what the player chose in futurecop.ini. controls.txt of the original: controls_file.h.
 namespace fcop {
 
 // What a pad has to press, one bit each: the ten buttons in the numbers of winmm, both triggers and the d-pad.
@@ -50,6 +50,7 @@ inline Layout layout_of(bool original) {
 Bindings layout_bindings(Layout layout);
 // The layout with the player's own choice over it: an action with a key of its own loses those of the layout, and a
 // key that got an action of its own does nothing else. Names that are unknown or cannot be used are left out.
+Bindings bindings_of(const Settings& settings, const Bindings& layout);
 Bindings bindings_of(const Settings& settings, Layout layout);
 
 // Not the mouse, Escape, F10 and the cheat keys F1 to F6, which keep their meaning.

@@ -114,8 +114,8 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
 
 }  // namespace
 
-InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations)
-    : font_(std::move(font)), destinations_(std::move(destinations)), menu_({}, {}) {
+InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations, fcop::Bindings original)
+    : font_(std::move(font)), destinations_(std::move(destinations)), original_(std::move(original)), menu_({}, {}) {
     for (const fcop::Destination& d : destinations_) levels_.push_back(d.name.c_str());
     re::menu::Hooks hooks;
     hooks.label = label_of;
@@ -182,13 +182,17 @@ re::menu::Store InternalMenu::store() {
     return {read, write};
 }
 
+fcop::Bindings InternalMenu::bindings() const {
+    return now_.original_controls ? fcop::bindings_of(now_, original_) : fcop::bindings_of(now_, fcop::Layout::Modern);
+}
+
 // A key just pressed as the ini has it, of a row (row_of) the keys that count.
 std::string InternalMenu::key_text(int key) const {
     if (key > 0) return re::key_list_text({key});
     const unsigned button = 1u << (-1 - key);
-    const fcop::Bindings bindings = fcop::bindings_of(now_, fcop::layout_of(now_.original_controls));
-    const std::string keys = fcop::keys_of(bindings, button);
-    if (keys.empty() && button == fcop::kTransform && bindings.keys_chord) return "Action + Change target";
+    const fcop::Bindings now = bindings();
+    const std::string keys = fcop::keys_of(now, button);
+    if (keys.empty() && button == fcop::kTransform && now.keys_chord) return "Action + Change target";
     return keys.empty() ? "-" : keys;
 }
 
@@ -197,7 +201,7 @@ std::string InternalMenu::hint(std::string_view id) const {
     for (std::size_t i = 0; i < fcop::kActionCount; ++i) {
         if (id == fcop::kActionSettings[i].key) return "Enter, then the new key; Delete: as the layout";
         if (id != fcop::kActionSettings[i].pad) continue;
-        const std::string now = fcop::pad_of(fcop::bindings_of(now_, fcop::layout_of(now_.original_controls)), 1u << i);
+        const std::string now = fcop::pad_of(bindings(), 1u << i);
         return "Now: " + (now.empty() ? "nothing" : now);
     }
     return "Arrows, Page Up and Down, Enter; Esc closes";

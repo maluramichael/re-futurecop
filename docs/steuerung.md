@@ -157,7 +157,7 @@ Nicht nachgemessen: Stufenhöhe, Fallschaden, Ducken, Halt an der Kante.
 
 Die Cheats der PC-Fassung: F10 halten, die Folge auf F1 bis F4 tippen, mit F5 anwenden, F6 verwirft (`spielablauf.md`, 4.3 und 4.5). Am Mac liegen die Tasten je nach Einstellung hinter fn.
 
-Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad: linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels. Zum Kämpfen (vermutet): "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
+Die Spalte "original" ist die erste der mitgelieferten Tastaturbelegungen. Gamepad: linker Stick und Steuerkreuz bewegen. Belegung "modern" für ein Xbox-Pad: A springen, B Aktion, Y umwandeln, LB und RB ausweichen, Back Kamera. "original" nimmt die Tastennummern der ersten Pad-Belegung des Spiels (`FCopLAPD.exe 0x48b030`), auch für die Waffen, den Zielwechsel und die Karte. Zum Kämpfen: "modern" rechter Trigger Gun, linker Trigger Heavy, X Special, rechten Stick drücken Ziel wechseln. Karte: "modern" Start, "original" Taste 9; "original" die Tasten 1, 2, 3 für die Waffen und 6 für den Zielwechsel.
 
 Gelesen wird das erste angeschlossene Pad über anvil (`Window::gamepad`): unter Windows XInput, sonst SDL, nur wenn das Fenster den Fokus hat. Ein Pad, das unter Windows nur `winmm` kennt (kein XInput), wird seit 0.6.0 nicht mehr gelesen. `raw_from_gamepad` (`engine/platform/controls.cpp`) rechnet in die Achsen und Tastennummern von `winmm` um, in denen die Belegungen zählen (`PadInput` in `engine/platform/bindings.h`).
 
@@ -171,6 +171,26 @@ Jede der 15 Aktionen hat in `futurecop.ini` zwei Schlüssel, `key_...` und `pad_
 - Der linke Stick bewegt immer.
 - Nicht belegbar sind Esc, F10 und die Cheattasten F1 bis F6. Unbekannte Namen zählen nicht.
 - Belegt durch `own_bindings_replace_the_layout`, `settings_hold_the_bindings`, `launcher_writes_the_bindings_the_game_reads` und `menu_captures_a_binding`.
+
+### controls.txt des Originals
+
+Dort speichert das Original, was die Spieler im Dialog "Controls" gewählt haben. Mit `controls=original` liest die Engine die Datei beim Start aus dem Ordner von `FCopLAPD.exe` und schreibt sie nie (`engine/platform/controls_file.cpp`). Am Programm abgelesen (`FCopLAPD.exe`: Lesen 0x417aa0, eine Zeile 0x417870, Schreiben 0x417bc0, Auswertung 0x416120):
+
+- 28 Zeilen, 14 je Spieler: vor, zurück, rechts drehen, links drehen, Gun, Aktion, Special, springen, Karte, Kamera, ausweichen links, ausweichen rechts, Heavy, Ziel wechseln. Die Belegungen im Programm haben einen 15. Platz, der immer leer ist und nicht in der Datei steht.
+- Eine Zeile ist `<Gerät>: <Taste>`, das Gerät `Keyboard` oder `Joystick`, Groß- und Kleinschreibung zählt. Das Zeichen nach dem Doppelpunkt wird ungeprüft übersprungen. `Mouse` steht in der Tabelle der Geräte (0x48b488), wird aber abgelehnt.
+- Tasten haben Namen (0x48b2e8), zum Beispiel `NumPad8`, `LCtrl`, `Page Up`. Was nicht in der Tabelle steht, zählt mit seinem ersten Zeichen als Tastencode: `A` ist A, ein kleines `a` aber die 1 des Ziffernblocks. Die Namen von `[` und `]` sind vertauscht, es gilt der Code.
+- Am Joystick gibt es `Left`, `Right`, `Up`, `Down` und `Button0` bis `Button16` (0x48b498), alles andere wird abgelehnt.
+- Eine schlechte oder fehlende Zeile, auch bei Spieler 2, verwirft die ganze Datei. Dann gilt für beide die mitgelieferte Belegung.
+- Gibt es die Datei, gilt sie im Original immer, eine Auswahl davor gibt es nicht.
+
+Die Engine nimmt nur Spieler 1, prüft aber wie das Original alle 28 Zeilen. Eine schlechte Datei lässt die Belegung "original", wie sie ist, und steht mit Namen und Zeile im Log. `futurecop.ini` geht vor. Eigene Wahl der Engine:
+
+- Ein Gerät, das die Datei für Spieler 1 gar nicht nennt, behält die Belegung "original": eine Datei nur für die Tastatur schaltet das Pad nicht ab.
+- Tasten des Ziffernblocks gelten auch ohne Num Lock, solange die Datei die andere Bedeutung nicht selbst vergibt.
+- Esc und F10 bleiben den Menüs, `Button10` bis `Button16` hat ein Pad nicht: die Aktion hat dann keine Taste.
+- Die Datei darf höchstens 16 KB groß sein, eine Zeile höchstens 78 Zeichen lang.
+
+Belegt durch `controls_txt_becomes_bindings`, `broken_controls_txt_is_refused` und `left_and_right_shift_and_ctrl_are_told_apart`, mit ausgedachten Dateien. Am laufenden Original nachgemessen (Einsatz 1, Tasten über das Oracle): mit einer guten Datei läuft der Walker auf W und springt mit einem kleinen `a` auf der 1 des Ziffernblocks, mit einer schlechten letzten Zeile bei Spieler 2 läuft er wieder auf der 8 und W tut nichts.
 
 In den Menüs: A ist Enter, B ist Esc. A und B überspringen so Rechtshinweis und Filme, B fragt im Hauptmenü nach dem Beenden; Knöpfe wählt dort nur die Maus. Im offenen F10-Menü bewegt das Steuerkreuz die Auswahl, LB und RB blättern die Seiten. Eine Taste, die beim Schließen noch gedrückt ist, zählt im Spiel erst nach dem Loslassen. Mit einem echten Pad ist das nicht ausprobiert.
 
@@ -194,6 +214,5 @@ Die unteren sechs Bits der Oberfläche einer Bodenkachel, Trefferpunkte je Schri
 
 ## Offen
 
-- `controls.txt` des Spiels wird nicht gelesen.
 - Tore öffnen nicht, Rammen schadet niemandem (S7, S8).
 - Förderbänder wirken nicht (kommen in `M2C` nicht vor).

@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 MISSIONS = [f"mission{n}" for n in range(1, 9)]
-GROUPS = ["broken_files", "combat", "effects", "enemies", "formats", "fragments", "game_data", "hud", "internal_menu",
+GROUPS = ["broken_files", "combat", "controls_file", "effects", "enemies", "formats", "fragments", "game_data", "hud", "internal_menu",
           "launcher", "menu", "mission", "mission_end", "mission_file", "model", "movers", "music", "opponent", "picture", "precinct",
           "radio", "script", "settings", "showcase", "sides", "sim", "supplies", "terrain", "reports", "matches", "secrets", *MISSIONS]
 
@@ -34,7 +34,7 @@ DESKTOP = ["launcher", "menu", "internal_menu", "picture", "reports", "settings"
 PLATFORM = ["broken_files", "effects", "menu", "model", "music", "internal_menu", "picture", "radio",
             "reports", "showcase", "terrain"]
 # Movement, fire, enemies, mission scripts: whatever plays the game.
-PLAY = [g for g in GROUPS if g not in ("formats", "game_data", "launcher", "menu", "mission_file", "settings",
+PLAY = [g for g in GROUPS if g not in ("controls_file", "formats", "game_data", "launcher", "menu", "mission_file", "settings",
                                        "terrain")]
 
 # The first pattern that matches wins, * matches / too. {n} is the mission number of a route file.
@@ -71,7 +71,8 @@ RULES: list[tuple[str, list[str]]] = [
     ("app/main.cpp", [*DESKTOP, "showcase"]), ("app/settings_*", DESKTOP), ("app/dialog.*", DESKTOP),
     ("app/system*", DESKTOP), ("launcher/*", ["launcher", "reports", "settings"]), ("setup/*", ["launcher", "reports", "settings"]),
     ("app/showcase.*", ["mission", "showcase"]), ("app/stages.h", ["mission", "showcase"]),
-    ("engine/platform/bindings*", [*MENU, "launcher", "mission", "sim"]),
+    ("engine/platform/bindings*", [*MENU, "controls_file", "launcher", "mission", "sim"]),
+    ("engine/platform/controls_file.*", ["controls_file", "internal_menu"]),
     ("engine/platform/controls*", ["internal_menu", "menu", "mission", "picture", "sim"]),
     ("engine/platform/*", PLATFORM),
 ]

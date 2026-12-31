@@ -17,6 +17,7 @@ Enemies drive and aim as in the original.
 - Gamepads are read through XInput on Windows. A and B skip the legal notice and the films, and the F10 menu works with
   the d-pad, A, B, LB and RB. An old gamepad or joystick without XInput is no longer read.
 - Your own keys and gamepad buttons for every action, in the launcher and in the F10 menu. A change counts at once.
+- With the original key layout the game takes over the keys you chose in the original (`controls.txt` in the game folder).
 
 **New since 0.4.0**
 

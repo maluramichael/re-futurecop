@@ -28,7 +28,7 @@ The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2
 
 ## Controls
 
-Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give the keys the game shipped with. A gamepad is read too, but has not been tried much. Every key and gamepad button can be changed: in the launcher under Controls, or while you play in the F10 menu on the pages Keys and Gamepad. There Enter waits for the new key and Delete goes back to the layout.
+Modern keys by default. The launcher, the preferences, `controls=original` in `futurecop.ini` or `-controls original` give the keys the game shipped with, or your own from the original: its `controls.txt` is read from the game folder and never changed. A gamepad is read too, but has not been tried much. Every key and gamepad button can be changed: in the launcher under Controls, or while you play in the F10 menu on the pages Keys and Gamepad. There Enter waits for the new key and Delete goes back to the layout.
 
 | Action | Modern | Original |
 |---|---|---|

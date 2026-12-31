@@ -94,7 +94,7 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `width`, `height` | 0: the largest whole multiple of 640x480 that fits the screen |
 | `integer_scale` | 0, 1 |
 | `borders` | `blur`, `black` |
-| `controls` | `modern`, `original` |
+| `controls` | `modern`, `original`: with the keys of the original's `controls.txt`, if it lies beside `FCopLAPD.exe` |
 | `key_forward` ... `key_map` | empty: as the layout, else [your own keys](#own-keys-and-gamepad-buttons) |
 | `pad_forward` ... `pad_map` | empty: as the layout, else your own gamepad button |
 | `menu_key` | `F10`, `F1` to `F12` |

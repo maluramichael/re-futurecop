@@ -30,6 +30,7 @@ add_library(fcop_engine STATIC
   menu/menu.cpp menu/menu.h
   platform/bindings.cpp platform/bindings.h
   platform/controls.cpp platform/controls.h
+  platform/controls_file.cpp platform/controls_file.h
   platform/film.h
   platform/mixer.cpp platform/mixer.h
   platform/sound.cpp platform/sound.h platform/sound_device.h

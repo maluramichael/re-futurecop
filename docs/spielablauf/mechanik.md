@@ -52,7 +52,7 @@ Teil von [spielablauf.md](../spielablauf.md).
 ### 1.4 Steuerung und Technik PC
 - Tastatur, Gamepad und Maus im Menü. Belegung in `controls.txt` im Spielordner, Spielstand in `save.cfg`.
 - Die Standard-Tastenbelegung steht in `steuerung.md` (Spalte "original").
-- `controls.txt` hat 14 Zeilen je Spieler: hoch, runter, rechts drehen, links drehen, Gun, Aktion, Special, springen, Karte, Kamera, ausweichen links, ausweichen rechts, Heavy, Ziel wechseln (unbestätigt, Nutzerbericht).
+- `controls.txt` hat 14 Zeilen je Spieler, Reihenfolge und Format in [steuerung.md](../steuerung.md#controlstxt-des-originals) (am Programm belegt).
 - Karte auf Taste M (unbestätigt).
 - Bildratenlimit 37,5 fps (unbestätigt, PC-Wiki).
 - Netzwerkspiel zusätzlich zum Splitscreen, der offizielle Dienst ist abgeschaltet.

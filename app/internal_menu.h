@@ -24,7 +24,8 @@ struct Jump {
 
 class InternalMenu {
 public:
-    InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations);
+    // original: the layout behind controls=original, for the keys the rows show.
+    InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations, fcop::Bindings original);
     InternalMenu(const InternalMenu&) = delete;
     InternalMenu& operator=(const InternalMenu&) = delete;
 
@@ -53,12 +54,14 @@ private:
     std::string hint(std::string_view id) const;
     std::string key_text(int key) const;
     void clear_key();
+    fcop::Bindings bindings() const;
     re::menu::Canvas canvas(fcop::Image* out) const;
     re::menu::Store store();
 
     fcop::Font font_;
     std::vector<fcop::Destination> destinations_;
     std::vector<const char*> levels_;  // their names, for the menu
+    fcop::Bindings original_;
     fcop::Settings now_;
     std::vector<std::pair<std::wstring, std::wstring>> changes_;
     std::optional<Jump> jump_;

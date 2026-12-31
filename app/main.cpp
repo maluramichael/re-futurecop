@@ -53,6 +53,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,7 @@
 #include "internal_menu.h"
 #include "mission.h"
 #include "platform/controls.h"
+#include "platform/controls_file.h"
 #include "platform/film.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
@@ -363,8 +365,20 @@ bool original_controls(const Options& o, const fcop::Settings& settings) {
     return o.controls.empty() ? settings.original_controls : o.controls == L"original";
 }
 
-fcop::Bindings bindings(const Options& o, const fcop::Settings& settings) {
-    return fcop::bindings_of(settings, fcop::layout_of(original_controls(o, settings)));
+// The keys and buttons of the original, with what the player chose there. A broken file changes nothing.
+fcop::Bindings original_layout(const fcop::GameData& game) {
+    try {
+        if (const auto chosen = fcop::load_controls(game.root + L"\\controls.txt")) return *chosen;
+    } catch (const std::runtime_error& e) {
+        say(e.what());
+    }
+    return fcop::layout_bindings(fcop::Layout::Original);
+}
+
+// original: from original_layout().
+fcop::Bindings bindings(const Options& o, const fcop::Settings& settings, const fcop::Bindings& original) {
+    return original_controls(o, settings) ? fcop::bindings_of(settings, original)
+                                          : fcop::bindings_of(settings, fcop::Layout::Modern);
 }
 
 // The weapons of player 1: from the command line, else the choice of the menu.
@@ -393,11 +407,12 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     const fcop::Image black{fcop::kMenuWidth, fcop::kMenuHeight,
                             std::vector<uint32_t>(static_cast<size_t>(fcop::kMenuWidth) * fcop::kMenuHeight, 0)};
     fcop::Window window(L"Future Cop: L.A.P.D.", size.cx, size.cy, black, view);
+    const fcop::Bindings original = original_layout(game);
     std::wstring name = o.level;
     const auto start = [&](Level next) {
         auto made = std::make_unique<Mission>(window, std::move(next), original_controls(o, settings), say,
                                               weapons(o, {}), o.opponent, difficulty(o, {}));
-        made->set_controls(bindings(o, settings));
+        made->set_controls(bindings(o, settings, original));
         made->set_volumes(fcop::volumes_of(settings));
         return made;
     };
@@ -617,13 +632,14 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
         // The menu: every film is over, with or without sound.
         return flow.screen() == fcop::Screen::Menu || (film && film_name == name && film->sound().seconds >= seconds);
     };
+    const fcop::Bindings original = original_layout(game);
     // The menu behind F10. Unseen it stays shut, as nobody could close it; a test may ask for it.
     std::unique_ptr<InternalMenu> internal;
     if (!o.background || std::getenv("FUTURECOP_MENU_TEST")) {
         fcop::hud::Art glyphs;
         if (!fcop::hud::load_art(fcop::load_mission(game.root + L"\\missions\\GlblData"), glyphs))
             return fail(1, L"Cannot read the font from " + game.root + L"\\missions\\GlblData");
-        internal = std::make_unique<InternalMenu>(std::move(glyphs.font), fcop::destinations(game.root));
+        internal = std::make_unique<InternalMenu>(std::move(glyphs.font), fcop::destinations(game.root), original);
     }
     fcop::Image behind;  // the frame the open menu stands on, empty while it is closed
     std::string row = "closed";
@@ -665,7 +681,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             window.resize(to.cx, to.cy);
         }
         if (mission) {
-            mission->set_controls(bindings(o, settings));
+            mission->set_controls(bindings(o, settings, original));
             mission->set_volumes(fcop::volumes_of(settings));
         }
         if (film) film->set_volume(fcop::volumes_of(settings).films);
@@ -884,7 +900,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             mission = std::make_unique<Mission>(
                 window, std::move(*loaded), original_controls(o, settings), say, weapons(o, flow.menu.choice),
                 flow.menu.choice.opponent[flow.menu.choice.arena], difficulty(o, flow.menu.choice));
-            mission->set_controls(bindings(o, settings));
+            mission->set_controls(bindings(o, settings, original));
             mission->set_volumes(fcop::volumes_of(settings));
             mission->secrets(flow.menu.choice.secret);
             if (std::exchange(boosted, false)) mission->boost();

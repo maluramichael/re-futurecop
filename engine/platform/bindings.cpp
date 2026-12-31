@@ -25,23 +25,11 @@ constexpr Binding kModernKeys[] = {
     {'F', kTransform}, {'V', kView},      {VK_CONTROL, kGun}, {'J', kGun},       {VK_MENU, kHeavy}, {'K', kHeavy},
     {'C', kSpecial},   {'L', kSpecial},   {'R', kTarget},     {'M', kMapKey},
 };
-// The numbers of the original's first joystick layout.
+// The original's first joystick layout, FCopLAPD.exe 0x48b030.
 constexpr Binding kOriginalPad[] = {
-    {kInputUp, kForward},
-    {kInputRight, kRight},
-    {kInputDown, kBack},
-    {kInputLeft, kLeft},
-    {kInputY, kJump},
-    {kInputLB, kAction},
-    {kInputBack, kJinkLeft},
-    {kInputStart, kJinkRight},
-    {kInputRS, kView},
-    // Assumed: fire on the first three buttons, change target on the one that transforms with action.
-    {kInputA, kGun},
-    {kInputB, kHeavy},
-    {kInputX, kSpecial},
-    {kInputRB, kTarget},
-    {kInputLS, kMapKey},
+    {kInputUp, kForward}, {kInputRight, kRight},   {kInputDown, kBack},       {kInputLeft, kLeft}, {kInputY, kJump},
+    {kInputLB, kAction},  {kInputBack, kJinkLeft}, {kInputStart, kJinkRight}, {kInputRS, kView},   {kInputA, kGun},
+    {kInputB, kHeavy},    {kInputX, kSpecial},     {kInputRB, kTarget},       {kInputLS, kMapKey},
 };
 // An Xbox pad.
 constexpr Binding kModernPad[] = {
@@ -84,15 +72,18 @@ Bindings layout_bindings(Layout layout) {
     return {{std::begin(kModernKeys), std::end(kModernKeys)}, {std::begin(kModernPad), std::end(kModernPad)}};
 }
 
-Bindings bindings_of(const Settings& settings, Layout layout) {
+Bindings bindings_of(const Settings& settings, const Bindings& layout) {
     std::vector<Binding> keys, pad;
     for (std::size_t i = 0; i < kActionCount; ++i) {
         for (const int key : own_keys(settings.keys[i])) keys.push_back({key, button_of(i)});
         if (const int input = pad_input(settings.pad_buttons[i])) pad.push_back({input, button_of(i)});
     }
-    const Bindings base = layout_bindings(layout);
-    return {over_layout(keys, base.keys), over_layout(pad, base.pad), base.keys_chord && !has_button(keys, kTransform),
-            base.pad_chord && !has_button(pad, kTransform)};
+    return {over_layout(keys, layout.keys), over_layout(pad, layout.pad),
+            layout.keys_chord && !has_button(keys, kTransform), layout.pad_chord && !has_button(pad, kTransform)};
+}
+
+Bindings bindings_of(const Settings& settings, Layout layout) {
+    return bindings_of(settings, layout_bindings(layout));
 }
 
 bool can_bind(int virtual_key) {
