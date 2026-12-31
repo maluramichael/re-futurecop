@@ -150,7 +150,7 @@ RE_TEST(launcher_every_switch_has_a_control) {
 }
 
 RE_TEST(launcher_has_the_standard_pages) {
-    Rig rig;
+    const Rig rig;
     const std::vector<std::string> problems = standard_problems(rig.own.model);
     check(problems.empty(), "pages:" + listed(problems));
 }
