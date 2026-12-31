@@ -70,8 +70,8 @@ class Machine(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def test_steps(self):
-        self.assertEqual(check.options([]).steps, ["format", "tidy", "asan", "linux"])
-        self.assertEqual(check.options(["--full"]).steps, list(check.STEPS))
+        self.assertEqual(check.options([]).steps, ["format", "tidy", "xp", "asan", "linux"])
+        self.assertEqual(check.options(["--full"]).steps, [step for step in check.STEPS if step != "xp"])
         self.assertEqual(check.options(["--only", "format,tidy"]).steps, ["format", "tidy"])
         self.assertEqual(check.options(["--fix"]).steps, ["format"])
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -90,21 +90,39 @@ class Check(unittest.TestCase):
 
 
 class Release(unittest.TestCase):
-    def refusal(self, answers: dict[str, str], version: str = "0.3.0") -> str:
-        def output(*command: str) -> str:
-            return answers.get(" ".join(command[1:3]), "")
+    def refusal(self, answers: dict[tuple[str, ...], str], version: str = "0.6.0") -> str:
+        def run(*command: str) -> str:
+            return answers.get(command, "")
 
-        with mock.patch.object(release, "output", output), self.assertRaises(SystemExit) as raised, \
+        with mock.patch.object(release, "run", run), self.assertRaises(SystemExit) as raised, \
                 contextlib.redirect_stdout(io.StringIO()):
             release.main(["--version", version, "--dry-run"])
         return str(raised.exception)
 
     def test_refusals(self):
-        self.assertIn("0.3.0", self.refusal({}, "v1"))
-        self.assertIn("not clean", self.refusal({"status --porcelain": " M a"}))
-        self.assertIn("origin/master", self.refusal({"rev-parse HEAD": "a", "rev-parse origin/master": "b"}))
-        self.assertIn("exists", self.refusal({"tag -l": "v0.3.0"}))
-        self.assertIn("GitHub", self.refusal({"remote get-url": "git@example.org:a/b.git"}))
+        self.assertIn("0.6.0", self.refusal({}, "v1"))
+        self.assertIn("not clean", self.refusal({("git", "status", "--porcelain", "--untracked-files=no"): " M a"}))
+        self.assertIn("origin/master", self.refusal({("git", "rev-parse", "HEAD"): "a", ("git", "rev-parse", "origin/master"): "b"}))
+        self.assertIn("exists", self.refusal({("git", "tag", "-l", "v0.6.0"): "v0.6.0"}))
+
+    def test_release_requires_all_three_downloads(self):
+        names = release.RELEASE_FILES
+        self.assertEqual(names, ["re-futurecop-setup", "re-futurecop-portable", "re-futurecop-linux"])
+        self.assertEqual(release.missing_release_files(names, names), [])
+        self.assertEqual(release.missing_release_files(names[:1], names), names[1:])
+
+    def test_release_refuses_a_green_build_without_the_portable_zip(self):
+        notes = "> [!WARNING]\n> Early build.\n\nFuture Cop 0.6.0\n\n## New since 0.5.0\n"
+        with mock.patch.object(Path, "read_text", return_value=notes):
+            reason = self.refusal({
+                ("git", "tag", "-l"): "v0.5.0",
+                ("git", "remote", "get-url", "--all", "--push", "origin"): "git@github.com:someone/re-futurecop.git",
+                ("gh", "run", "list", "-R", "someone/re-futurecop", "-c", "", "--workflow", "build.yml",
+                 "--json", "conclusion,databaseId"): '[{"databaseId": 2, "conclusion": "success"}]',
+                ("gh", "api", "repos/someone/re-futurecop/actions/runs/2/artifacts?per_page=100"):
+                    '{"artifacts": [{"name": "re-futurecop-setup"}, {"name": "re-futurecop-linux"}]}',
+            })
+        self.assertIn("has no re-futurecop-portable", reason)
 
 
 class Slice(unittest.TestCase):

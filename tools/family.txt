@@ -1,0 +1,1 @@
+gate reports  2026-12-31, FUT-7577: enable checks for all nine player reports.

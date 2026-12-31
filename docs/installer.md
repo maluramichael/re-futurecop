@@ -42,7 +42,7 @@ Exit codes: 0 ok, 1 failed or unknown switch, 3 no game data in the folder (with
 
 ## Release
 
-1. Write the text of the release in `tools/release-notes.md`, commit and push.
+1. Write the release version and notes in `tools/release-notes.md`, then commit and push.
 2. `uv run --no-project python -I tools/build_setup.py --version x.y.z` builds the setup on Windows and runs the tests without game data (`--full`: with game data too). `--portable` also packs `re-futurecop-<version>-portable.zip` with game, launcher and licences, which CI attaches to the release beside the setup.
-3. When the build of the push is green: `uv run --no-project python -I tools/release.py --version x.y.z` (`--dry-run` first if wanted). It refuses a dirty work tree, a commit that is not `origin/master` and an existing tag, then pushes the tag `v<version>`.
-4. `.github/workflows/build.yml` builds from that tag and creates the GitHub release with the setup, `LICENSE`, `NOTICE` and the notes.
+3. When the build of the push is green: `uv run --no-project python -I tools/release.py --version x.y.z` (`--dry-run` first if wanted). The tool requires a clean checkout of `origin/master`, a new tag, valid release notes and a green build with the setup, portable ZIP and Linux archive. It then pushes the tag `v<version>`.
+4. `.github/workflows/build.yml` builds from that tag and creates the GitHub release with the setup, portable ZIP, Linux archive, `LICENSE`, `NOTICE` and the notes.

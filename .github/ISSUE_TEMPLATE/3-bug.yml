@@ -11,18 +11,20 @@ body:
       description: And what you did just before.
     validations:
       required: true
+  # game:start
   - type: input
-    id: mission
+    id: level
     attributes:
       label: Mission or arena
       placeholder: Zuma Beach, at the magnet
     validations:
       required: false
+  # game:end
   - type: textarea
     id: log
     attributes:
-      label: Log file
-      description: Drag in futurecop.log, which lies next to futurecop.exe and is new with every start, so take it before you start again. Or paste the error message. Remove private paths if there are any.
+      label: Log or error message
+      description: Remove private paths if there are any.
     validations:
       required: false
   - type: textarea
@@ -30,18 +32,28 @@ body:
     attributes:
       label: Screenshots or clip
       description: Drag them in here. Best are two of the same spot, the original and ours.
+  # game:start
   - type: dropdown
     id: language
     attributes:
-      label: Your copy of the game
-      options: [US CD, Other language, Other (say which below)]
+      label: Language you played in
+      options: [English, German, Other]
     validations:
       required: true
+  # game:end
   - type: input
     id: version
     attributes:
       label: Version of the engine
-      description: The number in the launcher, or the commit you built.
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  # game:start
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [US CD, Other edition, Not sure]
     validations:
       required: true
   - type: input
@@ -49,3 +61,4 @@ body:
     attributes:
       label: System, difficulty, controls
       placeholder: Windows 11, normal, modern
+  # game:end

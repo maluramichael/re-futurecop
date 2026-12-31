@@ -5,11 +5,9 @@
 >
 > **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
-All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
-
 Enemies drive and aim as in the original.
 
-**New since 0.5.0**
+## New since 0.5.0
 
 - Launcher and F10 menu: "Window mode" with window or borderless instead of the check for borderless full screen. Your
   settings are kept; an older `window=window` in `futurecop.ini` is now written as `window=windowed`.
@@ -26,7 +24,7 @@ Enemies drive and aim as in the original.
 - The F10 menu has the tabs Game, Picture, Sound, Controls and Cheats. Keys and gamepad buttons are in Controls, the
   menu key is set by pressing it.
 
-**New since 0.4.0**
+### Changes already in 0.5.0
 
 - Vehicles and soldiers on paths choose their way at every junction as the original does, so many now come after you.
 - The walker leans its cockpit and arm guns toward the locked target. Vehicles, turrets and enemy shots aim at the
@@ -43,7 +41,7 @@ Enemies drive and aim as in the original.
 - The launcher now also builds on Linux and macOS. There you still build the game from the source, there is no
   download yet.
 
-**The game**
+### Crime War and Precinct Assault
 
 - All eight Crime War missions can be played from start to end, with radio messages, bosses, briefing films and
   credits.
@@ -51,18 +49,24 @@ Enemies drive and aim as in the original.
   his ten levels, a match runs to the result screen, and Bug Hunt opens once the other five maps are beaten.
 - F10 opens a menu in the main menu or in a level, with the settings of the launcher. With "Cheats" ticked
   in the launcher it also jumps into every level.
-- Not there yet: two players and network games. Some shots and effects are still drawn as plain shapes. A
-  gamepad is read but has hardly been tried.
+## Not there yet
 
-**Install**
+Two players and network games. Some shots and effects are still drawn as plain shapes.
+Gamepad support has had little testing.
 
-- `re-futurecop-setup.exe` installs for your user, without admin rights. It asks for your own CD or installation of
-  Future Cop: L.A.P.D. and changes nothing there. No game files are included.
+## What you need
+
+- Your own CD or installation of Future Cop: L.A.P.D. No game files are included.
 - Needs Windows XP SP3 or later with Direct3D 9 and works on 64 bit Windows 10 and 11. A real XP machine is not tested.
 - Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not
   tried.
+## Install
+
+- `re-futurecop-setup.exe` installs for your user without admin rights. It asks where your copy of the game is and leaves it as it is.
 - The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").
 
 ## Portable
 
 - `re-futurecop-<version>-portable.zip` is the same game without the installer: unpack it anywhere you can write to and start `re-futurecop-launcher.exe`. Settings and saved game stay in that folder, nothing goes into the registry.
+
+All the games we are rebuilding are listed at [games.devnetik.de](https://games.devnetik.de).

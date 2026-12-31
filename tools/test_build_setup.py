@@ -1,6 +1,6 @@
 """Tests of the portable zip in build_setup.py, with a made up repo:
 
-    uv run --no-project python -I tools/test_build_setup.py
+    uv run --no-project python -I templates/tools/test_build_setup.py
 """
 from __future__ import annotations
 

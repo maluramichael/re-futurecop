@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks our own C++ code on macOS and Linux, the counterpart of tools/check.py for the pre-push hook (handbook 26):
-#   sh tools/check.sh          clang-format and check_unused_parameters.py over all files, a build with
+#   sh tools/check.sh          clang-format and check_unused_parameters.py over all files, anvil_first.py, a build with
 #                              AddressSanitizer, clang-tidy with the rules of .clang-tidy over the changed .cpp, the
 #                              tests without game data
 #   sh tools/check.sh --all    clang-tidy over all .cpp of the build
@@ -74,6 +74,18 @@ if [ -f tools/check_unused_parameters.py ]; then
     fail "parameters that the Windows release build rejects"
 else
   echo "tools/check_unused_parameters.py is missing (re-playbook/templates/tools): C4100 only shows up in the CI"
+fi
+if [ -f tools/check_family.py ]; then
+  uv run --no-project python -I tools/check_family.py --gate ||
+    fail "check_family.py has findings: layout, documents or release notes"
+else
+  echo "tools/check_family.py is missing (re-playbook/templates/tools): layout and documents are not checked"
+fi
+
+# Shared code lives once in anvil (handbook 27): on once the game has copied the script.
+if [ -f tools/anvil_first.py ]; then
+  uv run --no-project python -I tools/anvil_first.py --gate --source-optional ||
+    fail "anvil_first.py: use anvil instead of an own copy, see the lines above"
 fi
 
 if [ ! -f tools/build-mac.sh ] && [ -z "$target" ]; then

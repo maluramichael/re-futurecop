@@ -4,8 +4,9 @@ body:
   - type: markdown
     attributes:
       value: Screenshots always help. Please do not attach game files.
+  # game:start
   - type: input
-    id: mission
+    id: level
     attributes:
       label: Mission or arena
       placeholder: Zuma Beach, at the magnet
@@ -19,6 +20,7 @@ body:
       options: [Feel and camera, Speed, Health and damage, Mechanics, Enemies, Mission and triggers, Sound and radio, Picture, Language]
     validations:
       required: true
+  # game:end
   - type: textarea
     id: here
     attributes:
@@ -45,25 +47,36 @@ body:
     attributes:
       label: Screenshots or clip
       description: Drag them in here. Best are two of the same spot, the original and ours.
+  # game:start
   - type: dropdown
     id: language
     attributes:
-      label: Language of your copy
-      options: [English, German, Another (say which below)]
+      label: Language you played in
+      options: [English, German, Other]
     validations:
       required: true
+  # game:end
   - type: input
     id: version
     attributes:
       label: Version of the engine
-      description: The number in the launcher, or the commit you built.
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  # game:start
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [US CD, Other edition, Not sure]
     validations:
       required: true
   - type: input
     id: setup
     attributes:
-      label: Your copy of the game, system, difficulty, controls
-      placeholder: US CD, Windows 11, normal, modern
+      label: System, difficulty, controls
+      placeholder: Windows 11, normal, modern
+  # game:end
   - type: checkboxes
     id: credit
     attributes:

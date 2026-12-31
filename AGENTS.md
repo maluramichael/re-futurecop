@@ -4,14 +4,21 @@ re-futurecop is a new engine in C++ for Future Cop: L.A.P.D. (PC, 1998). It read
 
 ## Hard limits
 
-- Never add game files, disc images, original programs, decompiler output (also not renamed or translated line by line), Ghidra projects or archives, and no rebuilt original functions, not even as a reference. The engine takes no code from the original EXE. The only art of the game in the repository is what the engine shows in its own screenshots (`docs/images`, `tools/shots.py`) and the banner and launcher pictures composed from it (`docs/images/banner.jpg`, `launcher/art/`).
-- Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `FCopLAPD.exe 0x44d960`.
+- Never add game files, original programs or decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `FCopLAPD.exe 0x44d960`.
 - Never download the game or ask for a download. Without game data, work with the tests that need none.
-- Do not copy texts of the game into the repository. The engine reads them at run time.
-- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Keep apart what is proven (checked on real files, held by a test) and what is guessed, in the code comment, the docs and the pull request.
-- Do not claim a test, a mission or a screenshot you did not run. Say what is untested.
-- Everything checked in is public: no credentials, machine names, user paths or internal addresses. No names of other people or projects, apart from contributors who agreed, `LICENSE`, `NOTICE` and the git author. That is also why no code of others is taken over, and what others know about the game is checked on the game data.
+- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
+- Do not claim a test, a level or a screenshot you did not run. Say what is untested.
 - Do not open issues or pull requests without your user having read them.
+
+## Future Cop limits
+
+<!-- game:start -->
+- Keep disc images, Ghidra projects and rebuilt original functions out of the repo. The engine takes no code from the original EXE.
+- The only art of the game in the repository is what the engine shows in its own screenshots (`docs/images`, `tools/shots.py`) and the banner and launcher pictures composed from it (`docs/images/banner.jpg`, `launcher/art/`).
+- Do not copy texts of the game into the repository. The engine reads them at run time.
+- Keep apart what is proven (checked on real files, held by a test) and what is guessed in the code comments and docs.
+- Everything checked in is public. Keep credentials, machine names, user paths and internal addresses out. Name only contributors who agreed, the projects credited in `LICENSE` and `NOTICE`, and the git author. Use code written for this engine and verify information about the original on game data.
+<!-- game:end -->
 
 ## Git
 
@@ -32,7 +39,7 @@ Requirements: [docs/building.md](docs/building.md). The game data belong in `.lo
 
 Working on one place of a mission route: `FUTURECOP_PART=08:105-118` with the mission's case runs only that part, with the ways of the run before (see [docs/building.md](docs/building.md#testing-a-part-of-a-mission)).
 
-A long search, build or parallel run gets a time limit, and on Windows a hard memory limit too (`guard.limit()` from `tools/guard.py`, which works only there).
+A long search, build or parallel run gets a time and memory limit. Use `tools/guard.py --seconds <limit> <command>` for a standalone run. On Windows the limit uses a job, and on macOS and Linux a watcher monitors the process tree.
 
 Shared code (launcher widgets, menu, test framework and more) is [anvil](https://github.com/maluramichael/anvil), fetched by CMake on the fixed tag in `CMakeLists.txt`. Never copy it into this repository, changes to it belong there. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`).
 
@@ -68,6 +75,7 @@ Tools, in Python with `uv run --no-project python -I <tool>`:
 | `tools/testmap.py` | prints the test cases the current changes pick |
 | `tools/sauber.py` | long files, duplicates, wrong layers and more; the pre-push hook runs it with `--gate` against `.sauber-basis.json`, CI does not. Its messages are German |
 | `tools/anvil_bump.py` | shows or raises the anvil tag, see [Build and test](#build-and-test) |
+| `tools/check_family.py --gate` | checks the repository layout, documents, release notes and player report coverage |
 | `tools/doc_check.py` | docs rule: at most 300 lines per file, every file in the index, no dead links or `docs/` paths |
 | `tools/progress.py --record` | takes a full test run over into `progress/`, chart and README |
 | `tools/xp_check.py <setup.exe>` | finds imports Windows XP does not have |
