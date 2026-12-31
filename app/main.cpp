@@ -178,10 +178,10 @@ struct Script {
     // A line that waits for the game: put back until it has come, or dropped. false for every other line.
     bool waits(const std::string& line) {
         char word[64] = {};
-        float seconds = 0;
+        float length = 0;
         // A loaded machine gets to a film late, so a fixed wait would end before its sound.
-        if (heard && std::sscanf(line.c_str(), "heard %63s %f", word, &seconds) == 2) {
-            if (!heard(word, seconds)) lines.push_front(line);
+        if (heard && std::sscanf(line.c_str(), "heard %63s %f", word, &length) == 2) {
+            if (!heard(word, length)) lines.push_front(line);
             return true;
         }
         // Through the menu: waits for the mission behind the loading picture. A won mission is already gone when the
