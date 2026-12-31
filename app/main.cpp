@@ -610,6 +610,87 @@ int record(const Options& o, const fcop::GameData& game) {
     return run_showcase(showcase, game, say);
 }
 
+// The film the menu flow shows, and for the log what sound it had.
+struct FilmShow {
+    std::unique_ptr<fcop::Film> film;
+    std::string name;
+
+    void end() {
+        if (!film) return;
+        const fcop::Film::Sound sound = film->sound();
+        char line[96];
+        std::snprintf(line, sizeof line, "film %s sound: %.1f s, peak %d", name.c_str(), sound.seconds, sound.peak);
+        say(line);
+        film.reset();
+    }
+    // Opens the film of the screen when it changes and shows its frame. false when it is over or cannot be played: the
+    // flow has been told.
+    bool step(fcop::Flow& flow, fcop::Window& window, fcop::Image& picture, const std::wstring& films,
+              const fcop::Settings& settings) {
+        if (!film || name != flow.film()) {
+            end();
+            name = flow.film();
+            const std::wstring path = films + L"\\" + std::wstring(name.begin(), name.end()) + L".mpg";
+            film = fcop::Film::open(path, true, fcop::volumes_of(settings).films);
+            flow.compose(picture);  // black until the first frame
+            window.set_picture(picture);
+            if (!film) {
+                say("cannot play " + fcop::utf8(path));
+                flow.film_finished();
+                return false;
+            }
+        }
+        if (film->frame(picture)) window.set_picture(picture);
+        if (!film->finished()) return true;
+        end();
+        flow.film_finished();
+        return false;
+    }
+};
+
+// The player's mouse and keys on the screens around the missions.
+void pass_to_flow(fcop::Flow& flow, const std::vector<fcop::Input>& inputs) {
+    for (const fcop::Input& in : inputs) {
+        switch (in.type) {
+            case fcop::Input::Move:
+                flow.move(in.x, in.y);
+                break;
+            case fcop::Input::Press:
+                flow.press(in.x, in.y);
+                break;
+            case fcop::Input::Release:
+                flow.release(in.x, in.y);
+                break;
+            case fcop::Input::Confirm:
+                flow.confirm_key();
+                break;
+            case fcop::Input::Escape:
+                flow.escape();
+                break;
+            case fcop::Input::Key:
+            case fcop::Input::KeyUp:
+                break;
+        }
+    }
+}
+
+// For the log.
+std::string screen_name(const fcop::Flow& flow) {
+    switch (flow.screen()) {
+        case fcop::Screen::Legal:
+            return "legal";
+        case fcop::Screen::Film:
+            return "film " + flow.film();
+        case fcop::Screen::Menu:
+            return "menu";
+        case fcop::Screen::Loading:
+            return "loading " + fcop::utf8(flow.files().container);
+        case fcop::Screen::Done:
+            break;
+    }
+    return "";
+}
+
 int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o by value: the menu takes switches back
     say("step: reading the menu pictures");
     const std::wstring art_path = game.root + L"\\febmp.bin";
@@ -645,20 +726,12 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
     std::unique_ptr<Level> loaded;  // read, waiting for the loading picture to have been seen
     DWORD loading_since = 0;        // 0: not on the loading picture
     fcop::MenuSounds sounds(game.root + L"\\FCopLAPD.exe");
-    std::unique_ptr<fcop::Film> film;
-    std::string film_name, state;
-    const auto end_film = [&] {
-        if (!film) return;
-        const fcop::Film::Sound sound = film->sound();
-        char line[96];
-        std::snprintf(line, sizeof line, "film %s sound: %.1f s, peak %d", film_name.c_str(), sound.seconds,
-                      sound.peak);
-        say(line);
-        film.reset();
-    };
+    FilmShow show;
+    std::string state;
     script.heard = [&](const std::string& name, float seconds) {
         // The menu: every film is over, with or without sound.
-        return flow.screen() == fcop::Screen::Menu || (film && film_name == name && film->sound().seconds >= seconds);
+        return flow.screen() == fcop::Screen::Menu ||
+               (show.film && show.name == name && show.film->sound().seconds >= seconds);
     };
     const fcop::Bindings original = original_layout(game);
     // The menu behind F10. Unseen it stays shut, as nobody could close it; a test may ask for it.
@@ -712,7 +785,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             mission->set_controls(bindings(o, settings, original));
             mission->set_volumes(fcop::volumes_of(settings));
         }
-        if (film) film->set_volume(fcop::volumes_of(settings).films);
+        if (show.film) show.film->set_volume(fcop::volumes_of(settings).films);
         say("setting changed");
     };
     DWORD last = GetTickCount();
@@ -818,28 +891,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             mission.reset();
             continue;  // the key that left is used up
         }
-        for (const fcop::Input& in : inputs) {
-            switch (in.type) {
-                case fcop::Input::Move:
-                    flow.move(in.x, in.y);
-                    break;
-                case fcop::Input::Press:
-                    flow.press(in.x, in.y);
-                    break;
-                case fcop::Input::Release:
-                    flow.release(in.x, in.y);
-                    break;
-                case fcop::Input::Confirm:
-                    flow.confirm_key();
-                    break;
-                case fcop::Input::Escape:
-                    flow.escape();
-                    break;
-                case fcop::Input::Key:
-                case fcop::Input::KeyUp:
-                    break;
-            }
-        }
+        pass_to_flow(flow, inputs);
         const DWORD now = GetTickCount();
         int passed = fcop::passed_ms(now, last);
         // On a loaded machine one turn takes seconds: the legal notice must not run out before a script's first key.
@@ -860,49 +912,14 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
         if (flow.screen() == fcop::Screen::Done) break;
 
         if (flow.screen() == fcop::Screen::Film) {
-            if (!film || film_name != flow.film()) {
-                end_film();
-                film_name = flow.film();
-                const std::wstring path = films + L"\\" + std::wstring(film_name.begin(), film_name.end()) + L".mpg";
-                film = fcop::Film::open(path, true, fcop::volumes_of(settings).films);
-                flow.compose(picture);  // black until the first frame
-                window.set_picture(picture);
-                if (!film) {
-                    say("cannot play " + fcop::utf8(path));
-                    flow.film_finished();
-                    continue;
-                }
-            }
-            if (film->frame(picture)) window.set_picture(picture);
-            if (film->finished()) {
-                end_film();
-                flow.film_finished();
-                continue;
-            }
+            if (!show.step(flow, window, picture, films, settings)) continue;
         } else {
-            end_film();
+            show.end();
             flow.compose(picture);
             window.set_picture(picture);
         }
 
-        std::string next;
-        switch (flow.screen()) {
-            case fcop::Screen::Legal:
-                next = "legal";
-                break;
-            case fcop::Screen::Film:
-                next = "film " + flow.film();
-                break;
-            case fcop::Screen::Menu:
-                next = "menu";
-                break;
-            case fcop::Screen::Loading:
-                next = "loading " + fcop::utf8(flow.files().container);
-                break;
-            case fcop::Screen::Done:
-                break;
-        }
-        if (next != state) say("screen " + (state = next));
+        if (const std::string next = screen_name(flow); next != state) say("screen " + (state = next));
         const int sound = flow.take_sound();
         if (sound >= 0 && !o.background) sounds.play(sound);
 
@@ -947,7 +964,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
         }
         Sleep(10);
     }
-    end_film();
+    show.end();
     return 0;
 }
 
