@@ -326,7 +326,12 @@ RE_TEST(report_start_failure) {
     view.attach(own);
     view.resize(1180, 740, 1);
     set_env("FUTURECOP_BACKGROUND", "");
-    check(write_file(join_path(folder.dir, "futurecop.exe"), ""), "place the fake game executable");
+#ifdef _WIN32
+    const char* const game = "futurecop.exe";
+#else
+    const char* const game = "futurecop";
+#endif
+    check(write_file(join_path(folder.dir, game), ""), "place the fake game executable");
     own.start(folder.dir, {"-data", folder.game});
 
     const std::string shots = join_path(FUTURECOP_SOURCE, ".tmp");
