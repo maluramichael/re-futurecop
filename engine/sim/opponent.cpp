@@ -44,6 +44,245 @@ struct Nearest {
     bool within(float cells) const { return who && away < cells; }
 };
 
+// What threatens its base, what of its own is near the player's, and what is nearest to itself.
+struct Survey {
+    Nearest threat_tank, threat_dreadnought;
+    Nearest player, dreadnought, tank, chopper, fortress, taken;
+    Nearest neutral;
+    Nearest own_dreadnought, own_tank;  // nearest to the player's base
+    int own_tanks = 0, turrets = 0;
+    bool own_fortress = false;
+};
+
+// The other side, the neutral turrets it has not taken and every turret.
+void survey_others(Survey& u, const Opponent& o, const Seen& s, const Vec3& self, unsigned& seed) {
+    const bool enemy = s.team == o.against;
+    const float from_base = combat_math::around(s.at, o.base);
+    if (s.kind == kTankClass) u.threat_tank.consider(s, from_base, 64);
+    if (s.kind == kDreadnoughtClass) u.threat_dreadnought.consider(s, from_base, 72);
+    // In the program a turret is two actors of class 8, its body and its gun part, both are counted.
+    if (s.kind == kTurretClass && s.team == o.team && from_base < 256) u.turrets += 2;
+    const float farther = (9 - o.level) * 0.5f;  // at a low level everything seems farther away
+    const float away = combat_math::around(s.at, self) + farther;
+    if (s.kind == kPlayerClass && !s.hidden) u.player.consider(s, away);
+    if (s.kind == kTankClass) u.tank.consider(s, away);
+    if (s.kind == kDreadnoughtClass) u.dreadnought.consider(s, away);
+    if (s.kind == kAircraftClass) (s.rank < kFortressRank ? u.chopper : u.fortress).consider(s, away);
+    if (s.kind != kNeutralClass) return;
+    if (enemy) {
+        u.taken.consider(s, away);
+        return;
+    }
+    // Program: the best so far grows by a chance with every one it looks at.
+    u.neutral.away += (roll(seed) & 0x3fff) / 8192.0f;
+    if (!u.neutral.who || away < u.neutral.away) u.neutral = {&s, away};
+}
+
+void survey_own(Survey& u, const Opponent& o, const Seen& s) {
+    const float from_theirs = combat_math::around(s.at, o.their_base);
+    if (s.kind == kTankClass && from_theirs <= 52) {
+        ++u.own_tanks;
+        u.own_tank.consider(s, from_theirs);
+    }
+    if (s.kind == kAircraftClass && s.rank >= kFortressRank) u.own_fortress = true;
+    if (s.kind == kDreadnoughtClass) u.own_dreadnought.consider(s, from_theirs, 60);
+}
+
+Survey survey(const Opponent& o, const std::vector<Seen>& seen, const Vec3& self, unsigned& seed) {
+    Survey u;
+    for (const Seen& s : seen) {
+        if (s.team == o.against || (s.kind == kNeutralClass && s.team != o.team) || s.kind == kTurretClass)
+            survey_others(u, o, s, self, seed);
+        else if (s.team == o.team)
+            survey_own(u, o, s);
+    }
+    return u;
+}
+
+// The plan and what it flies after and shoots at.
+struct Steering {
+    Opponent& o;
+    ScriptMachine& v;
+    const Vec3& self;
+    std::uint32_t& gun;
+    Orders& out;
+
+    void change(int plan) {
+        o.plan = plan;
+        v.set_variable(kPlan, plan);
+    }
+    // Flies after one of them and, when that one is in reach, its guns take it.
+    void go(std::uint32_t who) {
+        if (o.chase != who) out.chase = o.chase = who;
+    }
+    void attack(const Seen& s) {
+        if (o.chase == s.actor && gun == s.actor) return;
+        if (gun != s.actor && sim_math::hypot(s.at.x - self.x, s.at.z - self.z) < o.range) out.gun = gun = s.actor;
+        go(s.actor);
+    }
+};
+
+void defend(Steering& d, const Survey& u) {
+    const Opponent& o = d.o;
+    if (o.plan != kPlanDefence &&
+        (u.threat_dreadnought.who || u.threat_tank.who || (u.turrets < 10 && o.plan != kPlanAttack)))
+        d.change(kPlanDefence);
+    if (o.plan != kPlanDefence) return;
+    if (u.threat_dreadnought.who && (!u.threat_tank.who || u.threat_dreadnought.away <= u.threat_tank.away))
+        d.attack(*u.threat_dreadnought.who);
+    else if (u.threat_tank.who)
+        d.attack(*u.threat_tank.who);
+    else if (u.turrets < 10)
+        d.go(0);
+    else
+        d.change(kPlanFree);
+}
+
+// Two tanks or the dreadnought near the player's base.
+void lead_attack(Steering& d, const Survey& u) {
+    const Opponent& o = d.o;
+    if (o.plan == kPlanDefence) return;
+    if (o.plan != kPlanAttack && (u.own_tanks > 1 || u.own_dreadnought.who)) d.change(kPlanAttack);
+    if (o.plan != kPlanAttack) return;
+    if (u.own_dreadnought.who) {
+        if (o.chase != u.own_dreadnought.who->actor) {
+            const bool near_turret = d.gun == kNobody && u.neutral.within(8);
+            d.go(near_turret ? u.neutral.who->actor : u.own_dreadnought.who->actor);
+        }
+    } else if (u.own_tank.who) {
+        d.go(u.own_tank.who->actor);
+    } else {
+        d.change(kPlanFree);
+    }
+}
+
+// The free plan: the first that applies.
+void pick_target(Steering& d, const Survey& u) {
+    if (u.player.within(40) && u.player.who->weak) {
+        const bool fresh = d.o.chase != u.player.who->actor;
+        d.attack(*u.player.who);
+        if (fresh) d.v.set_variable(kComment, kChasesPlayer);
+    } else if (u.dreadnought.within(40)) {
+        d.attack(*u.dreadnought.who);
+    } else if (u.tank.within(32)) {
+        d.attack(*u.tank.who);
+    } else if (u.neutral.within(48)) {
+        d.go(u.neutral.who->actor);
+    } else if (u.chopper.within(24)) {
+        d.attack(*u.chopper.who);
+    } else if (u.taken.within(40)) {
+        d.go(u.taken.who->actor);
+    } else if (u.fortress.within(24)) {
+        d.attack(*u.fortress.who);
+    } else if (u.neutral.who) {
+        d.go(u.neutral.who->actor);
+    } else if (u.taken.who) {
+        d.go(u.taken.who->actor);
+    } else {
+        d.out.to_point = true;
+    }
+}
+
+// The guns take the player along when he is in reach.
+void shoot_player_in_passing(Steering& d, const Survey& u) {
+    const Seen* player = u.player.who;
+    if (!player || d.gun == player->actor) return;
+    const bool busy = d.gun != kNobody && ((u.dreadnought.who && d.gun == u.dreadnought.who->actor) ||
+                                           (u.tank.who && d.gun == u.tank.who->actor));
+    if (!busy && sim_math::hypot(player->at.x - d.self.x, player->at.z - d.self.z) < d.o.range) {
+        d.out.gun = player->actor;
+        d.v.set_variable(kComment, kAttacks);
+    }
+}
+
+// What it buys. It takes the points and raises the orders, timers in the scripts make the units.
+void pay(ScriptMachine& v, int order, int units, int price, int count) {
+    add(v, order, units);
+    add(v, kPoints, -price);
+    if (count >= 0) add(v, count, units);
+}
+
+int room(const ScriptMachine& v, int count) {
+    return kUnits - v.variable(count);
+}
+
+bool owns(const Opponent& o, const ScriptMachine& v, int outpost) {
+    return v.variable(kOwner + outpost) == o.team;
+}
+
+void buy_outposts(const Opponent& o, ScriptMachine& v) {
+    for (const int k : kOrder[o.coin]) {
+        if (v.variable(kOwner + k)) continue;
+        if (v.variable(kPoints) < kOutpostPrice) continue;
+        v.set_variable(kOwner + k, o.team);
+        add(v, kPoints, -kOutpostPrice);
+        if (v.variable(kPoints) < kOutpostPrice) break;
+    }
+}
+
+void buy_defence(const Opponent& o, ScriptMachine& v, const Survey& u, const Vec3& self, unsigned& seed) {
+    if (o.level > 8 && (u.threat_dreadnought.within(18) || u.threat_tank.within(16)) && v.variable(kTanks) < kUnits &&
+        v.variable(kPoints) > 0)
+        pay(v, kBaseTanks, 1, 1, kTanks);
+    const float home = combat_math::around(self, o.base) - o.level * 8;
+    if (v.variable(kChoppers) < (o.level >> 2) + 4) {
+        if (home < 64) {
+            int n = (roll(seed) & 3) + 4 + (o.level >> 2);
+            n = std::min({n, room(v, kChoppers), v.variable(kPoints)}) - 4 + (o.level >> 2) * 2;
+            if (n > 0) pay(v, kBaseChoppers, n, n, kChoppers);
+        }
+        if (home < 64 || v.variable(kChoppers) <= 9) {
+            for (const int k : {2, 3}) {
+                if (!owns(o, v, k)) continue;
+                int n = std::min(roll(seed) & 3, room(v, kChoppers));
+                const int left = v.variable(kPoints) - 5;
+                if (left < n * 2) n = left / 2;
+                if (n > 0) pay(v, kOutpostChoppers + 2 * k, n, 2 * n, kChoppers);
+            }
+        }
+    }
+    if (home < 64 && !u.own_fortress && v.variable(kPoints) > (roll(seed) & 7) + 0x41)
+        pay(v, kFortress, 1, kBigPrice, -1);
+}
+
+void buy_attack(const Opponent& o, ScriptMachine& v, unsigned& seed) {
+    const auto group = [&](int first_order, int count, int at_least, int spread, int extra) {
+        for (const int k : {0, 1}) {
+            if (!owns(o, v, k)) continue;
+            const int n = std::min((roll(seed) & spread) + extra + (o.level >> 2), room(v, count));
+            if (n > at_least && n * 2 <= v.variable(kPoints)) pay(v, first_order + 2 * k, n, 2 * n, count);
+        }
+    };
+    group(kOutpostTanks, kTanks, 6, 7, 5);
+    if (v.variable(kTanks) > 11) group(kOutpostChoppers, kChoppers, 3, 3, 2);
+}
+
+void buy_tanks(const Opponent& o, ScriptMachine& v, unsigned& seed) {
+    const int least = o.level + 6;
+    if (o.level >= (o.coin ? 8 : 6) || least > room(v, kTanks)) return;
+    for (const int k : {0, 1}) {
+        if (!owns(o, v, k)) continue;
+        const int n = std::min((roll(seed) & 7) + o.level + 4 + (o.level >> 2), room(v, kTanks));
+        if (least <= n && n * 2 <= v.variable(kPoints)) pay(v, kOutpostTanks + 2 * k, n, 2 * n, kTanks);
+    }
+    if (((v.variable(kOutpostsTaken) == 0 && o.level < 5) || (owns(o, v, 0) && owns(o, v, 1))) &&
+        v.variable(kTanks) < 2) {
+        int n = (roll(seed) & 3) + 6 + o.level;
+        if (v.variable(kRedOutposts) == 4) n += 6;
+        n = std::min(n, room(v, kTanks));
+        if (least <= n && n <= v.variable(kPoints)) pay(v, kBaseTanks, n, n, kTanks);
+    }
+}
+
+void buy_free(const Opponent& o, ScriptMachine& v, const Survey& u, unsigned& seed) {
+    if (!u.own_dreadnought.who && v.variable(kPoints) >= kBigPrice) pay(v, kDreadnought, 1, kBigPrice, -1);
+    buy_tanks(o, v, seed);
+    if (!o.coin && v.variable(kChoppers) < 1) {
+        const int n = std::min({(roll(seed) & 1) + 1, room(v, kChoppers), v.variable(kPoints)});
+        if (n > 0) pay(v, kBaseChoppers, n, n, kChoppers);
+    }
+}
+
 }  // namespace
 
 int opponent_hit_points(int level, int hit_points) {
@@ -106,211 +345,23 @@ void open_game(Opponent& o, ScriptMachine& v, unsigned& seed) {
 Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std::uint32_t gun, ScriptMachine& v,
               unsigned& seed) {
     Orders out;
-    // What threatens its base, what of its own is near the player's, and what is nearest to itself.
-    Nearest threat_tank, threat_dreadnought;
-    Nearest player, dreadnought, tank, chopper, fortress, taken;
-    Nearest neutral;
-    const Seen* own_dreadnought = nullptr;
-    float own_dreadnought_away = 0;
-    const Seen* own_tank = nullptr;
-    float own_tank_away = 0;
-    int own_tanks = 0, turrets = 0;
-    bool own_fortress = false;
-
-    const float farther = (9 - o.level) * 0.5f;  // at a low level everything seems farther away
-    for (const Seen& s : seen) {
-        const bool enemy = s.team == o.against;
-        if (enemy || (s.kind == kNeutralClass && s.team != o.team) || s.kind == kTurretClass) {
-            const float from_base = combat_math::around(s.at, o.base);
-            if (s.kind == kTankClass) threat_tank.consider(s, from_base, 64);
-            if (s.kind == kDreadnoughtClass) threat_dreadnought.consider(s, from_base, 72);
-            // In the program a turret is two actors of class 8, its body and its gun part, both are counted.
-            if (s.kind == kTurretClass && s.team == o.team && from_base < 256) turrets += 2;
-            const float away = combat_math::around(s.at, self) + farther;
-            if (s.kind == kPlayerClass && !s.hidden) player.consider(s, away);
-            if (s.kind == kTankClass) tank.consider(s, away);
-            if (s.kind == kDreadnoughtClass) dreadnought.consider(s, away);
-            if (s.kind == kAircraftClass) (s.rank < kFortressRank ? chopper : fortress).consider(s, away);
-            if (s.kind == kNeutralClass) {
-                if (enemy) {
-                    taken.consider(s, away);
-                } else {
-                    // Program: the best so far grows by a chance with every one it looks at.
-                    neutral.away += (roll(seed) & 0x3fff) / 8192.0f;
-                    if (!neutral.who || away < neutral.away) neutral = {&s, away};
-                }
-            }
-        } else if (s.team == o.team) {
-            const float from_theirs = combat_math::around(s.at, o.their_base);
-            if (s.kind == kTankClass && from_theirs <= 52) {
-                ++own_tanks;
-                if (!own_tank || from_theirs < own_tank_away) own_tank = &s, own_tank_away = from_theirs;
-            }
-            if (s.kind == kAircraftClass && s.rank >= kFortressRank) own_fortress = true;
-            if (s.kind == kDreadnoughtClass && from_theirs <= 60 &&
-                (!own_dreadnought || from_theirs < own_dreadnought_away))
-                own_dreadnought = &s, own_dreadnought_away = from_theirs;
-        }
-    }
-
+    const Survey u = survey(o, seen, self, seed);
     const int before = o.plan;
-    const auto change = [&](int plan) {
-        o.plan = plan;
-        v.set_variable(kPlan, plan);
-    };
-    // Flies after one of them and, when that one is in reach, its guns take it.
-    const auto go = [&](std::uint32_t who) {
-        if (o.chase != who) out.chase = o.chase = who;
-    };
-    const auto attack = [&](const Seen& s) {
-        if (o.chase == s.actor && gun == s.actor) return;
-        if (gun != s.actor && sim_math::hypot(s.at.x - self.x, s.at.z - self.z) < o.range) out.gun = gun = s.actor;
-        go(s.actor);
-    };
-
-    // Defence
-    if (o.plan != kPlanDefence &&
-        (threat_dreadnought.who || threat_tank.who || (turrets < 10 && o.plan != kPlanAttack)))
-        change(kPlanDefence);
-    if (o.plan == kPlanDefence) {
-        if (threat_dreadnought.who && (!threat_tank.who || threat_dreadnought.away <= threat_tank.away))
-            attack(*threat_dreadnought.who);
-        else if (threat_tank.who)
-            attack(*threat_tank.who);
-        else if (turrets < 10)
-            go(0);
-        else
-            change(kPlanFree);
-    }
-
-    // Attack: two tanks or the dreadnought near the player's base
-    if (o.plan != kPlanDefence) {
-        if (o.plan != kPlanAttack && (own_tanks > 1 || own_dreadnought)) change(kPlanAttack);
-        if (o.plan == kPlanAttack) {
-            if (own_dreadnought) {
-                if (o.chase != own_dreadnought->actor) {
-                    const bool near_turret = gun == kNobody && neutral.within(8);
-                    go(near_turret ? neutral.who->actor : own_dreadnought->actor);
-                }
-            } else if (own_tank) {
-                go(own_tank->actor);
-            } else {
-                change(kPlanFree);
-            }
-        }
-    }
-
-    // Free: the first that applies
+    Steering steering{o, v, self, gun, out};
+    defend(steering, u);
+    lead_attack(steering, u);
     if (o.plan == kPlanFree) {
-        if (player.within(40) && player.who->weak) {
-            const bool fresh = o.chase != player.who->actor;
-            attack(*player.who);
-            if (fresh) v.set_variable(kComment, kChasesPlayer);
-        } else if (dreadnought.within(40)) {
-            attack(*dreadnought.who);
-        } else if (tank.within(32)) {
-            attack(*tank.who);
-        } else if (neutral.within(48)) {
-            go(neutral.who->actor);
-        } else if (chopper.within(24)) {
-            attack(*chopper.who);
-        } else if (taken.within(40)) {
-            go(taken.who->actor);
-        } else if (fortress.within(24)) {
-            attack(*fortress.who);
-        } else if (neutral.who) {
-            go(neutral.who->actor);
-        } else if (taken.who) {
-            go(taken.who->actor);
-        } else {
-            out.to_point = true;
-        }
-        // The guns take the player along when he is in reach.
-        if (player.who && gun != player.who->actor &&
-            (gun == kNobody ||
-             (!(dreadnought.who && gun == dreadnought.who->actor) && !(tank.who && gun == tank.who->actor))) &&
-            sim_math::hypot(player.who->at.x - self.x, player.who->at.z - self.z) < o.range) {
-            out.gun = player.who->actor;
-            v.set_variable(kComment, kAttacks);
-        }
+        pick_target(steering, u);
+        shoot_player_in_passing(steering, u);
     }
     if (before != o.plan && o.plan == kPlanAttack) v.set_variable(kComment, kPlanTaken);
 
-    // What it buys. It takes the points and raises the orders, timers in the scripts make the units.
-    const auto pay = [&](int order, int units, int price, int count) {
-        add(v, order, units);
-        add(v, kPoints, -price);
-        if (count >= 0) add(v, count, units);
-    };
-    const auto room = [&](int count) { return kUnits - v.variable(count); };
-    const auto own = [&](int outpost) { return v.variable(kOwner + outpost) == o.team; };
-
-    if (o.plan != kPlanDefence) {
-        for (const int k : kOrder[o.coin]) {
-            if (v.variable(kOwner + k)) continue;
-            if (v.variable(kPoints) < kOutpostPrice) continue;
-            v.set_variable(kOwner + k, o.team);
-            add(v, kPoints, -kOutpostPrice);
-            if (v.variable(kPoints) < kOutpostPrice) break;
-        }
-    } else {
-        if (o.level > 8 && (threat_dreadnought.within(18) || threat_tank.within(16)) && v.variable(kTanks) < kUnits &&
-            v.variable(kPoints) > 0)
-            pay(kBaseTanks, 1, 1, kTanks);
-        const float home = combat_math::around(self, o.base) - o.level * 8;
-        if (v.variable(kChoppers) < (o.level >> 2) + 4) {
-            if (home < 64) {
-                int n = (roll(seed) & 3) + 4 + (o.level >> 2);
-                n = std::min({n, room(kChoppers), v.variable(kPoints)}) - 4 + (o.level >> 2) * 2;
-                if (n > 0) pay(kBaseChoppers, n, n, kChoppers);
-            }
-            if (home < 64 || v.variable(kChoppers) <= 9) {
-                for (const int k : {2, 3}) {
-                    if (!own(k)) continue;
-                    int n = std::min(roll(seed) & 3, room(kChoppers));
-                    const int left = v.variable(kPoints) - 5;
-                    if (left < n * 2) n = left / 2;
-                    if (n > 0) pay(kOutpostChoppers + 2 * k, n, 2 * n, kChoppers);
-                }
-            }
-        }
-        if (home < 64 && !own_fortress && v.variable(kPoints) > (roll(seed) & 7) + 0x41)
-            pay(kFortress, 1, kBigPrice, -1);
-    }
-
-    if (o.plan == kPlanAttack) {
-        const auto group = [&](int first_order, int count, int at_least, int spread, int extra) {
-            for (const int k : {0, 1}) {
-                if (!own(k)) continue;
-                const int n = std::min((roll(seed) & spread) + extra + (o.level >> 2), room(count));
-                if (n > at_least && n * 2 <= v.variable(kPoints)) pay(first_order + 2 * k, n, 2 * n, count);
-            }
-        };
-        group(kOutpostTanks, kTanks, 6, 7, 5);
-        if (v.variable(kTanks) > 11) group(kOutpostChoppers, kChoppers, 3, 3, 2);
-    }
-
-    if (o.plan == kPlanFree) {
-        if (!own_dreadnought && v.variable(kPoints) >= kBigPrice) pay(kDreadnought, 1, kBigPrice, -1);
-        const int least = o.level + 6;
-        if (o.level < (o.coin ? 8 : 6) && least <= room(kTanks)) {
-            for (const int k : {0, 1}) {
-                if (!own(k)) continue;
-                const int n = std::min((roll(seed) & 7) + o.level + 4 + (o.level >> 2), room(kTanks));
-                if (least <= n && n * 2 <= v.variable(kPoints)) pay(kOutpostTanks + 2 * k, n, 2 * n, kTanks);
-            }
-            if (((v.variable(kOutpostsTaken) == 0 && o.level < 5) || (own(0) && own(1))) && v.variable(kTanks) < 2) {
-                int n = (roll(seed) & 3) + 6 + o.level;
-                if (v.variable(kRedOutposts) == 4) n += 6;
-                n = std::min(n, room(kTanks));
-                if (least <= n && n <= v.variable(kPoints)) pay(kBaseTanks, n, n, kTanks);
-            }
-        }
-        if (!o.coin && v.variable(kChoppers) < 1) {
-            const int n = std::min({(roll(seed) & 1) + 1, room(kChoppers), v.variable(kPoints)});
-            if (n > 0) pay(kBaseChoppers, n, n, kChoppers);
-        }
-    }
+    if (o.plan != kPlanDefence)
+        buy_outposts(o, v);
+    else
+        buy_defence(o, v, u, self, seed);
+    if (o.plan == kPlanAttack) buy_attack(o, v, seed);
+    if (o.plan == kPlanFree) buy_free(o, v, u, seed);
     return out;
 }
 
