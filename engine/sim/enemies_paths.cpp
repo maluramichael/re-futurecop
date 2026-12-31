@@ -328,7 +328,8 @@ void Enemies::look_ahead(Enemy& e, const Combat& combat, const Player& player) {
     e.angle = turn_between(e.keeps_heading ? e.first_heading : towards(a, b), towards(b, c));
     const bool tilts =
         !e.level && turn_between(sim_math::atan2(b.y - a.y, length), sim_math::atan2(c.y - b.y, further)) != 0;
-    e.turning = !e.sharp && !(e.turns_back_at_once && e.next == e.from) && (e.angle > 0 || tilts);
+    const bool on_the_spot = e.sharp || (e.turns_back_at_once && e.next == e.from);
+    e.turning = !on_the_spot && (e.angle > 0 || tilts);
     e.bend = e.turning ? std::max(0.0f, std::min({length / 2, length - e.along, further / 2})) : 0;
 }
 

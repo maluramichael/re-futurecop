@@ -49,6 +49,46 @@ Extent extent(const Scene& scene, std::uint32_t model) {
     return {b.centre, b.radius, b.half.y};
 }
 
+// Its path block, the class fields from at.
+void take_path(Enemy& e, const Scene& scene, const Actor& a, std::size_t at) {
+    for (const ActorSlot& slot : a.slots) {
+        if (slot.type != "Cnet") continue;
+        const auto found = scene.paths.find(slot.number);
+        if (found == scene.paths.end() || found->second.empty()) continue;
+        // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the
+        // nodes, 6 the part of its speed it keeps in a turn (4096 all of it), 8 and 10 how fast it gets faster and
+        // slower.
+        const std::vector<PathNode>& net = found->second;
+        const Vec3 here{a.east, 0, -a.south};
+        int nearest = 0;
+        for (int i = 1; i < static_cast<int>(net.size()); ++i)
+            if (flat(net[i].at, here) < flat(net[nearest].at, here)) nearest = i;
+        e.path = &net;
+        e.from = nearest;
+        for (const int link : net[nearest].link)
+            if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
+        e.stopped = (a.i16(at) & 0x40) != 0;
+        e.cruise = e.wanted = path_speed(a.i16(at + 2));
+        e.in_turns = a.i16(at + 6) / 4096.0f;
+        if (a.kind == 26) e.soldier_bits = a.u8(59);
+        e.gain = path_change(a.i16(at + 8));
+        e.loss = path_change(a.i16(at + 10));
+        e.never_brakes = a.i16(at) & kNeverBrakes;
+        e.level = a.i16(at) & kLevel;
+        e.sharp = a.i16(at) & kSharp;
+        e.crawls_in_turns = a.i16(at) & kCrawlsInTurns;
+        e.turns_back_at_once = a.i16(at) & kTurnsBackAtOnce;
+        e.keeps_heading = a.i16(at) & kKeepsHeading;
+        e.leaves = (a.i16(at) & kLeaves) != 0;
+        e.height = a.i16(at + 4) * 16 / 8192.0f;
+        e.may_return = a.i16(at) & 1;
+        e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
+        e.seek = {a.u8(at + 18) & 0xF, a.i16(at + 12), a.i16(at + 16), a.i16(at + 14) * 16 / 8192.0f};
+        e.starting = e.to >= 0;
+        break;
+    }
+}
+
 }  // namespace
 
 bool Enemy::sees() const {
@@ -149,45 +189,6 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
 
     if (a.kind == kProp) return e;  // it has neither weapon nor path
 
-    const auto take_path = [&](std::size_t at) {
-        for (const ActorSlot& slot : a.slots) {
-            if (slot.type != "Cnet") continue;
-            const auto found = scene.paths.find(slot.number);
-            if (found == scene.paths.end() || found->second.empty()) continue;
-            // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the
-            // nodes, 6 the part of its speed it keeps in a turn (4096 all of it), 8 and 10 how fast it gets faster and
-            // slower.
-            const std::vector<PathNode>& net = found->second;
-            const Vec3 here{a.east, 0, -a.south};
-            int nearest = 0;
-            for (int i = 1; i < static_cast<int>(net.size()); ++i)
-                if (flat(net[i].at, here) < flat(net[nearest].at, here)) nearest = i;
-            e.path = &net;
-            e.from = nearest;
-            for (const int link : net[nearest].link)
-                if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
-            e.stopped = (a.i16(at) & 0x40) != 0;
-            e.cruise = e.wanted = path_speed(a.i16(at + 2));
-            e.in_turns = a.i16(at + 6) / 4096.0f;
-            if (a.kind == 26) e.soldier_bits = a.u8(59);
-            e.gain = path_change(a.i16(at + 8));
-            e.loss = path_change(a.i16(at + 10));
-            e.never_brakes = a.i16(at) & kNeverBrakes;
-            e.level = a.i16(at) & kLevel;
-            e.sharp = a.i16(at) & kSharp;
-            e.crawls_in_turns = a.i16(at) & kCrawlsInTurns;
-            e.turns_back_at_once = a.i16(at) & kTurnsBackAtOnce;
-            e.keeps_heading = a.i16(at) & kKeepsHeading;
-            e.leaves = (a.i16(at) & kLeaves) != 0;
-            e.height = a.i16(at + 4) * 16 / 8192.0f;
-            e.may_return = a.i16(at) & 1;
-            e.follow_ground = (a.i16(at) & 0x10) || a.kind == 26;
-            e.seek = {a.u8(at + 18) & 0xF, a.i16(at + 12), a.i16(at + 16), a.i16(at + 14) * 16 / 8192.0f};
-            e.starting = e.to >= 0;
-            break;
-        }
-    };
-
     const auto add = [&](std::size_t offset, int part = -1) {
         EnemyWeapon w;
         w.part = part;
@@ -218,7 +219,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     };
     if (a.kind == kForceField) {
         // No weapons; its path block starts at field 16 (program: InitForceField).
-        take_path(16);
+        take_path(e, scene, a, 16);
         return e;
     }
     if (a.kind == 28) {
@@ -275,7 +276,7 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     if (a.kind == kAircraftClass || a.kind == kOpponentClass) take_off(e, a);
     e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
-    if (follows_path(a.kind)) take_path(32);
+    if (follows_path(a.kind)) take_path(e, scene, a, 32);
     return e;
 }
 
