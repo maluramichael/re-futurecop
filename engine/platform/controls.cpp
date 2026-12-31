@@ -28,7 +28,69 @@ constexpr Key kModernKeys[] = {
     {'C', kSpecial},   {'L', kSpecial},   {'R', kTarget},     {'M', kMapKey},
 };
 
+// What a pad has to press, one bit each: the ten buttons in the numbers of winmm, both triggers and the d-pad.
+enum PadInput : unsigned {
+    kInputA = 1,
+    kInputB = 2,
+    kInputX = 4,
+    kInputY = 8,
+    kInputLB = 16,
+    kInputRB = 32,
+    kInputBack = 64,
+    kInputStart = 128,
+    kInputLS = 256,
+    kInputRS = 512,
+    kInputLT = 1024,
+    kInputRT = 2048,
+    kInputUp = 4096,
+    kInputRight = 8192,
+    kInputDown = 16384,
+    kInputLeft = 32768,
+};
+constexpr unsigned kNumbered = kInputLT - 1;
+
+struct PadKey {
+    unsigned input;
+    unsigned button;
+};
+// The numbers of the original's first joystick layout.
+constexpr PadKey kOriginalPad[] = {
+    {kInputUp, kForward},
+    {kInputRight, kRight},
+    {kInputDown, kBack},
+    {kInputLeft, kLeft},
+    {kInputY, kJump},
+    {kInputLB, kAction},
+    {kInputBack, kJinkLeft},
+    {kInputStart, kJinkRight},
+    {kInputRS, kView},
+    // vermutet: fire on the first three buttons, change target on the one that transforms with action.
+    {kInputA, kGun},
+    {kInputB, kHeavy},
+    {kInputX, kSpecial},
+    {kInputRB, kTarget},
+    {kInputLS, kMapKey},
+};
+// An Xbox pad.
+constexpr PadKey kModernPad[] = {
+    {kInputUp, kForward},  {kInputRight, kRight}, {kInputDown, kBack},    {kInputLeft, kLeft}, {kInputRT, kGun},
+    {kInputLT, kHeavy},    {kInputX, kSpecial},   {kInputRS, kTarget},    {kInputA, kJump},    {kInputB, kAction},
+    {kInputY, kTransform}, {kInputLB, kJinkLeft}, {kInputRB, kJinkRight}, {kInputBack, kView}, {kInputStart, kMapKey},
+};
+
 constexpr float kDeadZone = 0.25f;
+
+unsigned pad_inputs(const RawPad& raw) {
+    unsigned out = raw.buttons & kNumbered;
+    if (raw.z > 0.5f) out |= kInputLT;  // both triggers are one axis
+    if (raw.z < -0.5f) out |= kInputRT;
+    if (raw.hat < 0) return out;
+    if (raw.hat >= 31500 || raw.hat <= 4500) out |= kInputUp;
+    if (raw.hat >= 4500 && raw.hat <= 13500) out |= kInputRight;
+    if (raw.hat >= 13500 && raw.hat <= 22500) out |= kInputDown;
+    if (raw.hat >= 22500 && raw.hat <= 31500) out |= kInputLeft;
+    return out;
+}
 
 }  // namespace
 
@@ -97,44 +159,17 @@ void drop_spent(re::GamepadState& state, std::uint16_t& spent) {
 Pad read_pad(const re::GamepadState& state, bool original) {
     Pad pad;
     const RawPad raw = raw_from_gamepad(state);
-    const float x = raw.x, y = raw.y;
-    if (std::abs(x) > kDeadZone) pad.turn = static_cast<int>(x * 32);
-    if (y < -kDeadZone) pad.buttons |= kForward;
-    if (y > kDeadZone) pad.buttons |= kBack;
-    if (raw.hat >= 0) {
-        if (raw.hat >= 31500 || raw.hat <= 4500) pad.buttons |= kForward;
-        if (raw.hat >= 4500 && raw.hat <= 13500) pad.buttons |= kRight;
-        if (raw.hat >= 13500 && raw.hat <= 22500) pad.buttons |= kBack;
-        if (raw.hat >= 22500 && raw.hat <= 31500) pad.buttons |= kLeft;
-    }
-    const auto down = [&](int button) { return (raw.buttons & (1u << button)) != 0; };
+    if (std::abs(raw.x) > kDeadZone) pad.turn = static_cast<int>(raw.x * 32);
+    if (raw.y < -kDeadZone) pad.buttons |= kForward;
+    if (raw.y > kDeadZone) pad.buttons |= kBack;
+    const unsigned inputs = pad_inputs(raw);
     if (original) {
-        // The numbers of the original's first joystick layout.
-        if (down(3)) pad.buttons |= kJump;
-        if (down(4)) pad.buttons |= kAction;
-        if (down(4) && down(5)) pad.buttons |= kTransform;
-        if (down(6)) pad.buttons |= kJinkLeft;
-        if (down(7)) pad.buttons |= kJinkRight;
-        if (down(9)) pad.buttons |= kView;
-        // vermutet: fire on the first three buttons, change target on the one that transforms with action.
-        if (down(0)) pad.buttons |= kGun;
-        if (down(1)) pad.buttons |= kHeavy;
-        if (down(2)) pad.buttons |= kSpecial;
-        if (down(5)) pad.buttons |= kTarget;
-        if (down(8)) pad.buttons |= kMapKey;
+        for (const PadKey& k : kOriginalPad)
+            if (inputs & k.input) pad.buttons |= k.button;
+        if ((pad.buttons & kAction) && (pad.buttons & kTarget)) pad.buttons |= kTransform;
     } else {
-        // An Xbox pad. Both triggers are one axis.
-        if (raw.z < -0.5f) pad.buttons |= kGun;   // right trigger
-        if (raw.z > 0.5f) pad.buttons |= kHeavy;  // left trigger
-        if (down(2)) pad.buttons |= kSpecial;
-        if (down(9)) pad.buttons |= kTarget;
-        if (down(0)) pad.buttons |= kJump;
-        if (down(1)) pad.buttons |= kAction;
-        if (down(3)) pad.buttons |= kTransform;
-        if (down(4)) pad.buttons |= kJinkLeft;
-        if (down(5)) pad.buttons |= kJinkRight;
-        if (down(6)) pad.buttons |= kView;
-        if (down(7)) pad.buttons |= kMapKey;
+        for (const PadKey& k : kModernPad)
+            if (inputs & k.input) pad.buttons |= k.button;
     }
     return pad;
 }
