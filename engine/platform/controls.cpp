@@ -46,13 +46,13 @@ unsigned key_buttons(const std::function<bool(int)>& held, bool original) {
 }
 
 RawPad raw_from_gamepad(const re::GamepadState& state) {
-    constexpr float kStickEnd = 32767.0f, kTriggerEnd = 255.0f;
+    constexpr float kAxisEnd = 32767.0f, kTriggerEnd = 255.0f;
     constexpr re::GamepadButton kNumbers[] = {
         re::kPadA,    re::kPadB,     re::kPadX,         re::kPadY,         re::kPadLeftShoulder, re::kPadRightShoulder,
         re::kPadBack, re::kPadStart, re::kPadLeftThumb, re::kPadRightThumb};
     RawPad out;
-    out.x = state.left_x / kStickEnd;
-    out.y = -state.left_y / kStickEnd;
+    out.x = state.left_x / kAxisEnd;
+    out.y = -state.left_y / kAxisEnd;
     out.z = (state.left_trigger - state.right_trigger) / kTriggerEnd;
     unsigned bit = 1;
     for (const re::GamepadButton button : kNumbers) {
