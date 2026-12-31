@@ -10,6 +10,10 @@ You need your own CD of the game, or an installation that contains `FCopLAPD\mis
 
 Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
 
+## Without installing
+
+The [release](https://github.com/maluramichael/re-futurecop/releases/latest) also has `re-futurecop-<version>-portable.zip`. Unpack it anywhere you can write to, start `re-futurecop-launcher.exe` and choose the folder of your CD or installation. Settings, saved game and log stay in that folder, nothing is written to the registry and no admin rights are needed. To remove it, delete the folder. `futurecop.exe` also starts without the launcher, with `-data <folder>`; lying directly in the game folder it finds the data by itself.
+
 ## Installing without questions
 
 On Windows the setup also runs without a window:

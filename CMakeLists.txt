@@ -43,6 +43,8 @@ include(FetchContent)
 FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
+# The licence of the launcher's fonts at a fixed place, for the portable zip (tools/build_setup.py).
+configure_file("${anvil_SOURCE_DIR}/third_party/archivo/OFL.txt" "${CMAKE_BINARY_DIR}/OFL.txt" COPYONLY)
 
 # Warnings as errors for our own code only (after anvil, which sets its own).
 if(MSVC)

@@ -62,3 +62,7 @@ Enemies drive and aim as in the original.
 - Only the English US CD has been tried. Other languages, the budget release and patched or unpatched copies are not
   tried.
 - The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").
+
+## Portable
+
+- `re-futurecop-<version>-portable.zip` is the same game without the installer: unpack it anywhere you can write to and start `re-futurecop-launcher.exe`. Settings and saved game stay in that folder, nothing goes into the registry.

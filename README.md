@@ -127,7 +127,7 @@ The pictures are from the engine itself and show data of the original game.
 
 ## Get started
 
-1. Download `re-futurecop-setup.exe` from the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest).
+1. Download `re-futurecop-setup.exe` from the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest). Without an installer: `re-futurecop-<version>-portable.zip` from the same page, unpack it anywhere you can write to and start `re-futurecop-launcher.exe`.
 2. Point it to your game: the CD or an installed copy.
 3. Start re-futurecop and press Play.
 

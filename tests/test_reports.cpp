@@ -229,6 +229,47 @@ RE_TEST(report_wide_screen_the_picture_is_centred_and_the_mouse_reaches_its_corn
         }
 }
 
+RE_TEST(report_portable_the_zip_holds_what_the_setup_installs) {
+    const std::string tool = content(std::filesystem::u8path(FUTURECOP_SOURCE) / "tools/build_setup.py");
+    const size_t from = tool.find("PORTABLE = (");
+    check(from != std::string::npos, "the list of the zip");
+    const std::string list = tool.substr(from, tool.find("\n\n", from) - from);
+    const std::regex pair("\"[^\"]+\", \"([^\"]+)\"");
+    std::set<std::string> names;
+    for (std::sregex_iterator at(list.begin(), list.end(), pair), end; at != end; ++at) names.insert((*at)[1]);
+    check(names == std::set<std::string>{"futurecop.exe", "re-futurecop-launcher.exe", "LICENSE.txt", "NOTICE.txt",
+                                         "OFL.txt"},
+          "the files of the zip: " + std::to_string(names.size()));
+}
+
+#ifdef _WIN32
+RE_TEST(report_portable_game_and_launcher_write_no_registry_and_ask_for_no_admin) {
+    // The import names of the built programs, so anvil and the libraries count too.
+    for (const wchar_t* name : {L"futurecop.exe", L"re-futurecop-launcher.exe"}) {
+        const std::string exe = read(fcop::test::exe_folder() + L"\\" + name);
+        const std::string label = fcop::utf8(name);
+        check(exe.size() > 100000, label + " was read");
+        for (const char* word : {"RegCreateKey", "RegSetValue", "requireAdministrator", "highestAvailable"})
+            check(exe.find(word) == std::string::npos, label + " holds " + word);
+    }
+}
+
+RE_TEST(report_portable_the_game_starts_alone_and_takes_the_folder_it_lies_in_or_is_given) {
+    // Unpacked into the folder of the original, and started without the launcher. A missing mission file ends the start
+    // right after the folder was chosen, and the message names it.
+    const MadeUp beside(L"report-portable", L"M3A"), given(L"report-portable-given", L"Slim");
+    const std::wstring exe = beside.game + L"\\futurecop.exe";
+    check(CopyFileW((fcop::test::exe_folder() + L"\\futurecop.exe").c_str(), exe.c_str(), FALSE) != 0, "copy");
+    // In background mode no log file is written, the same lines go to stderr.
+    std::string alone, told;
+    check(fcop::test::run_program(exe, L"-background", alone) == 1, "stops: " + alone);
+    check(alone.find(fcop::utf8(beside.missions) + "\\M3A is missing.") != std::string::npos, alone);
+    check(fcop::test::run_program(exe, L"-background -data \"" + given.game + L"\"", told) == 1, "-data: " + told);
+    check(told.find(fcop::utf8(given.missions) + "\\Slim is missing.") != std::string::npos, told);
+    DeleteFileW(exe.c_str());
+}
+#endif
+
 RE_TEST(report_folder_names_space_and_alphabets) {
     // Umlauts, Cyrillic and a space in one path, for the game and for the program.
     const std::wstring name = L"report \u00C4\u00F6\u00FC \u0418\u0433\u0440\u044B";
