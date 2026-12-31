@@ -11,6 +11,9 @@ Enemies drive and aim as in the original.
 
 **New since 0.5.0**
 
+- Launcher and F10 menu: "Window mode" with window or borderless instead of the check for borderless full screen. Your
+  settings are kept; an older `window=window` in `futurecop.ini` is now written as `window=windowed`.
+- The launcher has a check "Close the launcher when the game starts", and the menu key is set by pressing it.
 - Every mission and arena plays its music.
 - Volume for effects, music, radio messages and films, in the launcher and in the F10 menu. They start at the level of
   the original, so the game is quieter than before.

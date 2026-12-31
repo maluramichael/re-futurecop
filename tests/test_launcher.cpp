@@ -126,9 +126,46 @@ RE_TEST(launcher_has_the_standard_pages) {
     check(problems.empty(), "pages:" + listed(problems));
 }
 
+RE_TEST(launcher_spells_the_settings_as_every_launcher) {
+    Rig rig;
+    const std::vector<std::string> problems = setting_problems(rig.own.model);
+    check(problems.empty(), "settings:" + listed(problems));
+    check(rig.own.set("menu_key", "F11") && rig.own.problems(false).empty() && rig.passes("-menukey F11"),
+          "F1 to F12: " + rig.own.command_preview());
+    rig.own.set("menu_key", "K");
+    check(!rig.own.problems(false).empty(), "no other key opens the menu");
+}
+
+// futurecop.ini as release 0.4.0 wrote it, with some values changed by the player.
+RE_TEST(launcher_shows_the_values_of_the_last_release) {
+    const std::string before =
+        "; re-futurecop. Command line switches go before these values.\r\n[futurecop]\r\n"
+        "data=%game%\r\nskip_intro=0\r\nwindow=window\r\nwidth=1280\r\nheight=960\r\ninteger_scale=1\r\n"
+        "borders=black\r\ncontrols=original\r\nmenu_key=F11\r\ncheats=1\r\nlauncher_args=\r\n";
+    Rig rig(before);
+    const auto shown = [&] {
+        std::string out;
+        for (const char* id :
+             {"skip_intro", "window", "window_size", "integer_scale", "borders", "controls", "menu_key", "cheats"})
+            out += rig.value(id) + " ";
+        return out;
+    };
+    check(shown() == "0 windowed 1280x960 1 black original F11 1 ", "as the player left them: " + shown());
+    check(rig.own.save(), "save");
+    std::string expected = ascii(content(rig.ini));
+    const size_t at = expected.find("window=windowed\r\n");
+    check(at != std::string::npos && expected.find("skip_intro=0") != std::string::npos &&
+              expected.find("menu_key=F11") != std::string::npos,
+          "the new word, the rest stays: " + expected);
+    const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
+    check(!game.skip_intro && !game.fullscreen && game.width == 1280 && game.integer_scale && !game.blur_borders &&
+              game.original_controls && game.menu_key == 11 && game.cheats,
+          "and the game reads them");
+}
+
 RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
     const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
-    check(written.size() == 47, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    check(written.size() == 48, "the keys of the new file:" + listed({written.begin(), written.end()}));
     Rig rig;
     std::set<std::string> held;
     for (const Control& control : rig.own.model.controls())
@@ -142,20 +179,21 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
         "height=600\r\nunknown_key=7\r\nlauncher_args=-level M2C\r\n";  // the line of an older launcher
     Rig rig(before);
     const std::string as_read = content(rig.ini);
-    check(rig.value("fullscreen") == "borderless" && rig.value("size") == "800x600" && rig.value("borders") == "blur",
-          "read as the game reads it: " + rig.value("fullscreen") + " " + rig.value("size"));
+    check(
+        rig.value("window") == "borderless" && rig.value("window_size") == "800x600" && rig.value("borders") == "blur",
+        "read as the game reads it: " + rig.value("window") + " " + rig.value("window_size"));
     // The engine turns an ANSI file into a Unicode one, nothing else changes.
     check(rig.own.save() && ascii(content(rig.ini)) == ascii(as_read), "nothing changed: " + ascii(content(rig.ini)));
     check(!rig.passes("-level") && rig.passes("-res 800x600"), rig.own.command_preview());
 
-    rig.own.set("fullscreen", "0");
-    rig.own.set("size", "1280x960");
+    rig.own.set("window", "windowed");
+    rig.own.set("window_size", "1280x960");
     rig.own.set("controls", "original");
     check(rig.own.save(), "save");
     const std::string after = ascii(content(rig.ini));
     check(after.find("; my note") != std::string::npos && after.find("unknown_key=7") != std::string::npos &&
               after.find("launcher_args=-level M2C") != std::string::npos &&
-              after.find("window=window\r\nwidth=1280\r\nheight=960") != std::string::npos,
+              after.find("window=windowed\r\nwidth=1280\r\nheight=960") != std::string::npos,
           "only the changed values: " + after);
     const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
     check(!game.fullscreen && game.width == 1280 && game.height == 960 && game.original_controls && game.skip_intro &&
@@ -175,7 +213,7 @@ RE_TEST(launcher_saves_a_game_folder_in_any_alphabet) {
 RE_TEST(launcher_writes_a_new_ini_with_its_comments) {
     Rig rig;
     check(!file_exists(rig.ini), "nothing is written when the launcher opens");
-    rig.own.set("borders", "0");
+    rig.own.set("borders", "black");
     check(rig.own.save(), "save");
     const std::string after = ascii(content(rig.ini));
     check(after.find("; re-futurecop.") == 0 && after.find("borders=black") != std::string::npos, "new file: " + after);
@@ -183,9 +221,9 @@ RE_TEST(launcher_writes_a_new_ini_with_its_comments) {
 
 RE_TEST(launcher_reads_odd_values_as_the_game_does) {
     Rig rig("[futurecop]\r\nskip_intro=yes\r\nwidth=800\r\nborders=none\r\ncontrols=ORIGINAL\r\nsfx_volume=900\r\n");
-    check(rig.value("skip_intro") == "0" && rig.value("size") == "0x0" && rig.value("borders") == "blur" &&
+    check(rig.value("skip_intro") == "1" && rig.value("window_size") == "0x0" && rig.value("borders") == "blur" &&
               rig.value("controls") == "original",
-          rig.value("skip_intro") + " " + rig.value("size") + " " + rig.value("borders"));
+          rig.value("skip_intro") + " " + rig.value("window_size") + " " + rig.value("borders"));
     check(rig.value("sfx_volume") == "100" && rig.value("music_volume") == "50", "volumes " + rig.value("sfx_volume"));
     check(rig.own.problems(false).empty(), "nothing to complain about");
 }
@@ -213,7 +251,7 @@ RE_TEST(launcher_writes_the_bindings_the_game_reads) {
     };
     check(pressed("\xC3\x96", 0xC0) == "`" && pressed("<", 0xE2) == "0xE2", "keys of a German keyboard by their code");
     check(pressed(",", 0) == "Comma" && pressed("K", 0) == "K", "without a code by the name");
-    check(pressed("F1", 0x70).empty() && pressed("F10", 0).empty(), "no cheat key and not F10");
+    check(pressed("F1", 0x70) == "F1" && pressed("Escape", 0x1B).empty(), "F1 to F12 for the menu key");
     rig.own.set("key_action", "F1");
     check(!rig.own.problems(false).empty(), "the cheat keys cannot be used");
 }
@@ -237,7 +275,7 @@ RE_TEST(launcher_takes_the_data_beside_it) {
 
 RE_TEST(launcher_says_what_is_wrong) {
     Rig rig;
-    rig.own.set("size", "800");
+    rig.own.set("window_size", "800");
     check(!rig.own.problems(false).empty(), "a size without a height");
     check(write_file(join_path(rig.folder.game, "missions/LAX1"), "CTRL"), "the file of the PlayStation");
     rig.own.recheck();
@@ -273,7 +311,7 @@ RE_TEST_DATA(launcher_starts_the_game_with_the_chosen_settings) {
     check(write_file(route, "wait 500\nshot " + shot + "\nquit\n"), "write the route");
     const std::wstring args = L"-background -ini \"" + fcop::wide(join_path(folder.dir, "futurecop.ini")) +
                               L"\" -data \"" + fcop::test::full_path(fcop::test::wide(game_dir)) +
-                              L"\" -set size=1280x960 -set \"-script=" + fcop::wide(route) + L"\" -play";
+                              L"\" -set window_size=1280x960 -set \"-script=" + fcop::wide(route) + L"\" -play";
     std::string text;
     check(fcop::test::run_program(fcop::test::exe_folder() + L"\\re-futurecop-launcher.exe", args, text) == 0,
           "Play waits for the game and returns its code: " + text);

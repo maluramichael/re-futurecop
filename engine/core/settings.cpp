@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cwchar>
 #include <string>
 
@@ -19,8 +20,8 @@ constexpr wchar_t kDefaults[] =
     "data=\r\n"
     "; 1: straight to the menu, 0: legal notice, logo and intro film as in the original\r\n"
     "skip_intro=1\r\n"
-    "; window or borderless (Alt+Enter toggles while running)\r\n"
-    "window=window\r\n"
+    "; windowed or borderless (Alt+Enter toggles while running)\r\n"
+    "window=windowed\r\n"
     "; window size, 0: the largest whole multiple of 640x480 that fits the screen\r\n"
     "width=0\r\n"
     "height=0\r\n"
@@ -67,6 +68,8 @@ constexpr wchar_t kDefaults[] =
     "menu_key=F10\r\n"
     "; 1: that menu has a teleporter into every level, for testers\r\n"
     "cheats=0\r\n"
+    "; 1: the launcher closes when the game starts\r\n"
+    "close_on_play=1\r\n"
     "; frames per second on the picture: off, small or detailed (Ctrl+F11 in the game)\r\n"
     "performance_display=off\r\n"
     "; top_left, top_right, bottom_left or bottom_right\r\n"
@@ -136,6 +139,16 @@ std::wstring text(const std::wstring& path, const wchar_t* key) {
 
 }  // namespace
 
+int menu_key_number(const std::string& name) {
+    if (name.size() < 2 || (name[0] != 'F' && name[0] != 'f')) return 0;
+    const long f = std::strtol(name.c_str() + 1, nullptr, 10);
+    return f >= 1 && f <= 12 ? static_cast<int>(f) : 0;
+}
+
+void rename_old_words(const std::wstring& path) {
+    if (_wcsicmp(text(path, L"window").c_str(), L"window") == 0) save_value(path, L"window", L"windowed");
+}
+
 Settings load_settings(const std::wstring& path) {
     Settings s;
     if (!exists(path)) {
@@ -146,12 +159,16 @@ Settings load_settings(const std::wstring& path) {
     const auto number = [&](const wchar_t* key, int fallback) {
         return static_cast<int>(GetPrivateProfileIntW(kSection, key, fallback, path.c_str()));
     };
+    const auto on = [&](const wchar_t* key, bool fallback) {
+        const std::string word = utf8(text(path, key));
+        return word.empty() ? fallback : reads_on(word);
+    };
     const auto word = [&](const wchar_t* key, const wchar_t* value) {
         return _wcsicmp(text(path, key).c_str(), value) == 0;
     };
     s.data = text(path, L"data");
-    s.skip_intro = number(L"skip_intro", 1) != 0;
-    s.integer_scale = number(L"integer_scale", 0) != 0;
+    s.skip_intro = on(L"skip_intro", true);
+    s.integer_scale = on(L"integer_scale", false);
     s.width = number(L"width", 0);
     s.height = number(L"height", 0);
     s.fullscreen = word(L"window", L"borderless");
@@ -161,17 +178,13 @@ Settings load_settings(const std::wstring& path) {
         s.keys[i] = utf8(text(path, wide(kActionSettings[i].key).c_str()));
         s.pad_buttons[i] = utf8(text(path, wide(kActionSettings[i].pad).c_str()));
     }
-    s.cheats = number(L"cheats", 0) != 0;
+    s.cheats = on(L"cheats", false);
     s.performance = re::perf::level_from(utf8(text(path, L"performance_display")));
     s.performance_corner = re::perf::corner_from(utf8(text(path, L"performance_corner")));
     for (const VolumeSetting& v : kVolumeSettings)
         if (const std::wstring percent = text(path, wide(v.key).c_str()); !percent.empty())
             s.*v.value = static_cast<int>(std::clamp(std::wcstol(percent.c_str(), nullptr, 10), 0L, 100L));
-    const std::wstring key = text(path, L"menu_key");
-    if (key.size() > 1 && (key[0] == L'F' || key[0] == L'f')) {
-        const int f = static_cast<int>(std::wcstol(key.c_str() + 1, nullptr, 10));
-        if (f >= 1 && f <= 12) s.menu_key = f;
-    }
+    if (const int f = menu_key_number(utf8(text(path, L"menu_key")))) s.menu_key = f;
     return s;
 }
 
@@ -183,7 +196,7 @@ bool save_settings(const std::wstring& path, const Settings& s) {
     };
     put(L"data", s.data);
     put(L"skip_intro", s.skip_intro ? L"1" : L"0");
-    put(L"window", s.fullscreen ? L"borderless" : L"window");
+    put(L"window", s.fullscreen ? L"borderless" : L"windowed");
     put(L"width", std::to_wstring(s.width));
     put(L"height", std::to_wstring(s.height));
     put(L"integer_scale", s.integer_scale ? L"1" : L"0");

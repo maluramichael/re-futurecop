@@ -91,8 +91,8 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | Key | Values (default first) |
 |---|---|
 | `data` | folder with the game data, empty: the folder of the EXE |
-| `skip_intro` | 1, 0: legal notice, logo and intro film as in the original |
-| `window` | `window`, `borderless` |
+| `skip_intro` | 1, 0: legal notice, logo and intro film as in the original. Every switch also reads `yes`, `on`, `true` and `no`, `off`, `false` |
+| `window` | `windowed`, `borderless` (an older `window` reads as `windowed`) |
 | `width`, `height` | 0: the largest whole multiple of 640x480 that fits the screen |
 | `integer_scale` | 0, 1 |
 | `borders` | `blur`, `black` |
@@ -101,6 +101,7 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `pad_forward` ... `pad_map` | empty: as the layout, else your own gamepad button |
 | `menu_key` | `F10`, `F1` to `F12` |
 | `cheats` | 0, 1: teleporter in that menu |
+| `close_on_play` | 1, 0: the launcher closes when the game starts |
 | `performance_display` | `off`, `small`, `detailed` |
 | `performance_corner` | `top_right`, `top_left`, `bottom_left`, `bottom_right` |
 | `master_volume` | 100, 0 to 100: everything but the clicks of the menu |

@@ -1,8 +1,10 @@
 #pragma once
 #include <array>
+#include <cstdlib>
 #include <string>
 
 #include "re/perf.h"
+#include "re/settings_keys.h"
 
 namespace fcop {
 
@@ -52,6 +54,13 @@ struct Settings {
     int master_volume = 100, sfx_volume = 50, music_volume = 50, voice_volume = 50, movie_volume = 50;
 };
 
+// A check box of the ini: the words of re::settings::parse_switch, else a number as before.
+inline bool reads_on(const std::string& word) {
+    return re::settings::parse_switch(word).value_or(std::atoi(word.c_str()) != 0);
+}
+// menu_key: 1 to 12 of "F1" to "F12", 0 for anything else.
+int menu_key_number(const std::string& name);
+
 // The volumes as futurecop.ini, the launcher and the menu in the game name them.
 struct VolumeSetting {
     const char* key;
@@ -71,6 +80,8 @@ Settings load_settings(const std::wstring& path);
 bool save_settings(const std::wstring& path, const Settings& settings);
 // One key only, for a change made while the game runs; a missing file is written with the defaults first.
 bool save_value(const std::wstring& path, const std::wstring& key, const std::wstring& value);
+// Words of older versions that are read as before get the spelling of today (window=window).
+void rename_old_words(const std::wstring& path);
 // Only the data key, without creating the file; empty when not set.
 std::wstring data_folder(const std::wstring& path);
 

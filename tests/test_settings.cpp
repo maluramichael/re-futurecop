@@ -102,6 +102,24 @@ RE_TEST(settings_are_saved_and_keep_what_the_player_wrote) {
           "reading the data folder creates nothing");
 }
 
+RE_TEST(settings_read_the_words_of_every_launcher) {
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-words.ini";
+    write(path, "[futurecop]\r\nskip_intro=1\r\ninteger_scale=1\r\ncheats=1\r\n");
+    const fcop::Settings digits = fcop::load_settings(path);
+    write(path, "[futurecop]\r\nskip_intro=Yes\r\ninteger_scale=on\r\ncheats=true\r\n");
+    const fcop::Settings words = fcop::load_settings(path);
+    check(digits.skip_intro && words.skip_intro && digits.integer_scale && words.integer_scale && digits.cheats &&
+              words.cheats,
+          "a word and 1 say the same");
+    write(path, "[futurecop]\r\nskip_intro=no\r\nwindow=window\r\n");
+    const fcop::Settings old = fcop::load_settings(path);
+    check(!old.skip_intro && !old.fullscreen, "no, and the window of an older file");
+    check(fcop::save_settings(path, old), "saved");
+    const std::string text = fcop::test::ascii(read(path));
+    check(text.find("window=windowed") != std::string::npos, "the new word: " + text);
+    DeleteFileW(path.c_str());
+}
+
 RE_TEST(settings_hold_the_volumes) {
     const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-volumes.ini";
     // From before there were volumes, with one written by hand, one emptied and two out of range.

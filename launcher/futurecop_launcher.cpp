@@ -10,6 +10,7 @@
 #include "platform/bindings.h"
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
+#include "re/launcher/standard.h"
 
 extern const unsigned char futurecop_title[], futurecop_lettering[], futurecop_spine[], futurecop_icon[];
 extern const unsigned int futurecop_title_size, futurecop_lettering_size, futurecop_spine_size, futurecop_icon_size;
@@ -47,6 +48,8 @@ ui::Theme theme() {
 
 namespace {
 
+constexpr int kF1 = 0x70, kF12 = 0x7B;  // virtual key codes, the keys menu_key can be
+
 // A row per action for the keyboard and one for the gamepad, empty: as the layout.
 void add_bindings(Model& model) {
     std::vector<std::string> names;
@@ -71,12 +74,17 @@ void add_bindings(Model& model) {
 
 std::string View::key_name(const ui::KeyInput& input) const {
     const int key = input.code ? input.code : re::key_from_name(input.name);
-    return can_bind(key) ? re::key_list_text({key}) : std::string();
+    // F1 to F12 too, for the menu key: the list of names of a row of an action leaves out what it cannot take.
+    return can_bind(key) || (key >= kF1 && key <= kF12) ? re::key_list_text({key}) : std::string();
 }
 
 bool Launcher::save() {
     const std::string& named = switches().ini;
-    if (!background() || !named.empty()) load_settings(wide(named.empty() ? join_path(dir(), "futurecop.ini") : named));
+    if (!background() || !named.empty()) {
+        const std::wstring path = wide(named.empty() ? join_path(dir(), "futurecop.ini") : named);
+        load_settings(path);
+        rename_old_words(path);
+    }
     return re::launcher::Launcher::save();
 }
 
@@ -90,55 +98,51 @@ void Launcher::declare() {
     // The engine reads the file itself. An unattended run of it takes nothing but data= from there, so only then the
     // launcher hands the settings on as switches; otherwise a switch would beat the Preferences of the running game.
     const auto unattended = [this](const Model&) { return background(); };
-    const auto setting = [&](const char* page, Kind kind, const char* id, const char* label,
-                             const char* key) -> Control& {
-        return model.add(page, kind, id, label).stored("game", "futurecop", key).passed_when(unattended);
-    };
+    const auto passed = [&](Control& c) -> Control& { return c.passed_when(unattended); };
+    const std::string in = "game", section = "futurecop";
 
-    model.add("", Kind::Path, "game_dir", "Game folder").stored("game", "futurecop", "data").as_switch("-data");
+    model.add("", Kind::Path, "game_dir", "Game folder").stored(in, section, "data").as_switch("-data");
 
     model.add_page("game", "Game");
-    setting("game", Kind::Check, "skip_intro", "Skip legal notice, logo and intro", "skip_intro")
-        .with_default("1")
-        .as_flag({"-skipintro"});
-    setting("game", Kind::Check, "cheats", "Cheats", "cheats")
+    passed(add_skip_intro(model, in, section)).with_help("The legal notice, logo and intro.").as_flag({"-skipintro"});
+    passed(add_cheats(model, in, section))
         .with_help("Adds the tab Teleporter to the menu behind F10.")
         .as_flag({"-cheats"});
+    add_close_on_play(model, in, section);
 
     model.add_page("picture", "Picture");
-    Control& size = model.add("picture", Kind::Choice, "size", "Window size");
-    size.choices.push_back({"0x0", "Automatic"});
+    Control& size = add_window_size(model, in, section);
+    size.choices = {{"0x0", "Automatic"}};
     for (const char* s : {"640x480", "960x720", "1280x960", "1440x1080", "1600x1200", "1920x1440"}) {
         std::string label = s;
         label.replace(label.find('x'), 1, " x ");
         size.choices.push_back({s, label});
     }
-    size.editable = true;
-    size.with_default("0x0")
+    passed(size)
         .with_help("Automatic is the largest whole multiple of 640x480 that fits the screen.")
-        .stored_size("game", "futurecop", "width", "height")
-        .as_switch("-res")
-        .passed_when(unattended);
+        .as_switch("-res");
     size.arg.none = "0x0";
-    setting("picture", Kind::Check, "fullscreen", "Borderless full screen", "window")
-        .with_words("borderless", "window")
-        .with_help("Alt+Enter toggles it while the game runs.")
-        .as_flag({"-fullscreen"}, {"-windowed"});
-    setting("picture", Kind::Check, "integer_scale", "Scale by whole numbers only", "integer_scale")
-        .as_flag({"-integer"});
-    setting("picture", Kind::Check, "borders", "Blurred borders", "borders")
-        .with_words("blur", "black")
-        .with_default("blur")
-        .with_help("Beside the 4:3 picture; off is black.")
-        .as_flag({"-borders", "blur"}, {"-borders", "black"});
-    add_performance_display(model, "picture", "game", "futurecop");
+    Control& window = passed(add_window_mode(model, in, section, false, "windowed"));
+    window.on = "borderless";  // the two switches of the game are those of a check box
+    window.off = "windowed";
+    window.as_flag({"-fullscreen"}, {"-windowed"});
+    passed(add_integer_scale(model, in, section)).as_flag({"-integer"});
+    passed(add_borders(model, in, section)).as_switch("-borders");
+    add_performance_display(model, "picture", in, section);
 
     model.add_page("sound", "Sound");
     for (const VolumeSetting& v : kVolumeSettings) {
-        Control& volume = model.add("sound", Kind::Slider, v.key, v.label)
-                              .stored("game", "futurecop", v.key)
-                              .with_range(0, 100, 5)
-                              .with_default(std::to_string(Settings{}.*v.value));
+        const int initial = Settings{}.*v.value;
+        const auto* const shared = std::find(std::begin(re::settings::kVolumeKeys), std::end(re::settings::kVolumeKeys),
+                                             std::string_view(v.key));
+        Control& volume =
+            shared != std::end(re::settings::kVolumeKeys)
+                ? add_volume(model, in, section,
+                             static_cast<re::settings::Volume>(shared - std::begin(re::settings::kVolumeKeys)), initial)
+                : model.add("sound", Kind::Slider, v.key, v.label)
+                      .stored(in, section, v.key)
+                      .with_range(0, 100, 5)
+                      .with_default(std::to_string(initial));
         volume.whole = true;
         if (v.value == &Settings::master_volume) volume.with_help("The clicks of the menu stay as they are.");
         if (v.value == &Settings::sfx_volume)
@@ -146,15 +150,14 @@ void Launcher::declare() {
     }
 
     model.add_page("controls", "Controls");
-    setting("controls", Kind::Choice, "controls", "Key layout", "controls")
+    passed(model.add("controls", Kind::Choice, "controls", "Key layout").stored(in, section, "controls"))
         .with_choices({{"modern", "Modern (W A S D)"}, {"original", "Original (number pad)"}})
         .with_default("modern")
         .with_help("Modern: W S A D, Q E side step, Space jump, F transform. Original: number pad, Z jump.")
         .as_switch("-controls");
-    Control& menu_key = setting("controls", Kind::Choice, "menu_key", "Key of the menu in the game", "menu_key");
-    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({"F" + std::to_string(f), "F" + std::to_string(f)});
-    menu_key.with_default("F10")
-        .with_help("Settings while you play. F10 held with F1 to F5 types the cheats of the original.")
+    Control& menu_key = passed(add_menu_key(model, in, section));
+    for (int key = kF1; key <= kF12; ++key) menu_key.key_names.push_back(re::key_list_text({key}));
+    menu_key.with_help("Settings while you play. F10 held with F1 to F5 types the cheats of the original.")
         .as_switch("-menukey");
 
     add_bindings(model);
@@ -177,16 +180,19 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     const auto word = [&](const char* one, const char* other) {
         return std::string(iequals(*value, one) ? one : other);
     };
-    if (control.id == "fullscreen") return word("borderless", "window");
-    if (control.id == "borders") return word("black", "blur");
+    if (control.id == re::settings::kWindowKey) return word("borderless", "windowed");
+    if (control.id == re::settings::kBordersKey) return word("black", "blur");
     if (control.id == "controls") return word("original", "modern");
-    if (control.id == "skip_intro" || control.id == "integer_scale" || control.id == "cheats")
-        return std::string(std::atoi(value->c_str()) ? "1" : "0");
+    if (control.kind == Kind::Check) return std::string(reads_on(*value) ? "1" : "0");
+    if (control.id == re::settings::kMenuKeyKey) {
+        const int f = menu_key_number(*value);
+        return f ? std::optional<std::string>("F" + std::to_string(f)) : std::nullopt;
+    }
     if (control.kind == Kind::Keys) return re::key_list_text(own_keys(*value));
     for (const ActionSetting& a : kActionSettings)
         if (control.id == a.pad) return pad_input_name(*value);
     if (control.kind == Kind::Slider) return std::to_string(std::clamp(std::atoi(value->c_str()), 0, 100));
-    if (control.id == "size") {
+    if (control.id == kWindowSizeId) {
         const int width = std::atoi(ini.get(ref.section, "width").value_or("").c_str());
         const int height = std::atoi(ini.get(ref.section, "height").value_or("").c_str());
         if (width <= 0 || height <= 0) return std::string("0");  // the game takes its own size then

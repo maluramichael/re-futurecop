@@ -22,7 +22,7 @@ constexpr re::menu::Style kStyle{{0, 0, fcop::kMenuWidth, fcop::kMenuHeight}, 48
 
 constexpr const char* kSizes[] = {"0x0", "640x480", "960x720", "1280x960", "1440x1080", "1600x1200", "1920x1440"};
 constexpr const char* kKeys[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"};
-constexpr const char* kWindows[] = {"window", "borderless"};
+constexpr const char* kWindows[] = {"windowed", "borderless"};
 constexpr const char* kBorders[] = {"black", "blur"};
 constexpr const char* kControls[] = {"modern", "original"};
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
@@ -56,7 +56,8 @@ std::string label_of(std::string_view id) {
     static const std::map<std::string, std::string, std::less<>> kLabels = {
         {"skip_intro", "Skip legal notice, logo and intro"},
         {"size", "Window size"},
-        {"fullscreen", "Borderless full screen"},
+        {"fullscreen", "Window mode"},
+        {"windowed", "window"},
         {"integer_scale", "Scale by whole numbers only"},
         {"borders", "Blurred borders"},
         {"controls", "Key layout"},
@@ -85,7 +86,7 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
     std::vector<Entry> out = {
         {"skip_intro", "Game", Kind::Toggle, "futurecop", "skip_intro", 1},
         choice("size", "Picture", "size", kSizes),
-        {"fullscreen", "Picture", Kind::Toggle, "futurecop", "window", 0, 0, 1, 1, kWindows},
+        choice("fullscreen", "Picture", "window", kWindows),
         {"integer_scale", "Picture", Kind::Toggle, "futurecop", "integer_scale"},
         {"borders", "Picture", Kind::Toggle, "futurecop", "borders", 1, 0, 1, 1, kBorders},
     };
