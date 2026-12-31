@@ -277,6 +277,16 @@ void Window::post_mouse(Input::Type type, POINT client) {
     if (type == Input::Release) PostMessageW(hwnd_, WM_LBUTTONUP, 0, position);
 }
 
+// The messages only say Shift and Ctrl; the side is in the scan code and in the bit of the extended keys.
+void Window::hold_side(WPARAM virtual_key, LPARAM state, bool down) {
+    if (virtual_key == VK_CONTROL) held_[(state & (1 << 24)) ? VK_RCONTROL : VK_LCONTROL] = down;
+    if (virtual_key != VK_SHIFT) return;
+    constexpr LPARAM kRightShift = 0x36;
+    // With both held Windows reports only the last one that comes up.
+    if (!down) held_[VK_LSHIFT] = held_[VK_RSHIFT] = false;
+    if (down) held_[((state >> 16) & 0xFF) == kRightShift ? VK_RSHIFT : VK_LSHIFT] = true;
+}
+
 void Window::post_key(int virtual_key, bool down, bool repeat) {
     // As the keyboard sends it: F10 is a system key.
     const bool system = virtual_key == VK_F10;
@@ -303,12 +313,14 @@ LRESULT CALLBACK Window::proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
                 ReleaseCapture();
                 return 0;
             case WM_KEYUP:
+                self->hold_side(wparam, lparam, false);
                 self->key(static_cast<int>(wparam), false, false);
                 return 0;
             case WM_KILLFOCUS:
                 self->held_.fill(false);
                 break;
             case WM_KEYDOWN:
+                self->hold_side(wparam, lparam, true);
                 self->key(static_cast<int>(wparam), true, (lparam & (1 << 30)) != 0);
                 return 0;
             // Alt is a fire button: keys pressed with it count, and Alt alone opens no menu.

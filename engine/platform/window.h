@@ -74,7 +74,7 @@ public:
     using Scene = std::function<bool(int width, int height)>;
     void set_scene(Scene scene) { scene_ = std::move(scene); }
     IDirect3DDevice9* device() const { return device_; }
-    // Whether a key is held down right now.
+    // Whether a key is held down right now. Shift and Ctrl also by side: 0xA0 to 0xA3, left and right Shift, then Ctrl.
     bool held(int virtual_key) const { return held_[virtual_key & 0xFF]; }
     // The first gamepad right now. Not present without the focus and in background mode.
     re::GamepadState gamepad() const;
@@ -121,6 +121,7 @@ private:
     void add(Input::Type type, POINT client);
     void key(int virtual_key, bool down, bool repeat);
 #ifdef _WIN32
+    void hold_side(WPARAM virtual_key, LPARAM state, bool down);
     bool upload(int times);
     void release_surfaces();
     static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);

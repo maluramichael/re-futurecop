@@ -19,6 +19,22 @@ SDL_Window* sdl(void* window) {
     return static_cast<SDL_Window*>(window);
 }
 
+// Left and right Shift and Ctrl as Windows numbers them, else 0.
+std::size_t side_key(SDL_Keycode key) {
+    switch (key) {
+        case SDLK_LSHIFT:
+            return 0xA0;
+        case SDLK_RSHIFT:
+            return 0xA1;
+        case SDLK_LCTRL:
+            return 0xA2;
+        case SDLK_RCTRL:
+            return 0xA3;
+        default:
+            return 0;
+    }
+}
+
 int virtual_key(const SDL_KeyboardEvent& e) {
     switch (e.keysym.sym) {
         case SDLK_KP_0:
@@ -243,6 +259,7 @@ void Window::handle(const void* sdl_event) {
         case SDL_KEYUP: {
             const int vk = virtual_key(e.key);
             const bool down = e.type == SDL_KEYDOWN;
+            if (const std::size_t side = side_key(e.key.keysym.sym)) held_[side] = down;
             if (vk == VK_RETURN && down && (e.key.keysym.mod & (KMOD_ALT | KMOD_GUI))) {
                 if (!e.key.repeat) set_fullscreen(!fullscreen_);
             } else if (vk > 0 && vk < 256) {

@@ -222,6 +222,48 @@ void check_mode(fcop::Window& window, Mode mode, const std::string& when) {
 
 }  // namespace
 
+RE_TEST(left_and_right_shift_and_ctrl_are_told_apart) {
+    fcop::Window window(L"test", 320, 240, gradient(320, 240));
+    struct Side {
+        int key;   // what both sides are
+        int side;  // as controls.txt of the original can name it
+#ifdef _WIN32
+        LPARAM scan;
+#else
+        SDL_Keycode sym;
+#endif
+    };
+#ifdef _WIN32
+    const Side sides[] = {
+        {VK_SHIFT, 0xA0, 0x2A}, {VK_SHIFT, 0xA1, 0x36}, {VK_CONTROL, 0xA2, 0x1D}, {VK_CONTROL, 0xA3, 0x11D}};
+#else
+    const Side sides[] = {{VK_SHIFT, 0xA0, SDLK_LSHIFT},
+                          {VK_SHIFT, 0xA1, SDLK_RSHIFT},
+                          {VK_CONTROL, 0xA2, SDLK_LCTRL},
+                          {VK_CONTROL, 0xA3, SDLK_RCTRL}};
+#endif
+    const auto send = [&](const Side& s, bool down) {
+#ifdef _WIN32
+        PostMessageW(window.handle(), down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(s.key), 1 | s.scan << 16);
+#else
+        SDL_Event e = {};
+        e.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+        e.key.keysym.sym = s.sym;
+        e.key.windowID = SDL_GetWindowID(static_cast<SDL_Window*>(window.handle()));
+        SDL_PushEvent(&e);
+#endif
+        window.pump();
+    };
+    for (const Side& s : sides) {
+        send(s, true);
+        for (const Side& other : sides)
+            check(window.held(other.side) == (other.side == s.side), "only that side: " + std::to_string(s.side));
+        check(window.held(s.key), "and the key as such");
+        send(s, false);
+        check(!window.held(s.side) && !window.held(s.key), "released: " + std::to_string(s.side));
+    }
+}
+
 RE_TEST(alt_enter_toggles_borderless_full_screen) {
     const fcop::Image source = gradient(320, 240);
     fcop::Window window(L"test", 500, 300, source);
