@@ -286,21 +286,18 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
 
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
-    // What it turns to: the target of its first gun that has one.
-    float bearing = 0;
-    const bool looks = watch(e, bearing, combat, player, world);
-    turn_guns(e, up, looks, bearing, combat);
+    turn_guns(e, up, watch(e, combat, player, world), combat);
     // A pop-up with an animation shoots with it, in peek().
     if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
     fire_guns(e, combat, player, world);
 }
 
-bool Enemies::watch(Enemy& e, float& bearing, Combat& combat, Player& player, World& world) {
+Enemies::Watch Enemies::watch(Enemy& e, Combat& combat, Player& player, World& world) {
     const Vec3 muzzle = combat.body(e.actor)->centre();
     const auto place_of = [&](const EnemyWeapon& w) {
         return w.target ? combat.body(w.target)->middle() : player.model_middle();
     };
-    bool looks = false;
+    Watch seen;
     const float step = e.halted ? 0 : e.turn * kSeconds;
     for (EnemyWeapon& w : e.weapons) {
         if (w.at_actor >= 0 || w.ahead) continue;
@@ -316,10 +313,10 @@ bool Enemies::watch(Enemy& e, float& bearing, Combat& combat, Player& player, Wo
             w.search = w.block.interval;
             w.seen = look(e, w, combat, player, world);
         }
-        if (w.seen && !looks) {
+        if (w.seen && !seen.looks) {
             // Program (UpdateTurretActor 0x41c3e0): a turret turns by the line from the middle of its gun.
-            bearing = towards(turret(e) ? gun_middle(e, w, combat) : muzzle, place_of(w));
-            looks = true;
+            seen.bearing = towards(turret(e) ? gun_middle(e, w, combat) : muzzle, place_of(w));
+            seen.looks = true;
         }
         if (w.tilts) {
             // Without a target it goes back level.
@@ -328,15 +325,15 @@ bool Enemies::watch(Enemy& e, float& bearing, Combat& combat, Player& player, Wo
             w.pitch += std::clamp(goal - w.pitch, -step, step);
         }
     }
-    return looks;
+    return seen;
 }
 
 // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays as
 // it was.
-void Enemies::turn_guns(Enemy& e, bool up, bool looks, float bearing, const Combat& combat) {
+void Enemies::turn_guns(Enemy& e, bool up, const Watch& seen, const Combat& combat) {
     const float step = e.halted ? 0 : e.turn * kSeconds;
-    if (e.kind == 26) looks = looks && e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points);
-    float goal = looks ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
+    const bool looks = seen.looks && (e.kind != 26 || e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points));
+    float goal = looks ? seen.bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
     if (e.popup.on && !(up && looks && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));
     if (e.popup.on && up && (e.popup.flags & kSpins)) e.aim = wrap(e.aim + step);

@@ -129,8 +129,12 @@ private:
                      World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, World& world);
     // The parts of shoot(): who each gun sees and the first bearing, the turn of the guns, the shots.
-    bool watch(Enemy& enemy, float& bearing, Combat& combat, Player& player, World& world);
-    void turn_guns(Enemy& enemy, bool up, bool looks, float bearing, const Combat& combat);
+    struct Watch {
+        bool looks = false;  // one of its guns sees a target
+        float bearing = 0;   // to the target of the first such gun
+    };
+    Watch watch(Enemy& enemy, Combat& combat, Player& player, World& world);
+    static void turn_guns(Enemy& enemy, bool up, const Watch& seen, const Combat& combat);
     void fire_guns(Enemy& enemy, Combat& combat, Player& player, World& world);
     void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, World& world);
     // The parts of peek() (sim/enemies_popup.cpp).
