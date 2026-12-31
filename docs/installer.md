@@ -22,12 +22,12 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 
 | Seite | Inhalt |
 |---|---|
-| Game | Vorspann überspringen |
+| Game | Vorspann überspringen, Cheats (Tab Teleporter im F10-Menü) |
 | Picture | Fenstergröße (auch frei eingetippt), randloses Vollbild, ganzzahlig skalieren, weiche Ränder |
+| Sound | Lautstärke: gesamt, Effekte, Musik, Funk, Filme |
 | Controls | moderne oder originale Tasten, Taste des F10-Menüs, eigene Tasten und Pad-Knöpfe je Aktion |
-| Workshop | für einen Start: Missionsdatei, ohne Menü spielen, Waffen, Kamera, Modell, Animationszeit, Skript, Bild; dauerhaft: weitere Schalter (`launcher_args`). Darunter die Kommandozeile |
 
-Jeder Schalter der Engine außer `-background` und jeder Schlüssel der ini hat ein Bedienelement, das halten `launcher_every_switch_has_a_control` und `launcher_every_key_of_the_ini_has_a_control`. Läuft der Launcher selbst unsichtbar, gibt er die Einstellungen als Schalter an die Engine weiter, weil die im Hintergrund nur `data` aus der Datei liest; sonst liest die Engine die Datei selbst, damit "Preferences" im Spiel weiter gelten.
+Jeder Schlüssel der ini und jeder Schalter der Engine hat ein Bedienelement, außer `-background` und den Werkzeugen für Entwickler ([switches.md](switches.md), durch den Launcher mit `-set -<Schalter>=<Wert>`). Das halten `launcher_every_switch_has_a_control` und `launcher_every_key_of_the_ini_has_a_control`. Läuft der Launcher selbst unsichtbar, gibt er die Einstellungen als Schalter an die Engine weiter, weil die im Hintergrund nur `data` aus der Datei liest; sonst liest die Engine die Datei selbst, damit "Preferences" im Spiel weiter gelten.
 
 Die Bilder in `launcher/art/` sind aus der Grafik des Spiels zusammengesetzt, nichts ist gezeichnet oder generiert: `title.png` randlos auf der Startseite, `lettering.png` darüber, `spine.png` als DVD-Rücken neben den Einstellungsseiten. Sie stehen in der EXE und brauchen keine Spieldaten. Schalter ohne Maus: `-data`, `-ini`, `-set id=wert`, `-save`, `-play`, `-tab`, `-shot <png>`, `-quit`, `-background`. Ohne `-ini` liest und schreibt ein unsichtbarer Lauf keine Einstellungen.
 

@@ -76,9 +76,7 @@ constexpr wchar_t kDefaults[] =
     "sfx_volume=50\r\n"
     "music_volume=50\r\n"
     "voice_volume=50\r\n"
-    "movie_volume=50\r\n"
-    "; more switches the launcher starts the game with, for developers (docs/architecture.md)\r\n"
-    "launcher_args=\r\n";
+    "movie_volume=50\r\n";
 
 bool exists(const std::wstring& path) {
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;

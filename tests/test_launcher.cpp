@@ -14,6 +14,7 @@
 #include "futurecop_launcher.h"
 #include "gfx/image.h"
 #include "platform/bindings.h"
+#include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "re/test.h"
 #include "sim/player.h"
@@ -86,22 +87,48 @@ struct Rig {
 
 RE_TEST(launcher_every_switch_has_a_control) {
     const std::set<std::string> read = in_source("app/main.cpp", "arg == L\"(-[a-z-]+)\"");
-    // -background: the launcher hands it on by itself and a control for it would leave a hidden game behind.
-    std::vector<std::string> switches(read.begin(), read.end());
-    switches.erase(std::remove(switches.begin(), switches.end(), "-background"), switches.end());
-    check(switches.size() > 15, "the parser of the game was read:" + listed(switches));
+    // The tools of developers, started by hand or with -set -NAME[=VALUE] through the launcher. -background: the
+    // launcher hands it on by itself and a control for it would leave a hidden game behind.
+    const std::set<std::string> kCommandLineOnly = {"-background",
+                                                    "-camera",
+                                                    "-difficulty",
+                                                    "-level",
+                                                    "-model",
+                                                    "-opponent",
+                                                    "-play",
+                                                    "-quit",
+                                                    "-script",
+                                                    "-shot",
+                                                    "-showcase-nomusic",
+                                                    "-showcase-record",
+                                                    "-showcase-speed",
+                                                    "-time",
+                                                    "-weapons"};
+    std::vector<std::string> switches;
+    std::set_difference(read.begin(), read.end(), kCommandLineOnly.begin(), kCommandLineOnly.end(),
+                        std::back_inserter(switches));
+    check(read.size() > 20, "the parser of the game was read:" + listed({read.begin(), read.end()}));
     Rig rig;
     const std::vector<std::string> missing = rig.own.model.uncovered_switches(switches);
     check(missing.empty(), "no control for" + listed(missing));
     for (const Control& control : rig.own.model.controls())
         check(!control.has_arg || control.arg.name.empty() || read.count(control.arg.name),
               "the game does not know " + control.arg.name);
-    check(!rig.own.model.find("-background"), "no control runs the game unseen");
+    for (const std::string& name : kCommandLineOnly) {
+        check(read.count(name), "the game does not know " + name);
+        check(rig.own.model.uncovered_switches({name}).size() == 1, "a control for " + name);
+    }
+}
+
+RE_TEST(launcher_has_the_standard_pages) {
+    Rig rig;
+    const std::vector<std::string> problems = standard_problems(rig.own.model);
+    check(problems.empty(), "pages:" + listed(problems));
 }
 
 RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
     const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
-    check(written.size() == 48, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    check(written.size() == 47, "the keys of the new file:" + listed({written.begin(), written.end()}));
     Rig rig;
     std::set<std::string> held;
     for (const Control& control : rig.own.model.controls())
@@ -112,14 +139,14 @@ RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
 RE_TEST(launcher_keeps_ini_files_of_players) {
     const std::string before =
         "; my note\r\n[futurecop]\r\ndata=%game%\r\nskip_intro=1\r\nwindow=Borderless\r\nwidth=800\r\n"
-        "height=600\r\nunknown_key=7\r\nlauncher_args=-level M2C\r\n";
+        "height=600\r\nunknown_key=7\r\nlauncher_args=-level M2C\r\n";  // the line of an older launcher
     Rig rig(before);
     const std::string as_read = content(rig.ini);
     check(rig.value("fullscreen") == "borderless" && rig.value("size") == "800x600" && rig.value("borders") == "blur",
           "read as the game reads it: " + rig.value("fullscreen") + " " + rig.value("size"));
     // The engine turns an ANSI file into a Unicode one, nothing else changes.
     check(rig.own.save() && ascii(content(rig.ini)) == ascii(as_read), "nothing changed: " + ascii(content(rig.ini)));
-    check(rig.passes("-level M2C") && rig.passes("-res 800x600"), rig.own.command_preview());
+    check(!rig.passes("-level") && rig.passes("-res 800x600"), rig.own.command_preview());
 
     rig.own.set("fullscreen", "0");
     rig.own.set("size", "1280x960");
@@ -127,6 +154,7 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     check(rig.own.save(), "save");
     const std::string after = ascii(content(rig.ini));
     check(after.find("; my note") != std::string::npos && after.find("unknown_key=7") != std::string::npos &&
+              after.find("launcher_args=-level M2C") != std::string::npos &&
               after.find("window=window\r\nwidth=1280\r\nheight=960") != std::string::npos,
           "only the changed values: " + after);
     const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
@@ -190,20 +218,11 @@ RE_TEST(launcher_writes_the_bindings_the_game_reads) {
     check(!rig.own.problems(false).empty(), "the cheat keys cannot be used");
 }
 
-RE_TEST(launcher_passes_what_the_workshop_says) {
+RE_TEST(launcher_passes_the_settings_when_unattended) {
     Rig rig;
     check(rig.passes("-windowed") && rig.passes("-borders blur") && rig.passes("-controls modern") &&
               rig.passes("-data ") && !rig.passes("-res") && !rig.passes("-level"),
           "unattended runs get the settings as switches: " + rig.own.command_preview());
-    const std::string dump = join_path(rig.folder.dir, "command.txt");
-    Rig weapons({}, {"-set", "-weapons=0 3 0", "-dump", dump});
-    check(weapons.own.run_switches() == std::optional<int>(0), "dump");
-    check(content(dump).find("-weapons 0 3 0") != std::string::npos, "three arguments, not one: " + content(dump));
-    rig.own.set("-level", "M2C");
-    rig.own.set("-camera", "1,2,3,4,5");
-    check(rig.passes("-level M2C") && rig.passes("-camera 1,2,3,4,5"), "viewer: " + rig.own.command_preview());
-    rig.own.set("-play", "1");
-    check(rig.passes("-play") && !rig.passes("-camera"), "a played mission has no free camera");
 }
 
 // No data= and no -data: the folder of the launcher is the game folder, as a player on Linux puts it together.
@@ -218,14 +237,8 @@ RE_TEST(launcher_takes_the_data_beside_it) {
 
 RE_TEST(launcher_says_what_is_wrong) {
     Rig rig;
-    const std::pair<const char*, const char*> wrong[] = {
-        {"size", "800"}, {"-weapons", "0 3"}, {"-weapons", "0 3 9"}, {"-camera", "1,2"}, {"-time", "-1"}};
-    for (const auto& [id, value] : wrong) {
-        rig.own.model.reset("*");
-        rig.own.set("-level", "M2C");
-        rig.own.set(id, value);
-        check(!rig.own.problems(false).empty(), std::string(id) + " = " + value);
-    }
+    rig.own.set("size", "800");
+    check(!rig.own.problems(false).empty(), "a size without a height");
     check(write_file(join_path(rig.folder.game, "missions/LAX1"), "CTRL"), "the file of the PlayStation");
     rig.own.recheck();
     check(!rig.own.folder_state().ok && rig.own.folder_state().text.find("big-endian") != std::string::npos,

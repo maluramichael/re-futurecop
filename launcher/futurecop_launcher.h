@@ -37,7 +37,6 @@ protected:
                                           const re::launcher::IniRef& ref) override;
     bool write_value(const re::launcher::Control& control, re::launcher::IniFile& ini,
                      const std::string& ini_id) override;
-    std::vector<std::string> arguments() override;
 };
 
 }  // namespace fcop::launcher

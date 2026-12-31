@@ -14,7 +14,7 @@ Uninstalling (Windows settings, Apps) keeps your settings and your saved game.
 
 ![The launcher](images/launcher.png)
 
-The launcher finds out whether your game data is complete, holds every setting and developer switch and starts the game. Mouse, keyboard and gamepad work.
+The launcher finds out whether your game data is complete, holds every setting and starts the game. Mouse, keyboard and gamepad work.
 
 Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, from `data=` in `futurecop.ini` or from its own folder. All switches are listed in [switches.md](switches.md).
 
@@ -24,7 +24,7 @@ The legal notice, logo and intro are skipped by default; the launcher or `skip_i
 
 The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2C -play -weapons 0 0 3` (here the shockwave). The hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version (F10 with F1 to F5) work as in the original.
 
-**F10** opens a menu over the main menu or a level: the settings of the launcher, which count at once, and the game stands still meanwhile. F10 or Esc closes it. The key can be changed there or in the launcher (F1 to F12). The menu opens when the key comes up, so F10 held with F1 to F5 still types the cheats. With "Teleporter for testers" ticked in the launcher (`cheats=1` in `futurecop.ini`) a tab "Teleporter" jumps into every level, with the weapons you carry, those of a new game or the hidden ones. A jump does not change your saved game.
+**F10** opens a menu over the main menu or a level: the settings of the launcher, which count at once, and the game stands still meanwhile. F10 or Esc closes it. The key can be changed there or in the launcher (F1 to F12). The menu opens when the key comes up, so F10 held with F1 to F5 still types the cheats. With "Cheats" ticked in the launcher (`cheats=1` in `futurecop.ini`) a tab "Teleporter" jumps into every level, with the weapons you carry, those of a new game or the hidden ones. A jump does not change your saved game.
 
 ## Controls
 

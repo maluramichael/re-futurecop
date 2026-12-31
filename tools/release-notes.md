@@ -17,6 +17,8 @@ Enemies drive and aim as in the original.
 - Gamepads are read through XInput on Windows. A and B skip the legal notice and the films, and the F10 menu works with
   the d-pad, A, B, LB and RB. An old gamepad or joystick without XInput is no longer read.
 - Your own keys and gamepad buttons for every action, in the launcher and in the F10 menu. A change counts at once.
+- The launcher has one check "Cheats" on page Game for the teleporter. The page with the developer switches is gone,
+  and `launcher_args` in `futurecop.ini` is no longer read.
 - With the original key layout the game takes over the keys you chose in the original (`controls.txt` in the game folder).
 
 **New since 0.4.0**
@@ -42,8 +44,8 @@ Enemies drive and aim as in the original.
   credits.
 - Precinct Assault is in the main menu: the "map" button switches to it. Sky Captain flies, shoots and buys units at
   his ten levels, a match runs to the result screen, and Bug Hunt opens once the other five maps are beaten.
-- F10 opens a menu in the main menu or in a level, with the settings of the launcher. With "Teleporter for testers"
-  ticked in the launcher it also jumps into every level.
+- F10 opens a menu in the main menu or in a level, with the settings of the launcher. With "Cheats" ticked
+  in the launcher it also jumps into every level.
 - Not there yet: two players and network games. Some shots and effects are still drawn as plain shapes. A
   gamepad is read but has hardly been tried.
 

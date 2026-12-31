@@ -49,11 +49,6 @@ def player_route(mission: str) -> str:
     return "\n".join(["click 430 300", "mission", *mission.splitlines(), "wait 2000", "quit"]) + "\n"
 
 
-def with_launcher_args(ini: str, args: str) -> str:
-    lines = [line for line in ini.splitlines() if not line.startswith("launcher_args=")]
-    return "\n".join([*lines, f"launcher_args={args}"]) + "\n"
-
-
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--no-build", action="store_true")
@@ -81,14 +76,13 @@ def main(argv: list[str] | None = None) -> None:
     route.write_text(player_route((REPO / "tests/playthrough/01_griffith_park.route").read_text(encoding="utf-8-sig")),
                      encoding="utf-8")
     ini = app / "futurecop.ini"
-    ini.write_text(with_launcher_args(ini.read_text(encoding="utf-16"), f'-skipintro -script "{route}"'),
-                   encoding="utf-16")
 
     begin = time.monotonic()
     game = ROOT / "game.log"
     with open(game, "wb") as log:
         launcher = subprocess.Popen([sys.executable, "-I", REPO / "tools/guard.py", app / "re-futurecop-launcher.exe",
-                                     "-ini", ini, "-play"], cwd=app, stderr=log)
+                                     "-ini", ini, "-set", "-skipintro", "-set", f"-script={route}", "-play"],
+                                    cwd=app, stderr=log)
         try:
             code = launcher.wait(LIMIT_MINUTES * 60)
         except subprocess.TimeoutExpired:

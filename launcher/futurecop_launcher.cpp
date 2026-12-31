@@ -9,7 +9,6 @@
 #include "data/game_data.h"
 #include "platform/bindings.h"
 #include "re/key_names.h"
-#include "re/launcher/command.h"
 #include "re/launcher/performance.h"
 
 extern const unsigned char futurecop_title[], futurecop_lettering[], futurecop_spine[], futurecop_icon[];
@@ -102,6 +101,9 @@ void Launcher::declare() {
     setting("game", Kind::Check, "skip_intro", "Skip legal notice, logo and intro", "skip_intro")
         .with_default("1")
         .as_flag({"-skipintro"});
+    setting("game", Kind::Check, "cheats", "Cheats", "cheats")
+        .with_help("Adds the tab Teleporter to the menu behind F10.")
+        .as_flag({"-cheats"});
 
     model.add_page("picture", "Picture");
     Control& size = model.add("picture", Kind::Choice, "size", "Window size");
@@ -156,108 +158,6 @@ void Launcher::declare() {
         .as_switch("-menukey");
 
     add_bindings(model);
-
-    // For one start only: passed to the game, never stored (but the last one, which the players' files have).
-    model.add_page("workshop", "Workshop", true);
-    setting("workshop", Kind::Check, "cheats", "Teleporter for testers", "cheats")
-        .in_group("Testing")
-        .with_help("In the game F10 opens a menu that takes you into every level.")
-        .as_flag({"-cheats"});
-    const char* const once = "For one start";
-    const auto level = [](const Model& m) { return m.value("-level").empty(); };
-    const auto viewer = [level](const Model& m) {
-        return level(m) || m.checked("-play") ? "Only with a mission and without playing it." : "";
-    };
-    Control& mission = model.add("workshop", Kind::Choice, "-level", "Open a mission file");
-    mission.choices.push_back({"", "Start at the menu"});
-    for (const char* name :
-         {"M2C", "M3A", "M3B", "OV", "LAX1", "LAX2", "M1A1", "M4A1", "ConFt", "HK", "Mp", "OVMP", "Slim", "Un", "JOKE"})
-        mission.choices.push_back({name, name});
-    mission.editable = true;
-    mission.in_group(once).with_help("A free camera over the map.").as_switch("-level");
-    model.add("workshop", Kind::Check, "-play", "Play it without the menu")
-        .in_group(once)
-        .as_flag({"-play"})
-        .disabled_when([level](const Model& m) { return level(m) ? "Choose a mission first." : ""; });
-    Control& difficulty = model.add("workshop", Kind::Choice, "-difficulty", "Difficulty");
-    difficulty.choices = {{"", "From the menu"}, {"0", "Hard"}, {"1", "Normal"}, {"2", "Easy"}};
-    difficulty.in_group(once).with_help("Without the menu it is normal.").as_switch("-difficulty");
-    model.add("workshop", Kind::Number, "-opponent", "Precinct Assault opponent")
-        .in_group(once)
-        .with_range(0, 9, 1)
-        .with_help("Its level on a Precinct Assault map played without the menu, 0 to 9.")
-        .as_switch("-opponent")
-        .disabled_when([](const Model& m) { return m.checked("-play") ? "" : "Play a mission without the menu."; });
-    model.find("-opponent")->whole = true;
-    model.add("workshop", Kind::Text, "-weapons", "Weapons")
-        .in_group(once)
-        .with_help("Gun, heavy and special weapon as the menu counts them, 0 to 4: 0 3 0.")
-        .as_switch("-weapons")
-        .with_check([](const Model&, const std::string& v) {
-            int a, b, c, end = 0;
-            const bool three = std::sscanf(v.c_str(), "%d %d %d %n", &a, &b, &c, &end) == 3 && !v[end];
-            return v.empty() || (three && std::min({a, b, c}) >= 0 && std::max({a, b, c}) <= 4)
-                       ? std::string()
-                       : "Weapons: three numbers from 0 to 4 with spaces.";
-        });
-    model.add("workshop", Kind::Text, "-camera", "Free camera")
-        .in_group(once)
-        .with_help("x,y,z,yaw,pitch and a field of view if you like.")
-        .as_switch("-camera")
-        .disabled_when(viewer)
-        .with_check([](const Model&, const std::string& v) {
-            float f[5];
-            return v.empty() || std::sscanf(v.c_str(), "%f,%f,%f,%f,%f", f, f + 1, f + 2, f + 3, f + 4) == 5
-                       ? std::string()
-                       : "Free camera: x,y,z,yaw,pitch with commas.";
-        });
-    model.add("workshop", Kind::Number, "-model", "Show one model only")
-        .in_group(once)
-        .with_range(0, 100000, 1)
-        .with_help("Its number in the mission, Enter or Space shows the next one.")
-        .as_switch("-model")
-        .disabled_when(viewer);
-    model.find("-model")->whole = true;
-    model.add("workshop", Kind::Number, "-time", "Animation time")
-        .in_group(once)
-        .with_range(0, 100000, 1)
-        .with_help("Seconds, for a picture or a script.")
-        .as_switch("-time")
-        .disabled_when(viewer);
-    Control& script = model.add("workshop", Kind::Path, "-script", "Script");
-    script.path_kind = PathKind::OpenFile;
-    script.filter = "Script|*.route;*.txt|All files|*.*";
-    script.in_group(once).with_help("Plays its inputs unseen and ends.").as_switch("-script");
-    const char* const videos = "Video of the autopilot";
-    Control& video = model.add("workshop", Kind::Path, "-showcase-record", "Record the run as a video");
-    video.path_kind = PathKind::SaveFile;
-    video.filter = "Video|*.mp4";
-    video.in_group(videos)
-        .with_help(
-            "Unseen, 1920 x 1080, needs ffmpeg. Every mission, or the mission file chosen above. Ends by itself.")
-        .as_switch("-showcase-record");
-    const auto no_video = [](const Model& m) { return m.value("-showcase-record").empty() ? "Record a video." : ""; };
-    model.add("workshop", Kind::Number, "-showcase-speed", "Speed of the video")
-        .in_group(videos)
-        .with_range(1, 1000, 0.1)
-        .with_help("1 is the speed of the game.")
-        .as_switch("-showcase-speed")
-        .disabled_when(no_video);
-    model.add("workshop", Kind::Check, "-showcase-nomusic", "No background music")
-        .in_group(videos)
-        .with_help("Effects and radio messages stay.")
-        .as_flag({"-showcase-nomusic"})
-        .disabled_when(no_video);
-    Control& shot = model.add("workshop", Kind::Path, "-shot", "Save the first picture");
-    shot.path_kind = PathKind::SaveFile;
-    shot.filter = "Picture|*.bmp";
-    shot.in_group(once).with_help("Unseen, ends after it.").as_switch("-shot");
-    model.add("workshop", Kind::Check, "-quit", "End after the first picture").in_group(once).as_flag({"-quit"});
-    model.add("workshop", Kind::Text, "launcher_args", "Extra switches")
-        .in_group("Every start")
-        .with_help("Added to the command line as typed.")
-        .stored("game", "futurecop", "launcher_args")
-        .as_switch("", Form::Raw);
 }
 
 FolderState Launcher::check_folder(const std::string& folder) {
@@ -300,18 +200,6 @@ bool Launcher::write_value(const Control& control, IniFile& ini, const std::stri
     if (control.id == "game_dir" && iequals(control.value, dir()))
         return ini.set(control.ini[0].section, control.ini[0].key, "");
     return re::launcher::Launcher::write_value(control, ini, ini_id);
-}
-
-// The engine takes the three weapons as three arguments.
-std::vector<std::string> Launcher::arguments() {
-    std::vector<std::string> out = model.arguments();
-    const auto at = std::find(out.begin(), out.end(), "-weapons");
-    if (at != out.end() && at + 1 != out.end()) {
-        const std::vector<std::string> three = split_command_line(*(at + 1));
-        const auto next = out.erase(at + 1);
-        out.insert(next, three.begin(), three.end());
-    }
-    return out;
 }
 
 }  // namespace fcop::launcher

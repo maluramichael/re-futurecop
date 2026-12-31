@@ -35,6 +35,8 @@ Started without any switch, `futurecop.exe` opens the main menu and takes the ga
 
 Free camera of `-level`: W A S D move, E and Q go up and down, arrows or a drag with the left button look around, Shift is faster, Escape ends. The output names the number of models and actors and counts the actors per class, unknown ones as `unknown`.
 
+The launcher has no control for the tools of developers (`-level`, `-play`, `-difficulty`, `-opponent`, `-camera`, `-model`, `-time`, `-script`, `-shot`, `-quit`, `-showcase-*`). `re-futurecop-launcher.exe -set -<switch>=<value> -play` hands one to the game, `-set -<switch>` a switch without a value. The value goes as one argument, so `-weapons` with its three works only on `futurecop.exe`.
+
 Unseen, the menu behind F10 stays shut, as nobody could close it. A test opens it with `FUTURECOP_MENU_TEST=1`.
 
 ## Script commands
@@ -103,7 +105,6 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `performance_corner` | `top_right`, `top_left`, `bottom_left`, `bottom_right` |
 | `master_volume` | 100, 0 to 100: everything but the clicks of the menu |
 | `sfx_volume`, `music_volume`, `voice_volume`, `movie_volume` | 50, 0 to 100: effects, music, radio messages, films; 50 is the level the original starts with ([kampf.md](kampf.md#lautstärke)) |
-| `launcher_args` | more switches the launcher starts the game with |
 
 ### Own keys and gamepad buttons
 

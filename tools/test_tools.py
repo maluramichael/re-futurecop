@@ -112,10 +112,6 @@ class Slice(unittest.TestCase):
         self.assertEqual(slice_run.player_route("goto 1 2\nwait 5\n"),
                          "click 430 300\nmission\ngoto 1 2\nwait 5\nwait 2000\nquit\n")
 
-    def test_the_launcher_gets_one_line_of_switches(self):
-        self.assertEqual(slice_run.with_launcher_args("[a]\nlauncher_args=old\nx=1\n", "-new"),
-                         "[a]\nx=1\nlauncher_args=-new\n")
-
 
 class Windows(unittest.TestCase):
     def test_elsewhere_the_windows_tools_say_so(self):
