@@ -24,15 +24,17 @@ Base branch `master`, straight history, no merge commits. The one exception is a
 | Windows | `uv run --no-project python -I tools/build.py` builds, checks Windows XP and tests; `--changed`, `--filter <part of a test name>`, `--no-test` |
 | macOS | `sh tools/build-mac.sh -t [part of a test name]`, does not replace the Windows check ([docs/macos.md](docs/macos.md)) |
 | Linux | `sh tools/build-linux.sh -t [part of a test name]`, the same for Linux ([docs/linux.md](docs/linux.md)) |
-| Before a pull request | `uv run --no-project python -I tools/check.py` (format, lint, AddressSanitizer), with `--full` also leaks and the tests with game data; `uv run --no-project python -I tools/check_files.py` |
+| Before a pull request | Windows: `uv run --no-project python -I tools/check.py` (format, lint, AddressSanitizer), with `--full` also leaks and the tests with game data. macOS and Linux: `sh tools/check.sh` (`check.py` takes only `--fix` and `--all` there). Everywhere: `uv run --no-project python -I tools/check_files.py` |
 
-While you work, test with `--changed` (macOS: `sh tools/build-mac.sh -t --changed`): it runs only the cases the files changed against `origin/master` can break. The map is `tools/testmap.py`: effects, drawing, HUD and menus play no autopilot mission, movement, fire, enemies and scripts play all of them, a route plays its mission, a file the map does not name runs everything, a C++ file with only `//` comment lines and blank lines changed runs nothing. The pre-push hook uses the same selection; CI and a release run everything. A new test file needs its group in the map (`tools/test_test.py` fails otherwise).
+While you work, test with `--changed` (macOS: `sh tools/build-mac.sh -t --changed`): it runs only the cases the files changed against `origin/master` can break. The map is `tools/testmap.py`: effects, drawing, HUD and menus play no autopilot mission, movement, fire, enemies and scripts play all of them, a route plays its mission, a file the map does not name runs everything, a C++ file with only `//` comment lines and blank lines changed runs nothing. The pre-push hook uses the same selection. CI, which also builds a release, takes every case but has no game data, so the cases that need it are skipped there. A new test file needs its group in the map (`tools/test_test.py` fails otherwise).
 
 Requirements: [docs/building.md](docs/building.md). The game data belong in `.local/game` of the main work tree. Tests that need them skip themselves without it, so "passed" with many skipped cases says little about the game: report the number of skipped cases. The full run with data plays whole missions and takes long; only it records progress (`tools/progress.py --record`).
 
 Working on one place of a mission route: `FUTURECOP_PART=08:105-118` with the mission's case runs only that part, with the ways of the run before (see [docs/building.md](docs/building.md#testing-a-part-of-a-mission)).
 
-A long search, build or parallel run gets a hard memory limit (`guard.limit()` from `tools/guard.py`) and a time limit.
+A long search, build or parallel run gets a time limit, and on Windows a hard memory limit too (`guard.limit()` from `tools/guard.py`, which works only there).
+
+Shared code (launcher widgets, menu, test framework and more) is [anvil](https://github.com/maluramichael/anvil), fetched by CMake on the fixed tag in `CMakeLists.txt`. Never copy it into this repository, changes to it belong there. Raise the tag with `uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "uv run --no-project python -I tools/build.py"` (macOS: `--cmd "sh tools/build-mac.sh -t"`).
 
 See a change without opening a window (needs game data):
 
@@ -64,6 +66,8 @@ Tools, in Python with `uv run --no-project python -I <tool>`:
 | `tools/oracle/run.py <script>` | the running original for comparison, Windows ([docs/oracle.md](docs/oracle.md)) |
 | `tools/shots.py` | takes the gallery again, list in `docs/images/shots.txt`; needs `uv run --no-project --with pillow` |
 | `tools/testmap.py` | prints the test cases the current changes pick |
+| `tools/sauber.py` | long files, duplicates, wrong layers and more; the pre-push hook runs it with `--gate` against `.sauber-basis.json`, CI does not. Its messages are German |
+| `tools/anvil_bump.py` | shows or raises the anvil tag, see [Build and test](#build-and-test) |
 | `tools/doc_check.py` | docs rule: at most 300 lines per file, every file in the index, no dead links or `docs/` paths |
 | `tools/progress.py --record` | takes a full test run over into `progress/`, chart and README |
 | `tools/xp_check.py <setup.exe>` | finds imports Windows XP does not have |
@@ -86,7 +90,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 ## Conventions the compiler does not tell you
 
 - The original behaviour is the default or stays selectable. An improvement is an option.
-- A new switch or setting gets its control in `launcher/futurecop_launcher.cpp` in the same commit (a test holds this).
+- A new setting gets its control in `launcher/futurecop_launcher.cpp` in the same commit, a new developer switch its line in `kCommandLineOnly` of `tests/test_launcher.cpp` and its row in [docs/switches.md](docs/switches.md) (a test holds the control or the line).
 - Windows XP has to keep working: 32 bit, toolset v141_xp, no newer imports.
 - Code that has to build on macOS and Linux takes the Win32 types and calls from `engine/core/os.h`.
 - Tests and script runs are unseen and silent (`FUTURECOP_BACKGROUND=1`). A test never opens a visible window.

@@ -12,7 +12,7 @@ Tests that need game data look for it in `.local/game` of the main work tree (th
 
 Unseen runs need an awake screen: while the screen saver runs there is no Direct3D 9 device, and window tests and `-shot` fail.
 
-Both scripts run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`), and on Windows also only three over all test runs on the machine: the others wait. A case may take an hour (`FUTURECOP_TEST_TIMEOUT_S`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
+`tools/build.py` and `tools/check.py` run the tests with `tools/test.py`: one case per process, half of the logical cores at a time (`--jobs`), the longest cases of the last run first. Of the long ones (the autopilot missions) only three run at once (`--missions`), and on Windows also only three over all test runs on the machine: the others wait. A case may take an hour (`FUTURECOP_TEST_TIMEOUT_S`). It prints the time of every case and the slowest at the end. `futurecop_test.exe` on its own still runs everything in one process.
 
 `tools/build.py --changed` runs only the cases the files changed against `origin/master` can break, chosen by the map in `tools/testmap.py`. Such a run writes no `test-results.json`, so the progress chart takes only full runs.
 
@@ -44,6 +44,6 @@ Engine and launcher also build natively on Linux ([linux.md](linux.md)) and on m
     sh tools/build-linux.sh -t
     sh tools/build-mac.sh -t
 
-GitHub builds Linux on every push (`.github/workflows/platforms.yml`). A second job builds it with AddressSanitizer and UndefinedBehaviorSanitizer of clang and runs the tests without game data. `tests/test_broken_files.cpp` damages files with a fixed seed: a new file reader gets a case there, and `FUTURECOP_TEST_BROKEN_ROUNDS=<n>` runs each case longer.
+GitHub builds Linux on pushes to `master` and `ci/**` and on pull requests, not on a push that changes only documents (`.github/workflows/platforms.yml`). A second job builds it with AddressSanitizer and UndefinedBehaviorSanitizer of clang and runs the tests without game data. `tests/test_broken_files.cpp` damages files with a fixed seed: a new file reader gets a case there, and `FUTURECOP_TEST_BROKEN_ROUNDS=<n>` runs each case longer.
 
 `tests/test_reports.cpp` holds the faults players reported in the other game rebuilds, so that they do not show up here: each case is named `report_<kind>`, and the family check looks for these names.

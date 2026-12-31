@@ -25,8 +25,8 @@
 # docs/macos.md). RE_CHECK_SKIP=1 skips both.
 # On Windows check.py runs only format and the lint of the changed files here, then tools/build.py --changed the
 # cases these changes can break (tools/testmap.py; macOS: build-mac.sh -t --changed), and none when nothing a case
-# covers changed since the last run that passed (testmap.py --since). Everything, with
-# AddressSanitizer, runs on GitHub after the push (build.yml: check.py --full), a release is built only after it.
+# covers changed since the last run that passed (testmap.py --since). After the push GitHub takes every case,
+# with AddressSanitizer (build.yml: check.py --full), but has no game data: the cases that need it are skipped there.
 # The whole check by hand: uv run --no-project python -I tools/check.py
 rules="$(cd "$(dirname "$0")" && pwd)/re-history"
 if [ ! -f "$rules" ]; then echo "pre-push: $rules fehlt (aus re-playbook/templates/.githooks/ kopieren)" >&2; exit 1; fi
