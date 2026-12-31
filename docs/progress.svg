@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="330" viewBox="0 0 820 330" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="820" height="330" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
 <text x="28.0" y="36.0" font-size="17" fill="#1f2328" text-anchor="start" font-weight="600">Future Cop: L.A.P.D.</text>
-<text x="792.0" y="36.0" font-size="14" fill="#59636e" text-anchor="end" font-weight="400">55 of 57 known features tested</text>
+<text x="792.0" y="36.0" font-size="14" fill="#59636e" text-anchor="end" font-weight="400">56 of 57 known features tested</text>
 <rect x="28" y="54" width="764" height="16" rx="8" fill="#d1d9e0"/>
-<rect x="28" y="54" width="737.2" height="16" rx="8" fill="#0969da"/>
+<rect x="28" y="54" width="750.6" height="16" rx="8" fill="#0969da"/>
 <text x="28.0" y="112.0" font-size="13" fill="#1f2328" text-anchor="start" font-weight="600">Features over time</text>
 <text x="168.0" y="112.0" font-size="12" fill="#0969da" text-anchor="start" font-weight="600">tested</text>
 <text x="218.0" y="112.0" font-size="12" fill="#59636e" text-anchor="start" font-weight="400">known</text>
@@ -15,9 +15,9 @@
 <text x="54.0" y="190.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="400">40</text>
 <line x1="62" x2="792" y1="136.0" y2="136.0" stroke="#d1d9e0"/>
 <text x="54.0" y="140.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="400">60</text>
-<path d="M62.0,216.0C106.2,212.7 150.5,211.0 194.7,206.0C216.8,203.5 239.0,195.5 261.1,191.0C283.2,186.5 305.3,181.6 327.5,178.5C349.6,175.4 371.7,172.2 393.8,171.0C415.9,169.8 438.1,168.5 460.2,168.5C526.5,168.5 592.9,168.5 659.3,168.5C681.4,168.5 703.5,152.5 725.6,151.0C747.8,149.5 769.9,149.3 792.0,148.5L792.0,286L62.0,286Z" fill="#0969da" opacity=".14"/>
+<path d="M62.0,216.0C106.2,212.7 150.5,211.0 194.7,206.0C216.8,203.5 239.0,195.5 261.1,191.0C283.2,186.5 305.3,181.6 327.5,178.5C349.6,175.4 371.7,172.2 393.8,171.0C415.9,169.8 438.1,168.5 460.2,168.5C526.5,168.5 592.9,168.5 659.3,168.5C681.4,168.5 703.5,153.6 725.6,151.0C747.8,148.4 769.9,147.7 792.0,146.0L792.0,286L62.0,286Z" fill="#0969da" opacity=".14"/>
 <path d="M62.0,153.5C106.2,153.5 150.5,153.5 194.7,153.5C216.8,153.5 239.0,151.8 261.1,151.0C283.2,150.2 305.3,148.5 327.5,148.5C349.6,148.5 371.7,148.5 393.8,148.5C415.9,148.5 438.1,146.0 460.2,146.0C526.5,146.0 592.9,146.0 659.3,146.0C681.4,146.0 703.5,143.5 725.6,143.5C747.8,143.5 769.9,143.5 792.0,143.5" fill="none" stroke="#59636e" stroke-width="1.5" stroke-dasharray="4 4"/>
-<path d="M62.0,216.0C106.2,212.7 150.5,211.0 194.7,206.0C216.8,203.5 239.0,195.5 261.1,191.0C283.2,186.5 305.3,181.6 327.5,178.5C349.6,175.4 371.7,172.2 393.8,171.0C415.9,169.8 438.1,168.5 460.2,168.5C526.5,168.5 592.9,168.5 659.3,168.5C681.4,168.5 703.5,152.5 725.6,151.0C747.8,149.5 769.9,149.3 792.0,148.5" fill="none" stroke="#0969da" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M62.0,216.0C106.2,212.7 150.5,211.0 194.7,206.0C216.8,203.5 239.0,195.5 261.1,191.0C283.2,186.5 305.3,181.6 327.5,178.5C349.6,175.4 371.7,172.2 393.8,171.0C415.9,169.8 438.1,168.5 460.2,168.5C526.5,168.5 592.9,168.5 659.3,168.5C681.4,168.5 703.5,153.6 725.6,151.0C747.8,148.4 769.9,147.7 792.0,146.0" fill="none" stroke="#0969da" stroke-width="2.5" stroke-linecap="round"/>
 <text x="792.0" y="308.0" font-size="11" fill="#59636e" text-anchor="end" font-weight="400">31 Dec 2026</text>
 <text x="62.0" y="308.0" font-size="11" fill="#59636e" text-anchor="start" font-weight="400">20 Dec 2026</text>
 </svg>
