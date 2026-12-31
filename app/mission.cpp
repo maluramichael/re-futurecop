@@ -494,29 +494,9 @@ void Mission::run_music() {
 void Mission::step(unsigned buttons, int turn) {
     const unsigned pressed = buttons & ~held_;
     held_ = buttons;
-    if (result_) {
-        // The match stands still behind its result screen, the music goes on.
-        run_music();
-        map_ticks_ += fcop::kStepTicks;
-        if ((pressed & fcop::kView) || ((pressed & fcop::kMapKey) && last_)) {
-            leaving_ = true;
-        } else if (pressed & fcop::kMapKey) {
-            // assumption: after the last level it is played again.
-            if (won_) opponent_ = std::min(opponent_ + 1, 9);
-            start();
-            say_("match again at level " + std::to_string(opponent_ + 1));
-        }
-        return;
-    }
+    if (result_) return step_result(pressed);
     if (won_) return;
-    if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) {
-        map_ = !map_;
-        pause();
-        map_east_ = player_.x;
-        map_south_ = -player_.z;
-        scroll_east_ = scroll_south_ = 0;
-        say_(map_ ? "map open" : "map closed");
-    }
+    if ((pressed & fcop::kMapKey) && player_.state != fcop::State::Dead) toggle_map();
     // The map pauses the mission.
     if (map_) {
         map_ticks_ += fcop::kStepTicks;
@@ -529,6 +509,70 @@ void Mission::step(unsigned buttons, int turn) {
     const fcop::Form form = player_.form;
     const float health = player_.health;
     const fcop::View view = camera_.view;
+    move_all(buttons, pressed, turn);
+    play_effects();
+    const std::vector<std::uint32_t> wrecked = combat_->take_destroyed();
+    for (const std::uint32_t gone : wrecked) {
+        fcop::leave_wreck(level_.scene, gone);
+        destroyed_ = true;
+        say_("destroyed actor " + std::to_string(gone));
+    }
+    if (!wrecked.empty()) enemies_->replan();
+    fit_walker_bounds();
+    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(), supplies_->take_served(),
+                      (pressed & fcop::kAction) != 0)) {
+        destroyed_ = true;
+        read_radar();
+    }
+    say_script();
+    flash_ = std::max(0, flash_ - kFlashFade);
+    if (fcop::Vec3 to; script_->take_sent(to)) {
+        // The program moves the walker and leaves its speed; it falls from there to the floor.
+        player_.x = to.x;
+        player_.y = to.y;
+        player_.z = to.z;
+        player_.on = 0;
+        flash_ = kFlash;
+        say_("teleported");
+    }
+    eject_pilot();
+    camera_.in_zone = script_->camera_zone(player_);
+    camera_.recharging = supplies_->serving();
+    camera_.step(player_, *world_, buttons);
+    for (const auto& [actor, code] : script_->take_sounds()) own_sounds_[actor] = code;
+    camera_.select(script_->take_view());  // a message arrives for the next step
+    if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
+    if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
+    if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
+    if (precinct_ && player_.state != fcop::State::Dead)
+        (player_.form == fcop::Form::Hover ? hovering_ : walking_) += fcop::kStepTicks;
+    end_or_restart();
+}
+
+void Mission::step_result(unsigned pressed) {
+    // The match stands still behind its result screen, the music goes on.
+    run_music();
+    map_ticks_ += fcop::kStepTicks;
+    if ((pressed & fcop::kView) || ((pressed & fcop::kMapKey) && last_)) {
+        leaving_ = true;
+    } else if (pressed & fcop::kMapKey) {
+        // assumption: after the last level it is played again.
+        if (won_) opponent_ = std::min(opponent_ + 1, 9);
+        start();
+        say_("match again at level " + std::to_string(opponent_ + 1));
+    }
+}
+
+void Mission::toggle_map() {
+    map_ = !map_;
+    pause();
+    map_east_ = player_.x;
+    map_south_ = -player_.z;
+    scroll_east_ = scroll_south_ = 0;
+    say_(map_ ? "map open" : "map closed");
+}
+
+void Mission::move_all(unsigned buttons, unsigned pressed, int turn) {
     // A supply station holds the walker until it has served.
     const unsigned held = supplies_->serving() ? buttons & fcop::kView : buttons;
     movers_->step(level_.scene, *world_, *combat_, player_, (pressed & fcop::kAction) != 0);
@@ -543,6 +587,9 @@ void Mission::step(unsigned buttons, int turn) {
     if (const auto arms = fcop::walker_arms(level_.scene, actor_, level))
         combat_->arms(*arms, level[1].place.t, fcop::model_radius(level_.scene, level[2].model));
     combat_->step(held, player_, *world_);
+}
+
+void Mission::play_effects() {
     const fcop::Bounds walker = fcop::combat_math::player_box(player_);
     using fcop::combat_math::operator+, fcop::combat_math::operator*;
     effects_->surroundings({ground_.get(), player_.state != fcop::State::Dead, (walker.low + walker.high) * 0.5f,
@@ -579,55 +626,27 @@ void Mission::step(unsigned buttons, int turn) {
         if (wave != level_.effects.waves.end() && std::hypot(s.at.x - player_.x, s.at.z - player_.z) < kEarshot)
             voices_.play(wave->second, s.wave, s.most);
     }
-    const std::vector<std::uint32_t> wrecked = combat_->take_destroyed();
-    for (const std::uint32_t gone : wrecked) {
-        fcop::leave_wreck(level_.scene, gone);
-        destroyed_ = true;
-        say_("destroyed actor " + std::to_string(gone));
-    }
-    if (!wrecked.empty()) enemies_->replan();
-    // The box around the legs in this frame: its radius touches the trigger boxes, its middle holds the camera.
+}
+
+// The box around the legs in this frame: its radius touches the trigger boxes, its middle holds the camera.
+void Mission::fit_walker_bounds() {
     const fcop::Model* legs = model(0);
-    if (legs && !legs->bounds.empty()) {
-        const fcop::FrameBound& b =
-            legs->bounds[std::min(static_cast<std::size_t>(legs_frame(*legs)), legs->bounds.size() - 1)];
-        player_.radius = b.radius;
-        player_.legs = b;
-        if (const fcop::Model* cockpit = model(2); cockpit && !cockpit->bounds.empty()) {
-            const std::size_t frame = static_cast<std::size_t>((cockpit->frames - 1) * player_.transform);
-            player_.cockpit = cockpit->bounds[std::min(frame, cockpit->bounds.size() - 1)];
-            player_.cockpit.centre = player_.cockpit.centre + fcop::top_of(*legs, 0, legs_frame(*legs));
-        }
-        camera_.centre_up = b.centre.y;
-        camera_.centre_ahead = b.centre.z;
+    if (!legs || legs->bounds.empty()) return;
+    const fcop::FrameBound& b =
+        legs->bounds[std::min(static_cast<std::size_t>(legs_frame(*legs)), legs->bounds.size() - 1)];
+    player_.radius = b.radius;
+    player_.legs = b;
+    if (const fcop::Model* cockpit = model(2); cockpit && !cockpit->bounds.empty()) {
+        const std::size_t frame = static_cast<std::size_t>((cockpit->frames - 1) * player_.transform);
+        player_.cockpit = cockpit->bounds[std::min(frame, cockpit->bounds.size() - 1)];
+        using fcop::combat_math::operator+;
+        player_.cockpit.centre = player_.cockpit.centre + fcop::top_of(*legs, 0, legs_frame(*legs));
     }
-    if (script_->step(player_, *world_, combat_->take_hits(), wrecked, combat_->take_fired(), supplies_->take_served(),
-                      (pressed & fcop::kAction) != 0)) {
-        destroyed_ = true;
-        read_radar();
-    }
-    say_script();
-    flash_ = std::max(0, flash_ - kFlashFade);
-    if (fcop::Vec3 to; script_->take_sent(to)) {
-        // The program moves the walker and leaves its speed; it falls from there to the floor.
-        player_.x = to.x;
-        player_.y = to.y;
-        player_.z = to.z;
-        player_.on = 0;
-        flash_ = kFlash;
-        say_("teleported");
-    }
-    eject_pilot();
-    camera_.in_zone = script_->camera_zone(player_);
-    camera_.recharging = supplies_->serving();
-    camera_.step(player_, *world_, buttons);
-    for (const auto& [actor, code] : script_->take_sounds()) own_sounds_[actor] = code;
-    camera_.select(script_->take_view());  // a message arrives for the next step
-    if (player_.form != form) say_(player_.form == fcop::Form::Hover ? "hover" : "walker");
-    if (camera_.view != view) say_(std::string("camera ") + fcop::view_name(camera_.view));
-    if (player_.health < health) say_("damage, health " + std::to_string(static_cast<int>(player_.health * 100)) + "%");
-    if (precinct_ && player_.state != fcop::State::Dead)
-        (player_.form == fcop::Form::Hover ? hovering_ : walking_) += fcop::kStepTicks;
+    camera_.centre_up = b.centre.y;
+    camera_.centre_ahead = b.centre.z;
+}
+
+void Mission::end_or_restart() {
     if (precinct_ && script_->outcome() != fcop::Outcome::Running) return finish();
     if (script_->outcome() == fcop::Outcome::Won) {
         won_ = true;

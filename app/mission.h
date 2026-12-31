@@ -147,6 +147,13 @@ private:
     void finish();
     void place_walker();
     void step(unsigned buttons, int turn);
+    // The parts of a step.
+    void step_result(unsigned pressed);
+    void toggle_map();
+    void move_all(unsigned buttons, unsigned pressed, int turn);
+    void play_effects();
+    void fit_walker_bounds();
+    void end_or_restart();
     // What a command fires at the locked target: the gun, and the heavy weapon at what is worth it.
     unsigned arms() const;
     // Starts and ends the sounds that go on: the walker's own and those of the actors around it.
