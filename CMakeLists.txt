@@ -40,7 +40,7 @@ endif()
 
 # Shared code of the rebuilds, always on a fixed tag. Local checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<path>.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.56.0)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
 # The licence of the launcher's fonts at a fixed place, for the portable zip (tools/build_setup.py).

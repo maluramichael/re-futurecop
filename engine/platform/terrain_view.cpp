@@ -1,5 +1,7 @@
 #include "platform/terrain_view.h"
 
+#include "re/frustum.h"
+
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
@@ -55,38 +57,18 @@ D3DMATRIX projection_matrix(int width, int height, float fov, float ortho) {
     return m;
 }
 
-struct Frustum {
-    float plane[6][4];
-};
-
-// The six planes of what view and projection show (row vectors, depth 0 to 1), each with its inside facing positive.
-Frustum frustum_of(const D3DMATRIX& view, const D3DMATRIX& projection) {
+re::Frustum frustum_of(const D3DMATRIX& view, const D3DMATRIX& projection) {
     float m[4][4];
     for (int i = 0; i < 4; ++i)
         for (int j = 0; j < 4; ++j) {
             m[i][j] = 0;
             for (int k = 0; k < 4; ++k) m[i][j] += view.m[i][k] * projection.m[k][j];
         }
-    Frustum f;
-    for (int i = 0; i < 4; ++i) {
-        f.plane[0][i] = m[i][3] + m[i][0];
-        f.plane[1][i] = m[i][3] - m[i][0];
-        f.plane[2][i] = m[i][3] + m[i][1];
-        f.plane[3][i] = m[i][3] - m[i][1];
-        f.plane[4][i] = m[i][2];
-        f.plane[5][i] = m[i][3] - m[i][2];
-    }
-    return f;
+    return re::Frustum::from_row_vectors(m, re::ClipDepth::ZeroToOne);
 }
 
-bool sees(const Frustum& f, const TerrainChunk& c) {
-    for (const auto& p : f.plane) {
-        // The corner furthest in the direction of the plane's inside; if it is outside, the whole box is.
-        const float x = p[0] >= 0 ? c.hi[0] : c.lo[0], y = p[1] >= 0 ? c.hi[1] : c.lo[1],
-                    z = p[2] >= 0 ? c.hi[2] : c.lo[2];
-        if (p[0] * x + p[1] * y + p[2] * z + p[3] < 0) return false;
-    }
-    return true;
+bool sees(const re::Frustum& frustum, const TerrainChunk& chunk) {
+    return frustum.intersects_box({chunk.lo[0], chunk.lo[1], chunk.lo[2]}, {chunk.hi[0], chunk.hi[1], chunk.hi[2]});
 }
 
 // count vertices from first on.
@@ -237,7 +219,7 @@ bool TerrainView::draw(int width, int height, const Camera& camera, const SceneM
     const D3DMATRIX view = view_matrix(camera), projection = projection_matrix(width, height, camera.fov, camera.ortho);
     d->SetTransform(D3DTS_VIEW, &view);
     d->SetTransform(D3DTS_PROJECTION, &projection);
-    const Frustum view_frustum = frustum_of(view, projection);
+    const re::Frustum view_frustum = frustum_of(view, projection);
     d->SetFVF(kVertexFormat);
     d->SetRenderState(D3DRS_LIGHTING, FALSE);
     d->SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
