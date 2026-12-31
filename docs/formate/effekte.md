@@ -40,7 +40,7 @@ Waffen und Effekte nennen nur den Toncode. Die Tabelle aus `GlblData` gilt über
 
 Belegt: zwei Ressourcen in `GlblData`, jede eine Folge von `tACT`-Chunks wie bei Aktoren. Der erste Satz ist von der Klasse 86, sein erstes Byte nennt die Bank (0 oder 1). Die übrigen sind Definitionen der Klassen 87 bis 94. Bank 1 sind die Mündungsfeuer, Bank 0 Treffer und Explosionen. Die Effektaktoren einer Mission kommen zur Bank 0.
 
-Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer, 1 `u8` Folgeeffekt, 2 `u8` Toncode, 4 und 6 `i16` Winkel und 8 `i16` Abstand eines Versatzes (512 je Zelle, 6 = 1024 heißt nach oben), 16 `i32` Verzögerung des Folgeeffekts (65536 je Sekunde), 20 `i8` Wiederholungen (0 endlos, negativ keine), 22 `i16` deren Abstand, 30 `u16` Flags (`0x800`: der Folgeeffekt kommt erst nach der letzten Wiederholung, nach endlosen also nie; `0x1000`: die Wiederholungen enden mit dem Besitzer).
+Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer, 1 `u8` Folgeeffekt, 2 `u8` Toncode, 4 `i16` Winkel um die Senkrechte (4096 je Umdrehung, 0 nach +Z, 1024 nach +X), 6 `i16` Neigung (0 waagrecht, 1024 nach oben, 4096 je Umdrehung), 8 `i16` Abstand (512 je Zelle), 16 `i32` Verzögerung des Folgeeffekts (65536 je Sekunde), 20 `i8` Wiederholungen (0 endlos, negativ keine), 22 `i16` deren Abstand, 30 `u16` Flags (`0x800`: der Folgeeffekt kommt erst nach der letzten Wiederholung, nach endlosen also nie; `0x1000`: die Wiederholungen enden mit dem Besitzer). Am Programm abgelesen (`ComputeEffectPlacement`, `FCopLAPD.exe` 0x42c850): bei Abstand ungleich 0 baut `BuildRotationMatrix` aus beiden Winkeln die Richtung des Versatzes; ein Winkel unter 0 wird bei jedem Placement durch `Random() % -Winkel` ersetzt.
 
 **Wiederholungen** (Felder 20 und 22), am Programm abgelesen (`StepEffectInstance`): jede ist derselbe Effekt noch einmal, mit Ton, ohne Folgeeffekt und ohne eigene Wiederholungen. Nur der Punktschauer (94) wirft in derselben Instanz neu, ohne Ton. Endlose hören mit dem auf, woran sie entstanden. An einem festen Ort zeigt die Engine sie einmal. Test: `an_effect_made_at_a_place_repeats_by_its_definition`.
 
@@ -48,7 +48,7 @@ Gemeinsame Felder, Offsets im Klassenteil von `tACT` (ab Byte 20): 0 `u8` Nummer
 
 **Größen vom Besitzer:** ein Wert 0 steht für den Radius seines Modells (3DBB, erstes Bild), ein negativer für Wert / 4096 mal diesen. Das Original hält ihn beim Aktor bei `+0x68` (8192 je Zelle), an drei Aktoren im laufenden Programm abgelesen (`effect_sizes_count_from_the_radius_of_the_model`). Ohne Modell 0,5 Zellen.
 
-**Versatz** (Felder 4 bis 8): der Effekt steht um den Abstand in Richtung der Winkel neben seinem Ort. Die Engine baut nur den senkrechten Anteil, ein zufälliger Winkel (unter 0) gilt als keiner.
+**Versatz** (Felder 4 bis 8): der Effekt steht um den Abstand in Richtung beider Winkel neben seinem Ort. Zufallswinkel werden bei jedem Placement aus dem Effekt-RNG gezogen. Definitionen mit seitlichem oder zufälligem Versatz in den Spieldaten: Bank 0: 33 `(2048, 0, 0.115234)`, 211 `(1024, 500, 0.794922)`, 240 `(600, 3800, 0.361328)`; Bank 1: 16 `(2028, 0, 0.398438)`, 192 `(2048, 400, 0.798828)`. Werte in Klammern sind Winkel 4, Winkel 6 und Abstand in Zellen.
 
 | Klasse | Effekt | Felder |
 |---|---|---|

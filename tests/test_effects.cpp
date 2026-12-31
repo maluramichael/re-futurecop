@@ -2,6 +2,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -271,6 +272,88 @@ RE_TEST(effect_definition_reads_the_fields_of_its_class) {
     check(sprite.size == 2 && sprite.from == 0x803000 && sprite.to == 0x010000, "size and colours");
     check(sprite.life == 1 && std::abs(sprite.fade - 0.96f) < 0.001f,
           "it lives by field 12 and fades by its own field");
+}
+
+RE_TEST(effect_offsets_use_both_angles_and_repeat_randomly) {
+    fcop::EffectData data;
+    data.defs[0][1] = def(93, {{0x18, 0}, {0x19, 4}, {0x1c, 0}, {0x1d, 2}});
+    data.defs[0][2] = def(93, {{0x1a, 0}, {0x1b, 4}, {0x1c, 0}, {0x1d, 2}});
+    data.defs[0][3] = def(93, {{0x18, 0}, {0x19, 0xFC}, {0x1a, 0}, {0x1b, 0xFE}, {0x1c, 0}, {0x1d, 2}});
+    const fcop::EffectEvent place{{3, 5, 7}, 1};
+    fcop::Effects sideways(data);
+    sideways.play(place);
+    check(sideways.particles().size() == 1 && std::abs(sideways.particles()[0].at.x - 4) < 0.001f &&
+              std::abs(sideways.particles()[0].at.y - 5) < 0.001f &&
+              std::abs(sideways.particles()[0].at.z - 7) < 0.001f,
+          "yaw 1024 places it one cell along positive x");
+    fcop::Effects upright(data);
+    upright.play({{3, 5, 7}, 2});
+    check(upright.particles().size() == 1 && std::abs(upright.particles()[0].at.x - 3) < 0.001f &&
+              std::abs(upright.particles()[0].at.y - 6) < 0.001f && std::abs(upright.particles()[0].at.z - 7) < 0.001f,
+          "pitch 1024 places it one cell up");
+    fcop::Effects first(data), second(data);
+    first.play({{3, 5, 7}, 3});
+    second.play({{3, 5, 7}, 3});
+    check(first.particles().size() == 1 && second.particles().size() == 1 &&
+              std::abs(first.particles()[0].at.x - second.particles()[0].at.x) < 0.001f &&
+              std::abs(first.particles()[0].at.y - second.particles()[0].at.y) < 0.001f &&
+              std::abs(first.particles()[0].at.z - second.particles()[0].at.z) < 0.001f,
+          "the same random angles repeat from the same seed");
+}
+
+RE_TEST_DATA(a_real_effect_definition_has_its_sideways_offset) {
+    bool found = false;
+    int found_id = 0, found_bank = 0;
+    std::string where, listing;
+    std::set<std::string> definitions;
+    const std::pair<const wchar_t*, const char*> maps[] = {
+        {L"ConFt", "ConFt"}, {L"HK", "HK"},   {L"JOKE", "JOKE"}, {L"LAX1", "LAX1"}, {L"LAX2", "LAX2"},
+        {L"M1A1", "M1A1"},   {L"M2C", "M2C"}, {L"M3A", "M3A"},   {L"M3B", "M3B"},   {L"M4A1", "M4A1"},
+        {L"Mp", "Mp"},       {L"OV", "OV"},   {L"OVMP", "OVMP"}, {L"Slim", "Slim"}, {L"Un", "Un"}};
+    for (const auto& [map, name] : maps) {
+        const Loaded mission = load(game_dir, map);
+        for (int bank = 0; bank < fcop::kEffectBanks; ++bank)
+            for (const auto& [id, look] : mission.data.defs[bank]) {
+                if (look.offset_length != 0 && (look.offset_angle[0] || look.offset_angle[1] < 0))
+                    definitions.insert(
+                        std::to_string(bank) + ":" + std::to_string(id) + "(" + std::to_string(look.offset_angle[0]) +
+                        "," + std::to_string(look.offset_angle[1]) + "," + std::to_string(look.offset_length) + ")");
+                if (found || look.kind != 93 || look.offset_length == 0 || !look.offset_angle[0] ||
+                    std::abs(std::cos(look.offset_angle[1] * 6.2831853f / 4096)) < 0.01f)
+                    continue;
+                fcop::Effects effects(mission.data);
+                effects.play({{4, 6, 8}, id, bank});
+                if (effects.particles().empty()) continue;
+                const fcop::Vec3& at = effects.particles()[0].at;
+                check(std::hypot(at.x - 4, at.z - 8) > 0.01f, "the real class 93 definition moves sideways");
+                found = true, found_id = id, found_bank = bank,
+                where = std::string(name) + " bank " + std::to_string(bank) + " effect " + std::to_string(id);
+                for (const fcop::Actor& actor : mission.actors) {
+                    int weapon = 0;
+                    fcop::WeaponStats stats;
+                    if (fcop::weapon_def(actor, weapon, stats) && stats.muzzle == id)
+                        where += ", enemy weapon " + std::to_string(weapon);
+                    fcop::PlayerWeapon player;
+                    if (fcop::player_weapon(actor, player))
+                        for (const fcop::WeaponStats& gun : {player.normal, player.powered})
+                            if (gun.muzzle == id) where += ", player weapon " + std::to_string(player.id);
+                }
+            }
+    }
+    for (const std::string& definition : definitions) listing += (listing.empty() ? "" : ", ") + definition;
+    const std::wstring missions = fcop::test::wide(game_dir) + L"\\FCopLAPD\\missions\\";
+    const fcop::ActorList global = fcop::load_actors(fcop::load_mission(missions + L"GlblData"));
+    for (const fcop::Actor& actor : global.actors) {
+        int weapon = 0;
+        fcop::WeaponStats stats;
+        if (fcop::weapon_def(actor, weapon, stats) && found_bank == 1 && stats.muzzle == found_id)
+            where += ", enemy weapon " + std::to_string(weapon);
+        fcop::PlayerWeapon player;
+        if (fcop::player_weapon(actor, player))
+            for (const fcop::WeaponStats& gun : {player.normal, player.powered})
+                if (found_bank == 1 && gun.muzzle == found_id) where += ", player weapon " + std::to_string(player.id);
+    }
+    check(found && !definitions.empty(), "real sideways class 93: " + where + "; definitions: " + listing);
 }
 
 namespace {
@@ -561,7 +644,7 @@ RE_TEST_DATA(the_generators_of_mission_2_stand_in_blue_discs) {
     check(shields == 4, "four actors: " + std::to_string(shields));
     const fcop::EffectDef& disc = m.data.defs[0].at(234);
     check(disc.kind == 89 && disc.life == 0 && disc.sides == 20 && disc.radius == -1.5f && disc.rim_from == 0x60 &&
-              std::abs(disc.raise - 204 / 512.0f) < 0.001f,
+              disc.offset_angle[0] == 0 && disc.offset_angle[1] == 1024 && disc.offset_length == 204 / 512.0f,
           "a blue disc of one and a half times their radius, 204 / 512 cells up");
 }
 

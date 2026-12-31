@@ -102,6 +102,7 @@ struct Halo {
     const EffectDef* look = nullptr;
     std::uint32_t with = 0;
     Vec3 centre;
+    Vec3 off{};  // from what it goes with to where it shows
     float radius = 0;
     int ticks = 0;
     bool fed = true;  // the actor was still there in this step
@@ -210,7 +211,8 @@ private:
     void shower(const EffectDef& d, const Vec3& place, const Vec3& at, const Source& from);
     void step_shower_points();
     // Class 90: throws the pieces of the body. Nothing without one, as in the program.
-    void shatter(int bank, const EffectDef& look, const Vec3& place, int depth, const Source& from);
+    void shatter(int bank, const EffectDef& look, const Vec3& place, const Vec3& effect_offset, int depth,
+                 const Source& from);
     // How a piece leaves that lies that far from the middle of what broke, cells a second.
     Vec3 thrown(const EffectDef& look, const Vec3& out, const Vec3& away);
     void tear(const EffectDef& look, const Source& from, float floor);  // limb by limb

@@ -38,9 +38,18 @@ Vec3 moved(const Vec3& at, const Vec3& way) {
     return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
 }
 
-// Where an effect of this definition stands when it is made at a place.
-Vec3 raised(const Vec3& at, const EffectDef* look) {
-    return {at.x, at.y + look->raise, at.z};
+// Program (ComputeEffectPlacement 0x42c850): negative angles draw a whole-number random angle below their negation.
+template <typename Chance>
+Vec3 effect_offset(const EffectDef& look, Chance chance) {
+    if (look.offset_length == 0) return {};
+    const auto angle = [&look, &chance](int i) {
+        const int value = look.offset_angle[i];
+        return value < 0 ? static_cast<int>(chance() * 32767) % -value : value;
+    };
+    const float around = angle(0) * kTurnAround / 4096;
+    const float steep = angle(1) * kTurnAround / 4096;
+    const float level = std::cos(steep) * look.offset_length;
+    return {std::sin(around) * level, std::sin(steep) * look.offset_length, std::cos(around) * level};
 }
 
 }  // namespace
@@ -137,16 +146,16 @@ void Effects::follow(std::uint32_t shot, const Vec3& at, const Vec3& way) {
     using combat_math::operator+;
     // ponytail: the offset of what follows keeps its direction while the shot turns, at most a quarter cell.
     for (Arc& a : arcs_)
-        if (a.with == shot) a.centre = raised(at + a.off, a.look), a.fed = true;
+        if (a.with == shot) a.centre = at + a.off, a.fed = true;
     for (Later& l : later_)
         if (l.from.shot == shot) l.at = at, l.fed = true;
     for (Halo& h : halos_)
-        if (h.with == shot) h.centre = raised(at, h.look), h.fed = true;
+        if (h.with == shot) h.centre = at + h.off, h.fed = true;
     const auto along = [&](auto& list) {
         for (auto& one : list)
             if (one.with == shot) {
                 using combat_math::operator+;  // v141 does not look it up in a generic lambda
-                if (one.look->follows) one.centre = raised(at + one.off, one.look);
+                if (one.look->follows) one.centre = at + one.off;
                 one.fed = true;
             }
     };
@@ -249,7 +258,8 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     const int point = d.point != 255 ? d.point : named;
     Vec3 off = point >= 0 && point < 4 ? points.mounts[point] : points.middle;
     if (d.point_turns) off = apply(points.turn, off);
-    const Vec3 at = raised(d.kind == 87 ? place : place + off, &d);
+    const Vec3 effect_off = effect_offset(d, [this] { return random(); });
+    const Vec3 at = d.kind == 87 ? place + effect_off : place + off + effect_off;
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
     if (d.kind == 87 && shot && !(shot & kCarried) && d.gap > 0) {
@@ -257,16 +267,17 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     } else if (d.kind == 88) {
         if (arcs_.size() < kMostArcs) {
             arcs_.push_back(strike(d, at, shot, [this] { return random(); }, around_, size, shape));
-            arcs_.back().off = off;
+            arcs_.back().off = off + effect_off;
         }
     } else if (d.kind == 92 && hung && d.swell == 0) {
-        if (halos_.size() < kMostHalos) halos_.push_back({&d, shot, at, sized(d.start, size), 0, true});
+        if (halos_.size() < kMostHalos)
+            halos_.push_back({&d, shot, at, off + effect_off, sized(d.start, size), 0, true});
     } else if (d.kind == 89) {
-        start_disc(d, at, off, from);
+        start_disc(d, at, off + effect_off, from);
     } else if (d.kind == 92) {
-        start_ripple(d, at, off, from);
+        start_ripple(d, at, off + effect_off, from);
     } else if (d.kind == 90) {
-        shatter(bank, d, place, depth, from);
+        shatter(bank, d, at, effect_off, depth, from);
     } else if (d.kind == 93) {
         if (particles_.size() < kMostParticles) particles_.push_back(particle(d, at, size));
     } else {

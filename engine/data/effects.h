@@ -14,15 +14,16 @@ namespace fcop {
 
 // One effect definition, as far as the engine reads it. Lengths in cells, times in seconds, colours 0xRRGGBB.
 struct EffectDef {
-    int kind = 0;     // class 87, 88, 89, 90, 92, 93 or 94
-    int chain = 0;    // the effect made after delay along with this one, 0 none
-    float raise = 0;  // how far above the place it is made at it stands
-    int sound = 0;    // sound code, 0 none
-    float delay = 0;  // of the chain
-    int sprite = -1;  // Cpyr sprite id (class 93), else flat points
-    int count = 1;    // particles, lines of a beam (class 88)
-    int again = 1;    // how often it shows in all, 0 as long as what it was made at
-    float pause = 0;  // seconds in between
+    int kind = 0;              // class 87, 88, 89, 90, 92, 93 or 94
+    int chain = 0;             // the effect made after delay along with this one, 0 none
+    int offset_angle[2] = {};  // words 0x18 and 0x1a; below 0 is random up to its negation
+    float offset_length = 0;   // word 0x1c, cells
+    int sound = 0;             // sound code, 0 none
+    float delay = 0;           // of the chain
+    int sprite = -1;           // Cpyr sprite id (class 93), else flat points
+    int count = 1;             // particles, lines of a beam (class 88)
+    int again = 1;             // how often it shows in all, 0 as long as what it was made at
+    float pause = 0;           // seconds in between
     // Which point of the model it is made on (byte 0x1E): 0 to 3 a mount, 255 whatever made it named, else the middle.
     int point = 255;
     bool point_turns = false;  // that point turns with the model (flags 0x4 and 0x100), else it keeps the map's axes
