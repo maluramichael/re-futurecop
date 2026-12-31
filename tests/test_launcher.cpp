@@ -63,7 +63,7 @@ struct Folder {
 // The launcher without a window on that folder.
 struct Rig {
     Folder folder;
-    ui::BoxView view{fcop::launcher::theme()};
+    fcop::launcher::View view{fcop::launcher::theme()};
     fcop::launcher::Launcher own{fcop::launcher::info(), view};
     std::string ini = join_path(folder.dir, "futurecop.ini");
 
@@ -177,6 +177,15 @@ RE_TEST(launcher_writes_the_bindings_the_game_reads) {
     check(fcop::keys_of(bindings, fcop::kAction) == "Comma,;" && fcop::keys_of(bindings, fcop::kMapKey) == "=" &&
               fcop::keys_of(bindings, fcop::kJump) == "Enter,K" && fcop::pad_of(bindings, fcop::kView) == "RT",
           "and the game reads them back: " + fcop::keys_of(bindings, fcop::kAction));
+    const auto pressed = [&](const char* name, int code) {
+        ui::KeyInput input;
+        input.name = name;
+        input.code = code;
+        return rig.view.key_name(input);
+    };
+    check(pressed("\xC3\x96", 0xC0) == "`" && pressed("<", 0xE2) == "0xE2", "keys of a German keyboard by their code");
+    check(pressed(",", 0) == "Comma" && pressed("K", 0) == "K", "without a code by the name");
+    check(pressed("F1", 0x70).empty() && pressed("F10", 0).empty(), "no cheat key and not F10");
     rig.own.set("key_action", "F1");
     check(!rig.own.problems(false).empty(), "the cheat keys cannot be used");
 }
@@ -200,7 +209,7 @@ RE_TEST(launcher_passes_what_the_workshop_says) {
 // No data= and no -data: the folder of the launcher is the game folder, as a player on Linux puts it together.
 RE_TEST(launcher_takes_the_data_beside_it) {
     const Folder folder;
-    ui::BoxView view{fcop::launcher::theme()};
+    fcop::launcher::View view{fcop::launcher::theme()};
     fcop::launcher::Launcher own{fcop::launcher::info(), view};
     view.attach(own);
     own.start(folder.game, {"-background", "-ini", join_path(folder.dir, "futurecop.ini")});

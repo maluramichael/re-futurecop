@@ -70,6 +70,11 @@ void add_bindings(Model& model) {
 
 }  // namespace
 
+std::string View::key_name(const ui::KeyInput& input) const {
+    const int key = input.code ? input.code : re::key_from_name(input.name);
+    return can_bind(key) ? re::key_list_text({key}) : std::string();
+}
+
 bool Launcher::save() {
     const std::string& named = switches().ini;
     if (!background() || !named.empty()) load_settings(wide(named.empty() ? join_path(dir(), "futurecop.ini") : named));

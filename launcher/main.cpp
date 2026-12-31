@@ -19,7 +19,7 @@
 namespace {
 
 int start(int argc, char** argv) {
-    re::launcher::ui::BoxView view(fcop::launcher::theme());
+    fcop::launcher::View view(fcop::launcher::theme());
     fcop::launcher::Launcher launcher(fcop::launcher::info(), view);
     return re::launcher::ui::run(launcher, view, argc, argv);
 }

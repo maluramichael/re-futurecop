@@ -14,6 +14,15 @@ re::launcher::Info info();
 // Colours, icon and the pictures of the box (launcher/art).
 re::launcher::ui::Theme theme();
 
+class View : public re::launcher::ui::BoxView {
+public:
+    using BoxView::BoxView;
+
+    // A pressed key as the game reads it, "" if it cannot be used. By its code where there is one: anvil names the keys
+    // for punctuation after the keyboard layout, an umlaut would be no name for the game.
+    std::string key_name(const re::launcher::ui::KeyInput& input) const override;
+};
+
 class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
