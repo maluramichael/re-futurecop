@@ -143,71 +143,84 @@ void Triggers::message(int op, int to, int what, int value) {
 
 int Triggers::act(int op, int a, int b, int c) {
     if (op >= 0x0C && op <= 0x0F) return radio(op, static_cast<std::size_t>(a));
-    if (op == 0x2F) {
-        // Property 0 is the only one the files ask for: the hit points.
-        if (b != 0) report("unknown property " + std::to_string(b) + " of actor " + std::to_string(a));
-        if (b != 0 || !combat_) return 0;
-        const Body* body = combat_->body(static_cast<std::uint32_t>(a));
-        // A script names a spawner: ask the copy that is there.
-        if (!body && enemies_)
-            for (const Enemy& e : enemies_->all()) {
-                if ((e.actor & 0xFFFF) != static_cast<std::uint32_t>(a)) continue;
-                body = combat_->body(e.actor);
-                if (body && body->alive) break;
-            }
-        return body ? body->vitals.hit_points : 0;
-    }
+    if (op == 0x2F) return hit_points(a, b);
     if (op == 0x3C || op == 0x3D) {
-        // Program: a spawner hears these two and nothing else (0x44f2c0). Mission 6 sends it 60 once.
-        if (b != kSpawnerSwitch && b != kSpawnerNow) return 0;
-        if (!enemies_) return 0;
-        const std::uint32_t who = static_cast<std::uint32_t>(a);
-        const bool group = op == 0x3D;
-        int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
-        if (!heard && !group) heard = arrive(who, c != 0);
-        const std::string text = "spawner message " + std::to_string(b) + " value " + std::to_string(c) + " to " +
-                                 (group ? "group " : "") + std::to_string(a);
-        report(heard ? text : text + ": no such spawner");
+        to_spawner(op == 0x3D, a, b, c);
         return 0;
     }
-    if (op == 0x38) {
-        if (b == kNoMessage) return 0;
-        if (b == kBoxSwitch) {
-            // 1 switches the box on, 0 off, anything else takes it away.
-            for (Box& box : boxes_) {
-                if (box.at.match || box.at.actor != static_cast<std::uint32_t>(a)) continue;
-                box.on = c == 1;
-                box.used = c != 0 && c != 1;
-                if (c == 1) box.inside = false;
-            }
-            return 0;
-        }
-        if (b == kTimerRepeat) {
-            if (a >= 0 && a < static_cast<int>(timers_.size()))
-                timers_[a].repeat = c;
-            else
-                report("unknown timer " + std::to_string(a));
-            return 0;
-        }
-    }
+    if (op == 0x38 && at_once(a, b, c)) return 0;
     // Messages to an actor, a group or a team arrive with the end of the step, as the original's mailboxes do.
     if (op >= 0x38 && op <= 0x3A) {
         queue_.push_back({op, a, b, c});
         return 0;
     }
     if (op == 0x3B) {
-        // Net, shut or open, node.
-        std::vector<PathNode>* net = scene_ ? scene_->net(a) : nullptr;
-        if (net && c >= 0 && c < static_cast<int>(net->size())) {
-            (*net)[c].blocked = b != 0;
-            return 0;
-        }
-        report("unknown path node " + std::to_string(c) + " of net " + std::to_string(a));
+        set_node(a, b, c);
         return 0;
     }
     if (op == 0x3E && scenery(static_cast<std::uint32_t>(a), b, c)) return 0;
     message(op, a, b, c);
     return 0;
+}
+
+// Property 0 is the only one the files ask for: the hit points.
+int Triggers::hit_points(int actor, int property) {
+    if (property != 0) report("unknown property " + std::to_string(property) + " of actor " + std::to_string(actor));
+    if (property != 0 || !combat_) return 0;
+    const Body* body = combat_->body(static_cast<std::uint32_t>(actor));
+    // A script names a spawner: ask the copy that is there.
+    if (!body && enemies_)
+        for (const Enemy& e : enemies_->all()) {
+            if ((e.actor & 0xFFFF) != static_cast<std::uint32_t>(actor)) continue;
+            body = combat_->body(e.actor);
+            if (body && body->alive) break;
+        }
+    return body ? body->vitals.hit_points : 0;
+}
+
+// Program: a spawner hears these two and nothing else (0x44f2c0). Mission 6 sends it 60 once.
+void Triggers::to_spawner(bool group, int a, int b, int c) {
+    if (b != kSpawnerSwitch && b != kSpawnerNow) return;
+    if (!enemies_) return;
+    const std::uint32_t who = static_cast<std::uint32_t>(a);
+    int heard = b == kSpawnerNow ? enemies_->spawn_now(who, group) : enemies_->enable(who, group, c != 0);
+    if (!heard && !group) heard = arrive(who, c != 0);
+    const std::string text = "spawner message " + std::to_string(b) + " value " + std::to_string(c) + " to " +
+                             (group ? "group " : "") + std::to_string(a);
+    report(heard ? text : text + ": no such spawner");
+}
+
+// The messages to an actor that do not wait for the end of the step. false for the others.
+bool Triggers::at_once(int a, int b, int c) {
+    if (b == kNoMessage) return true;
+    if (b == kBoxSwitch) {
+        // 1 switches the box on, 0 off, anything else takes it away.
+        for (Box& box : boxes_) {
+            if (box.at.match || box.at.actor != static_cast<std::uint32_t>(a)) continue;
+            box.on = c == 1;
+            box.used = c != 0 && c != 1;
+            if (c == 1) box.inside = false;
+        }
+        return true;
+    }
+    if (b == kTimerRepeat) {
+        if (a >= 0 && a < static_cast<int>(timers_.size()))
+            timers_[a].repeat = c;
+        else
+            report("unknown timer " + std::to_string(a));
+        return true;
+    }
+    return false;
+}
+
+// Shuts (blocked != 0) or opens a node of a net.
+void Triggers::set_node(int net_number, int blocked, int node) {
+    std::vector<PathNode>* net = scene_ ? scene_->net(net_number) : nullptr;
+    if (net && node >= 0 && node < static_cast<int>(net->size())) {
+        (*net)[node].blocked = blocked != 0;
+        return;
+    }
+    report("unknown path node " + std::to_string(node) + " of net " + std::to_string(net_number));
 }
 
 // Scenery (class 96) is no actor in the original: it has messages of its own, which act at once. Only the first piece
@@ -340,62 +353,73 @@ bool Triggers::boxes(const Player& player, World& world, bool action) {
         Transform place;
         if (box.rides && !ride(box, place, world)) continue;
         if (!boxes_[n].on) continue;
-        const auto in = [&](const Vec3& at, float radius) {
-            if (box.rides) {
-                // Along the axes of what carries it.
-                const Vec3 d{at.x - place.t.x, at.y - place.t.y, at.z - place.t.z};
-                const auto along = [&](int k) {
-                    return std::abs(d.x * place.m[0][k] + d.y * place.m[1][k] + d.z * place.m[2][k]);
-                };
-                return along(0) < box.half.x + radius && along(1) < box.half.y + radius &&
-                       along(2) < box.half.z + radius;
-            }
-            return std::abs(at.x - box.centre.x) < box.half.x + radius &&
-                   std::abs(at.y - box.centre.y) < box.half.y + radius &&
-                   std::abs(at.z - box.centre.z) < box.half.z + radius;
-        };
-        const auto wanted = [&](int number) {
-            if (box.match == kByClass) return about(number).first == box.who;
-            if (box.match == kByActor) return number == box.who && about(number).first != kNeverByNumber;
-            return !box.match && number == (box.who < 0 ? player_ : box.who);
-        };
-        int toucher = -1;
-        if (wanted(player_)) {
-            if (player.state != State::Dead && in({player.x, player.y, player.z}, player.radius)) toucher = player_;
-        }
-        for (const Body& b : combat_->bodies()) {
-            const int number = static_cast<int>(file_number(b.actor));
-            if (!b.alive || b.part >= 0 || number == player_ || !wanted(number)) continue;
-            const Vec3 c = b.centre();
-            const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
-            if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);
-        }
+        const int toucher = toucher_of(box, place, player);
         const bool entered = toucher >= 0 && !boxes_[n].inside;
         boxes_[n].inside = toucher >= 0;
-        if (toucher < 0) continue;
-        if (toucher == player_ && box.hurts > 0) combat_->hurt_player(box.hurts);
-        if (toucher == player_ && box.sends) sent_to_ = box.to, sent_ = true;
-        if (entered)
-            log_.push_back((box.match ? "contact trigger " : "trigger box ") + std::to_string(box.actor) +
-                           " entered by " + std::to_string(toucher));
-        // A box asks only the player for the key, a contact trigger asks for it whoever touches.
-        if ((box.flags & kBoxAction) && !action && (box.match || toucher == player_)) continue;
-        if (!(box.flags & kBoxStays)) boxes_[n].used = true;
-        // A contact trigger that does not stay goes without running anything but its removal script.
-        const bool gives_up = box.match && !(box.flags & kBoxStays);
-        if (!gives_up) run(box.actor, kOnHit, 0, toucher);
-        if ((box.flags & kBoxTakes) && toucher != player_ && combat_->take_out(toucher, world)) {
-            auto& all = scene_->instances;
-            all.erase(std::remove_if(all.begin(), all.end(),
-                                     [toucher](const Instance& i) { return i.actor == std::uint32_t(toucher); }),
-                      all.end());
-            removed(toucher, 0);
-            taken = true;
-        }
-        if (gives_up) gone(box.actor, 1, world);
-        taken = taken || gives_up;
+        if (toucher >= 0) taken = touched(n, toucher, entered, world, action) || taken;
     }
     return taken;
+}
+
+// Who is in the box that it waits for, the last of them; -1 nobody. place: of what it rides on.
+int Triggers::toucher_of(const TriggerBox& box, const Transform& place, const Player& player) const {
+    const auto in = [&](const Vec3& at, float radius) {
+        if (box.rides) {
+            // Along the axes of what carries it.
+            const Vec3 d{at.x - place.t.x, at.y - place.t.y, at.z - place.t.z};
+            const auto along = [&](int k) {
+                return std::abs(d.x * place.m[0][k] + d.y * place.m[1][k] + d.z * place.m[2][k]);
+            };
+            return along(0) < box.half.x + radius && along(1) < box.half.y + radius && along(2) < box.half.z + radius;
+        }
+        return std::abs(at.x - box.centre.x) < box.half.x + radius &&
+               std::abs(at.y - box.centre.y) < box.half.y + radius &&
+               std::abs(at.z - box.centre.z) < box.half.z + radius;
+    };
+    const auto wanted = [&](int number) {
+        if (box.match == kByClass) return about(number).first == box.who;
+        if (box.match == kByActor) return number == box.who && about(number).first != kNeverByNumber;
+        return !box.match && number == (box.who < 0 ? player_ : box.who);
+    };
+    int toucher = -1;
+    if (wanted(player_)) {
+        if (player.state != State::Dead && in({player.x, player.y, player.z}, player.radius)) toucher = player_;
+    }
+    for (const Body& b : combat_->bodies()) {
+        const int number = static_cast<int>(file_number(b.actor));
+        if (!b.alive || b.part >= 0 || number == player_ || !wanted(number)) continue;
+        const Vec3 c = b.centre();
+        const float radius = std::max(b.box.high.x - b.box.low.x, b.box.high.z - b.box.low.z) / 2;
+        if (in({c.x, b.box.low.y, c.z}, radius)) toucher = static_cast<int>(b.actor);
+    }
+    return toucher;
+}
+
+// Box n is touched. true when an actor was taken out of the scene by it.
+bool Triggers::touched(std::size_t n, int toucher, bool entered, World& world, bool action) {
+    TriggerBox& box = boxes_[n].at;
+    if (toucher == player_ && box.hurts > 0) combat_->hurt_player(box.hurts);
+    if (toucher == player_ && box.sends) sent_to_ = box.to, sent_ = true;
+    if (entered)
+        log_.push_back((box.match ? "contact trigger " : "trigger box ") + std::to_string(box.actor) + " entered by " +
+                       std::to_string(toucher));
+    // A box asks only the player for the key, a contact trigger asks for it whoever touches.
+    if ((box.flags & kBoxAction) && !action && (box.match || toucher == player_)) return false;
+    if (!(box.flags & kBoxStays)) boxes_[n].used = true;
+    // A contact trigger that does not stay goes without running anything but its removal script.
+    const bool gives_up = box.match && !(box.flags & kBoxStays);
+    if (!gives_up) run(box.actor, kOnHit, 0, toucher);
+    bool taken = false;
+    if ((box.flags & kBoxTakes) && toucher != player_ && combat_->take_out(toucher, world)) {
+        auto& all = scene_->instances;
+        all.erase(std::remove_if(all.begin(), all.end(),
+                                 [toucher](const Instance& i) { return i.actor == std::uint32_t(toucher); }),
+                  all.end());
+        removed(toucher, 0);
+        taken = true;
+    }
+    if (gives_up) gone(box.actor, 1, world);
+    return taken || gives_up;
 }
 
 void Triggers::self_use(const Player& player) {

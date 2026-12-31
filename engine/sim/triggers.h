@@ -112,6 +112,10 @@ private:
         bool on = true, used = false, inside = false;
     };
     int act(int op, int a, int b, int c);
+    int hit_points(int actor, int property);
+    void to_spawner(bool group, int a, int b, int c);
+    bool at_once(int a, int b, int c);
+    void set_node(int net, int blocked, int node);
     int radio(int op, std::size_t message);
     void message(int op, int to, int what, int value);
     bool scenery(std::uint32_t number, int what, int value);
@@ -128,6 +132,8 @@ private:
     void taken(const Taken& turret);
     void lost(std::uint32_t turret);
     bool boxes(const Player& player, World& world, bool action);
+    int toucher_of(const TriggerBox& box, const Transform& place, const Player& player) const;
+    bool touched(std::size_t n, int toucher, bool entered, World& world, bool action);
     // Where the box of class 38 is now, with the actor it rides on. false when that one is gone.
     bool ride(TriggerBox& box, Transform& place, World& world);
     void timers();
