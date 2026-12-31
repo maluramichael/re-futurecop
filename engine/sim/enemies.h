@@ -129,6 +129,8 @@ private:
     std::optional<Vec3> sought(const Enemy& e, const Combat& combat, const Player& player);
     int way_on(const Enemy& enemy, const Combat& combat, const Player& player);
     void look_ahead(Enemy& e, const Combat& combat, const Player& player);
+    static void change_speed(Enemy& e);
+    static void slow_for_turn(Enemy& e);
     // What an aircraft starts with, and its step (sim/aircraft.cpp).
     void take_off(Enemy& enemy, const Actor& actor);
     void roam(Enemy& enemy);

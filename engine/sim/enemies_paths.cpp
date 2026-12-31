@@ -29,7 +29,13 @@ namespace {
 // the middles so near, both measured with rough_length.
 constexpr float kBrakesWithin = 2, kStopsWithin = 2, kSameHeight = 0x1400 / 8192.0f;
 constexpr float kInTheCone = 0.5f, kStraightAhead = 0xF600 / 65536.0f;
-constexpr int kBrakes = 300;  // ticks, again and again while the other one is there
+constexpr int kBrakes = 300;       // ticks, again and again while the other one is there
+constexpr int kRightAngle = 1024;  // of 4096 the full turn
+
+// The angle between two headings, in the program's 4096ths of a full turn.
+int turn_between(float in, float out) {
+    return static_cast<int>(std::lround(std::abs(wrap(out - in)) * 4096 / (2 * kPi)));
+}
 
 // The program's length of two sides where it looks for who is in the way: up to 3 percent longer than the exact one
 // off the axes, so what stands 10 degrees beside a way along the grid does not stop a vehicle.
@@ -188,9 +194,9 @@ void Enemies::brake(const Combat& combat, const Player& player) {
         }
         e.braking = kBrakes;
         if (cosine >= kStraightAhead && away < kStopsWithin)
-            e.wanted = e.kind == 26 ? e.cruise / 4 : 0;
+            e.wanted = e.kind == 26 ? e.pace() / 4 : 0;
         else
-            e.wanted = e.speed / 2 + e.cruise / 4;
+            e.wanted = e.speed / 2 + e.pace() / 4;
     }
 }
 
@@ -208,12 +214,12 @@ void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
             if (left(e) <= left(other)) return;
         } else if (e.to != other.from) {
             if (e.next != goal) {
-                e.braking = std::min(e.braking, 1);
+                e.braking = 1;
                 return;
             }
         }
     }
-    e.wanted = std::min(other.speed / 2, e.cruise);
+    e.wanted = std::min(other.speed / 2, e.pace());
     e.braking = kBrakes;
     if (other.braking > 0) other.braking = 1;  // so that two do not wait for each other
 }
@@ -229,16 +235,10 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
     // Walkers stand still to shoot.
     if (e.stopped || e.to < 0 || e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points)) {
         e.speed = 0;
+        if (!e.stopped) e.wanted = e.pace();
         return;
     }
-    // While it brakes it only gets slower.
-    e.braking = std::max(0, e.braking - kStepTicks);
-    const bool slow = e.kind == 26 && e.sees() && !(e.soldier_bits & 1);
-    const float wanted = e.braking ? e.wanted : slow ? e.cruise / 4 : e.cruise;
-    if (e.speed > wanted)
-        e.speed = std::max({e.speed - e.loss, wanted, 0.0f});
-    else if (!e.braking)
-        e.speed = std::min(e.speed + e.gain, wanted);
+    change_speed(e);
     if (e.speed <= 0) return;
     const std::vector<PathNode>& net = *e.path;
     e.along += e.speed * kSeconds;
@@ -246,6 +246,7 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
     for (int hops = 0; e.along >= length && hops < 4; ++hops) {
         if (e.next < 0) {
             e.next = way_on(e, combat, player);
+            e.turning = false;
             e.bend = 0;
         }
         if (e.next < 0) {
@@ -272,7 +273,47 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
         if (world.floor(e.at.x, e.at.z, e.at.y + 2, f)) e.at.y = f.height;
     }
     if (length > 1e-3f) e.heading = towards(a, b);
-    if (e.next < 0 && e.along >= e.bend) look_ahead(e, combat, player);
+    if (e.next < 0) {
+        if (!e.turning)
+            look_ahead(e, combat, player);
+        else if (e.along >= e.bend)
+            e.turning = false;  // the next step looks ahead again
+    }
+    slow_for_turn(e);
+}
+
+// Program (AdvancePathMover 0x4402a0): towards the speed it heads for. While it brakes it only gets slower, after that
+// it drives as before, in a turn with the part for a right angle, however flat the turn is.
+void Enemies::change_speed(Enemy& e) {
+    const bool at_quarter = e.kind == 26 && e.sees() && !(e.soldier_bits & 1);
+    if (at_quarter != e.at_quarter) {
+        e.at_quarter = at_quarter;
+        e.wanted = e.pace();
+    }
+    if (e.braking > 0) {
+        e.braking = std::max(0, e.braking - kStepTicks);
+        if (!e.braking) e.wanted = e.slowed ? e.pace() * e.in_turns : e.pace();
+    }
+    if (e.speed > e.wanted)
+        e.speed = std::max({e.speed - e.loss, e.wanted, 0.0f});
+    else if (!e.braking)
+        e.speed = std::min(e.speed + e.gain, e.wanted);
+}
+
+// The rest of that step. It slows down as soon as it knows the way on, long before the turn, and drives on as before
+// once the turn is behind it. A speed it heads for below an eighth of its own does not count, unless it brakes.
+void Enemies::slow_for_turn(Enemy& e) {
+    if (e.slowed && !e.turning) {
+        e.slowed = false;
+        e.wanted = e.pace();
+    } else if (e.turning && !e.slowed && e.angle > 0) {
+        e.slowed = true;
+        if (e.crawls_in_turns)
+            e.wanted = e.pace() / 4;
+        else if (e.in_turns < 1)
+            e.wanted = e.pace() * (1 - (1 - e.in_turns) * std::min(e.angle, kRightAngle) / kRightAngle);
+    }
+    if (!e.braking && e.wanted < e.pace() / 8) e.wanted = e.pace();
 }
 
 // Program (AdvancePathMover 0x4402a0): it chooses the way on from the next node as soon as the turn at the last one is
@@ -281,15 +322,14 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
 void Enemies::look_ahead(Enemy& e, const Combat& combat, const Player& player) {
     e.next = way_on(e, combat, player);
     if (e.next < 0) return;
-    using combat_math::operator-;
     const std::vector<PathNode>& net = *e.path;
-    const Vec3 &a = net[e.from].at, &b = net[e.to].at;
-    const float length = flat(a, b);
-    Vec3 in = b - a, out = net[e.next].at - b;
-    if (e.level) in.y = out.y = 0;
-    const Vec3 turn = combat_math::unit(out) - combat_math::unit(in);
-    const bool no_turn = e.sharp || std::hypot(turn.x, turn.y, turn.z) < 2 * kPi / 4096;
-    e.bend = no_turn ? 0 : std::max(0.0f, std::min({length / 2, length - e.along, flat(b, net[e.next].at) / 2}));
+    const Vec3 &a = net[e.from].at, &b = net[e.to].at, &c = net[e.next].at;
+    const float length = flat(a, b), further = flat(b, c);
+    e.angle = turn_between(e.keeps_heading ? e.first_heading : towards(a, b), towards(b, c));
+    const bool tilts =
+        !e.level && turn_between(sim_math::atan2(b.y - a.y, length), sim_math::atan2(c.y - b.y, further)) != 0;
+    e.turning = !e.sharp && !(e.turns_back_at_once && e.next == e.from) && (e.angle > 0 || tilts);
+    e.bend = e.turning ? std::max(0.0f, std::min({length / 2, length - e.along, further / 2})) : 0;
 }
 
 }  // namespace fcop

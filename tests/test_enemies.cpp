@@ -848,6 +848,7 @@ fcop::Actor driver(Range& r, int kind, std::uint32_t flags) {
     a.east = 20;
     a.south = 32;
     put16(a.fields, 34, 546);
+    put16(a.fields, 38, 4096);
     put16(a.fields, 40, 819);
     put16(a.fields, 42, 8192);
     fcop::PathNode from, to;
@@ -930,6 +931,7 @@ struct Road : Range {
         a.east = x;
         a.south = 32;
         put16(a.fields, 34, speed);
+        put16(a.fields, 38, 4096);  // as fast in turns
         put16(a.fields, 40, 819);
         put16(a.fields, 42, 8192);
         add(a, x);
@@ -1216,6 +1218,114 @@ RE_TEST(a_vehicle_waits_a_second_after_the_way_is_free) {
     }
     check(std::abs(steps - 300 / fcop::kStepTicks) <= 1, "a second: " + std::to_string(steps));
     check(about(of(g, 10).speed, speed(1092)), "at its speed again: " + std::to_string(of(g, 10).speed));
+}
+
+// Program (AdvancePathMover 0x4402a0): in a turn it keeps the part of its speed that field 38 names, of 4096, by the
+// angle up to 90 degrees. It slows down as soon as it knows the way on and is as fast as before once the turn is behind
+// it. Recorded in the running original: the cars of mission 2 (141, field 38 = 3072) drive 105 in their turns.
+RE_TEST(a_vehicle_slows_in_a_turn_by_its_angle) {
+    struct Case {
+        const char* what;
+        int part, flags;
+        fcop::Vec3 on;  // the node after the turn at (40, -32)
+        float units;
+    };
+    const Case cases[] = {
+        {"a right angle, recorded", 3072, 0, {40, 0, -50}, 105.75f},
+        {"half of it, half as much", 3072, 0, {50, 0, -42}, 123.4f},
+        {"more than it counts the same", 3072, 0, {30, 0, -42}, 105.75f},
+        {"straight on", 3072, 0, {60, 0, -32}, 141},
+        {"only upwards", 3072, 0, {60, 5, -32}, 141},
+        {"all of its speed", 4096, 0, {40, 0, -50}, 141},
+        {"less than an eighth does not count", 400, 0, {40, 0, -50}, 141},
+        {"path flag 2, a quarter", 3072, 2, {50, 0, -42}, 35.25f},
+        {"path flag 0x800, on the spot", 3072, 0x800, {40, 0, -50}, 141},
+    };
+    for (const Case& c : cases) {
+        Road r;
+        r.scene.paths[7][3].at = c.on;
+        fcop::Actor& a = r.drives(10, 20, 2650);
+        put16(a.fields, 32, c.flags);
+        put16(a.fields, 38, c.part);
+        put16(a.fields, 48, 3);
+        a.fields[50] = 6;  // to node 3
+        Game g(r, 0);
+        g.run(3);
+        const auto drives = [&](float wanted, const char* when) {
+            const float now = units(of(g, 10).speed);
+            check(std::abs(now - wanted) < 0.6f, std::string(c.what) + ", " + when + ": " + std::to_string(now));
+        };
+        drives(c.units, "it knows the way on");
+        while (of(g, 10).to == 1 && g.steps < 1000) g.step();
+        drives(c.units, "past the node");
+        while (of(g, 10).turning && g.steps < 1000) g.step();
+        g.run(1);
+        check(of(g, 10).along < 10.4f, std::string(c.what) + ": half of the way on at most");
+        drives(141, "the turn behind it");
+    }
+}
+
+// Two more path flags (program, StartPathSegment 0x440920): with 0x400 it goes back the way it came without a turn.
+// With 0x1000 its body never turns, so that every way that leads elsewhere than at the start counts as a turn.
+RE_TEST(path_flags_change_what_counts_as_a_turn) {
+    const auto drives = [](int start, int goal, int flags, int to) {
+        Road r;
+        std::vector<fcop::PathNode>& net = r.scene.paths[7];
+        net.push_back({});
+        net[4].at = {40, 0, -62};
+        net[4].link[0] = 3;
+        net[3].link[1] = 4;
+        fcop::Actor& a = r.drives(10, static_cast<float>(start), 2650);
+        put16(a.fields, 32, flags);
+        put16(a.fields, 38, 3072);
+        put16(a.fields, 48, goal);
+        a.fields[50] = 6;
+        Game g(r, 0);
+        while (of(g, 10).to != to && g.steps < 1000) g.step();
+        while (of(g, 10).along < 9.5f && g.steps < 1000) g.step();
+        return units(of(g, 10).speed);
+    };
+    check(std::abs(drives(40, 2, 1, 2) - 105.75f) < 0.6f, "a turn back is one of a right angle");
+    check(std::abs(drives(40, 2, 1 | 0x400, 2) - 141) < 0.6f, "none with flag 0x400");
+    check(std::abs(drives(20, 4, 0, 3) - 141) < 0.6f, "straight on after the turn");
+    check(std::abs(drives(20, 4, 0x1000, 3) - 105.75f) < 0.6f, "still a turn with flag 0x1000");
+}
+
+// After braking in a turn it drives on with the part for a right angle, however flat the turn is.
+RE_TEST(a_vehicle_that_braked_in_a_turn_drives_on_slower) {
+    Road r;
+    r.scene.paths[7][3].at = {50, 0, -42};
+    fcop::Actor& a = r.drives(10, 20, 2650);
+    put16(a.fields, 38, 3072);
+    put16(a.fields, 48, 3);
+    a.fields[50] = 6;
+    r.stands(11, 26, -32);
+    Game g(r, 30);
+    g.run(100);
+    check(of(g, 10).speed == 0, "stands");
+    g.combat.damage(11, 1000, g.world);
+    g.run(50);
+    check(std::abs(units(of(g, 10).speed) - 105.75f) < 0.6f, "drives " + std::to_string(units(of(g, 10).speed)));
+}
+
+// Car 321 of mission 2 on its own way: recorded were 140 on the highway, whose bends are a degree or two, and 105
+// where it turns off at a right angle.
+RE_TEST_DATA(a_car_of_mission_2_drives_its_turns_with_the_recorded_speeds) {
+    const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD\\missions\\";
+    const fcop::MissionFile file = fcop::load_mission(root + L"M3A");
+    Range r;
+    r.scene.paths = fcop::build_scene(file, {}).paths;
+    for (const fcop::Actor& a : fcop::load_actors(file).actors)
+        if (a.number == 321) r.add(a, a.east, -a.south);
+    Game g(r, 0);
+    std::set<int> speeds;  // whole units, as the program counts
+    for (int i = 0; i < 6000 && g.enemies.find(321); ++i) {
+        g.step();
+        speeds.insert(static_cast<int>(units(of(g, 321).speed)));
+    }
+    check(speeds.count(105) && speeds.count(140) && speeds.count(141), "105, 140 and 141 are among its speeds");
+    check(!speeds.empty() && *speeds.begin() >= 105,
+          "never slower: " + std::to_string(speeds.empty() ? 0 : *speeds.begin()));
 }
 
 // Same net, same node ahead: only who has the longer way to it brakes, to half the speed of the one in front. On

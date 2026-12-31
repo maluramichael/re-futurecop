@@ -61,7 +61,7 @@ Die Engine rechnet mit derselben Kurve, ihre Regler gehen von 0 bis 100, 50 ist 
 
 ## Offen
 
-- In Kurven fahren Fahrzeuge im Original langsamer (Feld 38, aufgezeichnet: 105 statt 141), die Engine nicht.
+- Mit dem Wegflag `0x1000` dreht sich der Körper im Original nie (`0x4402a0`, `0x440920`), in der Engine zeigt er in Fahrtrichtung. Biegungen fährt das Original als Bogen, die Engine als Ecke.
 - Anzeige, Nachladen und die verstärkten Waffen: `anzeige.md`.
 - Während eines Funkspruchs stellt das Original Musik und Effekte auf den halben Reglerwert (`0x432ab0`, `0x4345d0`), die Engine nicht.
 - Sprache gibt es nur bei den Funksprüchen.

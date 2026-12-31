@@ -106,20 +106,30 @@ struct Enemy {
     float nose = 0;                   // of the body over the level, radians: it goes with the path
     bool level = false;               // unless its path flags keep it level
     bool sharp = false;               // turns on the spot at a node
-    bool leaves = false;              // goes from the mission where its way ends
-    bool deck = false;                // the player can stand on it (World::is_deck)
-    Instance hull;                    // of a deck: the part whose boxes are the floor
-    bool gun_locked = false;          // aimed at by the middle of its gun, not of its hull
-    bool limited = false;             // the guns stay near where they started
+    bool turns_back_at_once = false;  // without a turn, where it goes back the way it came
+    bool keeps_heading = false;       // its body never turns: a turn counts from where it faced at the start
+    float first_heading = 0;
+    bool leaves = false;      // goes from the mission where its way ends
+    bool deck = false;        // the player can stand on it (World::is_deck)
+    Instance hull;            // of a deck: the part whose boxes are the floor
+    bool gun_locked = false;  // aimed at by the middle of its gun, not of its hull
+    bool limited = false;     // the guns stay near where they started
     std::vector<EnemyWeapon> weapons;
     const std::vector<PathNode>* path = nullptr;
     int before = -1, from = -1, to = -1;  // nodes: the one before the last, the last, the one ahead
     float along = 0, height = 0;          // cells, cells over the path
     float speed = 0, cruise = 0;          // cells per second: now, and what it drives when nothing is ahead
     float gain = 0, loss = 0;             // how much of it a step adds and takes
-    float wanted = 0;                     // while it brakes: down to this speed
-    int braking = 0;                      // ticks left of that
-    int next = -1;                        // the node after to, once it has chosen
+    float wanted = 0;                     // the speed it heads for: a turn, the brake or a script sets it
+    int braking = 0;                      // ticks left in which it only gets slower
+    float in_turns = 1;                   // the part of its speed it keeps in a turn of 90 degrees and more
+    bool crawls_in_turns = false;         // a quarter of its speed in every turn instead
+    bool turning = false;                 // it knows the way on and has not left the turn there
+    int angle = 0;                        // of that turn, 4096ths of a full one
+    bool slowed = false;                  // for that turn
+    bool at_quarter = false;              // a foot soldier that walks on slowly
+    float pace() const { return at_quarter ? cruise / 4 : cruise; }
+    int next = -1;   // the node after to, once it has chosen
     float bend = 0;  // so far along its piece reaches the turn at from, before that it does not choose
     // What the path record or a script says about the way at a junction, see Enemies::way_on.
     struct Seek {

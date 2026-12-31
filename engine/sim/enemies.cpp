@@ -25,7 +25,9 @@ constexpr int kGo = 19, kSpeed = 22, kWeapon = 38, kStill = 45;  // and to the o
 constexpr float kUnknownTurn = 1.4f;  // vermutet: radians per second where the data gives no turn speed
 
 constexpr float kInstant = 1000;
-constexpr int kNeverBrakes = 8, kSharp = 0x800, kLeaves = 0x8000;  // of the path flags, field 32
+// Of the path flags, field 32.
+constexpr int kCrawlsInTurns = 2, kNeverBrakes = 8, kTurnsBackAtOnce = 0x400, kSharp = 0x800, kKeepsHeading = 0x1000,
+              kLeaves = 0x8000;
 
 // The classes that are an enemy, a vehicle or a walker.
 constexpr int kProp = 11, kForceField = 31;  // force_field.cpp pushes, this only moves it
@@ -153,7 +155,8 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             const auto found = scene.paths.find(slot.number);
             if (found == scene.paths.end() || found->second.empty()) continue;
             // Fields from at: 0 path flags (1 may turn back, 0x10 follows the ground), 2 speed, 4 height over the
-            // nodes, 8 and 10 how fast it gets faster and slower.
+            // nodes, 6 the part of its speed it keeps in a turn (4096 all of it), 8 and 10 how fast it gets faster and
+            // slower.
             const std::vector<PathNode>& net = found->second;
             const Vec3 here{a.east, 0, -a.south};
             int nearest = 0;
@@ -164,13 +167,17 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
             for (const int link : net[nearest].link)
                 if (link >= 0 && e.to < 0 && !net[link].blocked) e.to = link;
             e.stopped = (a.i16(at) & 0x40) != 0;
-            e.cruise = path_speed(a.i16(at + 2));
+            e.cruise = e.wanted = path_speed(a.i16(at + 2));
+            e.in_turns = a.i16(at + 6) / 4096.0f;
             if (a.kind == 26) e.soldier_bits = a.u8(59);
             e.gain = path_change(a.i16(at + 8));
             e.loss = path_change(a.i16(at + 10));
             e.never_brakes = a.i16(at) & kNeverBrakes;
             e.level = a.i16(at) & kLevel;
             e.sharp = a.i16(at) & kSharp;
+            e.crawls_in_turns = a.i16(at) & kCrawlsInTurns;
+            e.turns_back_at_once = a.i16(at) & kTurnsBackAtOnce;
+            e.keeps_heading = a.i16(at) & kKeepsHeading;
             e.leaves = (a.i16(at) & kLeaves) != 0;
             e.height = a.i16(at + 4) * 16 / 8192.0f;
             e.may_return = a.i16(at) & 1;
@@ -329,7 +336,7 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         if (e.starting) {
             e.to = way_on(e, combat, player);
             e.starting = false;
-            if (e.to >= 0) e.heading = towards((*e.path)[e.from].at, (*e.path)[e.to].at);
+            if (e.to >= 0) e.heading = e.first_heading = towards((*e.path)[e.from].at, (*e.path)[e.to].at);
         }
         const Vec3 before = e.at;
         const float headed = e.heading;
@@ -434,6 +441,7 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
             return true;
         }
         if (!e.path) return false;
+        // Program (ApplyPathCommands 0x440120): it heads for the new speed only when the next turn or brake ends.
         if (message == kSpeed) {
             e.cruise = ((value * 0x2900 / 300) >> 4) * 300 / 8192.0f;
             return true;
@@ -446,6 +454,7 @@ bool Enemies::order(std::uint32_t actor, int message, int value) {
             return true;
         }
         e.stopped = value == 0;
+        if (!e.stopped) e.wanted = e.pace();
         if (!e.stopped && e.to < 0) e.starting = true;
         return true;
     }

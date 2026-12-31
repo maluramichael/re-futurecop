@@ -1036,7 +1036,7 @@ RE_TEST_DATA(a_vehicle_of_mission_8_comes_after_the_walker) {
         Sim s(m);
         s.player.x = 69, s.player.z = -161;  // beside a crossing of its net
         if (hunt) s.triggers.post(0x38, 250, 2, 1);
-        constexpr int kSteps = 3000;
+        constexpr int kSteps = 6000;  // it keeps a third of its speed in turns, so it takes a while to get around
         float sum = 0;
         for (int i = 0; i < kSteps; ++i) {
             live(s);

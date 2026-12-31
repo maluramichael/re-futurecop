@@ -764,6 +764,7 @@ struct OpenMap {
     const wchar_t* map;
     float tank_x, tank_z, big_x, big_z;
     // Where an opponent finds the walker when it offers itself, on a map where an idle player does not lose.
+    // It drives there in a straight line from the start of its base: that line has to go through the gate.
     float lure_x = 0, lure_z = 0;
     bool lure_drives = false;  // there is no way on foot
 };
@@ -771,7 +772,7 @@ constexpr OpenMap kMatches[] = {{L"ConFt", 109.5f, -69.6f, 109.5f, -72.6f},
                                 {L"HK", 74.5f, -118.75f, 79.9f, -126.4f, 90.0f, -110.0f, true},
                                 {L"Mp", 92.9f, -149.9f, 94.3f, -151.3f},
                                 {L"OVMP", 134.1f, -77.2f, 133.9f, -80.1f, 133.4f, -113.0f},
-                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 96.0f, -106.0f, true}};
+                                {L"Slim", 89.4f, -71.7f, 92.4f, -77.4f, 92.0f, -106.0f, true}};
 
 bool announced() {
     return std::any_of(said.begin(), said.end(), [](const std::string& line) { return line.rfind("radio ", 0) == 0; });
