@@ -490,6 +490,37 @@ RE_TEST_DATA(enemy_vehicle_fires_along_its_climbing_path) {
     check(!fires(0x100), "level it does not");
 }
 
+RE_TEST_DATA(enemy_vehicle_model_follows_its_path_pitch) {
+    const Records m2c(game_dir);
+    const auto model_axis_y = [&](int path_flags) {
+        Range r;
+        check(m2c.range(31, r), "act31 is in M2C");
+        fcop::Actor& a = r.scene.actors.back();
+        put16(a.fields, 18, (a.i16(18) & ~0x807) | 4);
+        put16(a.fields, 32, path_flags);
+        put16(a.fields, 34, 128);
+        a.east = 20;
+        a.south = 32;
+        std::vector<fcop::PathNode> net(2);
+        net[0].at = {20, 0, -32};
+        net[1].at = {30, 7, -32};
+        net[0].link[0] = 1;
+        for (const fcop::ActorSlot& slot : a.slots)
+            if (slot.type == "Cnet") r.scene.paths[slot.number] = net;
+        Game g(r, 5);
+        g.enemies.step(g.scene_, g.combat, g.player, g.world);
+        g.enemies.pose(g.scene_);
+        check(g.enemies.find(a.number)->nose > 0.5f || path_flags == 0x100, "vehicle path nose is set");
+        const auto i = std::find_if(g.scene_.instances.begin(), g.scene_.instances.end(),
+                                    [&](const fcop::Instance& part) { return part.actor == a.number; });
+        check(i != g.scene_.instances.end(), "vehicle model remains in the scene");
+        return i == g.scene_.instances.end() ? 0.0f : i->place.m[1][2];
+    };
+    const float pitched = model_axis_y(0);
+    check(pitched > 0.5f, "the vehicle nose pitches up along its climbing path: " + std::to_string(pitched));
+    check(std::abs(model_axis_y(0x100)) < 0.01f, "path flag 0x100 keeps the vehicle level");
+}
+
 // Class 8, gun turret with weapon 8: two shots 3 apart (56 ticks), then the reload of 32 (601) and 3 again.
 RE_TEST_DATA(enemy_gun_turret) {
     behaves(Records(game_dir), {38, 8, 50, 12, 100, 7, 89});
