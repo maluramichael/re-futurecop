@@ -187,48 +187,60 @@ const char* read_uv_animations(Model& model, const Chunk& c) {
     return nullptr;
 }
 
-const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
-    const Chunk info = find_chunk(chunks, "4DGI"), types_chunk = find_chunk(chunks, "3DTL"),
-                faces = find_chunk(chunks, "3DQL"), bones = find_chunk(chunks, "3DHY"),
-                motion = find_chunk(chunks, "3DMI"), mounts = find_chunk(chunks, "3DHS"),
-                tracks = find_chunk(chunks, "AnmD"), uvs = find_chunk(chunks, "3DTA");
-    if (info.size < 0x2C || !types_chunk.data || !faces.data) return "is missing 4DGI, 3DTL or 3DQL";
-
-    // Vertex and normal sets by frame number, in the order 3DRF names them.
+// The vertex, normal and size lists of every frame, the bounding boxes, and in which order 3DRF names the frames.
+struct FrameLists {
     std::vector<std::pair<std::uint32_t, std::vector<Vec3>>> vertex_sets, normal_sets;
     std::vector<std::pair<std::uint32_t, std::vector<float>>> radius_sets;
     std::vector<std::uint32_t> vertex_order, normal_order, radius_order;
+};
+
+// u32 boxes a frame, u32 count, count x 8 x i16: middle, half sizes, two radii.
+void read_boxes(Model& model, const Chunk& c) {
+    if (c.size < 8) return;
+    model.boxes = std::max<int>(1, static_cast<int>(le32(c.data)));
+    if (le32(c.data + 4) > (c.size - 8) / 16) return;
+    for (std::uint32_t i = 0; i < le32(c.data + 4); ++i) {
+        const std::uint8_t* p = c.data + 8 + i * 16;
+        const auto cells = [p](int at) { return static_cast<std::int16_t>(le16(p + at)) / 512.0f; };
+        model.bounds.push_back({{cells(0), cells(2), cells(4)}, cells(12), {cells(6), cells(8), cells(10)}, cells(14)});
+    }
+}
+
+const char* read_frame_order(FrameLists& lists, const Chunk& c) {
+    if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";
+    std::vector<std::uint32_t>* order = le32(c.data) == 1   ? &lists.vertex_order
+                                        : le32(c.data) == 2 ? &lists.normal_order
+                                        : le32(c.data) == 3 ? &lists.radius_order
+                                                            : nullptr;
+    if (!order) return nullptr;
+    if (le32(c.data + 8) > kMostFrames - order->size()) return "names too many frames";
+    for (std::size_t i = 0; i < le32(c.data + 8); ++i) order->push_back(le32(c.data + 12 + i * 4));
+    return nullptr;
+}
+
+const char* read_frame_lists(Model& model, const std::vector<Chunk>& chunks, FrameLists& lists) {
     for (const Chunk& c : chunks) {
         if (c.tag == "4DVL" || c.tag == "4DNL") {
             std::uint32_t id = 0;
             std::vector<Vec3> points;
             if (!read_points(c, id, points)) return "has a damaged vertex or normal list";
-            (c.tag == "4DVL" ? vertex_sets : normal_sets).emplace_back(id, std::move(points));
+            (c.tag == "4DVL" ? lists.vertex_sets : lists.normal_sets).emplace_back(id, std::move(points));
         } else if (c.tag == "3DRL") {  // u32 frame number, u32 count, count x u16
             if (c.size < 8 || le32(c.data + 4) > (c.size - 8) / 2) return "has a short 3DRL";
             std::vector<float> sizes(le32(c.data + 4));
             for (std::size_t i = 0; i < sizes.size(); ++i) sizes[i] = le16(c.data + 8 + i * 2) * kUnit;
-            radius_sets.emplace_back(le32(c.data), std::move(sizes));
-        } else if (c.tag == "3DBB") {  // u32 boxes a frame, u32 count, count x 8 x i16: middle, half sizes, two radii
-            if (c.size >= 8) model.boxes = std::max<int>(1, static_cast<int>(le32(c.data)));
-            if (c.size >= 8 && le32(c.data + 4) <= (c.size - 8) / 16)
-                for (std::uint32_t i = 0; i < le32(c.data + 4); ++i) {
-                    const std::uint8_t* p = c.data + 8 + i * 16;
-                    const auto cells = [p](int at) { return static_cast<std::int16_t>(le16(p + at)) / 512.0f; };
-                    model.bounds.push_back(
-                        {{cells(0), cells(2), cells(4)}, cells(12), {cells(6), cells(8), cells(10)}, cells(14)});
-                }
+            lists.radius_sets.emplace_back(le32(c.data), std::move(sizes));
+        } else if (c.tag == "3DBB") {
+            read_boxes(model, c);
         } else if (c.tag == "3DRF") {
-            if (c.size < 12 || le32(c.data + 8) > (c.size - 12) / 4) return "has a short 3DRF";
-            std::vector<std::uint32_t>* order = le32(c.data) == 1   ? &vertex_order
-                                                : le32(c.data) == 2 ? &normal_order
-                                                : le32(c.data) == 3 ? &radius_order
-                                                                    : nullptr;
-            if (order && le32(c.data + 8) > kMostFrames - order->size()) return "names too many frames";
-            if (order)
-                for (std::size_t i = 0; i < le32(c.data + 8); ++i) order->push_back(le32(c.data + 12 + i * 4));
+            if (const char* bad = read_frame_order(lists, c)) return bad;
         }
     }
+    return nullptr;
+}
+
+// The lists in the order of the frames.
+const char* order_frames(Model& model, const FrameLists& lists) {
     const auto ordered = [](const auto& sets, const std::vector<std::uint32_t>& order, auto& out) {
         for (const std::uint32_t id : order) {
             const auto set = std::find_if(sets.begin(), sets.end(), [id](const auto& s) { return s.first == id; });
@@ -237,16 +249,94 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
         }
         return !out.empty();
     };
-    if (!ordered(vertex_sets, vertex_order, model.shapes)) return "has no vertices for a frame it names";
-    if (!normal_order.empty() && !ordered(normal_sets, normal_order, model.normals))
+    if (!ordered(lists.vertex_sets, lists.vertex_order, model.shapes)) return "has no vertices for a frame it names";
+    if (!lists.normal_order.empty() && !ordered(lists.normal_sets, lists.normal_order, model.normals))
         return "has no normals for a frame it names";
-    if (!radius_order.empty() && !ordered(radius_sets, radius_order, model.radii))
+    if (!lists.radius_order.empty() && !ordered(lists.radius_sets, lists.radius_order, model.radii))
         return "has no sizes for a frame it names";
     for (std::vector<Vec3>& set : model.normals)
         for (Vec3& n : set) {
             const float length = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
             if (length > 0) n = {n.x / length, n.y / length, n.z / length};
         }
+    return nullptr;
+}
+
+// 3DHY, 20 bytes a bone, and the motion of 3DMI.
+const char* read_bones(Model& model, const Chunk& bones, const Chunk& motion) {
+    if (bones.size < 4 || (bones.size - 4) % 20) return "has a damaged skeleton";
+    std::vector<int> depth;
+    for (std::size_t at = 4; at + 20 <= bones.size; at += 20) {
+        const std::uint8_t* e = bones.data + at;
+        Bone bone;
+        bone.first_normal = e[1];
+        bone.normals = e[2];
+        bone.first_vertex = e[3];
+        bone.vertices = e[4];
+        bone.constant = e[7] & 0x3F;
+        for (int i = 0; i < 6; ++i) bone.value[i] = static_cast<std::int16_t>(s16(e + 8 + i * 2));
+        // The parent is the nearest bone before with one level less; level 1 is a root.
+        for (std::size_t j = depth.size(); e[0] > 1 && j-- > 0;)
+            if (depth[j] == e[0] - 1) {
+                bone.parent = static_cast<int>(j);
+                break;
+            }
+        if (std::size_t{bone.first_vertex} + bone.vertices > model.shapes.front().size())
+            return "has a bone with vertices it does not have";
+        depth.push_back(e[0]);
+        model.bones.push_back(bone);
+    }
+    for (std::size_t at = 4; at + 2 <= motion.size; at += 2)
+        model.motion.push_back(static_cast<std::int16_t>(s16(motion.data + at)));
+    return nullptr;
+}
+
+bool motion_fits(const Model& model) {
+    for (const Bone& bone : model.bones)
+        for (int i = 0; i < 6; ++i)
+            if (!(bone.constant & (32 >> i)) &&
+                (bone.value[i] < 0 || static_cast<std::size_t>(bone.value[i]) + model.frames > model.motion.size()))
+                return false;
+    return true;
+}
+
+// The vertices of 4DGI where other models sit, and 3DHS, the mounts per frame.
+const char* read_mounts(Model& model, const Chunk& info, const Chunk& mounts) {
+    for (int i = 0; i < 4; ++i) {
+        const std::uint8_t v = info.data[0x28 + i];
+        if (v != 0xFF && v < model.shapes.front().size()) model.mounts[i] = v;
+    }
+    if (mounts.size < 4) return nullptr;
+    const std::size_t channels = le32(mounts.data);
+    if (!channels || channels > 4) return "has a damaged 3DHS";
+    for (std::size_t at = 4; at + channels * 8 <= mounts.size; at += channels * 8) {
+        std::array<Vec3, 4> frame = {};
+        for (std::size_t c = 0; c < channels; ++c) frame[c] = from_file(mounts.data + at + c * 8);
+        model.mount_tracks.push_back(frame);
+    }
+    return nullptr;
+}
+
+void read_tracks(Model& model, const Chunk& tracks) {
+    for (std::size_t at = 4; at + 16 <= tracks.size; at += 16) {
+        const std::uint8_t* e = tracks.data + at;
+        model.tracks.push_back({e[0], e[1], e[2], static_cast<std::uint16_t>(le16(e + 4)),
+                                static_cast<std::uint16_t>(le16(e + 6)), le32(e + 12), e[8],
+                                static_cast<std::uint16_t>(le16(e + 10) & 0x3FF),
+                                static_cast<std::uint8_t>((le16(e + 10) >> 10) & 0x3F)});
+    }
+}
+
+const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
+    const Chunk info = find_chunk(chunks, "4DGI"), types_chunk = find_chunk(chunks, "3DTL"),
+                faces = find_chunk(chunks, "3DQL"), bones = find_chunk(chunks, "3DHY"),
+                motion = find_chunk(chunks, "3DMI"), mounts = find_chunk(chunks, "3DHS"),
+                tracks = find_chunk(chunks, "AnmD"), uvs = find_chunk(chunks, "3DTA");
+    if (info.size < 0x2C || !types_chunk.data || !faces.data) return "is missing 4DGI, 3DTL or 3DQL";
+
+    FrameLists lists;
+    if (const char* bad = read_frame_lists(model, chunks, lists)) return bad;
+    if (const char* bad = order_frames(model, lists)) return bad;
 
     model.mirrors = le32(info.data + 4) & 0x40000000;
     model.mirrors_mix = le32(info.data + 4) & 0x20000000;
@@ -255,62 +345,14 @@ const char* read_model(Model& model, const std::vector<Chunk>& chunks) {
     if (const char* bad = read_faces(model, faces, types, find_chunk(chunks, "3DAL"))) return bad;
     if (uvs.data)
         if (const char* bad = read_uv_animations(model, uvs)) return bad;
-
-    if (bones.data) {
-        if (bones.size < 4 || (bones.size - 4) % 20) return "has a damaged skeleton";
-        std::vector<int> depth;
-        for (std::size_t at = 4; at + 20 <= bones.size; at += 20) {
-            const std::uint8_t* e = bones.data + at;
-            Bone bone;
-            bone.first_normal = e[1];
-            bone.normals = e[2];
-            bone.first_vertex = e[3];
-            bone.vertices = e[4];
-            bone.constant = e[7] & 0x3F;
-            for (int i = 0; i < 6; ++i) bone.value[i] = static_cast<std::int16_t>(s16(e + 8 + i * 2));
-            // The parent is the nearest bone before with one level less; level 1 is a root.
-            for (std::size_t j = depth.size(); e[0] > 1 && j-- > 0;)
-                if (depth[j] == e[0] - 1) {
-                    bone.parent = static_cast<int>(j);
-                    break;
-                }
-            if (std::size_t{bone.first_vertex} + bone.vertices > model.shapes.front().size())
-                return "has a bone with vertices it does not have";
-            depth.push_back(e[0]);
-            model.bones.push_back(bone);
-        }
-        for (std::size_t at = 4; at + 2 <= motion.size; at += 2)
-            model.motion.push_back(static_cast<std::int16_t>(s16(motion.data + at)));
-    }
+    if (bones.data)
+        if (const char* bad = read_bones(model, bones, motion)) return bad;
 
     model.frames = std::max<int>(1, le16(info.data + 4));
     if (model.bones.empty()) model.frames = static_cast<int>(model.shapes.size());
-    for (const Bone& bone : model.bones)
-        for (int i = 0; i < 6; ++i)
-            if (!(bone.constant & (32 >> i)) &&
-                (bone.value[i] < 0 || static_cast<std::size_t>(bone.value[i]) + model.frames > model.motion.size()))
-                return "has a bone whose motion is outside 3DMI";
-
-    for (int i = 0; i < 4; ++i) {
-        const std::uint8_t v = info.data[0x28 + i];
-        if (v != 0xFF && v < model.shapes.front().size()) model.mounts[i] = v;
-    }
-    if (mounts.size >= 4) {
-        const std::size_t channels = le32(mounts.data);
-        if (!channels || channels > 4) return "has a damaged 3DHS";
-        for (std::size_t at = 4; at + channels * 8 <= mounts.size; at += channels * 8) {
-            std::array<Vec3, 4> frame = {};
-            for (std::size_t c = 0; c < channels; ++c) frame[c] = from_file(mounts.data + at + c * 8);
-            model.mount_tracks.push_back(frame);
-        }
-    }
-    for (std::size_t at = 4; at + 16 <= tracks.size; at += 16) {
-        const std::uint8_t* e = tracks.data + at;
-        model.tracks.push_back({e[0], e[1], e[2], static_cast<std::uint16_t>(le16(e + 4)),
-                                static_cast<std::uint16_t>(le16(e + 6)), le32(e + 12), e[8],
-                                static_cast<std::uint16_t>(le16(e + 10) & 0x3FF),
-                                static_cast<std::uint8_t>((le16(e + 10) >> 10) & 0x3F)});
-    }
+    if (!motion_fits(model)) return "has a bone whose motion is outside 3DMI";
+    if (const char* bad = read_mounts(model, info, mounts)) return bad;
+    read_tracks(model, tracks);
     return nullptr;
 }
 
