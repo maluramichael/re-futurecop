@@ -55,7 +55,7 @@ Without the setup, `futurecop.exe` takes the game data from `-data <folder>`, fr
 
 ## In the game
 
-The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` (next to the program) shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in `futurecop.sav` next to the program. Ctrl+F11 shows the frames per second, small, then detailed with frame times, then off again; the launcher and the F10 menu set the same and the corner. It is off by default and never part of screenshots or videos. In the main menu the button "map" switches between Crime War and Precinct Assault.
+The legal notice, logo and intro are skipped by default; the launcher or `skip_intro=0` in `futurecop.ini` shows them. Alt+Enter toggles borderless full screen, Esc or a click skips a film. The game is saved in `futurecop.sav` next to the program. Ctrl+F11 shows the frames per second, small, then detailed with frame times, then off again; the launcher and the F10 menu set the same and the corner. It is off by default and never part of screenshots or videos. In the main menu the button "map" switches between Crime War and Precinct Assault.
 
 The weapons you have not unlocked yet can be tried with `futurecop.exe -level M2C -play -weapons 0 0 3` (here the shockwave). The hidden weapons of the missions, the secret map of Precinct Assault and the cheats of the PC version (F10 with F1 to F5) work as in the original.
 
@@ -88,4 +88,4 @@ Modern keys by default. The launcher, the preferences, `controls=original` in `f
 
 ## When something goes wrong
 
-The game writes `futurecop.log` next to `futurecop.exe` and starts it new every time, so copy it before you start again. It begins with the version, your system and the edition of your copy, names the pictures and films your copy does not have, and its last line says how far a failed start came. There is no log file if the folder cannot be written. Attach the file to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
+`futurecop.ini` and `futurecop.log` go next to the program when that folder is writable. If it is read-only, they go in your user settings folder (`%APPDATA%\re-futurecop` on Windows, `~/Library/Application Support/re-futurecop` on macOS, or `$XDG_CONFIG_HOME/re-futurecop` / `~/.config/re-futurecop` on Linux). An existing `futurecop.ini` beside the program is still read; a settings file already in the user folder takes priority. The launcher names the log when the game exits with an error just after Play. The log starts anew each time, so copy it before you start again. It begins with the version, your system and the edition of your copy, names the pictures and films your copy does not have, and its last line says how far a failed start came. Attach it to a [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).

@@ -21,7 +21,9 @@ using namespace re::launcher;
 namespace ui = re::launcher::ui;
 
 Info info() {
-    return {"re-futurecop", "Future Cop", FUTURECOP_VERSION, "FUTURECOP", {"futurecop"}};
+    Info i{kAppId, "Future Cop", FUTURECOP_VERSION, "FUTURECOP", {"futurecop"}};
+    i.log_file = "futurecop.log";
+    return i;
 }
 
 ui::Theme theme() {
@@ -91,8 +93,7 @@ bool Launcher::save() {
 void Launcher::declare() {
     texts.language = "en";  // the labels of this game have no other language yet, a mix of two reads badly
     IniSpec game{"game", "futurecop.ini"};
-    game.ansi = true;         // the engine reads it with the functions of Windows
-    game.beside_only = true;  // and only beside its exe
+    game.ansi = true;  // the engine reads it with the functions of Windows
     add_ini(game);
 
     // The engine reads the file itself. An unattended run of it takes nothing but data= from there, so only then the

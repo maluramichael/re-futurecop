@@ -23,6 +23,7 @@
 #include "platform/film.h"
 #include "platform/window.h"
 #include "re/test.h"
+#include "re/user_dir.h"
 #include "support.h"
 
 using re::test::check;
@@ -294,7 +295,7 @@ RE_TEST(report_folder_names_space_and_alphabets) {
     check(fcop::save_game(sav, choice) && fcop::load_game(sav, loaded) && loaded.progress == 3, "futurecop.sav");
 
     constexpr bool kUnseen = false;
-    fcop::open_log(program, kUnseen);
+    fcop::open_log("re-futurecop-report-folder", program, kUnseen);
     re::log_line("report line");
     re::log_open("");  // shuts the file again
     check(read(log).find("report line") != std::string::npos, "futurecop.log");
@@ -302,6 +303,27 @@ RE_TEST(report_folder_names_space_and_alphabets) {
     for (const std::wstring& path : {ini, sav, log}) DeleteFileW(path.c_str());
     for (const std::wstring& file : files) DeleteFileW((missions + L"\\" + file).c_str());
     for (const std::wstring& dir : {missions, game, program, folder({name})}) RemoveDirectoryW(dir.c_str());
+}
+
+RE_TEST(report_folder_names_no_write_rights) {
+    const std::wstring base = folder({L"report-no-write"});
+    const std::wstring program = folder({L"report-no-write", L"program"});
+    const std::wstring user = folder({L"report-no-write", L"user"});
+    const std::wstring selected = fcop::wide(re::choose_data_dir(fcop::utf8(program), fcop::utf8(user), false));
+    check(selected == user, "a program folder that cannot be written uses the user folder");
+
+    fcop::Settings settings;
+    settings.width = 1280;
+    settings.height = 960;
+    const std::wstring ini = selected + L"\\futurecop.ini";
+    check(fcop::save_settings(ini, settings), "settings save in the selected folder");
+    const fcop::Settings loaded = fcop::load_settings(ini);
+    check(loaded.width == settings.width && loaded.height == settings.height, "settings read back from that folder");
+
+    DeleteFileW(ini.c_str());
+    RemoveDirectoryW(user.c_str());
+    RemoveDirectoryW(program.c_str());
+    RemoveDirectoryW(base.c_str());
 }
 
 RE_TEST(report_movies_broken_film_is_skipped) {

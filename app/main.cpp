@@ -77,10 +77,15 @@
 #include "platform/window.h"
 #include "re/key_names.h"
 #include "re/log.h"
+#include "re/user_dir.h"
 #include "showcase.h"
 #include "system.h"
 
 namespace {
+
+std::wstring settings_path() {
+    return fcop::wide(re::data_file(fcop::kAppId, fcop::utf8(fcop::exe_folder()), "futurecop.ini"));
+}
 
 // The loading picture stays at least this long.
 constexpr DWORD kLoadingMs = 1500;
@@ -343,7 +348,7 @@ SIZE window_setup(const Options& o, fcop::Settings& settings, fcop::WindowOption
     view.performance_corner = settings.performance_corner;
     view.performance_changed = [&settings](re::perf::Level level) {
         settings.performance = level;
-        const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
+        const std::wstring ini = settings_path();
         const std::wstring name = fcop::wide(re::perf::kLevelNames[static_cast<int>(level)]);
         if (!fcop::save_value(ini, fcop::wide(re::perf::kLevelKey), name)) say("cannot write " + fcop::utf8(ini));
     };
@@ -605,7 +610,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
     // An unattended run plays the start as the original does unless told otherwise.
     fcop::Flow flow(art, game.root, o.skip_intro || settings.skip_intro, confirm);
     flow.save_path = fcop::exe_folder() + L"\\futurecop.sav";
-    const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
+    const std::wstring ini = settings_path();
 
     fcop::Image picture;
     flow.compose(picture);
@@ -931,12 +936,12 @@ int run_program(const std::vector<std::wstring>& args) {
     const bool parsed = parse(args, o, bad);
     if (o.background) _putenv_s("FUTURECOP_BACKGROUND", "1");
     o.background = fcop::background_mode();
-    fcop::open_log(fcop::exe_folder(), o.background);
+    fcop::open_log(fcop::kAppId, fcop::exe_folder(), o.background);
     if (!parsed) return fail(2, L"Unknown option or bad value: " + bad);
     set_dpi_aware();
 
     // -data, else the folder the launcher or setup wrote into futurecop.ini, else the folder of the exe.
-    const std::wstring ini = fcop::exe_folder() + L"\\futurecop.ini";
+    const std::wstring ini = settings_path();
     if (o.data.empty()) o.data = fcop::data_folder(ini);
     if (o.data.empty()) o.data = fcop::exe_folder();
     const fcop::GameData game = fcop::start_game_data(o.data, FUTURECOP_VERSION, say);

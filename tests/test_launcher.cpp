@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <optional>
 #include <regex>
 #include <set>
 #include <string>
@@ -14,6 +16,7 @@
 #include "futurecop_launcher.h"
 #include "gfx/image.h"
 #include "platform/bindings.h"
+#include "re/launcher/canvas.h"
 #include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "re/test.h"
@@ -81,6 +84,32 @@ struct Rig {
     }
     std::string value(const char* id) const { return own.model.value(id); }
     bool passes(const std::string& words) { return own.command_preview().find(words) != std::string::npos; }
+};
+
+struct FailureView : fcop::launcher::View {
+    using View::View;
+    std::string message, action;
+
+    void offer(Severity severity, const std::string& text, const std::string& button,
+               const std::function<void()>& callback) override {
+        message = text;
+        action = button;
+        View::offer(severity, text, button, callback);
+    }
+};
+
+struct FailureLauncher : fcop::launcher::Launcher {
+    using Launcher::Launcher;
+    bool watched = false;
+
+protected:
+    RunResult run_engine(const Run& run) override {
+        watched = run.watch;
+        RunResult result;
+        result.started = true;
+        result.ended = [] { return std::optional<int>{2}; };
+        return result;
+    }
 };
 
 }  // namespace
@@ -271,6 +300,51 @@ RE_TEST(launcher_takes_the_data_beside_it) {
     view.attach(own);
     own.start(folder.game, {"-background", "-ini", join_path(folder.dir, "futurecop.ini")});
     check(own.folder_state().ok, own.folder_state().text);
+}
+
+RE_TEST(launcher_reads_ini_beside_the_program) {
+    const Folder folder;
+    const std::string ini = join_path(folder.dir, "futurecop.ini");
+    check(write_file(ini, "[futurecop]\nwidth=1280\nheight=960\n"), "write the old ini beside the launcher");
+    fcop::launcher::View view{fcop::launcher::theme()};
+    Info info = fcop::launcher::info();
+    info.id = "re-futurecop-test-existing-ini";
+    fcop::launcher::Launcher own{info, view};
+    view.attach(own);
+    set_env("FUTURECOP_BACKGROUND", "");
+    own.start(folder.dir, {"-data", folder.game});
+    check(own.model.value("window_size") == "1280x960", "the existing futurecop.ini beside the program is read");
+}
+
+RE_TEST(report_start_failure) {
+    Folder folder;
+    FailureView view{fcop::launcher::theme()};
+    Info info = fcop::launcher::info();
+    check(info.log_file == "futurecop.log", "the launcher names the game log");
+    info.id = "re-futurecop-start-failure";
+    FailureLauncher own{info, view};
+    view.attach(own);
+    view.resize(1180, 740, 1);
+    set_env("FUTURECOP_BACKGROUND", "");
+    check(write_file(join_path(folder.dir, "futurecop.exe"), ""), "place the fake game executable");
+    own.start(folder.dir, {"-data", folder.game});
+
+    const std::string shots = join_path(FUTURECOP_SOURCE, ".tmp");
+    check(make_dirs(shots), "create the local screenshot folder");
+    const std::string before = join_path(shots, "futurecop-start-before.png");
+    check(write_file(before, re::launcher::ui::encode_png(view.render().picture())), "save launcher before Play");
+
+    check(own.play(), "Play starts the watched game: " + own.play_problem() + " / " +
+                          (view.message.empty() ? std::string("no message") : view.message));
+    check(own.watched, "the launcher asks the process runner to watch the game");
+    view.tick(0.01);
+
+    const std::string expected =
+        "The game ended right after the start. The log says why: " + join_path(folder.dir, "futurecop.log");
+    check(view.message == expected && view.action == "Open the log", "the error names the log and offers to open it");
+    const std::string shot = join_path(shots, "futurecop-start-after.png");
+    check(write_file(shot, re::launcher::ui::encode_png(view.render().picture())),
+          "save the failed-start launcher image");
 }
 
 RE_TEST(launcher_says_what_is_wrong) {

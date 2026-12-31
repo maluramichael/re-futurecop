@@ -8,6 +8,8 @@
 
 namespace fcop {
 
+inline constexpr char kAppId[] = "re-futurecop";
+
 // What a key or a pad button can do, as futurecop.ini, the launcher and the menu in the game name it: in the order of
 // the bits of enum Button (sim/player.h).
 struct ActionSetting {
@@ -34,8 +36,8 @@ inline constexpr ActionSetting kActionSettings[] = {
 };
 inline constexpr std::size_t kActionCount = sizeof(kActionSettings) / sizeof(kActionSettings[0]);
 
-// futurecop.ini next to the exe, shared by the game, the launcher and the setup. Switches on the command line go
-// before it, unattended runs only take the data folder from it.
+// futurecop.ini is shared by the game, the launcher and the setup; Anvil chooses its folder. Switches on the command
+// line go before it, unattended runs only take the data folder from it.
 struct Settings {
     std::wstring data;  // folder with the game data, empty: the folder of the exe
     bool skip_intro = true;
