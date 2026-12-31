@@ -1,0 +1,18 @@
+# Mission 2 (M3A) from its very first step on: what the walker locks on to and when ("target" lines of oracle.log).
+# At the start the car 15, at the gate the soldier 12 as he walks up and down behind the wall. The walker is put down
+# until it stands still where a single far "place" leaves it.
+wait 6000
+mission 2
+click 495 312
+wait 300
+lock early
+run 20
+shot start
+run 41
+place 983040 722197 3072 4096
+run 3
+place 983040 722197 3072
+run 3
+place 983040 722197 3072
+run 400
+shot gate

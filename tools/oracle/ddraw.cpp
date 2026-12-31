@@ -344,10 +344,24 @@ void record_radio() {
     last = queued;
 }
 
+// Every change of what the walker is locked on to (movement block +0x6c), with the time of the level (0x511ee4), which
+// also counts before the lock step.
+void record_target() {
+    static DWORD last = 0;
+    const DWORD p = at<DWORD>(0x511fd0), a = p ? at<DWORD>(at<DWORD>(p + 0xac) + 0x6c) : 0;
+    if (a == last) return;
+    last = a;
+    say("target %d class %d flags %08lx team %d at %d %d %d, walker at %d %d heading %d, after step %d, level time %d",
+        a ? at<WORD>(a + 0x14) : -1, a ? at<BYTE>(a + 0x16) : -1, a ? at<DWORD>(a + 0x24) : 0, a ? at<BYTE>(a + 0x18) : -1,
+        a ? at<int>(a + 0x50) : 0, a ? at<int>(a + 0x54) : 0, a ? at<int>(a + 0x58) : 0, p ? at<int>(p + 0x50) : 0,
+        p ? at<int>(p + 0x58) : 0, p ? at<short>(p + 0xb0) : 0, g_step, at<int>(0x511ee4));
+}
+
 // Called once per presented picture.
 void presented() {
     record_state();
     record_radio();
+    record_target();
     if (!g_lockstep || g_left <= 0) return;
     g_calls = 0;
     g_now += 8 * kTick;
@@ -725,9 +739,12 @@ DWORD WINAPI drive(void*) {
             PostMessageA(g_window, WM_LBUTTONUP, 0, at);
             say("click %d %d", x, y);
         } else if (step.compare(0, 4, "lock") == 0) {
+            // "lock early" right after the click on START does not wait for the mission: the next run begins with its
+            // very first step.
+            const bool early = step == "lock early";
             // On a busy machine a mission, or the second part of one, takes long to load.
-            for (int i = 0; i < 600 && !at<DWORD>(0x511fd0); ++i) Sleep(100);
-            if (!at<DWORD>(0x511fd0)) {
+            for (int i = 0; !early && i < 600 && !at<DWORD>(0x511fd0); ++i) Sleep(100);
+            if (!early && !at<DWORD>(0x511fd0)) {
                 say("no mission");
                 TerminateProcess(GetCurrentProcess(), 4);
             }
@@ -748,6 +765,7 @@ DWORD WINAPI drive(void*) {
             hook("USER32.dll", "GetAsyncKeyState", reinterpret_cast<const void*>(held_key));
             for (int i = 0; i < 14; ++i)
                 say("key %d: player0 type %d code %d", i, at<int>(0x511c20 + i * 8), at<int>(0x511c24 + i * 8));
+            if (early) continue;
             const DWORD p = at<DWORD>(0x511fd0);
             say("%s, player %08lx at %d %d %d heading %d", reinterpret_cast<const char*>(0x4cdb00), p, at<int>(p + 0x50),
                 at<int>(p + 0x54), at<int>(p + 0x58), at<short>(p + 0xb0));

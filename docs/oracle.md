@@ -49,6 +49,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `weapons <gun> <heavy> <special>` | the weapons of the next mission, 0 to 4 in the order of the menu, also locked ones; before the click on START |
 | `key <vk>` | key by window message (virtual-key code, decimal) |
 | `lock` | from here on the game runs in steps, see below; needs a loaded mission, whose file and walker it writes to `oracle.log`. Once more after a change of the part it checks that the new one is there |
+| `lock early` | the same right after the click on START, without waiting for the mission: the next `run` begins with its very first step |
 | `run <n> [vk ...]` | n simulation steps with these keys held; loading screens do not count, so a run over a change of the part ends in the new one |
 | `place <x> <z> <heading> [<height>]` | moves the walker and stops it, without a height it keeps its own; original units, heading 4096 a turn. Far away give it twice with a few steps between, a lift or bridge there is only switched on once the walker is near |
 | `onto <actor> <dx> <dz>` | moves the walker to where that actor is now, plus the offset in original units |
@@ -79,6 +80,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 | `tanks.txt` | Precinct Assault on `ConFt`: eight bought tanks against the turrets of the blue base |
 | `radar.txt`, `radar_zuma.txt` | mission 1 and 2: radar and map screen at the start, at a station, in the arena and at the tank, with the actor lists ([anzeige.md](anzeige.md)) |
+| `lock.txt` | mission 2 from its first step on: what the walker locks on to at the start and at the gate ([kampf/waffen.md](kampf/waffen.md)) |
 | `idol.txt` | mission 3: the idol 346 from south of it, its place, turn, frame and three pictures ([kampf/einsaetze.md](kampf/einsaetze.md)) |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
 | `venice_floors.txt`, `park_floors.txt` | mission 4 and 1: the walker on lifts, a lowered drawbridge, walkways and the submarine, with `floors` at each ([kampf/floors.md](kampf/floors.md)) |
@@ -103,7 +105,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 | `boxes.txt` | the trigger boxes of the loaded mission |
 | `combat.csv`, `shots.csv` | the step `combat`; a turret is two actors, its gun and its base |
 | `actors.csv`, `brakes.csv` | the actors of `watch`, step by step, and their braking |
-| `oracle.log` | what the DLL did, files the game opened, crashes, every change of the game's state (4 plays, 2 loads, 11 is over, 13 result screen) with script variables 16 and 17 (equal at 11: won) and every radio message as it is queued |
+| `oracle.log` | what the DLL did, files the game opened, crashes, every change of the game's state (4 plays, 2 loads, 11 is over, 13 result screen) with script variables 16 and 17 (equal at 11: won), every radio message as it is queued and every change of the walker's lock (`target`, with the level time: 8 a step, 0 in the first one) |
 
 Positions in the original are x south, z east. The engine's are x = z / 8192 and z = -x / 8192.
 
