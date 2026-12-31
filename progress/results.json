@@ -180,6 +180,7 @@
   "enemy_turret_close_by_fires_on",
   "enemy_vehicle",
   "enemy_vehicle_fires_along_its_climbing_path",
+  "enemy_vehicle_model_follows_its_path_pitch",
   "enemy_walker",
   "enemy_wall_holds_back_only_the_checked_types",
   "every_film_of_the_game_decodes",

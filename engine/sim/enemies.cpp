@@ -473,6 +473,14 @@ void Enemies::pose(Scene& scene) const {
         const auto found = by_actor.find(i.actor);
         if (found == by_actor.end()) continue;
         i.place = place_of(*found->second, i);
+        const Enemy& e = *found->second;
+        if ((e.kind == 5 || e.kind == 20 || e.kind == 28) && e.path && !e.level && i.model == e.hull.model) {
+            Transform nose;
+            nose.m[1][1] = nose.m[2][2] = sim_math::cos(e.nose);
+            nose.m[1][2] = sim_math::sin(e.nose);
+            nose.m[2][1] = -nose.m[1][2];
+            i.place = combine(i.place, nose);
+        }
     }
 }
 
