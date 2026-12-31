@@ -397,7 +397,7 @@ int Triggers::toucher_of(const TriggerBox& box, const Transform& place, const Pl
 
 // Box n is touched. true when an actor was taken out of the scene by it.
 bool Triggers::touched(std::size_t n, int toucher, bool entered, World& world, bool action) {
-    TriggerBox& box = boxes_[n].at;
+    const TriggerBox& box = boxes_[n].at;
     if (toucher == player_ && box.hurts > 0) combat_->hurt_player(box.hurts);
     if (toucher == player_ && box.sends) sent_to_ = box.to, sent_ = true;
     if (entered)
