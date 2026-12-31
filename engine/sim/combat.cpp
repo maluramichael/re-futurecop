@@ -806,42 +806,50 @@ std::vector<Struck> Combat::in_the_way(const Shot& shot, const Vec3& to, const W
 }
 
 // false when the shot has ended.
+// Where a lobbed shell is at the end of the step.
+Vec3 Combat::fall_on(Shot& shot) {
+    const WeaponStats& stats = shot.stats;
+    const bool rose = shot.way.y >= 0;
+    shot.way.y -= stats.range * kSeconds;  // the range field is its gravity
+    if (stats.type == kSplitType && rose && shot.way.y < 0) split(shot);
+    return shot.at + shot.way * kSeconds;
+}
+
+// Where any other shot is at the end of the step.
+Vec3 Combat::fly_on(Shot& shot, const Player& player, const World& world) {
+    const WeaponStats& stats = shot.stats;
+    shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
+    float travel = shot.speed * kSeconds;
+    // Program: a shot that homes on a hidden walker loses it for good once it is this near.
+    if (shot.target == kAtPlayer && player.stealth > 0 && length(player.model_middle() - shot.at) < kLosesHidden)
+        shot.target = -1;
+    const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
+    if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
+        // Follows its target: a quarter of the way towards it each step, straight once it is that close.
+        const Vec3 to = (at_player ? player.model_middle() : bodies_[shot.target].middle()) - shot.at;
+        if (shot.rising) {
+            shot.way = unit(shot.way * 3 + unit(unit(to) + Vec3{0, kClimb, 0}));
+        } else if (length(to) <= travel) {
+            travel = length(to);
+            shot.way = unit(to);
+        } else {
+            shot.way = unit(shot.way * 3 + unit(to));
+        }
+    }
+    Vec3 next = shot.at + shot.way * travel;
+    if (stats.type == kDroneType) keep_up(shot, next, world);
+    return next;
+}
+
 bool Combat::fly(Shot& shot, Player& player, World& world) {
     const WeaponStats& stats = shot.stats;
-    Vec3 next;
     shot.ticks += kStepTicks;
     if (stats.type == kGrenadeType || (stats.type == kMineType && !shot.owner)) return roll(shot, player, world);
     if (shot.over) {
         explode(shot, player, world);
         return false;
     }
-    if (lobbed(stats.type)) {
-        const bool rose = shot.way.y >= 0;
-        shot.way.y -= stats.range * kSeconds;  // the range field is its gravity
-        if (stats.type == kSplitType && rose && shot.way.y < 0) split(shot);
-        next = shot.at + shot.way * kSeconds;
-    } else {
-        shot.speed = std::min(stats.speed, shot.speed + stats.accel * kSeconds);
-        float travel = shot.speed * kSeconds;
-        // Program: a shot that homes on a hidden walker loses it for good once it is this near.
-        if (shot.target == kAtPlayer && player.stealth > 0 && length(player.model_middle() - shot.at) < kLosesHidden)
-            shot.target = -1;
-        const bool at_player = shot.target == kAtPlayer && player.state != State::Dead;
-        if (at_player || (shot.target >= 0 && bodies_[shot.target].alive)) {
-            // Follows its target: a quarter of the way towards it each step, straight once it is that close.
-            const Vec3 to = (at_player ? player.model_middle() : bodies_[shot.target].middle()) - shot.at;
-            if (shot.rising) {
-                shot.way = unit(shot.way * 3 + unit(unit(to) + Vec3{0, kClimb, 0}));
-            } else if (length(to) <= travel) {
-                travel = length(to);
-                shot.way = unit(to);
-            } else {
-                shot.way = unit(shot.way * 3 + unit(to));
-            }
-        }
-        next = shot.at + shot.way * travel;
-        if (stats.type == kDroneType) keep_up(shot, next, world);
-    }
+    const Vec3 next = lobbed(stats.type) ? fall_on(shot) : fly_on(shot, player, world);
     Vec3 wall;
     // Program: a lobbed shell tests the whole way against the ground, any other shot only where its step ends, and one
     // that is under it there ends half way.
@@ -869,6 +877,15 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
         return false;
     }
     show_hit(shot);
+    strike_home(shot, struck, on_player, player, world);
+    return false;
+}
+
+// The damage of a shot that has ended: struck are those it met, on_player whether the player was in its way first.
+void Combat::strike_home(const Shot& shot, const std::vector<Struck>& struck, bool on_player, Player& player,
+                         World& world) {
+    const WeaponStats& stats = shot.stats;
+    const bool met = !struck.empty();
     const auto hit = [&] {
         for (const Struck& s : struck)
             if (s.body->alive) hurt(*s.body, stats.damage * s.times, world, kStruck, shot.owner);
@@ -881,13 +898,13 @@ bool Combat::fly(Shot& shot, Player& player, World& world) {
                 static_cast<int>(stats.damage * std::min(length(shot.at - shot.start) / stats.range, 1.0f));
         hit();
         burst(shot.at, splash, shot.owner, player, world);
-    } else if (stats.radius > 0)
+    } else if (stats.radius > 0) {
         burst(shot.at, stats, shot.owner, player, world);
-    else if (met)
+    } else if (met) {
         hit();
-    else if (on_player)
+    } else if (on_player) {
         wound(player, stats.damage, shot.owner);
-    return false;
+    }
 }
 
 // Damage that falls off to nothing at the radius, for everybody whoever shot. Only the player's tears foot soldiers.

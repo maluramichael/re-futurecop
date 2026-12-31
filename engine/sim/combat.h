@@ -374,6 +374,9 @@ private:
     void fade();
     int random();
     bool fly(Shot& shot, Player& player, World& world);
+    Vec3 fall_on(Shot& shot);
+    Vec3 fly_on(Shot& shot, const Player& player, const World& world);
+    void strike_home(const Shot& shot, const std::vector<Struck>& struck, bool on_player, Player& player, World& world);
     // The heavy weapons of their own kind, sim/combat_heavy.cpp.
     bool shine(Ray& ray, World& world);
     void shine(World& world);
