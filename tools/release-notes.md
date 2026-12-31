@@ -1,3 +1,5 @@
+Mission music now plays from your own copy in every Crime War mission and Precinct Assault arena. You can set the volume and remap your controls in the launcher or in the F10 menu while you play.
+
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
@@ -7,41 +9,27 @@
 
 All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
 
-Enemies drive and aim as in the original.
+## Sound and controls
 
-**New since 0.5.0**
+- Each stage's music runs at the original rate and loops where the original does. In the Sound tab, you can set the
+  overall volume and adjust effects, music, radio and films separately. The four channels start at the original level.
+  Windows now mixes all sound through one device with a 50 ms buffer.
+- Gamepads use XInput on Windows and SDL on Linux and macOS. A and B skip the legal notice and films. Use the d-pad,
+  A, B, LB and RB in the F10 menu. Windows controllers need XInput.
+- Bind keys and a gamepad button for each action under Controls or in `futurecop.ini`. Changes in the F10 menu apply
+  immediately. Select the Original layout to import your keys and buttons from `controls.txt` in your game folder.
+  To change the F10 menu key, select its field and press the new key.
 
-- Launcher and F10 menu: "Window mode" with window or borderless instead of the check for borderless full screen. Your
-  settings are kept; an older `window=window` in `futurecop.ini` is now written as `window=windowed`.
-- The launcher has a check "Close the launcher when the game starts", and the menu key is set by pressing it.
-- Every mission and arena plays its music.
-- Volume for effects, music, radio messages and films, in the launcher and in the F10 menu. They start at the level of
-  the original, so the game is quieter than before.
-- Gamepads are read through XInput on Windows. A and B skip the legal notice and the films, and the F10 menu works with
-  the d-pad, A, B, LB and RB. An old gamepad or joystick without XInput is no longer read.
-- Your own keys and gamepad buttons for every action, in the launcher and in the F10 menu. A change counts at once.
-- The launcher has one check "Cheats" on page Game for the teleporter. The page with the developer switches is gone,
-  and `launcher_args` in `futurecop.ini` is no longer read.
-- With the original key layout the game takes over the keys you chose in the original (`controls.txt` in the game folder).
-- The F10 menu has the tabs Game, Picture, Sound, Controls and Cheats. Keys and gamepad buttons are in Controls, the
-  menu key is set by pressing it.
+## What changed on screen
 
-**New since 0.4.0**
-
-- Vehicles and soldiers on paths choose their way at every junction as the original does, so many now come after you.
-- The walker leans its cockpit and arm guns toward the locked target. Vehicles, turrets and enemy shots aim at the
-  same points as in the original.
-- Shots hit what the original hits: the shapes of turrets, vehicles, soldiers, props, the walker and the hover. They
-  stop right at a wall, pass under raised floors and can hit more than one thing at once.
-- Shiny faces mirror their surroundings, so the dome of the giant tank and the walker's canopy are no longer see-through.
-- Closer to the original: the flash of the mini-gun, the kick of the arm on heavy shots, glows, flames and the
-  concussion beam. The pilot is seen only when the walker dies and throws him out.
-- Ctrl+F11 shows the frames per second.
-- `futurecop.log` next to `futurecop.exe` names version, system, edition and how far a start came. Attach it to a
-  [bug report](https://github.com/maluramichael/re-futurecop/issues/new?template=3-bug.yml).
-- A copy without films or loading pictures now starts, the game leaves them out.
-- The launcher now also builds on Linux and macOS. There you still build the game from the source, there is no
-  download yet.
+- A win in Crime War shows its final radio picture. If the walker dies, the mission restarts after about three seconds.
+- The radar, map markers and map overview match more closely in the first two missions. The radar's north tick
+  disappears when you face along an axis, as in the PC software renderer.
+- Picture settings include Window and Borderless modes. Whole-number scaling now draws even pixels on NVIDIA cards.
+- In the launcher, **Close the launcher when the game starts** controls what happens after Play. Enable **Cheats** on
+  the Game tab to use the F10 teleporter. The launcher no longer reads `launcher_args`.
+- If the program folder is read-only, settings and the startup log go into a writable user folder. If Play fails
+  right away, the launcher shows the path to the log.
 
 **The game**
 
@@ -63,6 +51,9 @@ Enemies drive and aim as in the original.
   tried.
 - The exe files are not signed, so Windows SmartScreen warns before the first start ("More info", "Run anyway").
 
-## Portable
+## Other downloads
 
-- `re-futurecop-<version>-portable.zip` is the same game without the installer: unpack it anywhere you can write to and start `re-futurecop-launcher.exe`. Settings and saved game stay in that folder, nothing goes into the registry.
+- **Windows portable**. Unpack `re-futurecop-0.6.0-portable.zip` to a folder you can write to, start
+  `re-futurecop-launcher.exe` and select your game folder. Settings and saved games stay with the program in a writable folder.
+- **Linux x86-64**. Unpack `re-futurecop-linux-x86_64.tar.gz` and start `./re-futurecop-launcher`. The archive
+  starts on Debian 12. See the [Linux setup guide](https://github.com/maluramichael/re-futurecop/blob/master/docs/linux.md).

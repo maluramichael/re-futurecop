@@ -1,6 +1,6 @@
 # Linux build (native, SDL2)
 
-The engine, the launcher and the tests build natively on Linux with clang or gcc, SDL2 and OpenGL, without Wine. Linux uses the same POSIX and SDL2 parts as macOS ([macos.md](macos.md)). A Linux archive is attached to releases from the next version onward.
+The engine, the launcher and the tests build natively on Linux with clang or gcc, SDL2 and OpenGL, without Wine. Linux uses the same POSIX and SDL2 parts as macOS ([macos.md](macos.md)). Releases starting with 0.6.0 include a Linux archive.
 
 ## Download and start
 

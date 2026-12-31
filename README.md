@@ -29,7 +29,7 @@ Bring your own copy of the game, the engine does the rest.
 
 - **All eight Crime War missions from start to end**, with radio messages, bosses and credits.
 - **The original feel**: walking, jumping, transforming and the camera are measured against the original or read from your copy.
-- **The music of every mission**, played from your copy (new after release 0.5.0).
+- **Music in every mission and arena**, played from your copy.
 - **All fifteen weapons**, the three hidden ones included, with target lock, supply stations and power-ups.
 - **Precinct Assault** against Sky Captain on all maps, at ten levels each.
 - **Modern screens and controls**: any window size, borderless full screen, modern or original keys, your own keys and gamepad buttons, a frame rate display on Ctrl+F11.
