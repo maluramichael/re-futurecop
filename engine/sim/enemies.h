@@ -125,6 +125,10 @@ private:
     static void fire(const Enemy& enemy, EnemyWeapon& weapon, const Sight& sight, Combat& combat, Player& player,
                      World& world);
     void shoot(Enemy& enemy, Combat& combat, Player& player, World& world);
+    // The parts of shoot(): who each gun sees and the first bearing, the turn of the guns, the shots.
+    bool watch(Enemy& enemy, float& bearing, Combat& combat, Player& player, World& world);
+    void turn_guns(Enemy& enemy, bool up, bool looks, float bearing, const Combat& combat);
+    void fire_guns(Enemy& enemy, Combat& combat, Player& player, World& world);
     void peek(Enemy& enemy, Scene& scene, Combat& combat, Player& player, World& world);
     // Its weapons that shoot at another actor.
     void flare(Enemy& enemy, Combat& combat, Player& player, World& world);

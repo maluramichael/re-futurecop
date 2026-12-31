@@ -286,16 +286,22 @@ void Enemies::flare(Enemy& e, Combat& combat, Player& player, World& world) {
 
 void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     const bool up = !e.popup.on || e.popup.state == Hide::Up;
-    const auto see = [&](const EnemyWeapon& w) { return sight(e, w, w.target, combat, player, world); };
+    // What it turns to: the target of its first gun that has one.
+    float bearing = 0;
+    const bool looks = watch(e, bearing, combat, player, world);
+    turn_guns(e, up, looks, bearing, combat);
+    // A pop-up with an animation shoots with it, in peek().
+    if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
+    fire_guns(e, combat, player, world);
+}
+
+bool Enemies::watch(Enemy& e, float& bearing, Combat& combat, Player& player, World& world) {
     const Vec3 muzzle = combat.body(e.actor)->centre();
     const auto place_of = [&](const EnemyWeapon& w) {
         return w.target ? combat.body(w.target)->middle() : player.model_middle();
     };
-    // What it turns to: the target of its first gun that has one.
-    float bearing = 0;
     bool looks = false;
     const float step = e.halted ? 0 : e.turn * kSeconds;
-
     for (EnemyWeapon& w : e.weapons) {
         if (w.at_actor >= 0 || w.ahead) continue;
         if (w.seen) {
@@ -316,14 +322,19 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
             looks = true;
         }
         if (w.tilts) {
-            const Sight s = w.seen ? see(w) : Sight{};                 // without a target it goes back level
+            // Without a target it goes back level.
+            const Sight s = w.seen ? sight(e, w, w.target, combat, player, world) : Sight{};
             const float goal = std::clamp(s.tilt, -kPi / 4, kPi / 4);  // program: 45 degrees
             w.pitch += std::clamp(goal - w.pitch, -step, step);
         }
     }
+    return looks;
+}
 
-    // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays
-    // as it was.
+// The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays as
+// it was.
+void Enemies::turn_guns(Enemy& e, bool up, bool looks, float bearing, const Combat& combat) {
+    const float step = e.halted ? 0 : e.turn * kSeconds;
     if (e.kind == 26) looks = looks && e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points);
     float goal = looks ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
     if (e.popup.on && !(up && looks && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
@@ -332,15 +343,15 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
     if (e.limited) e.aim = e.aim0 + std::clamp(wrap(e.aim - e.aim0), -0.375f * kPi, 0.375f * kPi);
     if (e.kind == 6 || e.kind == 30 || e.kind == 27) e.heading = e.aim;
     if (e.kind == 26 && looks) e.heading = e.aim;
-    // A pop-up with an animation shoots with it, in peek().
-    if (!up || (e.popup.on && e.popup.tracks && !e.popup.tracks->empty())) return;
+}
 
+void Enemies::fire_guns(Enemy& e, Combat& combat, Player& player, World& world) {
     for (EnemyWeapon& w : e.weapons) {
         // Program (UpdateEnemyWeapons 0x44e5e0): a gun loads with or without a target, that of a pop-up only while
         // it is asked. A fence loads in flare().
         if (w.at_actor >= 0 || w.off || (e.popup.on && !w.seen)) continue;
         if (!load(w) || !w.seen) continue;
-        Sight s = see(w);
+        Sight s = sight(e, w, w.target, combat, player, world);
         scatter(w, s);
         if (!aimed(e, w, s)) {
             hold_back(w);
@@ -348,7 +359,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
         }
         // Another one may have come nearer. The shot goes there once the gun has turned.
         if ((w.block.flags & kLooksAgain) && look(e, w, combat, player, world)) {
-            s = see(w);
+            s = sight(e, w, w.target, combat, player, world);
             scatter(w, s);
             if (!aimed(e, w, s)) {
                 hold_back(w);
