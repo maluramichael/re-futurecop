@@ -34,10 +34,16 @@ const char* receiver(int op) {
     return op == kToGroup ? "group " : op == kToTeam ? "team " : "";
 }
 
+// What one of its targets gets of a message.
+struct Order {
+    std::uint32_t target = 0;
+    int message = 0, value = 0;
+};
+
 // The model of the body becomes the one of slot 0, 2, 3 or 4.
-bool stage(Scene& scene, const Actor& actor, std::uint32_t target, int value, World& world) {
-    if (actor.kind != kStagedClass || value < 0 || value > 3) return false;
-    const std::size_t slot = value ? static_cast<std::size_t>(value) + 1 : 0;
+bool stage(Scene& scene, const Actor& actor, const Order& o, World& world) {
+    if (actor.kind != kStagedClass || o.value < 0 || o.value > 3) return false;
+    const std::size_t slot = o.value ? static_cast<std::size_t>(o.value) + 1 : 0;
     if (slot >= actor.slots.size() || actor.slots[slot].type != "Cobj") return false;
     const std::uint32_t model = actor.slots[slot].number;
     if (!scene.models.count(model)) return false;
@@ -47,54 +53,55 @@ bool stage(Scene& scene, const Actor& actor, std::uint32_t target, int value, Wo
         return false;
     };
     for (Instance& i : scene.instances)
-        if (i.actor == target && staged(i.model)) {
-            world.exchange(target, i.model, model, scene.models.at(model), i.place);
+        if (i.actor == o.target && staged(i.model)) {
+            world.exchange(o.target, i.model, model, scene.models.at(model), i.place);
             i.model = model;
         }
     return true;
 }
 
 // clock: pointed variable 0, in ticks of 1/300 s.
-bool animate(Scene& scene, std::uint32_t target, int value, Body* body, int clock) {
+bool animate(Scene& scene, const Order& o, Body* body, int clock) {
     bool found = false;
     for (Instance& i : scene.instances) {
-        if (i.actor != target || value < 0) continue;
-        if (static_cast<std::size_t>(value) >= scene.models.at(i.model).tracks.size()) continue;
-        i.track = value;
+        if (i.actor != o.target || o.value < 0) continue;
+        if (static_cast<std::size_t>(o.value) >= scene.models.at(i.model).tracks.size()) continue;
+        i.track = o.value;
         i.still = -1;
         i.since = clock / 300.0f;
         // vermutet: what takes no hit anyway and has opened, as the dome over the cannon, stops no shot.
-        if (body && (body->vitals.flags & kNoDirectDamage)) body->open = value > 0;
+        if (body && (body->vitals.flags & kNoDirectDamage)) body->open = o.value > 0;
         found = true;
     }
     return found;
 }
 
 // Runs on from a frame, or stops at it.
-bool set_frame(Scene& scene, std::uint32_t target, bool stop, int value, int clock) {
+bool set_frame(Scene& scene, const Order& o, int clock) {
     bool found = false;
     for (Instance& i : scene.instances) {
-        if (i.actor != target) continue;
+        if (i.actor != o.target) continue;
         const Model& model = scene.models.at(i.model);
-        if (static_cast<std::size_t>(i.track) >= model.tracks.size() || value >= model.frames) continue;
+        if (static_cast<std::size_t>(i.track) >= model.tracks.size() || o.value >= model.frames) continue;
         const Track& t = model.tracks[i.track];
-        i.still = stop ? value : -1;
+        i.still = o.message == kStopAt ? o.value : -1;
         // It goes on as if it had reached this frame by itself.
-        i.since = clock / 300.0f - std::abs(value - t.from) * (t.frame_time / 300.0f);
+        i.since = clock / 300.0f - std::abs(o.value - t.from) * (t.frame_time / 300.0f);
         found = true;
     }
     return found;
 }
 
-void touch_or_show(Scene& scene, Actor& actor, Body* body, std::uint32_t target, bool show, int value) {
+void touch_or_show(Scene& scene, Actor& actor, Body* body, const Order& o) {
+    const bool show = o.message == kShow;
     const std::uint32_t bit = show ? kUnseen : kUntouched;
-    if (body) body->vitals.flags = value ? body->vitals.flags & ~bit : body->vitals.flags | bit;
+    if (body) body->vitals.flags = o.value ? body->vitals.flags & ~bit : body->vitals.flags | bit;
     // The stations look at the flags of their record.
     if (!actor.fields.empty())
-        actor.fields[0] = static_cast<std::uint8_t>(value ? actor.fields[0] & ~bit : actor.fields[0] | bit);
+        actor.fields[0] = static_cast<std::uint8_t>(o.value ? actor.fields[0] & ~bit : actor.fields[0] | bit);
     if (show)
         for (Instance& i : scene.instances)
-            if (i.actor == target) i.hidden = value == 0;
+            if (i.actor == o.target) i.hidden = o.value == 0;
 }
 
 // The mark is value / 8, its new flags the rest: three bits a mark.
@@ -194,7 +201,7 @@ bool Triggers::contact(std::uint32_t target, int message, int value) {
     return found;
 }
 
-void Triggers::damage(std::uint32_t target, int value, Body* body, World& world, bool& changed) {
+bool Triggers::damage(std::uint32_t target, int value, Body* body, World& world) {
     if (static_cast<int>(target) == player_) {
         combat_->hurt_player(value < 2 ? kDeadly : value);
     } else if (body) {
@@ -203,14 +210,16 @@ void Triggers::damage(std::uint32_t target, int value, Body* body, World& world,
         combat_->damage(target, value < 2 ? body->vitals.hit_points + 1 : value, world);
     } else if (value < 2) {
         gone(target, 1, world);  // scenery, decals, boxes: nothing to hurt
-        changed = true;
+        return true;
     }
+    return false;
 }
 
 bool Triggers::apply(std::uint32_t target, int message, int value, World& world, bool& changed) {
     const auto actor = std::find_if(scene_->actors.begin(), scene_->actors.end(),
                                     [target](const Actor& a) { return a.number == (target & 0xFFFF); });
     Body* body = combat_->edit(target);
+    const Order order{target, message, value};
     const auto flag = [&](std::uint32_t bits) {
         if (!body) return false;
         if (value)
@@ -239,21 +248,21 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
         case kHalt:
             return movers_->order(*scene_, world, *combat_, target, message, value);
         case kDamage:
-            damage(target, value, body, world, changed);
+            if (damage(target, value, body, world)) changed = true;
             return true;
         case kRemove:
             gone(target, value == 1 ? -1 : 0, world);
             changed = true;
             return true;
         case kStage:
-            if (!stage(*scene_, *actor, target, value, world)) return false;
+            if (!stage(*scene_, *actor, order, world)) return false;
             changed = true;
             return true;
         case kAnimate:
-            return animate(*scene_, target, value, body, machine_.pointed(0));
+            return animate(*scene_, order, body, machine_.pointed(0));
         case kRunFrom:
         case kStopAt:
-            return set_frame(*scene_, target, message == kStopAt, value, machine_.pointed(0));
+            return set_frame(*scene_, order, machine_.pointed(0));
         case kSound:
             sounds_[target] = value;
             return true;
@@ -268,7 +277,7 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             return true;
         case kTouch:
         case kShow:
-            touch_or_show(*scene_, *actor, body, target, message == kShow, value);
+            touch_or_show(*scene_, *actor, body, order);
             changed = true;
             return true;
         case kStamp:

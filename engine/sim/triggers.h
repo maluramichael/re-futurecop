@@ -143,7 +143,8 @@ private:
     std::vector<std::uint32_t> targets(const Message& m) const;
     bool apply(std::uint32_t target, int message, int value, World& world, bool& changed);
     bool contact(std::uint32_t target, int message, int value);
-    void damage(std::uint32_t target, int value, Body* body, World& world, bool& changed);
+    // true when it took scenery out of the scene.
+    bool damage(std::uint32_t target, int value, Body* body, World& world);
     void gone(std::uint32_t actor, int argument, World& world);
 
     const MissionScripts& scripts_;
