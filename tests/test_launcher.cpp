@@ -13,8 +13,10 @@
 #include "core/settings.h"
 #include "futurecop_launcher.h"
 #include "gfx/image.h"
+#include "platform/bindings.h"
 #include "re/launcher/system.h"
 #include "re/test.h"
+#include "sim/player.h"
 #include "support.h"
 
 using fcop::test::ascii;
@@ -99,7 +101,7 @@ RE_TEST(launcher_every_switch_has_a_control) {
 
 RE_TEST(launcher_every_key_of_the_ini_has_a_control) {
     const std::set<std::string> written = in_source("engine/core/settings.cpp", "\"([a-z_]+)=[^\"]*\\\\r\\\\n\"");
-    check(written.size() == 18, "the keys of the new file:" + listed({written.begin(), written.end()}));
+    check(written.size() == 48, "the keys of the new file:" + listed({written.begin(), written.end()}));
     Rig rig;
     std::set<std::string> held;
     for (const Control& control : rig.own.model.controls())
@@ -158,6 +160,25 @@ RE_TEST(launcher_reads_odd_values_as_the_game_does) {
           rig.value("skip_intro") + " " + rig.value("size") + " " + rig.value("borders"));
     check(rig.value("sfx_volume") == "100" && rig.value("music_volume") == "50", "volumes " + rig.value("sfx_volume"));
     check(rig.own.problems(false).empty(), "nothing to complain about");
+}
+
+RE_TEST(launcher_writes_the_bindings_the_game_reads) {
+    // Names of an older spelling, one nobody knows, one that is taken and a button in small letters.
+    Rig rig("[futurecop]\r\nkey_jump=return,Nothing,k\r\nkey_gun=F10\r\npad_jump=lb\r\npad_gun=Z\r\n");
+    check(rig.value("key_jump") == "Enter,K" && rig.value("key_gun").empty() && rig.value("pad_jump") == "LB" &&
+              rig.value("pad_gun").empty(),
+          "read as the game reads them: " + rig.value("key_jump") + " " + rig.value("pad_jump"));
+    rig.own.set("key_action", "Comma,;");
+    rig.own.set("key_map", "=");
+    rig.own.set("pad_view", "RT");
+    check(rig.own.problems(false).empty() && rig.own.save(), "saved");
+    const fcop::Settings game = fcop::load_settings(fcop::wide(rig.ini));
+    const fcop::Bindings bindings = fcop::bindings_of(game, false);
+    check(fcop::keys_of(bindings, fcop::kAction) == "Comma,;" && fcop::keys_of(bindings, fcop::kMapKey) == "=" &&
+              fcop::keys_of(bindings, fcop::kJump) == "Enter,K" && fcop::pad_of(bindings, fcop::kView) == "RT",
+          "and the game reads them back: " + fcop::keys_of(bindings, fcop::kAction));
+    rig.own.set("key_action", "F1");
+    check(!rig.own.problems(false).empty(), "the cheat keys cannot be used");
 }
 
 RE_TEST(launcher_passes_what_the_workshop_says) {

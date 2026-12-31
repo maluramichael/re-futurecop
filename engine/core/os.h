@@ -52,6 +52,7 @@ struct WAVEFORMATEX {
 constexpr WORD WAVE_FORMAT_PCM = 1;
 
 enum : int {
+    VK_BACK = 0x08,
     VK_TAB = 0x09,
     VK_CLEAR = 0x0C,
     VK_RETURN = 0x0D,
@@ -68,6 +69,7 @@ enum : int {
     VK_RIGHT = 0x27,
     VK_DOWN = 0x28,
     VK_INSERT = 0x2D,
+    VK_DELETE = 0x2E,
     VK_NUMPAD0 = 0x60,
     VK_NUMPAD2 = 0x62,
     VK_NUMPAD4 = 0x64,

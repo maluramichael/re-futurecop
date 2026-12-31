@@ -24,7 +24,7 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 |---|---|
 | Game | Vorspann überspringen |
 | Picture | Fenstergröße (auch frei eingetippt), randloses Vollbild, ganzzahlig skalieren, weiche Ränder |
-| Controls | moderne oder originale Tasten |
+| Controls | moderne oder originale Tasten, Taste des F10-Menüs, eigene Tasten und Pad-Knöpfe je Aktion |
 | Workshop | für einen Start: Missionsdatei, ohne Menü spielen, Waffen, Kamera, Modell, Animationszeit, Skript, Bild; dauerhaft: weitere Schalter (`launcher_args`). Darunter die Kommandozeile |
 
 Jeder Schalter der Engine außer `-background` und jeder Schlüssel der ini hat ein Bedienelement, das halten `launcher_every_switch_has_a_control` und `launcher_every_key_of_the_ini_has_a_control`. Läuft der Launcher selbst unsichtbar, gibt er die Einstellungen als Schalter an die Engine weiter, weil die im Hintergrund nur `data` aus der Datei liest; sonst liest die Engine die Datei selbst, damit "Preferences" im Spiel weiter gelten.

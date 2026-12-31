@@ -15,6 +15,7 @@
 #include "data/terrain.h"
 #include "hud/hud.h"
 #include "mission_music.h"
+#include "platform/bindings.h"
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
 #include "platform/volume.h"
@@ -92,7 +93,7 @@ public:
         pause();
         pad_spent_ = 0xFFFF;
     }
-    void set_controls(bool original) { original_ = original; }
+    void set_controls(fcop::Bindings bindings) { bindings_ = std::move(bindings); }
     void set_volumes(const fcop::Volumes& volumes);
     // The secret weapons: what the saved game has found, before the first step, and what it has after the mission,
     // won or not (script variables 35 to 37: gun, heavy, special).
@@ -205,7 +206,7 @@ private:
     fcop::ChaseCamera camera_;
     fcop::SceneMesh still_, moving_;
     fcop::SceneMesh sorted_;  // of still_, for its cover: see cover_standing
-    bool original_;
+    fcop::Bindings bindings_;
     std::uint16_t pad_spent_ = 0;  // buttons that belong to the menu until they are let go
     fcop::Loadout weapons_;
     int difficulty_;

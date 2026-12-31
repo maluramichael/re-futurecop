@@ -3,24 +3,24 @@
 #include <functional>
 #include <vector>
 
+#include "platform/bindings.h"
 #include "platform/window.h"
 #include "re/gamepad.h"
-#include "sim/player.h"
 
-// Keys and gamepad to the buttons of the simulation. Two layouts: the one the original ships with and a modern one.
+// Keys and gamepad to the buttons of the simulation.
 namespace fcop {
 
 // held tells whether a virtual key is down.
-unsigned key_buttons(const std::function<bool(int)>& held, bool original);
+unsigned key_buttons(const std::function<bool(int)>& held, const Bindings& bindings);
 
 struct Pad {
     unsigned buttons = 0;
     int turn = 0;  // of the heading per step, from how far the stick is pushed
 };
-// Of what Window::gamepad() returns. Nothing when there is no pad.
-Pad read_pad(const re::GamepadState& state, bool original);
+// Of what Window::gamepad() returns. Nothing when there is no pad. The left stick always moves, whatever is bound.
+Pad read_pad(const re::GamepadState& state, const Bindings& bindings);
 
-// A gamepad with the axes and button numbers of winmm, which the layouts count in: A B X Y, LB RB, Back Start, the
+// A gamepad with the axes and button numbers of winmm, which PadInput counts in: A B X Y, LB RB, Back Start, the
 // sticks.
 struct RawPad {
     float x = 0, y = 0;  // the left stick, -1 to 1, down is positive

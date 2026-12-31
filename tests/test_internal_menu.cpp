@@ -132,8 +132,9 @@ RE_TEST_DATA(menu_takes_its_keys_and_changes_settings_at_once) {
     // chooses, the window size.
     DeleteFileW(shot.c_str());
     code = run_menu(game_dir,
-                    "wait 300;key f10;key pageup;key down;key right;key f11;key f10;key f11;click 184 151;"
-                    "key right;key right;wait 100;shot " +
+                    "wait 300;key f10;" + repeated("key pagedown;", 3) +
+                        "key down;key right;key f11;key f10;key f11;click 184 52;"
+                        "key right;key right;wait 100;shot " +
                         fcop::utf8(shot) + ";key f11;quit",
                     L"", text);
     check(code == 0, "exit " + std::to_string(code) + ": " + text);
@@ -172,5 +173,32 @@ RE_TEST_DATA(menu_and_ini_hold_the_volumes) {
     const fcop::Settings kept = fcop::load_settings(ini.path);
     check(kept.master_volume == 95 && kept.sfx_volume == 60 && kept.music_volume == 0 && kept.voice_volume == 50 &&
               kept.movie_volume == 50,
+          "and the ini holds them: " + fcop::test::ascii(content(ini.path)));
+}
+
+// The tab Keys is the fifth, Gamepad the sixth. Forward stands first, back second.
+RE_TEST_DATA(menu_captures_a_binding) {
+    const Kept ini(L"\\futurecop.ini"), save(L"\\futurecop.sav");
+    put(ini.path, "");
+    std::string text;
+    const int code = run_menu(game_dir,
+                              "wait 300;key f10;" + repeated("key pagedown;", 4) +
+                                  "key enter;key f1;key i;"                    // F1 is refused, it waits on
+                                  "key down;key enter;key escape;"             // the old key stays
+                                  "key enter;key s;key delete;"                // and back to the layout
+                                  "key down;key enter;key enter;key down;"     // Enter itself, for turning right
+                                  "key pagedown;key right;key right;key f10;"  // forward on B
+                                  "wait 100;quit",
+                              L"", text);
+    check(code == 0, "exit " + std::to_string(code) + ": " + text);
+    const auto shown = [&](const char* row) { return times(text, std::string("internal menu: ") + row + "\n"); };
+    check(shown("Keys key_forward W,Up") == 1 && shown("Keys key_forward ...") == 1 && shown("Keys key_forward I") == 1,
+          "the keys of the layout, then the new one: " + text);
+    check(shown("Keys key_back S") == 1 && shown("Keys key_back S,Down") >= 2, "one key, then the layout: " + text);
+    check(shown("Keys key_right Enter") == 1, "Enter as a key: " + text);
+    check(shown("Gamepad pad_forward A") == 1 && shown("Gamepad pad_forward B") == 1, "and the gamepad: " + text);
+    check(times(text, "setting changed") == 6, "each counts at once: " + text);
+    fcop::Settings kept = fcop::load_settings(ini.path);
+    check(kept.keys[0] == "I" && kept.keys[1].empty() && kept.keys[2] == "Enter" && kept.pad_buttons[0] == "B",
           "and the ini holds them: " + fcop::test::ascii(content(ini.path)));
 }

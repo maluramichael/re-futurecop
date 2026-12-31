@@ -7,6 +7,8 @@
 
 #include "core/os.h"
 #include "menu/menu.h"
+#include "re/key_names.h"
+#include "sim/player.h"
 
 namespace {
 
@@ -25,6 +27,22 @@ constexpr const char* kBorders[] = {"black", "blur"};
 constexpr const char* kControls[] = {"modern", "original"};
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
+// The value of a row for a key while the player has not just pressed one: which action it is, below 0. The row then
+// shows what key_text() finds for it, so that the keys of the layout and several of one's own can be seen too.
+constexpr int row_of(std::size_t action) {
+    return -1 - static_cast<int>(action);
+}
+
+// The choices of a pad button: "" is what the layout has.
+const std::vector<const char*>& pad_choices() {
+    static const std::vector<const char*> kChoices = [] {
+        std::vector<const char*> out = {""};
+        out.insert(out.end(), std::begin(fcop::kPadInputNames), std::end(fcop::kPadInputNames));
+        return out;
+    }();
+    return kChoices;
+}
+
 template <std::size_t N>
 constexpr Entry choice(const char* id, const char* tab, const char* key, const char* const (&names)[N], int def = 0) {
     return {id, tab, Kind::Choice, "futurecop", key, def, 0, static_cast<int>(N) - 1, 1, names};
@@ -33,6 +51,8 @@ constexpr Entry choice(const char* id, const char* tab, const char* key, const c
 std::string label_of(std::string_view id) {
     for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
         if (id == v.key) return v.label;
+    for (const fcop::ActionSetting& a : fcop::kActionSettings)
+        if (id == a.key || id == a.pad) return a.label;
     static const std::map<std::string, std::string, std::less<>> kLabels = {
         {"skip_intro", "Skip legal notice, logo and intro"},
         {"size", "Window size"},
@@ -54,6 +74,7 @@ std::string label_of(std::string_view id) {
         {"kit", "Weapons there"},
         {"go", "Go there"},
         {"0x0", "automatic"},
+        {"", "as the layout"},
         {"modern", "modern (W A S D)"},
         {"original", "original (number pad)"}};
     const auto found = kLabels.find(id);
@@ -73,6 +94,12 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
         out.push_back({v.key, "Sound", Kind::Number, "futurecop", v.key, fcop::Settings{}.*v.value, 0, 100, 5});
     out.push_back(choice("controls", "Controls", "controls", kControls));
     out.push_back(choice("menu_key", "Controls", "menu_key", kKeys, 9));
+    for (std::size_t i = 0; i < fcop::kActionCount; ++i)
+        out.push_back(
+            {fcop::kActionSettings[i].key, "Keys", Kind::Key, "futurecop", fcop::kActionSettings[i].key, row_of(i)});
+    for (const fcop::ActionSetting& a : fcop::kActionSettings)
+        out.push_back({a.pad, "Gamepad", Kind::Choice, "futurecop", a.pad, 0, 0,
+                       static_cast<int>(pad_choices().size()) - 1, 1, pad_choices().data()});
     if (levels.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
         Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
@@ -98,7 +125,8 @@ InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> desti
                      static_cast<fcop::Kit>(menu_.value("kit"))};
         menu_.close();
     };
-    hooks.hint = [](std::string_view) { return std::string("Arrows, Page Up and Down, Enter; Esc closes"); };
+    hooks.key_name = [this](int key) { return key_text(key); };
+    hooks.hint = [this](std::string_view id) { return hint(id); };
     menu_ = re::menu::Menu(entries(levels_), std::move(hooks));
 }
 
@@ -118,6 +146,8 @@ re::menu::Store InternalMenu::store() {
             return std::string(re::perf::kCornerNames[static_cast<int>(s.performance_corner)]);
         for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
             if (k == v.key) return std::to_string(s.*v.value);
+        for (std::size_t i = 0; i < fcop::kActionCount; ++i)
+            if (k == fcop::kActionSettings[i].pad) return fcop::pad_input_name(s.pad_buttons[i]);
         return std::nullopt;
     };
     const auto write = [this](const char*, const char* key, const std::string& value) {
@@ -143,9 +173,43 @@ re::menu::Store InternalMenu::store() {
         if (k == re::perf::kCornerKey) now_.performance_corner = re::perf::corner_from(value);
         for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
             if (k == v.key) now_.*v.value = std::stoi(value);
+        for (std::size_t i = 0; i < fcop::kActionCount; ++i) {
+            if (k == fcop::kActionSettings[i].key) now_.keys[i] = value;
+            if (k == fcop::kActionSettings[i].pad) now_.pad_buttons[i] = value;
+        }
         put(k, value);
     };
     return {read, write};
+}
+
+// A key just pressed as the ini has it, of a row (row_of) the keys that count.
+std::string InternalMenu::key_text(int key) const {
+    if (key > 0) return re::key_list_text({key});
+    const unsigned button = 1u << (-1 - key);
+    const fcop::Bindings bindings = fcop::bindings_of(now_, now_.original_controls);
+    const std::string keys = fcop::keys_of(bindings, button);
+    if (keys.empty() && button == fcop::kTransform && bindings.keys_chord) return "Action + Change target";
+    return keys.empty() ? "-" : keys;
+}
+
+std::string InternalMenu::hint(std::string_view id) const {
+    if (menu_.capturing()) return "Press a key, not F1 to F6 or F10; Esc cancels";
+    for (std::size_t i = 0; i < fcop::kActionCount; ++i) {
+        if (id == fcop::kActionSettings[i].key) return "Enter, then the new key; Delete: as the layout";
+        if (id != fcop::kActionSettings[i].pad) continue;
+        const std::string now = fcop::pad_of(fcop::bindings_of(now_, now_.original_controls), 1u << i);
+        return "Now: " + (now.empty() ? "nothing" : now);
+    }
+    return "Arrows, Page Up and Down, Enter; Esc closes";
+}
+
+// The selected row, if it is a key: back to the layout.
+void InternalMenu::clear_key() {
+    const Entry& row = *menu_.rows()[static_cast<std::size_t>(menu_.row())];
+    if (row.kind != Kind::Key) return;
+    const re::menu::Store settings = store();
+    settings.write(row.section, row.key, "");
+    menu_.load(settings);
 }
 
 // A changed setting counts at once. Level and weapons are not kept.
@@ -187,6 +251,8 @@ bool InternalMenu::input(const fcop::Input& in, bool may_open, const fcop::Setti
     // Another key while the menu key is held: that was a cheat code, not a wish for the menu.
     armed_ = in.key == key && (key == VK_F10 || !f10_);
     if (!is_open()) return false;
+    if (menu_.capturing() && in.key != key && fcop::can_bind(in.key)) return menu_.capture(in.key);
+    if (!menu_.capturing() && in.key == VK_DELETE) clear_key();
     static const std::map<int, Nav> kNav = {
         {VK_UP, Nav::Up},          {VK_DOWN, Nav::Down},    {VK_LEFT, Nav::Left},   {VK_RIGHT, Nav::Right},
         {VK_PRIOR, Nav::PrevTab},  {VK_NEXT, Nav::NextTab}, {VK_TAB, Nav::NextTab}, {VK_RETURN, Nav::Activate},

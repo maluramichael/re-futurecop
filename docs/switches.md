@@ -95,6 +95,8 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `integer_scale` | 0, 1 |
 | `borders` | `blur`, `black` |
 | `controls` | `modern`, `original` |
+| `key_forward` ... `key_map` | empty: as the layout, else [your own keys](#own-keys-and-gamepad-buttons) |
+| `pad_forward` ... `pad_map` | empty: as the layout, else your own gamepad button |
 | `menu_key` | `F10`, `F1` to `F12` |
 | `cheats` | 0, 1: teleporter in that menu |
 | `performance_display` | `off`, `small`, `detailed` |
@@ -102,6 +104,14 @@ Outside background mode the program reads `futurecop.ini` beside the EXE and cre
 | `master_volume` | 100, 0 to 100: everything but the clicks of the menu |
 | `sfx_volume`, `music_volume`, `voice_volume`, `movie_volume` | 50, 0 to 100: effects, music, radio messages, films; 50 is the level the original starts with ([kampf.md](kampf.md#lautstärke)) |
 | `launcher_args` | more switches the launcher starts the game with |
+
+### Own keys and gamepad buttons
+
+The actions after `key_` and `pad_`: `forward`, `back`, `right`, `left`, `jump`, `action`, `jink_right`, `jink_left` (side step), `transform`, `view` (camera), `gun`, `heavy`, `special`, `target`, `map`.
+
+- Keys: the names of the launcher, several with a comma, for example `key_jump=Space,K`. Letters, digits, `Shift`, `Ctrl`, `Alt`, `Enter`, `Tab`, `Up`, `PageDown`, `Num5`, `F7`, `Comma`; a key without a name by its Windows code, `0xE2`. Not Escape, F10 and F1 to F6.
+- Gamepad, one button each: `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Back`, `Start`, `LS`, `RS` (press the stick), `Up`, `Down`, `Left`, `Right` (the d-pad). The left stick always moves.
+- An action with a key of its own no longer reacts to the keys of the layout, and a key with an action of its own does nothing else.
 
 On Windows the file is UTF-16 LE with a BOM: otherwise the profile functions write the ANSI code page and turn letters outside of it into question marks. An older ANSI file is rewritten with the same content when read (`engine/core/settings.cpp`).
 

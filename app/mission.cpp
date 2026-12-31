@@ -104,7 +104,7 @@ Mission::Mission(fcop::Window& window, Level level, bool original_controls, Say 
       level_(std::move(level)),
       voices_(fcop::background_mode()),
       music_(std::move(level_.music)),
-      original_(original_controls),
+      bindings_(fcop::layout_bindings(original_controls)),
       weapons_(weapons),
       difficulty_(difficulty),
       say_(say) {
@@ -838,10 +838,10 @@ void Mission::update(int ms, const std::vector<fcop::Input>& inputs, bool device
     unsigned buttons = 0;
     int stick = 0;
     if (devices) {
-        buttons = fcop::key_buttons([this](int vk) { return window_.held(vk); }, original_);
+        buttons = fcop::key_buttons([this](int vk) { return window_.held(vk); }, bindings_);
         re::GamepadState state = window_.gamepad();
         fcop::drop_spent(state, pad_spent_);
-        const fcop::Pad pad = fcop::read_pad(state, original_);
+        const fcop::Pad pad = fcop::read_pad(state, bindings_);
         buttons |= pad.buttons;
         stick = pad.turn;
         // The cheat keys of the PC version, only with F10.

@@ -16,6 +16,7 @@ Enemies drive and aim as in the original.
   the original, so the game is quieter than before.
 - Gamepads are read through XInput on Windows. A and B skip the legal notice and the films, and the F10 menu works with
   the d-pad, A, B, LB and RB. An old gamepad or joystick without XInput is no longer read.
+- Your own keys and gamepad buttons for every action, in the launcher and in the F10 menu. A change counts at once.
 
 **New since 0.4.0**
 

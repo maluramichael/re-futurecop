@@ -5,12 +5,14 @@
 #pragma once
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "core/settings.h"
 #include "data/font.h"
 #include "flow/flow.h"
+#include "platform/bindings.h"
 #include "platform/window.h"
 #include "re/menu.h"
 
@@ -30,6 +32,8 @@ public:
     // settings as they count, read when the menu opens.
     bool input(const fcop::Input& in, bool may_open, const fcop::Settings& now);
     bool is_open() const { return menu_.is_open(); }
+    // It waits for the key an action shall have.
+    bool capturing() const { return menu_.capturing(); }
     // A setting was changed past the menu while it is open.
     void refresh(const fcop::Settings& now);
     // Over the frame that stands behind it; the mouse of input() is in the pixels of that frame.
@@ -46,6 +50,9 @@ private:
     void open(const fcop::Settings& now);
     void choose(const char* id);
     bool mouse(const fcop::Input& in);
+    std::string hint(std::string_view id) const;
+    std::string key_text(int key) const;
+    void clear_key();
     re::menu::Canvas canvas(fcop::Image* out) const;
     re::menu::Store store();
 

@@ -10,7 +10,9 @@
 #include "flow/save.h"
 #include "gfx/image.h"
 #include "menu/menu.h"
+#include "platform/bindings.h"
 #include "platform/window.h"
+#include "re/key_names.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -119,6 +121,32 @@ RE_TEST(settings_hold_the_volumes) {
     const fcop::Settings fresh = fcop::load_settings(path), built_in;
     for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
         check(fresh.*v.value == built_in.*v.value, std::string("the new file says the default: ") + v.key);
+    DeleteFileW(path.c_str());
+}
+
+RE_TEST(settings_hold_the_bindings) {
+    const std::wstring path = fcop::test::exe_folder() + L"\\test-settings-bindings.ini";
+    DeleteFileW(path.c_str());
+    fcop::load_settings(path);  // writes the defaults
+    fcop::Settings s = fcop::load_settings(path);
+    for (std::size_t i = 0; i < fcop::kActionCount; ++i)
+        check(s.keys[i].empty() && s.pad_buttons[i].empty(), std::string("empty: ") + fcop::kActionSettings[i].key);
+    // Every key that can be used, spread over the actions, ; and = and ' among them.
+    int count = 0;
+    for (int key = 1; key <= 0xFF; ++key) {
+        if (!fcop::can_bind(key)) continue;
+        std::string& value = s.keys[static_cast<std::size_t>(count++) % fcop::kActionCount];
+        value += (value.empty() ? "" : ",") + re::key_list_text({key});
+    }
+    s.keys[fcop::kActionCount - 1] = "'";
+    s.pad_buttons[0] = "LT";
+    s.pad_buttons[fcop::kActionCount - 1] = "Up";
+    check(count > 100 && fcop::save_settings(path, s), "saved");
+    const fcop::Settings back = fcop::load_settings(path);
+    for (std::size_t i = 0; i < fcop::kActionCount; ++i)
+        check(back.keys[i] == s.keys[i] && fcop::own_keys(back.keys[i]) == re::keys_from_list(s.keys[i]) &&
+                  back.pad_buttons[i] == s.pad_buttons[i],
+              std::string("comes back: ") + fcop::kActionSettings[i].key + "=" + back.keys[i]);
     DeleteFileW(path.c_str());
 }
 

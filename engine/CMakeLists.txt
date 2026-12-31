@@ -28,6 +28,7 @@ add_library(fcop_engine STATIC
   gfx/overlay.h
   hud/hud.cpp hud/hud.h
   menu/menu.cpp menu/menu.h
+  platform/bindings.cpp platform/bindings.h
   platform/controls.cpp platform/controls.h
   platform/film.h
   platform/mixer.cpp platform/mixer.h

@@ -73,6 +73,7 @@
 #include "platform/sound.h"
 #include "platform/terrain_view.h"
 #include "platform/window.h"
+#include "re/key_names.h"
 #include "re/log.h"
 #include "showcase.h"
 #include "system.h"
@@ -105,19 +106,6 @@ SIZE default_size() {
     const SIZE room = largest_window();
     const int n = std::max(1, static_cast<int>(std::min(room.cx / fcop::kMenuWidth, room.cy / fcop::kMenuHeight)));
     return {n * fcop::kMenuWidth, n * fcop::kMenuHeight};
-}
-
-// Of a `key` line of a script, 0: unknown.
-int key_code(const std::string& name) {
-    static const std::map<std::string, int> kKeys = {
-        {"escape", VK_ESCAPE}, {"enter", VK_RETURN}, {"space", VK_SPACE}, {"tab", VK_TAB},      {"up", VK_UP},
-        {"down", VK_DOWN},     {"left", VK_LEFT},    {"right", VK_RIGHT}, {"pageup", VK_PRIOR}, {"pagedown", VK_NEXT}};
-    if (name.size() > 1 && name[0] == 'f') {
-        const int f = std::atoi(name.c_str() + 1);
-        return f >= 1 && f <= 12 ? 0x6F + f : 0;
-    }
-    const auto found = kKeys.find(name);
-    return found == kKeys.end() ? 0 : found->second;
 }
 
 // At most a few pixels above near black.
@@ -229,7 +217,7 @@ struct Script {
                 window.post_mouse(type, at);
         } else if (std::sscanf(line.c_str(), "%15s %15s", word, name) == 2 && std::strncmp(word, "key", 3) == 0) {
             const std::string kind = word;
-            const int vk = key_code(name);
+            const int vk = re::key_from_name(name);
             if (!vk || (kind != "key" && kind != "keydown" && kind != "keyrepeat" && kind != "keyup")) return 2;
             if (kind != "keyup") window.post_key(vk, true, kind == "keyrepeat");
             if (kind == "key" || kind == "keyup") window.post_key(vk, false);
@@ -375,6 +363,10 @@ bool original_controls(const Options& o, const fcop::Settings& settings) {
     return o.controls.empty() ? settings.original_controls : o.controls == L"original";
 }
 
+fcop::Bindings bindings(const Options& o, const fcop::Settings& settings) {
+    return fcop::bindings_of(settings, original_controls(o, settings));
+}
+
 // The weapons of player 1: from the command line, else the choice of the menu.
 fcop::Loadout weapons(const Options& o, const fcop::Choice& choice) {
     // Not as one conditional expression: the compiler of the XP build turns the arrays into pointers there.
@@ -405,6 +397,7 @@ int run_play(const Options& o, const fcop::GameData& game, fcop::Settings& setti
     const auto start = [&](Level next) {
         auto made = std::make_unique<Mission>(window, std::move(next), original_controls(o, settings), say,
                                               weapons(o, {}), o.opponent, difficulty(o, {}));
+        made->set_controls(bindings(o, settings));
         made->set_volumes(fcop::volumes_of(settings));
         return made;
     };
@@ -672,7 +665,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             window.resize(to.cx, to.cy);
         }
         if (mission) {
-            mission->set_controls(settings.original_controls);
+            mission->set_controls(bindings(o, settings));
             mission->set_volumes(fcop::volumes_of(settings));
         }
         if (film) film->set_volume(fcop::volumes_of(settings).films);
@@ -685,7 +678,9 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             const re::GamepadState before = std::exchange(pad, window.gamepad());
             // In a mission the pad plays, unless the menu lies over it.
             if (!mission || (internal && internal->is_open()))
-                for (const fcop::Input& key : fcop::pad_menu_keys(before, pad)) inputs.push_back(key);
+                for (const fcop::Input& key : fcop::pad_menu_keys(before, pad))
+                    // The menu waits for a key of the keyboard: of the pad only B counts, which stops the waiting.
+                    if (!(internal && internal->capturing()) || key.type == fcop::Input::Escape) inputs.push_back(key);
         }
         if (jumped && !mission && flow.screen() == fcop::Screen::Menu) {
             flow.menu.choice = own;  // a jump changes nothing of the player's game
@@ -889,6 +884,7 @@ int run(Options o, const fcop::GameData& game, fcop::Settings& settings) {  // o
             mission = std::make_unique<Mission>(
                 window, std::move(*loaded), original_controls(o, settings), say, weapons(o, flow.menu.choice),
                 flow.menu.choice.opponent[flow.menu.choice.arena], difficulty(o, flow.menu.choice));
+            mission->set_controls(bindings(o, settings));
             mission->set_volumes(fcop::volumes_of(settings));
             mission->secrets(flow.menu.choice.secret);
             if (std::exchange(boosted, false)) mission->boost();

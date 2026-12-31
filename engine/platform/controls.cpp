@@ -3,86 +3,16 @@
 #include <cmath>
 
 #include "core/os.h"
+#include "sim/player.h"
 
 namespace fcop {
 namespace {
 
-struct Key {
-    int vk;
-    unsigned button;
-};
-
-// The first keyboard layout of the original, on the number pad; the second code is the same key with Num Lock off.
-constexpr Key kOriginalKeys[] = {
-    {VK_NUMPAD8, kForward}, {VK_UP, kForward},        {VK_NUMPAD5, kBack},    {VK_CLEAR, kBack},
-    {VK_NUMPAD6, kRight},   {VK_RIGHT, kRight},       {VK_NUMPAD4, kLeft},    {VK_LEFT, kLeft},
-    {'Z', kJump},           {VK_NUMPAD2, kAction},    {VK_DOWN, kAction},     {VK_NUMPAD7, kJinkLeft},
-    {VK_HOME, kJinkLeft},   {VK_NUMPAD9, kJinkRight}, {VK_PRIOR, kJinkRight}, {VK_TAB, kView},
-    {VK_SPACE, kGun},       {VK_MENU, kHeavy},        {VK_CONTROL, kSpecial}, {VK_NUMPAD0, kTarget},
-    {VK_INSERT, kTarget},   {'M', kMapKey},
-};
-constexpr Key kModernKeys[] = {
-    {'W', kForward},   {VK_UP, kForward}, {'S', kBack},       {VK_DOWN, kBack},  {'D', kRight},     {VK_RIGHT, kRight},
-    {'A', kLeft},      {VK_LEFT, kLeft},  {'Q', kJinkLeft},   {'E', kJinkRight}, {VK_SPACE, kJump}, {VK_SHIFT, kAction},
-    {'F', kTransform}, {'V', kView},      {VK_CONTROL, kGun}, {'J', kGun},       {VK_MENU, kHeavy}, {'K', kHeavy},
-    {'C', kSpecial},   {'L', kSpecial},   {'R', kTarget},     {'M', kMapKey},
-};
-
-// What a pad has to press, one bit each: the ten buttons in the numbers of winmm, both triggers and the d-pad.
-enum PadInput : unsigned {
-    kInputA = 1,
-    kInputB = 2,
-    kInputX = 4,
-    kInputY = 8,
-    kInputLB = 16,
-    kInputRB = 32,
-    kInputBack = 64,
-    kInputStart = 128,
-    kInputLS = 256,
-    kInputRS = 512,
-    kInputLT = 1024,
-    kInputRT = 2048,
-    kInputUp = 4096,
-    kInputRight = 8192,
-    kInputDown = 16384,
-    kInputLeft = 32768,
-};
-constexpr unsigned kNumbered = kInputLT - 1;
-
-struct PadKey {
-    unsigned input;
-    unsigned button;
-};
-// The numbers of the original's first joystick layout.
-constexpr PadKey kOriginalPad[] = {
-    {kInputUp, kForward},
-    {kInputRight, kRight},
-    {kInputDown, kBack},
-    {kInputLeft, kLeft},
-    {kInputY, kJump},
-    {kInputLB, kAction},
-    {kInputBack, kJinkLeft},
-    {kInputStart, kJinkRight},
-    {kInputRS, kView},
-    // vermutet: fire on the first three buttons, change target on the one that transforms with action.
-    {kInputA, kGun},
-    {kInputB, kHeavy},
-    {kInputX, kSpecial},
-    {kInputRB, kTarget},
-    {kInputLS, kMapKey},
-};
-// An Xbox pad.
-constexpr PadKey kModernPad[] = {
-    {kInputUp, kForward},  {kInputRight, kRight}, {kInputDown, kBack},    {kInputLeft, kLeft}, {kInputRT, kGun},
-    {kInputLT, kHeavy},    {kInputX, kSpecial},   {kInputRS, kTarget},    {kInputA, kJump},    {kInputB, kAction},
-    {kInputY, kTransform}, {kInputLB, kJinkLeft}, {kInputRB, kJinkRight}, {kInputBack, kView}, {kInputStart, kMapKey},
-};
-
 constexpr float kDeadZone = 0.25f;
 
 unsigned pad_inputs(const RawPad& raw) {
-    unsigned out = raw.buttons & kNumbered;
-    if (raw.z > 0.5f) out |= kInputLT;  // both triggers are one axis
+    unsigned out = raw.buttons & (kInputLT - 1);  // the ten with numbers
+    if (raw.z > 0.5f) out |= kInputLT;            // both triggers are one axis
     if (raw.z < -0.5f) out |= kInputRT;
     if (raw.hat < 0) return out;
     if (raw.hat >= 31500 || raw.hat <= 4500) out |= kInputUp;
@@ -94,16 +24,11 @@ unsigned pad_inputs(const RawPad& raw) {
 
 }  // namespace
 
-unsigned key_buttons(const std::function<bool(int)>& held, bool original) {
+unsigned key_buttons(const std::function<bool(int)>& held, const Bindings& bindings) {
     unsigned out = 0;
-    if (original) {
-        for (const Key& k : kOriginalKeys)
-            if (held(k.vk)) out |= k.button;
-        if ((out & kAction) && (out & kTarget)) out = (out & ~kTarget) | kTransform;  // both together transform
-    } else {
-        for (const Key& k : kModernKeys)
-            if (held(k.vk)) out |= k.button;
-    }
+    for (const Binding& b : bindings.keys)
+        if (held(b.code)) out |= b.button;
+    if (bindings.keys_chord && (out & kAction) && (out & kTarget)) out = (out & ~kTarget) | kTransform;
     return out;
 }
 
@@ -156,21 +81,16 @@ void drop_spent(re::GamepadState& state, std::uint16_t& spent) {
     state.buttons = static_cast<std::uint16_t>(state.buttons & ~spent);
 }
 
-Pad read_pad(const re::GamepadState& state, bool original) {
+Pad read_pad(const re::GamepadState& state, const Bindings& bindings) {
     Pad pad;
     const RawPad raw = raw_from_gamepad(state);
     if (std::abs(raw.x) > kDeadZone) pad.turn = static_cast<int>(raw.x * 32);
     if (raw.y < -kDeadZone) pad.buttons |= kForward;
     if (raw.y > kDeadZone) pad.buttons |= kBack;
     const unsigned inputs = pad_inputs(raw);
-    if (original) {
-        for (const PadKey& k : kOriginalPad)
-            if (inputs & k.input) pad.buttons |= k.button;
-        if ((pad.buttons & kAction) && (pad.buttons & kTarget)) pad.buttons |= kTransform;
-    } else {
-        for (const PadKey& k : kModernPad)
-            if (inputs & k.input) pad.buttons |= k.button;
-    }
+    for (const Binding& b : bindings.pad)
+        if (inputs & static_cast<unsigned>(b.code)) pad.buttons |= b.button;
+    if (bindings.pad_chord && (pad.buttons & kAction) && (pad.buttons & kTarget)) pad.buttons |= kTransform;
     return pad;
 }
 

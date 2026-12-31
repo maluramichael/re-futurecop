@@ -71,6 +71,7 @@ RULES: list[tuple[str, list[str]]] = [
     ("app/main.cpp", [*DESKTOP, "showcase"]), ("app/settings_*", DESKTOP), ("app/dialog.*", DESKTOP),
     ("app/system*", DESKTOP), ("launcher/*", ["launcher", "reports", "settings"]), ("setup/*", ["launcher", "reports", "settings"]),
     ("app/showcase.*", ["mission", "showcase"]), ("app/stages.h", ["mission", "showcase"]),
+    ("engine/platform/bindings*", [*MENU, "launcher", "mission", "sim"]),
     ("engine/platform/controls*", ["internal_menu", "menu", "mission", "picture", "sim"]),
     ("engine/platform/*", PLATFORM),
 ]

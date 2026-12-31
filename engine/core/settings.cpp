@@ -30,6 +30,39 @@ constexpr wchar_t kDefaults[] =
     "borders=blur\r\n"
     "; modern (W A S D) or original (number pad)\r\n"
     "controls=modern\r\n"
+    "; your own keys, several with a comma (Space,K), empty: as the layout; not Escape, F1 to F6 and F10\r\n"
+    "key_forward=\r\n"
+    "key_back=\r\n"
+    "key_right=\r\n"
+    "key_left=\r\n"
+    "key_jump=\r\n"
+    "key_action=\r\n"
+    "key_jink_right=\r\n"
+    "key_jink_left=\r\n"
+    "key_transform=\r\n"
+    "key_view=\r\n"
+    "key_gun=\r\n"
+    "key_heavy=\r\n"
+    "key_special=\r\n"
+    "key_target=\r\n"
+    "key_map=\r\n"
+    "; your own button of the gamepad, empty: as the layout\r\n"
+    "; A B X Y LB RB LT RT Back Start LS RS (press the stick) Up Down Left Right (the d-pad)\r\n"
+    "pad_forward=\r\n"
+    "pad_back=\r\n"
+    "pad_right=\r\n"
+    "pad_left=\r\n"
+    "pad_jump=\r\n"
+    "pad_action=\r\n"
+    "pad_jink_right=\r\n"
+    "pad_jink_left=\r\n"
+    "pad_transform=\r\n"
+    "pad_view=\r\n"
+    "pad_gun=\r\n"
+    "pad_heavy=\r\n"
+    "pad_special=\r\n"
+    "pad_target=\r\n"
+    "pad_map=\r\n"
     "; the key of the menu in the game, F1 to F12\r\n"
     "menu_key=F10\r\n"
     "; 1: that menu has a teleporter into every level, for testers\r\n"
@@ -126,6 +159,10 @@ Settings load_settings(const std::wstring& path) {
     s.fullscreen = word(L"window", L"borderless");
     s.blur_borders = !word(L"borders", L"black");
     s.original_controls = word(L"controls", L"original");
+    for (std::size_t i = 0; i < kActionCount; ++i) {
+        s.keys[i] = utf8(text(path, wide(kActionSettings[i].key).c_str()));
+        s.pad_buttons[i] = utf8(text(path, wide(kActionSettings[i].pad).c_str()));
+    }
     s.cheats = number(L"cheats", 0) != 0;
     s.performance = re::perf::level_from(utf8(text(path, L"performance_display")));
     s.performance_corner = re::perf::corner_from(utf8(text(path, L"performance_corner")));
@@ -154,6 +191,10 @@ bool save_settings(const std::wstring& path, const Settings& s) {
     put(L"integer_scale", s.integer_scale ? L"1" : L"0");
     put(L"borders", s.blur_borders ? L"blur" : L"black");
     put(L"controls", s.original_controls ? L"original" : L"modern");
+    for (std::size_t i = 0; i < kActionCount; ++i) {
+        put(wide(kActionSettings[i].key).c_str(), wide(s.keys[i]));
+        put(wide(kActionSettings[i].pad).c_str(), wide(s.pad_buttons[i]));
+    }
     put(L"menu_key", L"F" + std::to_wstring(s.menu_key));
     put(L"cheats", s.cheats ? L"1" : L"0");
     put(L"performance_display", wide(re::perf::kLevelNames[static_cast<int>(s.performance)]));

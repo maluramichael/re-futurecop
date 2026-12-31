@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -633,7 +635,7 @@ RE_TEST(camera_comes_close_while_a_station_serves) {
 RE_TEST(keys_of_both_layouts) {
     const auto pressed = [](std::initializer_list<int> keys, bool original) {
         const std::set<int> down(keys);
-        return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; }, original);
+        return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; }, fcop::layout_bindings(original));
     };
     check(pressed({VK_NUMPAD8, VK_NUMPAD6, 'Z'}, true) == (fcop::kForward | fcop::kRight | fcop::kJump),
           "number pad of the original");
@@ -648,6 +650,67 @@ RE_TEST(keys_of_both_layouts) {
 
 namespace {
 
+unsigned pressed_with(const fcop::Bindings& bindings, std::initializer_list<int> keys) {
+    const std::set<int> down(keys);
+    return fcop::key_buttons([&](int vk) { return down.count(vk) != 0; }, bindings);
+}
+
+// The value of an action by its name in futurecop.ini without key_ or pad_.
+std::string& named(std::array<std::string, fcop::kActionCount>& values, const std::string& action) {
+    for (std::size_t i = 0; i < fcop::kActionCount; ++i)
+        if (fcop::kActionSettings[i].key == "key_" + action) return values[i];
+    throw std::runtime_error("no action " + action);
+}
+
+void check_action_names() {
+    const std::pair<const char*, unsigned> names[] = {{"forward", fcop::kForward},
+                                                      {"back", fcop::kBack},
+                                                      {"right", fcop::kRight},
+                                                      {"left", fcop::kLeft},
+                                                      {"jump", fcop::kJump},
+                                                      {"action", fcop::kAction},
+                                                      {"jink_right", fcop::kJinkRight},
+                                                      {"jink_left", fcop::kJinkLeft},
+                                                      {"transform", fcop::kTransform},
+                                                      {"view", fcop::kView},
+                                                      {"gun", fcop::kGun},
+                                                      {"heavy", fcop::kHeavy},
+                                                      {"special", fcop::kSpecial},
+                                                      {"target", fcop::kTarget},
+                                                      {"map", fcop::kMapKey}};
+    check(std::size(names) == fcop::kActionCount, "all of them");
+    for (const auto& [name, button] : names) {
+        fcop::Settings s;
+        named(s.keys, name) = "X";
+        named(s.pad_buttons, name) = "LS";  // both free in the modern layout
+        const fcop::Bindings own = fcop::bindings_of(s, false);
+        check(pressed_with(own, {'X'}) == button && fcop::keys_of(own, button) == "X", std::string("key_") + name);
+        check(fcop::pad_of(own, button) == "LS", std::string("pad_") + name);
+    }
+}
+
+void check_own_keys() {
+    fcop::Settings s;
+    named(s.keys, "jump") = "f, nonsense ,Enter,F10,Escape,F1";
+    fcop::Bindings own = fcop::bindings_of(s, false);
+    check(pressed_with(own, {VK_SPACE}) == 0, "the key of the layout does nothing any more");
+    check(pressed_with(own, {'F'}) == fcop::kJump && pressed_with(own, {VK_RETURN}) == fcop::kJump,
+          "both new keys jump, F no longer transforms");
+    check(pressed_with(own, {VK_F10, VK_ESCAPE, 0x70}) == 0, "F10, Escape and F1 cannot be used");
+    check(fcop::keys_of(own, fcop::kTransform).empty(), "transform has lost its key");
+    check(pressed_with(own, {'W', VK_CONTROL}) == (fcop::kForward | fcop::kGun), "the others stay");
+
+    s = {};
+    named(s.keys, "target") = "R";
+    own = fcop::bindings_of(s, true);
+    check(pressed_with(own, {VK_NUMPAD2, 'R'}) == (fcop::kAction | fcop::kTransform), "the two keys together, moved");
+    named(s.keys, "transform") = "T";
+    own = fcop::bindings_of(s, true);
+    check(pressed_with(own, {VK_NUMPAD2, 'R'}) == (fcop::kAction | fcop::kTarget) &&
+              pressed_with(own, {'T'}) == fcop::kTransform,
+          "a key of its own instead");
+}
+
 re::GamepadState pad_with(unsigned buttons) {
     re::GamepadState state;
     state.present = true;
@@ -657,12 +720,12 @@ re::GamepadState pad_with(unsigned buttons) {
 
 fcop::Pad read_modern(const re::GamepadState& state) {
     constexpr bool kOriginal = false;
-    return fcop::read_pad(state, kOriginal);
+    return fcop::read_pad(state, fcop::layout_bindings(kOriginal));
 }
 
 fcop::Pad read_original(const re::GamepadState& state) {
     constexpr bool kOriginal = true;
-    return fcop::read_pad(state, kOriginal);
+    return fcop::read_pad(state, fcop::layout_bindings(kOriginal));
 }
 
 void check_pad_buttons() {
@@ -731,6 +794,30 @@ RE_TEST(pad_reads_like_before) {
     check_pad_axes();
     check_dpad();
     check(read_modern({}).buttons == 0 && read_modern({}).turn == 0, "no pad, nothing");
+}
+
+RE_TEST(own_bindings_replace_the_layout) {
+    check_action_names();
+    check_own_keys();
+    fcop::Settings s;
+    named(s.pad_buttons, "view") = "up";
+    named(s.pad_buttons, "gun") = "A";
+    named(s.pad_buttons, "map") = "Z";
+    const fcop::Bindings own = fcop::bindings_of(s, false);
+    const auto pressed = [&](unsigned buttons) { return fcop::read_pad(pad_with(buttons), own).buttons; };
+    check(pressed(re::kPadUp) == fcop::kView && pressed(re::kPadBack) == 0, "the d-pad for the camera");
+    check(pressed(re::kPadA) == fcop::kGun, "A fires and no longer jumps");
+    check(pressed(re::kPadStart) == fcop::kMapKey, "an unknown name leaves the layout");
+    re::GamepadState state;
+    state.left_y = 32767;
+    state.right_trigger = 255;
+    check(fcop::read_pad(state, own).buttons == fcop::kForward, "the stick walks as ever, the trigger is free");
+
+    s = {};
+    named(s.pad_buttons, "transform") = "Y";
+    check(fcop::read_pad(pad_with(re::kPadLeftShoulder | re::kPadRightShoulder), fcop::bindings_of(s, true)).buttons ==
+              (fcop::kAction | fcop::kTarget),
+          "a button of its own instead of the two shoulders");
 }
 
 RE_TEST(pad_presses_become_menu_keys) {

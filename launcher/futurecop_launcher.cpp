@@ -7,6 +7,8 @@
 #include "core/os.h"
 #include "core/settings.h"
 #include "data/game_data.h"
+#include "platform/bindings.h"
+#include "re/key_names.h"
 #include "re/launcher/command.h"
 #include "re/launcher/performance.h"
 
@@ -43,6 +45,30 @@ ui::Theme theme() {
                      {"controls", "Modern or original"}};
     return t;
 }
+
+namespace {
+
+// A row per action for the keyboard and one for the gamepad, empty: as the layout.
+void add_bindings(Model& model) {
+    std::vector<std::string> names;
+    for (int key = 1; key <= 0xFF; ++key)
+        if (can_bind(key)) names.push_back(re::key_list_text({key}));
+    for (const ActionSetting& a : kActionSettings) {
+        Control& keys = model.add("controls", Kind::Keys, a.key, a.label)
+                            .stored("game", "futurecop", a.key)
+                            .in_group("Your own keys (empty: as the layout)");
+        keys.key_names = names;
+    }
+    std::vector<Choice> buttons = {{"", "As the layout"}};
+    for (const char* name : kPadInputNames) buttons.push_back({name, name});
+    for (const ActionSetting& a : kActionSettings)
+        model.add("controls", Kind::Choice, a.pad, a.label)
+            .stored("game", "futurecop", a.pad)
+            .in_group("Your own gamepad buttons")
+            .with_choices(buttons);
+}
+
+}  // namespace
 
 bool Launcher::save() {
     const std::string& named = switches().ini;
@@ -123,6 +149,8 @@ void Launcher::declare() {
     menu_key.with_default("F10")
         .with_help("Settings while you play. F10 held with F1 to F5 types the cheats of the original.")
         .as_switch("-menukey");
+
+    add_bindings(model);
 
     // For one start only: passed to the game, never stored (but the last one, which the players' files have).
     model.add_page("workshop", "Workshop", true);
@@ -249,6 +277,9 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (control.id == "controls") return word("original", "modern");
     if (control.id == "skip_intro" || control.id == "integer_scale" || control.id == "cheats")
         return std::string(std::atoi(value->c_str()) ? "1" : "0");
+    if (control.kind == Kind::Keys) return re::key_list_text(own_keys(*value));
+    for (const ActionSetting& a : kActionSettings)
+        if (control.id == a.pad) return pad_input_name(*value);
     if (control.kind == Kind::Slider) return std::to_string(std::clamp(std::atoi(value->c_str()), 0, 100));
     if (control.id == "size") {
         const int width = std::atoi(ini.get(ref.section, "width").value_or("").c_str());
