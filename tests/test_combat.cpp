@@ -6,6 +6,7 @@
 
 #include "data/effects.h"
 #include "data/mission_file.h"
+#include "mission.h"
 #include "re/test.h"
 #include "sim/combat.h"
 #include "sim/gun_view.h"
@@ -493,6 +494,115 @@ RE_TEST(targets_are_picked_straight_ahead) {
     g.player.heading = fcop::kTurn / 2;
     g.hold(0, 1);
     check(!g.combat.target(), "lost when turned away");
+}
+
+// Where an actor and the walker stood in the running original (x south, z east, 8192 a cell), step by step from first
+// on, and the step in which the walker had it locked for the first time or no longer. The walker moves before the
+// others: it goes by where they stood after the step before.
+struct Watched {
+    const char* what;
+    int walker_x, walker_z, heading, first;
+    std::vector<std::array<int, 2>> at;
+    int changes;
+    bool locked;  // before that step
+};
+
+RE_TEST(a_lock_comes_and_goes_in_the_step_of_the_original) {
+    // Mission 2 (tools/oracle): the car 15 at the start, the soldier 12 behind the wall at the gate.
+    const Watched all[] = {
+        {"car 15 comes into the cone",
+         1134854,
+         539522,
+         0,
+         12,
+         {{1117013, 616568}, {1117255, 617389}, {1117497, 618209}, {1117739, 619030}, {1117981, 619851}},
+         15,
+         false},
+        {"car 15 gets too far",
+         1134854,
+         539522,
+         0,
+         36,
+         {{1122817, 636265}, {1123059, 637086}, {1123300, 637906}, {1123542, 638727}, {1123784, 639548}},
+         39,
+         true},
+        {"soldier 12 comes into the cone",
+         983040,
+         722197,
+         3072,
+         69,
+         {{938282, 732163}, {938175, 732160}, {938064, 732160}, {937951, 732160}, {937838, 732160}},
+         72,
+         false},
+    };
+    for (const Watched& w : all) {
+        Range r;
+        r.turret(10, 6, 0, 50);
+        Game g(r);
+        g.player.heading = w.heading;
+        const auto stand = [&](const std::array<int, 2>& at) {
+            const fcop::Vec3 there{g.player.x + (at[1] - w.walker_z) / 8192.0f, 0,
+                                   g.player.z - (at[0] - w.walker_x) / 8192.0f};
+            g.combat.set_middle(10, there, there);
+            g.hold(0, 1);
+        };
+        if (!w.locked) g.combat.set_middle(10, {}, {});
+        g.hold(0, w.locked ? 2 : 1);
+        int step = w.first, changed = 0;
+        for (const auto& at : w.at) {
+            stand(at);
+            if (!changed && (g.combat.target() != nullptr) != w.locked) changed = step;
+            ++step;
+        }
+        check(changed == w.changes, std::string(w.what) + ": step " + std::to_string(changed));
+    }
+}
+
+// Recorded in mission 1 with vehicle 71 locked and turret 595 behind it: 71 is destroyed at level time 832, the lock is
+// gone at 840, on 595 at 848. The button takes the next nearest one and leaves a single target alone.
+RE_TEST(a_step_without_a_target_follows_a_destroyed_one) {
+    Range r;
+    r.turret(10, 5, 0, 50);
+    r.turret(11, 8, 0, 50);
+    Game g(r);
+    g.hold(0, 1);
+    check(g.combat.target() && g.combat.target()->actor == 10, "the nearest one");
+    g.combat.damage(10, 100, g.world);
+    g.hold(0, 1);
+    check(!g.combat.target(), "a step without a target");
+    g.hold(0, 1);
+    check(g.combat.target() && g.combat.target()->actor == 11, "then the next one");
+    g.hold(fcop::kTarget, 1);
+    check(g.combat.target() && g.combat.target()->actor == 11, "the button finds no other one");
+}
+
+// Measured in the running original from the first step of mission 2 on: car 15 is locked on in the step with level time
+// 112, 8 a step from 0. At the gate the walker locks on to soldier 12 as he walks up and down behind the wall.
+RE_TEST_DATA(the_first_locks_of_mission_2_are_those_of_the_original) {
+    _putenv_s("FUTURECOP_BACKGROUND", "1");
+    fcop::GameData game;
+    game.root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
+    Level level;
+    if (!load_level(game, L"M3A", level).empty()) return check(false, "mission 2 loads");
+    const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
+    fcop::Window window(L"test", 640, 480, black);
+    Mission mission(window, std::move(level), false, [](const std::string&) {});
+    const auto first_lock = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            mission.hold(0, 1);
+            if (mission.combat().target()) return i;
+        }
+        return -1;
+    };
+    const int start = first_lock(60);
+    check(start == 112 / 8 && mission.combat().target() && mission.combat().target()->actor == 15,
+          "car 15 at the start, in step " + std::to_string(start));
+    mission.hold(0, 60 - start);
+    check(!mission.combat().target(), "and lost again");
+    mission.place(722197 / 8192.0f, -983040 / 8192.0f, 3072);
+    const int gate = first_lock(1000);
+    check(gate >= 0 && mission.combat().target()->actor == 12,
+          "soldier 12 at the gate, in step " + std::to_string(gate));
 }
 
 // Flag 0x80: no direct damage.

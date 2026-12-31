@@ -39,7 +39,7 @@ goto 122.9 -116.9
 hold action 1
 hold none 30
 # Armour station 16.
-goto 121.8 -120.6
+goto 121.6 -121
 hold none 30
 hold action 8
 hold none 60

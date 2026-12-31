@@ -301,6 +301,7 @@ void Enemies::shoot(Enemy& e, Combat& combat, Player& player, World& world) {
 
     // The guns turn to what they see, else back to where they started. A pop-up turns only while it is out, and stays
     // as it was.
+    if (e.kind == 26) looks = looks && e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points);
     float goal = looks ? bearing : e.kind == 26 || e.kind == 5 ? e.heading : e.aim0;
     if (e.popup.on && !(up && looks && (e.popup.flags & kTurnsToPlayer))) goal = e.aim;
     e.aim = wrap(e.aim + std::clamp(wrap(goal - e.aim), -step, step));

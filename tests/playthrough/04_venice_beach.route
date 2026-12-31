@@ -194,7 +194,7 @@ goto 200 -93
 goto 200 -85
 goto 190 -86
 goto 180 -85.5
-goto 172.6 -86.5
+goto 172.3 -86.5
 
 # The lift goes up on the action key.
 hold action 4

@@ -156,7 +156,8 @@ struct Enemy {
     bool spins = false;   // turns around all the time while its weapon is off: the water wheel
     bool halted = false;  // a script has stopped its turning
     bool sees() const;    // anybody
-    Vec3 mounts[2];       // of a post of an electric fence, from its feet: where the beams leave
+    bool stands_to_shoot(int hit_points) const;
+    Vec3 mounts[2];  // of a post of an electric fence, from its feet: where the beams leave
     bool sees_player() const;
 };
 

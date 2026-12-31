@@ -33,8 +33,9 @@ constexpr float kClimb = 0xa000 / 65536.0f;  // how much steeper the K-9 drone a
 // Bits of an actor's flags.
 constexpr std::uint32_t kNoSplashDamage = 0x200080, kOnlyDirectDamage = 0x200000;
 
-// Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked.
+// Targeting: 12 cells ahead, within 12.5 degrees to lock on and 25 to stay locked, and the flags that end a lock.
 constexpr float kLockRange = 12, kLockCone = 0xF9EE / 65536.0f, kKeepCone = 0xE804 / 65536.0f;
+constexpr std::uint32_t kEndsLock = 0x20001;
 
 // Program: ammunition and armour are the data's on hard, a quarter more on normal, half more on easy.
 int scaled(int value, int difficulty) {
@@ -178,8 +179,13 @@ Combat::Combat(const Scene& scene, const Loadout& weapons, const EffectData* eff
         for (const Instance& i : scene.instances)
             if (i.actor == a.number) enclose(box, scene.models.at(i.model), i.place);
         add(a, box, !falls(scene, a).empty(), model_radius(scene, scene.instances, a.number));
+        if (a.kind == 6 || a.kind == 8 || a.kind == 30 || a.kind == kNeutralClass)
+            for (const Instance& i : scene.instances)
+                if (i.actor == a.number && !bodies_.empty() && bodies_.back().actor == a.number)
+                    bodies_.back().at = i.place.t;  // the gun stands last
         add_parts(scene, a, scene.instances);
     }
+    for (Body& b : bodies_) b.stood = b.at;
 }
 
 void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Instance>& instances) {
@@ -192,6 +198,7 @@ void Combat::add_parts(const Scene& scene, const Actor& a, const std::vector<Ins
         part.kind = a.kind;
         part.part = i.mount;
         enclose(part.box, scene.models.at(i.model), i.place);
+        part.at = i.place.t;
         part.radius = model_radius(scene, {i}, a.number);
         part.vitals = vitals(a);
         part.vitals.flags &= ~0x20001u;  // it can be locked on, whatever the carrier says
@@ -208,6 +215,7 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls, float radius) {
     body.actor = a.number;
     body.kind = a.kind;
     body.box = box;
+    body.at = {a.east, box.low.y, -a.south};
     body.radius = radius;
     body.vitals = vitals(a);
     // The gun can then be locked on, whatever the record says of the vehicle (the cannon of M2C). Bit 0 would also give
@@ -241,12 +249,16 @@ void Combat::sort() {
 void Combat::move(std::uint32_t actor, const Vec3& by) {
     each_of(actor, [&](Body& b) {
         b.box = {b.box.low + by, b.box.high + by};
+        b.at = b.at + by;
         b.way = by * (1 / kSeconds);
     });
 }
 
-void Combat::set_middle(std::uint32_t actor, const Vec3& middle) {
-    if (Body* b = edit(actor)) b->aim = middle;
+void Combat::set_middle(std::uint32_t actor, const Vec3& middle, const Vec3& at) {
+    if (Body* b = edit(actor)) {
+        b->aim = middle;
+        b->at = at;
+    }
 }
 
 void Combat::reshape(std::uint32_t actor, const Bounds& box) {
@@ -453,6 +465,7 @@ bool Combat::set_hit_points(std::uint32_t actor, int points) {
 void Combat::revive(std::uint32_t actor, const Bounds& box) {
     each_of(actor, [&](Body& b) {
         b.alive = true;
+        b.stood.reset();
         b.box = box;
         b.vitals.hit_points = b.full;
         b.column = b.kinds = 0;
@@ -507,29 +520,38 @@ void Combat::lean_to_target(const Player& player) {
     lean_.yaw += std::clamp(want.yaw - lean_.yaw, -kRate, kRate);
 }
 
-// Keeps the target while it is roughly ahead, else (or on the button) takes the nearest one straight ahead.
+// Program (UpdateWalker 0x446e00): without a target it looks for the nearest one straight ahead (UpdateTargetLock
+// 0x45a240), then lets go of what is no longer roughly ahead (DropLostTarget 0x45a2a0), then the button takes another
+// one. So a step without a target follows a lost one. Walls do not count.
 void Combat::aim(unsigned pressed, const Player& player) {
     const Vec3 ahead = forward_of(player);
     const auto distance = [&](const Body& b, float cone) {
-        const Vec3 d = b.centre() - Vec3{player.x, player.y, player.z};
+        if (!b.stood) return kLockRange;
+        const Vec3 d = *b.stood - Vec3{player.x, player.y, player.z};
         const float far = sim_math::hypot(d.x, d.z);
         return far < kLockRange && d.x * ahead.x + d.z * ahead.z >= cone * far ? far : kLockRange;
     };
-    const int before = target_;
-    if (target_ >= 0 && (!bodies_[target_].alive || distance(bodies_[target_], kKeepCone) >= kLockRange)) target_ = -1;
-    if (target_ >= 0 && !(pressed & kTarget)) return;
-    float best = kLockRange;
-    int found = -1;
-    for (int i = 0; i < static_cast<int>(bodies_.size()); ++i) {
-        const Body& b = bodies_[i];
-        if (i == before || !b.alive || b.vitals.team == team_ || (b.vitals.flags & kNoTarget)) continue;
-        const float far = distance(b, kLockCone);
-        if (far < best) {
-            best = far;
-            found = i;
+    const auto nearest = [&](int but) {
+        float best = kLockRange;
+        int found = -1;
+        for (int i = 0; i < static_cast<int>(bodies_.size()); ++i) {
+            const Body& b = bodies_[i];
+            if (i == but || !b.alive || b.vitals.team == team_ || (b.vitals.flags & kNoTarget)) continue;
+            const float far = distance(b, kLockCone);
+            if (far < best) {
+                best = far;
+                found = i;
+            }
         }
+        return found;
+    };
+    if (target_ < 0) target_ = nearest(-1);
+    if (target_ >= 0) {
+        const Body& b = bodies_[target_];
+        if (!b.alive || (b.vitals.flags & kEndsLock) || distance(b, kKeepCone) >= kLockRange) target_ = -1;
     }
-    if (found >= 0) target_ = found;
+    if (!(pressed & kTarget)) return;
+    if (const int other = nearest(target_); other >= 0) target_ = other;
 }
 
 void Combat::step(unsigned buttons, Player& player, World& world) {
@@ -538,7 +560,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     ++steps_;
     torn_from_ = player.model_middle();
     const bool able = player.state != State::Dead && !player.transforming;
-    if (able) aim(pressed, player);
+    if (player.state != State::Dead) aim(pressed, player);
     if (arms_ && player.state != State::Dead) lean_to_target(player);
     for (int slot = 0; slot < kWeapons; ++slot) {
         Weapon& w = weapons_[slot];
@@ -581,7 +603,7 @@ void Combat::step(unsigned buttons, Player& player, World& world) {
     burn(player, world);
     push_shield(player, world);
     push_domes(player, world);
-    if (target_ >= 0 && !bodies_[target_].alive) target_ = -1;
+    for (Body& b : bodies_) b.stood = b.at;
 }
 
 namespace {

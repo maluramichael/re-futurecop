@@ -242,7 +242,7 @@ hold none 9
 hold none 14
 goto 136.5 -106.0
 goto 136.5 -101.3
-hold none 26
+hold none 40
 goto 136.5 -99.9
 hold action 1
 hold none 9

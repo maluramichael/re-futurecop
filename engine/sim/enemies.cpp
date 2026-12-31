@@ -53,6 +53,13 @@ bool Enemy::sees() const {
     return std::any_of(weapons.begin(), weapons.end(), [](const EnemyWeapon& w) { return w.seen; });
 }
 
+// Program (SetActorMode 0x41b4e0, UpdateClass26 0x41ad90): below five hit points a foot soldier no longer stands still
+// to shoot, it walks on at a quarter of its pace. Bit 1 of byte 79 would keep it standing, no record has it.
+// ponytail: whoever is hurt also runs from who did it, and to a node to hide at where the net has one.
+bool Enemy::stands_to_shoot(int hit_points) const {
+    return kind == 26 && sees() && hit_points > 4;
+}
+
 bool Enemy::sees_player() const {
     return std::any_of(weapons.begin(), weapons.end(), [](const EnemyWeapon& w) { return w.seen && !w.target; });
 }
@@ -357,12 +364,14 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
 void Enemies::set_middles(const Scene& scene, Combat& combat) const {
     for (const Enemy& e : enemies_) {
         if (e.gun_locked) {
-            if (!e.weapons.empty()) combat.set_middle(e.actor, gun_middle(e, e.weapons.front(), combat));
+            if (e.weapons.empty()) continue;
+            const EnemyWeapon& gun = e.weapons.front();
+            combat.set_middle(e.actor, gun_middle(e, gun, combat), gun.model ? place_of(e, gun.gun).t : e.at);
             continue;
         }
         const auto hull = scene.models.find(e.hull.model);  // some actors have no model
         if (hull != scene.models.end() && !hull->second.bounds.empty())
-            combat.set_middle(e.actor, apply(place_of(e, e.hull), hull->second.bounds[0].centre));
+            combat.set_middle(e.actor, apply(place_of(e, e.hull), hull->second.bounds[0].centre), e.at);
     }
 }
 

@@ -227,13 +227,13 @@ void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const W
         if (flat(a, b) > 1e-3f) e.nose = sim_math::atan2(b.y - a.y, flat(a, b));
     }
     // Walkers stand still to shoot.
-    if (e.stopped || e.to < 0 || (e.kind == 26 && e.sees())) {
+    if (e.stopped || e.to < 0 || e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points)) {
         e.speed = 0;
         return;
     }
     // While it brakes it only gets slower.
     e.braking = std::max(0, e.braking - kStepTicks);
-    const float wanted = e.braking ? e.wanted : e.cruise;
+    const float wanted = e.braking ? e.wanted : e.kind == 26 && e.sees() ? e.cruise / 4 : e.cruise;
     if (e.speed > wanted)
         e.speed = std::max({e.speed - e.loss, wanted, 0.0f});
     else if (!e.braking)

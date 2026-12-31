@@ -1294,10 +1294,11 @@ RE_TEST_DATA(enemy_spawner) {
 }
 
 // A walker of one block per second on a square path: field 34 = 273 gives ((273*256)/300 >> 4) = 14 units a tick,
-// 0.51 cells a second. It stands still once it sees the player.
+// 0.51 cells a second. It stands still once it sees the player, with fewer than five hit points it walks on at a
+// quarter of its pace, as the soldiers 11 and 12 at the gate of mission 2 do in the running original.
 RE_TEST(walkers_follow_their_path_and_stop_to_shoot) {
     Range r;
-    fcop::Actor walker = living(10, 26, 0x81000, 3, 0, 0);
+    fcop::Actor walker = living(10, 26, 0x81000, 5, 0, 0);
     walker.slots = {{"Cobj", 1}, {"Cnet", 7}};
     walker.east = 20;
     walker.south = 32;
@@ -1336,6 +1337,11 @@ RE_TEST(walkers_follow_their_path_and_stop_to_shoot) {
     const float stood = g.enemies.find(10)->at.x;
     g.run(100);
     check(g.enemies.find(10)->sees_player() && g.enemies.find(10)->at.x == stood, "stops to shoot");
+    g.combat.edit(10)->vitals.hit_points = 4;
+    g.run(75);
+    const float walked = std::abs(g.enemies.find(10)->at.x - stood);
+    check(g.enemies.find(10)->sees_player() && std::abs(walked - 0.256f) < 0.02f,
+          "badly hurt it walks on, two seconds: " + std::to_string(walked));
 }
 
 // Contact damage is actor field 6, both ways, unless flag 0x80. A soldier of 3 hit points loses the player's 1 every

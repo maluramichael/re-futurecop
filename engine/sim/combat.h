@@ -80,6 +80,10 @@ struct Body {
     // turret the one of its gun. centre() until Enemies says otherwise.
     Vec3 middle() const { return aim ? *aim : centre(); }
     std::optional<Vec3> aim;
+    // The origin of its model, of a turret of its gun: the original's actor+0x50, by which the walker locks on. The
+    // walker moves before everybody else, so it goes by where they stood after the last step; nobody who came since.
+    Vec3 at;
+    std::optional<Vec3> stood;
 };
 
 // A body a shot is in, and how often it hits it.
@@ -263,8 +267,8 @@ public:
     bool take_out(std::uint32_t actor, World& world);
     void move(std::uint32_t actor, const Vec3& by);
     void reshape(std::uint32_t actor, const Bounds& box);
-    // Where an actor is aimed at (Body::middle).
-    void set_middle(std::uint32_t actor, const Vec3& middle);
+    // Where an actor is aimed at (Body::middle) and where it stands (Body::at).
+    void set_middle(std::uint32_t actor, const Vec3& middle, const Vec3& at);
     bool foe(const Body& body) const { return body.alive && body.vitals.team != team_; }
     // Whether nothing of the map stands between an arm the gun shoots from and what it is locked on: only then a gun
     // that hits at once hurts.
@@ -282,7 +286,7 @@ public:
     void revive(std::uint32_t actor, const Bounds& box);
 
     const Weapon& weapon(int slot) const { return weapons_[slot]; }
-    const Body* target() const { return target_ < 0 ? nullptr : &bodies_[target_]; }
+    const Body* target() const { return target_ < 0 || !bodies_[target_].alive ? nullptr : &bodies_[target_]; }
     const Body* body(std::uint32_t actor) const;
     const std::vector<Body>& bodies() const { return bodies_; }
     // Sorts the living bodies by where they are, for nearby(). Once a step is enough, nobody gets far in one.

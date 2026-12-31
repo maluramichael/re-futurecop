@@ -109,10 +109,17 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `special_weapons_in_
 
 ## Zielerfassung
 
-- Ohne Ziel sucht der Walker in jedem Schritt den nächsten Aktor, der höchstens 12 Zellen entfernt und höchstens 12,5 Grad neben der Blickrichtung steht.
-- Ein erfasstes Ziel bleibt bis 25 Grad. Die Taste "Ziel wechseln" nimmt ein anderes.
-- Kein Ziel sind das eigene Team und Aktoren mit einem der Flags `0x20005` (Kisten, Aufbauten, Lifte).
-- Gelände verdeckt die Erfassung nicht, nur den Schuss.
+Read in `FCopLAPD.exe` (`UpdateWalker` `0x446e00`) and measured in the running program (`tools/oracle/scenarios/lock.txt`), in this order in every step from the first one on, also while the walker transforms:
+
+1. Without a target it takes the nearest actor less than 12 cells away and at most 12.5 degrees off its heading (`UpdateTargetLock` `0x45a240`, `FindNearestOtherTeamActor` `0x45a1b0`, cosine `0xF9EE`). Not its own team, nobody with one of the flags `0x20005` (crates, structures, lifts).
+2. It lets go of a target that is gone, has one of the flags `0x20001`, is 12 cells away or more than 25 degrees off (`DropLostTarget` `0x45a2a0`, cosine `0xE804`).
+3. The button takes the nearest other one by rule 1. When there is none, the target stays (`UpdateWalkerTriggers` `0x4452a0`).
+
+- So one step without a target follows a lost one. Measured in mission 1: vehicle 71 gone at level time 840, turret 595 locked at 848. Test `a_step_without_a_target_follows_a_destroyed_one`.
+- Distance and angle go from the walker to the origin of the actor's model (`actor+0x50`), of a turret that of its gun, on the ground (`DistanceIfInView` `0x43ba60`). The middle (`+0x5c`) only counts for aiming.
+- The walker is the first in the list of actors: it goes by where the others stood after the step before. Test `a_lock_comes_and_goes_in_the_step_of_the_original` with recorded places.
+- Walls do not count for the lock, only for the shot.
+- Mission 2: at the start car 15 is locked at level time 112 (the 15th step), at the gate soldier 12 behind the wall, as soon as he walks into the cone. When that is changes from run to run, he picks his way at random. Test `the_first_locks_of_mission_2_are_those_of_the_original`. Car 15 is lost at level time 304, in the engine one step earlier: a path piece is up to 3 % longer in the program ([gegner.md](gegner.md)), so its vehicles are slower.
 - A shot is aimed at the actor's middle (actor+0x5c; homing in `UpdateProjectile`, 0x4231d0). Every actor's middle is that of its model box as it stands and turns, so a parked vehicle's depends on where it faces: the way it will set off (`ChooseNextPathNode`, 0x440f70). A turret with a base is two actors (`InitTurretActor`, 0x41bf90) and the locked one is its gun, so shots and other turrets aim at the middle of the gun's model box as it stands, not at the middle of base and gun. Measured in the running program, mission 1, a rocket at turret 75: it ends at 100.922, the engine's at 100.912 (test `a_turret_is_aimed_at_the_middle_of_its_gun`).
 - Ein Turmfahrzeug (Klasse 20) bekommt im Original seinen Turm als eigenen Aktor. Hat Byte 56 der Aktorfelder Bit 0 oder 6, ist dieser erfassbar, auch wenn die Aktorflags das verbieten. **Am laufenden Original gemessen** an der Kanone 358 der Sternwarte: die Mini-Gun zieht ihr je Schritt 1 ab. In `M2C` betrifft die Regel außerdem sechs kleine Türme mit 30 Trefferpunkten.
 - Which of the two a shot at a path turret is aimed at, measured in the running program in mission 1 (step `middle` of the [oracle](../oracle.md)): with bit 0 or 6 the lock is on the gun, even when the vehicle could be locked on as well (242: both stand at the same place, seen from four sides), and `actor+0x5c` is the middle of the gun's model box as it turns (310: 736/8192 cell ahead and 528/8192 above its place). Without the bits it is on the vehicle, by the middle of the vehicle's own model box (lock and middle measured on 403, the middle also on 349), however the gun turns. Tests `a_path_turret_is_aimed_at_the_middle_of_its_gun`, `a_path_turret_with_a_bare_gun_is_aimed_at_the_middle_of_its_vehicle`.

@@ -55,7 +55,7 @@ hold none 60
 goto 137.28 -114.3
 hold none 40
 hold action 4
-hold none 60
+hold none 90
 
 # Through the upper halls to the wide bridge. Mortar shells, and the tank down there from above.
 goto 139.5 -114.6
@@ -100,7 +100,7 @@ hold none 90
 goto 89 -110.4
 clear 60
 goto 91.8 -110.4
-hold none 130
+hold none 170
 goto 83.2 -104.5
 goto 83.2 -101.5
 goto 81.9 -98.6
@@ -138,7 +138,7 @@ clear 20
 goto 133.5 -115.5
 goto 133.5 -112
 goto 133.5 -106.3
-hold none 160
+hold none 200
 goto 130.6 -104.2
 goto 128.5 -103
 goto 121 -103
