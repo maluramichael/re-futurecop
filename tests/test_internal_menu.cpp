@@ -8,6 +8,8 @@
 #include "core/settings.h"
 #include "flow/flow.h"
 #include "flow/save.h"
+#include "internal_menu.h"
+#include "re/menu_standard.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -69,6 +71,16 @@ std::string repeated(const std::string& line, int n) {
 
 }  // namespace
 
+RE_TEST(menu_has_the_standard_tabs) {
+    const std::vector<re::menu::Entry> entries = InternalMenu::entries({"one level"});
+    std::string found;
+    for (const std::string& problem : re::menu::standard_problems(entries.data(), entries.size())) found += problem;
+    check(found.empty(), found);
+    check(std::any_of(entries.begin(), entries.end(),
+                      [](const re::menu::Entry& e) { return std::string_view(e.tab) == re::menu::kTabCheats; }),
+          "the teleporter is in the tab Cheats");
+}
+
 RE_TEST_DATA(menu_teleporter_reaches_every_level_of_the_data) {
     const std::wstring root = fcop::test::full_path(fcop::test::wide(game_dir)) + L"\\FCopLAPD";
     const std::vector<fcop::Destination> all = fcop::destinations(root);
@@ -128,17 +140,17 @@ RE_TEST_DATA(menu_takes_its_keys_and_changes_settings_at_once) {
     check(fcop::load_game(save.path, choice) && choice.progress == 0 && choice.mission == 0 && choice.crime_war &&
               !choice.secret[0] && choice.weapon[0][0] == 0,
           "after the jumps the menu holds the game of the player again");
-    // Without cheats there is no teleporter. A setting counts at once and is kept: the key, then, on the tab the mouse
+    // Without cheats there is no tab Cheats. A setting counts at once and is kept: the key, then, on the tab the mouse
     // chooses, the window size.
     DeleteFileW(shot.c_str());
     code = run_menu(game_dir,
                     "wait 300;key f10;" + repeated("key pagedown;", 3) +
-                        "key down;key right;key f11;key f10;key f11;click 184 52;"
-                        "key right;key right;wait 100;shot " +
+                        "key down;key enter;key i;key f11;key f11;key f10;key f11;click 200 22;"
+                        "key down;key right;key right;wait 100;shot " +
                         fcop::utf8(shot) + ";key f11;quit",
                     L"", text);
     check(code == 0, "exit " + std::to_string(code) + ": " + text);
-    check(times(text, "Teleporter") == 0, "no teleporter without cheats: " + text);
+    check(times(text, "internal menu: Cheats") == 0, "no tab Cheats without cheats: " + text);
     check(times(text, "internal menu: Controls menu_key F11") == 2, "F11 opens it now, F10 does not: " + text);
     check(times(text, "internal menu: closed") == 2, "F11 closes it as well: " + text);
     fcop::Image frame;
@@ -166,37 +178,40 @@ RE_TEST_DATA(menu_and_ini_hold_the_volumes) {
                               L"", text);
     check(code == 0, "exit " + std::to_string(code) + ": " + text);
     check(times(text, "internal menu: Sound master_volume 95") == 1 &&
-              times(text, "internal menu: Sound sfx_volume 60") == 1 &&
-              times(text, "internal menu: Sound music_volume 0") == 1,
+              times(text, "internal menu: Sound music_volume 60") == 1 &&
+              times(text, "internal menu: Sound sfx_volume 0") == 1,
           "the menu shows them: " + text);
     check(times(text, "setting changed") == 13, "each counts at once: " + text);
     const fcop::Settings kept = fcop::load_settings(ini.path);
-    check(kept.master_volume == 95 && kept.sfx_volume == 60 && kept.music_volume == 0 && kept.voice_volume == 50 &&
+    check(kept.master_volume == 95 && kept.music_volume == 60 && kept.sfx_volume == 0 && kept.voice_volume == 50 &&
               kept.movie_volume == 50,
           "and the ini holds them: " + fcop::test::ascii(content(ini.path)));
 }
 
-// The tab Keys is the fifth, Gamepad the sixth. Forward stands first, back second.
+// The keys and buttons stand in the tab Controls, the fourth: after the key layout and the menu key, forward, back.
 RE_TEST_DATA(menu_captures_a_binding) {
     const Kept ini(L"\\futurecop.ini"), save(L"\\futurecop.sav");
     put(ini.path, "");
     std::string text;
     const int code = run_menu(game_dir,
-                              "wait 300;key f10;" + repeated("key pagedown;", 4) +
-                                  "key enter;key f1;key i;"                    // F1 is refused, it waits on
-                                  "key down;key enter;key escape;"             // the old key stays
-                                  "key enter;key s;key delete;"                // and back to the layout
-                                  "key down;key enter;key enter;key down;"     // Enter itself, for turning right
-                                  "key pagedown;key right;key right;key f10;"  // forward on B
+                              "wait 300;key f10;" + repeated("key pagedown;", 3) + "key down;key down;" +
+                                  "key enter;key f1;key i;"                   // F1 is refused, it waits on
+                                  "key down;key enter;key escape;"            // the old key stays
+                                  "key enter;key s;key delete;"               // and back to the layout
+                                  "key down;key enter;key enter;key down;" +  // Enter itself, for turning right
+                                  repeated("key down;", 12) +                 // to the button for forward
+                                  "key right;key right;key f10;"              // forward on B
                                   "wait 100;quit",
                               L"", text);
     check(code == 0, "exit " + std::to_string(code) + ": " + text);
     const auto shown = [&](const char* row) { return times(text, std::string("internal menu: ") + row + "\n"); };
-    check(shown("Keys key_forward W,Up") == 1 && shown("Keys key_forward ...") == 1 && shown("Keys key_forward I") == 1,
+    check(shown("Controls key_forward W,Up") == 1 && shown("Controls key_forward ...") == 1 &&
+              shown("Controls key_forward I") == 1,
           "the keys of the layout, then the new one: " + text);
-    check(shown("Keys key_back S") == 1 && shown("Keys key_back S,Down") >= 2, "one key, then the layout: " + text);
-    check(shown("Keys key_right Enter") == 1, "Enter as a key: " + text);
-    check(shown("Gamepad pad_forward A") == 1 && shown("Gamepad pad_forward B") == 1, "and the gamepad: " + text);
+    check(shown("Controls key_back S") == 1 && shown("Controls key_back S,Down") >= 2,
+          "one key, then the layout: " + text);
+    check(shown("Controls key_right Enter") == 1, "Enter as a key: " + text);
+    check(shown("Controls pad_forward A") == 1 && shown("Controls pad_forward B") == 1, "and the gamepad: " + text);
     check(times(text, "setting changed") == 6, "each counts at once: " + text);
     fcop::Settings kept = fcop::load_settings(ini.path);
     check(kept.keys[0] == "I" && kept.keys[1].empty() && kept.keys[2] == "Enter" && kept.pad_buttons[0] == "B",

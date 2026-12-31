@@ -7,7 +7,7 @@ The automated tests know that a mission can be won. They do not know whether the
 ## How it works
 
 1. Install the [latest release](https://github.com/maluramichael/re-futurecop/releases/latest) and point it to your game ([manual](manual.md)).
-2. Pick a mission or an arena from the tables. The menu starts the campaign. To jump into any of them, tick "Cheats" in the launcher (page Game), press **F10** in the main menu or in a level, go to the tab "Teleporter", choose the level and the weapons you want there, and choose "Go there". Arrows move and change, Page Up and Down switch tabs. A jump does not touch your saved game.
+2. Pick a mission or an arena from the tables. The menu starts the campaign. To jump into any of them, tick "Cheats" in the launcher (page Game), press **F10** in the main menu or in a level, go to the tab "Cheats", choose the level and the weapons you want there, and choose "Go there". Arrows move and change, Page Up and Down switch tabs. A jump does not touch your saved game.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-futurecop/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
 

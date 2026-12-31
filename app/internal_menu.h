@@ -24,6 +24,9 @@ struct Jump {
 
 class InternalMenu {
 public:
+    // The rows of the menu, levels: the names the tab Cheats offers, none without it.
+    static std::vector<re::menu::Entry> entries(const std::vector<const char*>& levels);
+
     // original: the layout behind controls=original, for the keys the rows show.
     InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations, fcop::Bindings original);
     InternalMenu(const InternalMenu&) = delete;
@@ -66,6 +69,6 @@ private:
     std::vector<std::pair<std::wstring, std::wstring>> changes_;
     std::optional<Jump> jump_;
     bool armed_ = false, f10_ = false;      // the menu key is down and nothing else came; F10 is down
-    float scale_ = 1, left_ = 0, top_ = 0;  // of the 640x480 the menu is laid out in, in the frame
+    float scale_ = 1, left_ = 0, top_ = 0;  // of the area the menu is laid out in, in the frame
     re::menu::Menu menu_;
 };

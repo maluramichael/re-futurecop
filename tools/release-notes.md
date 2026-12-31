@@ -23,6 +23,8 @@ Enemies drive and aim as in the original.
 - The launcher has one check "Cheats" on page Game for the teleporter. The page with the developer switches is gone,
   and `launcher_args` in `futurecop.ini` is no longer read.
 - With the original key layout the game takes over the keys you chose in the original (`controls.txt` in the game folder).
+- The F10 menu has the tabs Game, Picture, Sound, Controls and Cheats. Keys and gamepad buttons are in Controls, the
+  menu key is set by pressing it.
 
 **New since 0.4.0**
 

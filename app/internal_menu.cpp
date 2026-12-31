@@ -8,6 +8,7 @@
 #include "core/os.h"
 #include "menu/menu.h"
 #include "re/key_names.h"
+#include "re/menu_standard.h"
 #include "sim/player.h"
 
 namespace {
@@ -17,13 +18,13 @@ using re::menu::Kind;
 using re::menu::Nav;
 
 constexpr int kF1 = 0x70;  // VK_F1
-// The layout, in the 640x480 of the game's menu.
-constexpr re::menu::Style kStyle{{0, 0, fcop::kMenuWidth, fcop::kMenuHeight}, 480, 22, 14, 0};
+// The layout, over the whole of the 640x480 of the game's menu but finer: the menu does not scroll, and all rows of the
+// tab Controls have to fit under each other.
+constexpr int kWidth = 800, kHeight = 600;
+static_assert(kWidth * fcop::kMenuHeight == kHeight * fcop::kMenuWidth);
+constexpr re::menu::Style kStyle{{0, 0, kWidth, kHeight}, 480, 16, 7, 0};
 
 constexpr const char* kSizes[] = {"0x0", "640x480", "960x720", "1280x960", "1440x1080", "1600x1200", "1920x1440"};
-constexpr const char* kKeys[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"};
-constexpr const char* kWindows[] = {"windowed", "borderless"};
-constexpr const char* kBorders[] = {"black", "blur"};
 constexpr const char* kControls[] = {"modern", "original"};
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
@@ -51,15 +52,18 @@ constexpr Entry choice(const char* id, const char* tab, const char* key, const c
 std::string label_of(std::string_view id) {
     for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
         if (id == v.key) return v.label;
-    for (const fcop::ActionSetting& a : fcop::kActionSettings)
-        if (id == a.key || id == a.pad) return a.label;
+    for (const fcop::ActionSetting& a : fcop::kActionSettings) {
+        if (id == a.key) return a.label;
+        if (id == a.pad) return std::string("Gamepad: ") + a.label;
+    }
     static const std::map<std::string, std::string, std::less<>> kLabels = {
         {"skip_intro", "Skip legal notice, logo and intro"},
         {"size", "Window size"},
-        {"fullscreen", "Window mode"},
+        {"window", "Window mode"},
         {"windowed", "window"},
         {"integer_scale", "Scale by whole numbers only"},
-        {"borders", "Blurred borders"},
+        {"borders", "Borders"},
+        {"blur", "blurred"},
         {"controls", "Key layout"},
         {"menu_key", "Key of this menu"},
         {"performance_display", "Performance display (Ctrl+F11)"},
@@ -82,28 +86,31 @@ std::string label_of(std::string_view id) {
     return found != kLabels.end() ? found->second : std::string(id);
 }
 
-std::vector<Entry> entries(const std::vector<const char*>& levels) {
-    std::vector<Entry> out = {
-        {"skip_intro", "Game", Kind::Toggle, "futurecop", "skip_intro", 1},
-        choice("size", "Picture", "size", kSizes),
-        choice("fullscreen", "Picture", "window", kWindows),
-        {"integer_scale", "Picture", Kind::Toggle, "futurecop", "integer_scale"},
-        {"borders", "Picture", Kind::Toggle, "futurecop", "borders", 1, 0, 1, 1, kBorders},
-    };
-    for (const Entry& entry : re::perf::menu_entries("Picture", "futurecop")) out.push_back(entry);
+}  // namespace
+
+std::vector<Entry> InternalMenu::entries(const std::vector<const char*>& levels) {
+    constexpr const char* kSection = "futurecop";
+    std::vector<Entry> out = {re::menu::skip_intro_entry(kSection)};
+    const auto add = [&out](const std::vector<Entry>& rows) { out.insert(out.end(), rows.begin(), rows.end()); };
+    std::vector<Entry> picture = re::menu::window_entries(kSection, false);
+    picture.insert(picture.begin() + 1, choice("size", re::menu::kTabPicture, "size", kSizes));
+    add(picture);
+    add(re::perf::menu_entries(re::menu::kTabPicture, kSection));
+    add(re::menu::volume_entries(kSection, {"master", "music", "sfx", "voice"}));
     for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
-        out.push_back({v.key, "Sound", Kind::Number, "futurecop", v.key, fcop::Settings{}.*v.value, 0, 100, 5});
-    out.push_back(choice("controls", "Controls", "controls", kControls));
-    out.push_back(choice("menu_key", "Controls", "menu_key", kKeys, 9));
+        if (std::none_of(out.begin(), out.end(), [&](const Entry& e) { return std::string_view(e.id) == v.key; }))
+            out.push_back({v.key, re::menu::kTabSound, Kind::Number, kSection, v.key, 0, 0, 100, 5});
+    out.push_back(choice("controls", re::menu::kTabControls, "controls", kControls));
+    out.push_back(re::menu::menu_key_entry(kSection));
     for (std::size_t i = 0; i < fcop::kActionCount; ++i)
-        out.push_back(
-            {fcop::kActionSettings[i].key, "Keys", Kind::Key, "futurecop", fcop::kActionSettings[i].key, row_of(i)});
+        out.push_back({fcop::kActionSettings[i].key, re::menu::kTabControls, Kind::Key, kSection,
+                       fcop::kActionSettings[i].key, row_of(i)});
     for (const fcop::ActionSetting& a : fcop::kActionSettings)
-        out.push_back({a.pad, "Gamepad", Kind::Choice, "futurecop", a.pad, 0, 0,
+        out.push_back({a.pad, re::menu::kTabControls, Kind::Choice, kSection, a.pad, 0, 0,
                        static_cast<int>(pad_choices().size()) - 1, 1, pad_choices().data()});
     if (levels.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
-        Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
+        Entry entry{id, re::menu::kTabCheats, kind, nullptr, nullptr, 0, 0, max, 1, names};
         entry.developer = true;
         out.push_back(entry);
     };
@@ -112,8 +119,6 @@ std::vector<Entry> entries(const std::vector<const char*>& levels) {
     cheat("go", Kind::Action, 0, nullptr);
     return out;
 }
-
-}  // namespace
 
 InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> destinations, fcop::Bindings original)
     : font_(std::move(font)), destinations_(std::move(destinations)), original_(std::move(original)), menu_({}, {}) {
@@ -127,6 +132,10 @@ InternalMenu::InternalMenu(fcop::Font font, std::vector<fcop::Destination> desti
         menu_.close();
     };
     hooks.key_name = [this](int key) { return key_text(key); };
+    hooks.key_code = [](std::string_view name) {
+        const int key = re::key_from_name(name);
+        return key ? key : -1;
+    };
     hooks.hint = [this](std::string_view id) { return hint(id); };
     menu_ = re::menu::Menu(entries(levels_), std::move(hooks));
 }
@@ -137,11 +146,11 @@ re::menu::Store InternalMenu::store() {
         const fcop::Settings& s = now_;
         if (k == "skip_intro") return std::string(s.skip_intro ? "1" : "0");
         if (k == "size") return std::to_string(s.width) + "x" + std::to_string(s.height);
-        if (k == "window") return std::string(kWindows[s.fullscreen]);
+        if (k == "window") return std::string(re::settings::kWindowValues[s.fullscreen]);
         if (k == "integer_scale") return std::string(s.integer_scale ? "1" : "0");
-        if (k == "borders") return std::string(kBorders[s.blur_borders]);
+        if (k == "borders") return std::string(re::settings::kBordersValues[s.blur_borders ? 0 : 1]);
         if (k == "controls") return std::string(kControls[s.original_controls]);
-        if (k == "menu_key") return std::string(kKeys[s.menu_key - 1]);
+        if (k == "menu_key") return "F" + std::to_string(s.menu_key);
         if (k == re::perf::kLevelKey) return std::string(re::perf::kLevelNames[static_cast<int>(s.performance)]);
         if (k == re::perf::kCornerKey)
             return std::string(re::perf::kCornerNames[static_cast<int>(s.performance_corner)]);
@@ -165,11 +174,11 @@ re::menu::Store InternalMenu::store() {
             return;
         }
         if (k == "skip_intro") now_.skip_intro = value == "1";
-        if (k == "window") now_.fullscreen = value == kWindows[1];
+        if (k == "window") now_.fullscreen = value == re::settings::kWindowValues[1];
         if (k == "integer_scale") now_.integer_scale = value == "1";
-        if (k == "borders") now_.blur_borders = value == kBorders[1];
+        if (k == "borders") now_.blur_borders = value == re::settings::kBordersValues[0];
         if (k == "controls") now_.original_controls = value == kControls[1];
-        if (k == "menu_key") now_.menu_key = std::stoi(value.substr(1));
+        if (k == "menu_key") now_.menu_key = fcop::menu_key_number(value);
         if (k == re::perf::kLevelKey) now_.performance = re::perf::level_from(value);
         if (k == re::perf::kCornerKey) now_.performance_corner = re::perf::corner_from(value);
         for (const fcop::VolumeSetting& v : fcop::kVolumeSettings)
@@ -198,7 +207,9 @@ std::string InternalMenu::key_text(int key) const {
 }
 
 std::string InternalMenu::hint(std::string_view id) const {
-    if (menu_.capturing()) return "Press a key, not F1 to F6 or F10; Esc cancels";
+    if (menu_.capturing())
+        return id == "menu_key" ? "Press F1 to F12; Esc cancels" : "Press a key, not F1 to F6 or F10; Esc cancels";
+    if (id == "menu_key") return "Enter, then F1 to F12";
     for (std::size_t i = 0; i < fcop::kActionCount; ++i) {
         if (id == fcop::kActionSettings[i].key) return "Enter, then the new key; Delete: as the layout";
         if (id != fcop::kActionSettings[i].pad) continue;
@@ -211,7 +222,7 @@ std::string InternalMenu::hint(std::string_view id) const {
 // The selected row, if it is a key: back to the layout.
 void InternalMenu::clear_key() {
     const Entry& row = *menu_.rows()[static_cast<std::size_t>(menu_.row())];
-    if (row.kind != Kind::Key) return;
+    if (row.kind != Kind::Key || std::string_view(row.id) == "menu_key") return;
     const re::menu::Store settings = store();
     settings.write(row.section, row.key, "");
     menu_.load(settings);
@@ -256,7 +267,15 @@ bool InternalMenu::input(const fcop::Input& in, bool may_open, const fcop::Setti
     // Another key while the menu key is held: that was a cheat code, not a wish for the menu.
     armed_ = in.key == key && (key == VK_F10 || !f10_);
     if (!is_open()) return false;
-    if (menu_.capturing() && in.key != key && fcop::can_bind(in.key)) return menu_.capture(in.key);
+    if (menu_.capturing()) {
+        const bool own = std::string_view(menu_.rows()[static_cast<std::size_t>(menu_.row())]->id) == "menu_key";
+        const bool fits = own ? in.key >= kF1 && in.key < kF1 + 12 : in.key != key && fcop::can_bind(in.key);
+        if (fits) {
+            // Its release must not close the menu that the key just pressed now opens.
+            armed_ = false;
+            return menu_.capture(in.key);
+        }
+    }
     if (!menu_.capturing() && in.key == VK_DELETE) clear_key();
     static const std::map<int, Nav> kNav = {
         {VK_UP, Nav::Up},          {VK_DOWN, Nav::Down},    {VK_LEFT, Nav::Left},   {VK_RIGHT, Nav::Right},
@@ -300,10 +319,9 @@ re::menu::Canvas InternalMenu::canvas(fcop::Image* out) const {
 }
 
 void InternalMenu::draw(fcop::Image& frame) {
-    scale_ = std::min(frame.width / static_cast<float>(fcop::kMenuWidth),
-                      frame.height / static_cast<float>(fcop::kMenuHeight));
-    left_ = (frame.width - fcop::kMenuWidth * scale_) / 2;
-    top_ = (frame.height - fcop::kMenuHeight * scale_) / 2;
+    scale_ = std::min(frame.width / static_cast<float>(kWidth), frame.height / static_cast<float>(kHeight));
+    left_ = (frame.width - kWidth * scale_) / 2;
+    top_ = (frame.height - kHeight * scale_) / 2;
     if (is_open()) menu_.draw(canvas(&frame), kStyle);
 }
 

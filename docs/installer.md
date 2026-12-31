@@ -22,7 +22,7 @@ Die EXE-Dateien sind nicht signiert, Windows SmartScreen warnt deshalb beim erst
 
 | Seite | Inhalt |
 |---|---|
-| Game | Vorspann überspringen, Cheats (Tab Teleporter im F10-Menü) |
+| Game | Vorspann überspringen, Cheats (Tab Cheats im F10-Menü) |
 | Picture | Fenstergröße (auch frei eingetippt), randloses Vollbild, ganzzahlig skalieren, weiche Ränder |
 | Sound | Lautstärke: gesamt, Effekte, Musik, Funk, Filme |
 | Controls | moderne oder originale Tasten, Taste des F10-Menüs, eigene Tasten und Pad-Knöpfe je Aktion |
