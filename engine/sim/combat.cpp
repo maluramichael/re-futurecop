@@ -809,7 +809,6 @@ std::vector<Struck> Combat::in_the_way(const Shot& shot, const Vec3& to, const W
     return struck;
 }
 
-// false when the shot has ended.
 // Where a lobbed shell is at the end of the step.
 Vec3 Combat::fall_on(Shot& shot) {
     const WeaponStats& stats = shot.stats;
@@ -845,6 +844,7 @@ Vec3 Combat::fly_on(Shot& shot, const Player& player, const World& world) {
     return next;
 }
 
+// false when the shot has ended.
 bool Combat::fly(Shot& shot, Player& player, World& world) {
     const WeaponStats& stats = shot.stats;
     shot.ticks += kStepTicks;
