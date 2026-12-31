@@ -13,6 +13,7 @@
 
 #include <ddraw.h>
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -77,6 +78,29 @@ void record_soldiers() {
         std::fprintf(f, "%d,%08lx,%d,%d,%d,%d,%d,%d,%08lx,%d,%d,%d\n", g_step, a, at<WORD>(a + 0x14), kind, at<short>(a + 0x1c),
                      at<int>(a + 0x50), at<int>(a + 0x54), at<int>(a + 0x58), at<DWORD>(a + 0x24),
                      at<BYTE>(a + (kind == 26 ? 0x15f : 0xdc)), at<BYTE>(a + 0xd9), at<short>(a + 0xd4));
+    }
+    std::fflush(f);
+}
+
+// Every spawner (table 0x4a2fbc) at the first step and again whenever it made or lost an actor or was switched: ticks
+// until its next one, how many of its actors live, how many are left to make (-1 without end), flag 1 is off.
+void record_spawners() {
+    static FILE* f = nullptr;
+    static std::map<DWORD, std::array<int, 3>> before;
+    if (!f) {
+        f = std::fopen((g_out + "\\spawners.csv").c_str(), "w");
+        std::fputs("step,number,class,interval,wait,alive,most,left,flags\n", f);
+    }
+    const DWORD table = at<DWORD>(0x4a2fbc);
+    const int count = table ? at<int>(table) : 0;
+    for (int i = 0; i < count && i < 128; ++i) {
+        const DWORD s = at<DWORD>(at<DWORD>(table + 4 + i * 4) + 4), act = at<DWORD>(s + 0x28);
+        const std::array<int, 3> now = {at<short>(s + 0x16), at<short>(s + 0x12), at<WORD>(s + 0x10)};
+        const auto old = before.find(s);
+        if (old != before.end() && old->second == now) continue;
+        before[s] = now;
+        std::fprintf(f, "%d,%d,%d,%d,%d,%d,%d,%d,%04x\n", g_step, at<int>(act), at<BYTE>(act + 4), at<short>(s + 0xc),
+                     at<short>(s + 0x14), now[0], at<short>(s + 0xe), now[1], now[2]);
     }
     std::fflush(f);
 }
@@ -300,6 +324,7 @@ void record() {
                  static_cast<signed char>(at<BYTE>(m + 0x311)), at<int>(at<DWORD>(0x511f80) + 0x5c));
     std::fflush(g_trace);
     record_soldiers();
+    record_spawners();
     record_watched();
     record_combat();
     record_glows();

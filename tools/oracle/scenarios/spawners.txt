@@ -1,0 +1,14 @@
+# Mission 2 (M3A) from its very first step on: when every spawner makes its actors (spawners.csv), first at the start,
+# then in the magnet arena with its crowd (soldiers.csv). Positions are x south, z east in original units.
+wait 6000
+mission 2
+click 495 312
+wait 300
+lock early
+run 300
+actors start
+place 688128 671744 3072
+run 60
+place 688128 671744 3072
+run 340
+actors arena

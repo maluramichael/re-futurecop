@@ -80,6 +80,7 @@ One step per line, `#` starts a comment. On the command line the steps are separ
 | `zuma.txt` | mission 2: pictures of six spots, then the pull of the magnet |
 | `tanks.txt` | Precinct Assault on `ConFt`: eight bought tanks against the turrets of the blue base |
 | `radar.txt`, `radar_zuma.txt` | mission 1 and 2: radar and map screen at the start, at a station, in the arena and at the tank, with the actor lists ([anzeige.md](anzeige.md)) |
+| `spawners.txt` | mission 2 from its first step on: when each spawner makes its actors, at the start and in the magnet arena ([kampf/gegner.md](kampf/gegner.md)) |
 | `lock.txt` | mission 2 from its first step on: what the walker locks on to at the start and at the gate ([kampf/waffen.md](kampf/waffen.md)) |
 | `idol.txt` | mission 3: the idol 346 from south of it, its place, turn, frame and three pictures ([kampf/einsaetze.md](kampf/einsaetze.md)) |
 | `venice.txt` | mission 4: the electric fence, the drawbridge up and down, the walker on the submarine |
@@ -102,6 +103,7 @@ After `lock`, `QueryPerformanceCounter` advances only when a picture is presente
 |---|---|
 | `trace.csv` | one row per step: walker position, heading, speed, jump and animation state, camera position and angles, model centre, camera preset and mode |
 | `soldiers.csv` | one row per step and foot soldier (classes 26 and 27): object address, actor number, health, position, flags, mode, animation track and frame |
+| `spawners.csv` | every spawner at the first step and again whenever it made or lost an actor or was switched: ticks until its next one, how many live and how many are left (-1 without end) |
 | `boxes.txt` | the trigger boxes of the loaded mission |
 | `combat.csv`, `shots.csv` | the step `combat`; a turret is two actors, its gun and its base |
 | `actors.csv`, `brakes.csv` | the actors of `watch`, step by step, and their braking |
