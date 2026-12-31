@@ -233,7 +233,7 @@ RE_TEST(report_portable_the_zip_holds_what_the_setup_installs) {
     const std::string tool = content(std::filesystem::u8path(FUTURECOP_SOURCE) / "tools/build_setup.py");
     const size_t from = tool.find("PORTABLE = (");
     check(from != std::string::npos, "the list of the zip");
-    const std::string list = tool.substr(from, tool.find("\n\n", from) - from);
+    const std::string list = tool.substr(from, tool.find("def has_installer", from) - from);  // CRLF on CI
     const std::regex pair("\"[^\"]+\", \"([^\"]+)\"");
     std::set<std::string> names;
     for (std::sregex_iterator at(list.begin(), list.end(), pair), end; at != end; ++at) names.insert((*at)[1]);
