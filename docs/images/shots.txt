@@ -1,23 +1,23 @@
 # name | caption | mission and frame of its autopilot run (tests/playthrough, one picture every 75 steps)
 #                  or a scene: <switches> :: <script command>; <script command> (the picture is taken at the end)
-combat      | Fire fight at a supply station, with the radio calling for a reload | M2C 24
+combat      | Fire fight at a supply station, with the radio calling for a reload | M2C 22
 beam        | The Concussion Beam, one of the five heavy weapons    | -level M2C -play -weapons 1 1 0 :: place 76.6 -121; hold none 30; hold gun+target 8; hold gun+heavy 30; hold gun 4
 hover       | Transformed into the hover next to a toxic basin      | -level M2C -play :: place 99.8 -79.5; hold none 30; hold transform 1; hold none 40; hold forward 8
-observatory | Mission 1 won: the cannon of the observatory is destroyed | M2C 139
+observatory | Mission 1 won: the cannon of the observatory is destroyed | M2C 339
 start       | Arrival in Griffith Park                              | M2C 0
 menu        | Main screen: city map, difficulty and weapon choice                | -skipintro -res 1280x960 :: wait 1300
-magnet      | Zuma Beach, the second mission: a magnet pulls everything into the arena | M3A 57
-tank        | The giant tank of Zuma Beach                          | M3A 232
-beach       | A watchtower and the wall of the factory              | M3A 33
-tower       | Under the tower with the glass cockpit                | M3A 262
+magnet      | Zuma Beach, the second mission: a magnet pulls everything into the arena | M3A 54
+tank        | The giant tank of Zuma Beach                          | M3A 200
+beach       | A watchtower and the wall of the factory              | M3A 35
+tower       | Under the tower with the glass cockpit                | M3A 234
 aqueduct    | La Brea Tar Pits, the third mission: along the aqueduct | M3B 28
-temple      | One of the temple switches of La Brea                 | M3B 300
+temple      | One of the temple switches of La Brea                 | M3B 209
 idol        | The idol of La Brea in its rings of light             | -level M3B -play :: place 127.69 -102.94; hold none 20; place 100.5 -88; hold none 60
-kettle      | The boss of La Brea: a pool of blood full of tentacles | M3B 446
-canal       | Venice Beach, the fourth mission: the canal gate is open | OV 28
-fence       | Electric fences around the casino of Venice Beach     | OV 157
-casino      | The dice tunnel to the casino                         | OV 226
-submarine   | The boss of Venice Beach is a submarine that dives    | OV 280
+kettle      | The boss of La Brea: a pool of blood full of tentacles | M3B 582
+canal       | Venice Beach, the fourth mission: the canal gate is open | OV 30
+fence       | Electric fences around the casino of Venice Beach     | OV 152
+casino      | The dice tunnel to the casino                         | OV 195
+submarine   | The boss of Venice Beach is a submarine that dives    | OV 294
 prison      | Hell's Gate Prison, the fifth mission: the fight in the sports yard | M1A1 50
 gunship     | The boss of the prison: a gunship over the roofs      | M1A1 190
 mushrooms   | Studio City, the sixth mission: across the radiation sea on giant mushrooms | Un 60
