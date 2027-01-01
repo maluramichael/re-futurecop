@@ -61,11 +61,12 @@ struct Body {
     // gone at once when it is run over, caught by a blast or hit far too hard.
     bool falls = false, tears = false;
     bool falling = false;
-    int kinds = 0;   // of the damage it took since the last shot that flew into it; 8 alone is the electric death
-    int full = 0;    // hit points at the start
-    int column = 0;  // of its damage table, how badly it is hurt
-    int kind = 0;    // class
-    int part = -1;   // a gun of a carrier (class 28) with hit points of its own; the carrier comes before its parts
+    int crashes = 0;  // an aircraft: so often of 16 it falls to the ground first, then it is destroyed there
+    int kinds = 0;    // of the damage it took since the last shot that flew into it; 8 alone is the electric death
+    int full = 0;     // hit points at the start
+    int column = 0;   // of its damage table, how badly it is hurt
+    int kind = 0;     // class
+    int part = -1;    // a gun of a carrier (class 28) with hit points of its own; the carrier comes before its parts
     // Its further models are actors of their own in the original that hand a hit on to it (turret base and gun, pods
     // of a carrier): a shot hits it once for each it is in. apart: the mounts with hit points of their own.
     bool each_part = false;
@@ -260,7 +261,7 @@ public:
     void add(const Actor& actor, const Bounds& box, bool falls = false, float radius = 0);
     // The guns of a carrier that take their own damage, as targets of their own. After add() of the carrier.
     void add_parts(const Scene& scene, const Actor& actor, const std::vector<Instance>& instances);
-    // The animation of a falling actor is over: now it is destroyed.
+    // The animation of a falling actor is over or an aircraft has hit the ground: now it is destroyed.
     void lies(std::uint32_t actor);
     // A hidden actor takes no direct hit and is no target (flags 0x81), and loses both when it shows itself.
     void shield(std::uint32_t actor, bool on);
@@ -439,6 +440,7 @@ private:
     Lean lean_;
     std::array<int, 2> kick_{};  // ticks left of each arm's kick
     unsigned sparks_ = 1;        // chance of the beams, so that they do not change what the player's shots do
+    unsigned crashes_ = 1;       // chance of the crashes, a death changes no shot
     int team_ = 0;
     float player_points_ = 1;
     int difficulty_;

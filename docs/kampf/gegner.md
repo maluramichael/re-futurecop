@@ -53,7 +53,8 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
   - Alle 3 bis 5 s sucht es sein Ziel, verfolgt es, weicht aus, wenn es zu nah ist, und gibt auf, wenn es sich zu weit von zu Hause entfernt. Dazwischen fliegt es Zufallspunkte um sein Zuhause an. Es schießt nur beim Verfolgen.
   - Der Weg zum Ziel wird in die Blickrichtung gemischt: beim Drehtempo 5120 höchstens 0,078 rad je Schritt, weniger, je besser die Richtung schon passt.
   - **Belegt** im Original (Orakel, Mission 7, Aktoren 187 und 249 aus `LAX1`): Starthöhe 3,26 Zellen, 4 Zellen/s, beim Steigen und Sinken weniger, Drehen um bis zu 3,2 rad/s. Tests `aircraft_of_the_campaign_fly`, `aircraft_with_a_place_of_its_own_starts_there`.
-  - **Vereinfacht:** die Schräglage nimmt kein Tempo, kein Absturz beim Abschuss. Das Original hält Aktoren weit außerhalb des Bildes an, die Engine nicht.
+  - **Absturz** (am Programm abgelesen, `AircraftHandler` `0x420240` und `UpdateAircraft` `0x420700`): 10 von 16 abgeschossenen stürzen ab, Sky Captain immer, die anderen explodieren sofort. Beim Treffer ist nichts zu sehen. Es behält seine Geschwindigkeit, dazu kommen ein zufälliger Zug in alle Richtungen, in jedem Schritt ein Stoß meist nach unten und ein Vierundsechzigstel der Geschwindigkeit als Widerstand. Die Nase folgt dem Flug. Steht sein Ursprung höchstens den halben Modellradius über dem Boden, ist es zerstört: erst dann Explosion, Zählung und Skript. Wände halten es nicht auf. Tests `a_shot_aircraft_crashes_before_it_is_destroyed`, `sky_captain_always_crashes`.
+  - **Vereinfacht:** die Schräglage nimmt kein Tempo. Schüsse gehen durch ein abstürzendes Flugzeug hindurch und niemand zielt mehr darauf, im Original trifft man es noch; Sky Captains zwei weitere Waffen schießen dort im Fallen weiter. Das Original hält Aktoren weit außerhalb des Bildes an, die Engine nicht.
 
 ### Path vehicle orientation
 

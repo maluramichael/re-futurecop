@@ -724,9 +724,11 @@ RE_TEST_DATA(precinct_an_idle_player_loses_against_the_opponent) {
         const fcop::Body* lead = sky_captain(*mission);
         if (!lead) continue;
         const int now = mission->scripts().variable(kRedPoints);
-        if (alive && !lead->alive) died = true, check(now >= points + 10, "its death gives the player ten points");
-        if (!alive && lead->alive) came_back = true, check(lead->vitals.hit_points == 250, "it comes back whole");
-        alive = lead->alive;
+        // Its removal script runs when it has crashed.
+        const bool there = lead->alive || lead->falling;
+        if (alive && !there) died = true, check(now >= points + 10, "its death gives the player ten points");
+        if (!alive && there) came_back = true, check(lead->vitals.hit_points == 250, "it comes back whole");
+        alive = there;
         points = now;
     }
     check(died && came_back, "it dies on the way and comes back");

@@ -80,6 +80,8 @@ public:
     // highest one up to 1/16 over the shot, else the lowest, else height 0 (UpdateProjectile 0x4231d0,
     // GroundHeightBelow 0x453ef0). A raised floor over the shot does not count while there is one under it.
     bool under_ground(const Vec3& at) const;
+    // That height itself.
+    float ground_height(const Vec3& at) const;
     // Takes a destroyed actor out: it stands in nobody's way any more.
     void remove(std::uint32_t actor);
     // The same for one part that was shot off.

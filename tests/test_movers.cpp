@@ -1007,6 +1007,110 @@ RE_TEST_DATA(aircraft_with_a_place_of_its_own_starts_there) {
     check(std::hypot(body.x - e->at.x, body.z - e->at.z) < 0.5f, "its hit box with it");
 }
 
+namespace {
+
+// A crash, from the deadly hit to the step that destroys the aircraft.
+struct Crash {
+    std::uint32_t actor = 0;
+    int steps = 0;                      // of the fall
+    float high = 0;                     // over the ground when it was hit
+    float over = 0;                     // and when it was destroyed
+    float fastest = 0;                  // downwards, cells in a step
+    int points_before = 0, points = 0;  // of the player, in the last step of the fall and after the next
+};
+
+// Shoots an aircraft that flies and lets it fall. What is destroyed goes to the scripts, as in the game.
+Crash shoot_down(Sim& sim, std::uint32_t actor) {
+    Crash out;
+    out.actor = actor;
+    // Looked up anew each time: a spawner may move them in memory.
+    const auto at = [&] { return sim.enemies.find(actor)->at; };
+    const auto body = [&]() -> const fcop::Body& { return *sim.combat.body(actor); };
+    out.high = at().y - sim.world.ground_height(at());
+    sim.combat.take_events();
+    sim.combat.take_destroyed();
+    sim.combat.damage(actor, 30000, sim.world);
+    if (!body().falling) return out;
+    check(!body().alive && sim.combat.take_events().empty() && sim.combat.take_destroyed().empty(),
+          "nothing shows and nothing is destroyed while it falls");
+    for (; out.steps < 1000 && body().falling; ++out.steps) {
+        const float before = at().y;
+        out.points_before = sim.triggers.machine().variable(25);
+        sim.enemies.step(sim.scene, sim.combat, sim.player, sim.world);
+        out.fastest = std::max(out.fastest, before - at().y);
+        const std::vector<std::uint32_t> gone = sim.combat.take_destroyed();
+        const bool destroyed = std::find(gone.begin(), gone.end(), actor) != gone.end();
+        check(destroyed != body().falling, "destroyed on the ground and not before");
+        sim.triggers.step(sim.player, sim.world, {}, gone, {}, {});
+        out.points = sim.triggers.machine().variable(25);
+    }
+    out.over = at().y - sim.world.ground_height(at()) - body().radius / 2;
+    const std::vector<fcop::EffectEvent> events = sim.combat.take_events();
+    check(std::any_of(events.begin(), events.end(), [&](const auto& v) { return v.actor == actor && v.column == 0; }),
+          "its explosion shows where it hit the ground");
+    return out;
+}
+
+}  // namespace
+
+// Program (0x420240, 0x420700): 10 of 16 aircraft fall to the ground before they are destroyed.
+RE_TEST_DATA(a_shot_aircraft_crashes_before_it_is_destroyed) {
+    const Mission1 m(game_dir, L"ConFt");
+    Sim sim(m);
+    std::uint32_t spawner = 0;  // a chopper of the other side, one point for the player by its removal script
+    for (const fcop::Actor& a : m.scene.actors)
+        if (!spawner && a.kind == 9 && a.spawner && fcop::vitals(a).team == 2 && a.u8(9) != 4) spawner = a.number;
+    check(spawner != 0, "a chopper of the other side");
+    if (!spawner) return;
+    constexpr int kShot = 20;
+    int crashed = 0;
+    for (std::uint32_t n = 1; n <= kShot; ++n) {
+        sim.enemies.spawn_now(spawner, false);
+        for (int i = 0; i < 20; ++i) sim.enemies.step(sim.scene, sim.combat, sim.player, sim.world);
+        const std::uint32_t actor = spawner + 0x10000 * n;
+        check(sim.enemies.find(actor) != nullptr, "copy " + std::to_string(n));
+        if (!sim.enemies.find(actor)) return;
+        const Crash c = shoot_down(sim, actor);
+        if (!c.steps) continue;
+        ++crashed;
+        const std::string who = "copy " + std::to_string(n) + ": ";
+        check(c.high > 1 && c.steps > 10 && c.steps < 300,
+              who + std::to_string(c.steps) + " steps down from " + std::to_string(c.high));
+        check(c.over <= 0 && c.over > -c.fastest - 0.01f, who + "ends on the ground, " + std::to_string(c.over));
+        check(c.points == c.points_before + 1, who + "its removal script runs when it hits the ground");
+    }
+    check(crashed >= 7 && crashed <= 18, std::to_string(crashed) + " of 20 crash");
+}
+
+// Sky Captain always crashes, and its time until it is back counts from the ground.
+RE_TEST_DATA(sky_captain_always_crashes) {
+    const Mission1 m(game_dir, L"ConFt");
+    Sim sim(m);
+    fcop::Supplies supplies(sim.scene);
+    fcop::ScriptMachine& variables = sim.triggers.machine();
+    sim.enemies.muster(sim.combat, sim.player, variables);
+    std::uint32_t captain = 0;
+    for (const fcop::Enemy& e : sim.enemies.all())
+        if (e.lead.on) captain = e.actor;
+    check(captain != 0, "Sky Captain is there");
+    if (!captain) return;
+    const auto step = [&] {
+        sim.enemies.command(sim.scene, sim.combat, sim.player, variables, supplies);
+        sim.enemies.step(sim.scene, sim.combat, sim.player, sim.world);
+    };
+    for (int life = 0; life < 4; ++life) {
+        for (int i = 0; i < 100; ++i) step();
+        const Crash c = shoot_down(sim, captain);
+        check(c.steps > 10 && c.over <= 0, "falls in life " + std::to_string(life) + ", " + std::to_string(c.steps));
+        check(c.points == c.points_before + 10, "ten points when it hits the ground");
+        int away = 0;
+        for (; away < 1000 && !sim.combat.body(captain)->alive; ++away) step();
+        const int level = sim.enemies.find(captain)->lead.mind.level;
+        check(std::abs(away * 8 - (14 - level) * 150) <= 16, "back after " + std::to_string(away) + " steps");
+        check(!sim.enemies.find(captain)->flight.crashes, "and flies");
+    }
+}
+
 // Mission 6, Studio City (Un).
 
 RE_TEST_DATA(every_message_of_mission_6_has_an_effect) {

@@ -136,6 +136,7 @@ void Enemies::come_back(Enemy& e, Scene& scene, Combat& combat, ScriptMachine& v
     e.flight.speed = l.speed;
     e.flight.turn = l.turn;
     e.flight.state = kRoamsLead;
+    e.flight.crashes = false;
     l.dead = 0;
     l.decide = 0;
     l.hit_points = l.full;
@@ -157,8 +158,9 @@ void Enemies::command(Scene& scene, Combat& combat, const Player& player, Script
         Lead& l = e.lead;
         const Body* body = combat.body(e.actor);
         if (!body) continue;
+        if (body->falling) continue;
         if (!body->alive) {
-            // Program: (14 - level) * 150 ticks, the fall to the ground before that is left out.
+            // Program: (14 - level) * 150 ticks from where it hit the ground.
             const int left = l.dead ? l.dead - kStepTicks : (14 - l.mind.level) * 150;
             l.dead = std::max(left, 0);
             if (left <= 0) come_back(e, scene, combat, variables);

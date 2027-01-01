@@ -105,7 +105,8 @@ Jet choppers and the flying fortress. The campaign has the same class, the rules
 
 - It looks around every 3 to 5 s. While it chases it flies at what it saw, flees for half a second when it is too near, and gives up when it gets too far from home. In between it flies to random points around home.
 - It shoots only while it chases, and only ahead.
-- **Simplified:** no speed lost in a bank, no crash when it is destroyed (it just explodes).
+- Shot down, 10 of 16 fall to the ground first, Sky Captain always. The explosion, the points and the removal script come when it hits the ground (`kampf/gegner.md`, "Absturz").
+- **Simplified:** no speed lost in a bank. Shots pass through an aircraft that falls.
 
 ## The walker (read from the program)
 
@@ -137,7 +138,7 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 
 **Retreat:** below half of its hit points (a quarter during attack and defence) less a random part. It flies home or to a nearer armour item and is whole again within two cells of its base or half a cell of the item. It takes an armour item within 1.5 cells at any time.
 
-**Death:** the other side gets ten points (its removal script). It comes back after (14 - level) × 150 ticks of 1/300 s at its start, whole.
+**Death:** the other side gets ten points (its removal script). It always crashes first, both count from where it hits the ground. It comes back after (14 - level) × 150 ticks of 1/300 s at its start, whole.
 
 **Orders:** it does not visit generators. It writes a number into a variable and pays, timers in the scripts make the units.
 

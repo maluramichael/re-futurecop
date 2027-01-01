@@ -8,13 +8,22 @@
 #include "sim/enemies.h"
 
 namespace fcop {
+
+using namespace combat_math;
+
 namespace {
 
-constexpr float kSeconds = kStepTicks / 300.0f;
 constexpr int kChases = 0, kRoams = 1, kTakesOff = 4;
 constexpr float kFromAbove = 16;  // cells
 constexpr float kArrived = 1;
 constexpr float kHighest = 1e4f;  // the floor below it is the highest one
+
+// Of a velocity in the program, 1/256 of 1/8192 cell a tick, in cells per second.
+constexpr float kCrashUnit = 300 / (256 * 8192.0f);
+
+int chance(unsigned& seed) {
+    return static_cast<int>((seed = seed * 1103515245u + 12345u) >> 16);
+}
 
 float flat(const Vec3& a, const Vec3& b) {
     return sim_math::hypot(b.x - a.x, b.z - a.z);
@@ -133,6 +142,36 @@ void Enemies::fly(Enemy& e, const Combat& combat, const Player& player, const Wo
     }
 
     steer(e, goal, world);
+}
+
+void Enemies::start_crash(Enemy& e) {
+    Flight& f = e.flight;
+    const float ahead = std::sqrt(1 - f.climb * f.climb);
+    f.crashes = true;
+    f.way = Vec3{sim_math::sin(e.heading) * ahead, f.climb, sim_math::cos(e.heading) * ahead} * f.speed;
+    const auto some = [this] { return ((chance(crashes_) & 0xfff) - 0x800) * kCrashUnit; };
+    f.drift.x = some();
+    f.drift.y = some();
+    f.drift.z = some();
+    e.up = {0, 1, 0};
+}
+
+// Program (UpdateAircraft 0x420700, state 3): walls do not count, the ground does as for a shot. What pulls at it
+// changes with every update, not with the time; the original makes one of at least 8 ticks, as long as a step here.
+bool Enemies::crash(Enemy& e, Combat& combat, const World& world) {
+    const Body* body = combat.body(e.actor);
+    if (e.at.y <= world.ground_height(e.at) + body->radius / 2) return true;
+    Flight& f = e.flight;
+    f.drift = f.drift - f.way * (1 / 64.0f);
+    f.drift.y += (3 - (chance(crashes_) & 15)) * 0x200 * kCrashUnit;
+    f.way = f.way + f.drift * (kStepTicks / 256.0f);
+    const Vec3 by = f.way * kSeconds;
+    e.at = e.at + by;
+    combat.move(e.actor, by);
+    // Its nose goes with the way, its back turns up again.
+    const Vec3 ahead = unit(f.way);
+    e.up = cross(ahead, unit(cross(e.up + Vec3{0, 1 / 8.0f, 0}, ahead)));
+    return false;
 }
 
 void Enemies::steer(Enemy& e, const Vec3& goal, const World& world) {

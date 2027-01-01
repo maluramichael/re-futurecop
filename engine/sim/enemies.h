@@ -158,6 +158,9 @@ private:
     void fly(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     static void place_aircraft(Enemy& enemy, const World& world);
     void follow_mind(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    // Shot down: it falls from where it flies. One step of that, true once it has hit the ground.
+    void start_crash(Enemy& enemy);
+    bool crash(Enemy& enemy, Combat& combat, const World& world);
     // Its way towards the goal for one step, and its height over the ground.
     void steer(Enemy& enemy, const Vec3& goal, const World& world);
     // false while it goes home to be repaired: it decides nothing then.
@@ -177,7 +180,8 @@ private:
     Extent player_extent_;
     std::map<std::uint32_t, Extent> others_;  // of the actors that are an obstacle and do not act
     unsigned rng_ = 1;
-    unsigned falls_ = 1;  // its own chance, so that a death does not send the others another way
+    unsigned falls_ = 1;    // its own chance, so that a death does not send the others another way
+    unsigned crashes_ = 1;  // the same for the drift of a crash
     unsigned sparks_ = 1;
     unsigned blocks_ = 1;  // of the waits after blocked shots
     unsigned strays_ = 1;  // of the guns that spread their aim

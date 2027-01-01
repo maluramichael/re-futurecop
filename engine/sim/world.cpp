@@ -303,6 +303,12 @@ bool World::under_ground(const Vec3& at) const {
     return at.y < height;
 }
 
+float World::ground_height(const Vec3& at) const {
+    float height = 0;
+    ground_below(at, height);
+    return height;
+}
+
 Vec3 World::ground_normal(const Vec3& at) const {
     float height = 0;
     const Triangle* t = ground_below(at, height);

@@ -228,6 +228,7 @@ void Enemies::fire_shots(Enemy& e, Combat& combat, Player& player, World& world)
 
 // Dying starts where it stands, by one of the ways its data gives.
 void Enemies::fall(Enemy& e, bool shocked, Scene& scene) {
+    if (e.flight.on) return start_crash(e);
     const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
                                 [&](const Actor& actor) { return actor.number == (e.actor & 0xFFFF); });
     if (a == scene.actors.end()) return;

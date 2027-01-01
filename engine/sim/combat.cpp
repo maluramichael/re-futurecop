@@ -238,6 +238,8 @@ void Combat::add(const Actor& a, const Bounds& box, bool falls, float radius) {
     body.touches = can_touch(a.kind);
     body.falls = falls;
     body.tears = falls && a.kind == 26;
+    // Program (AircraftHandler 0x420240): 10 of 16 aircraft crash, Sky Captain always.
+    body.crashes = a.kind == 9 ? 10 : a.kind == 37 ? 16 : 0;
     body.group = a.u8(9);
     body.rank = std::min<int>(a.u8(11), 15);
     first_.emplace(body.actor, static_cast<int>(bodies_.size()));
@@ -972,6 +974,14 @@ void Combat::hurt(Body& body, int damage, World& world, int kind, std::uint32_t 
     // Program: four times its hit points below zero is too much to fall over, if only bullets did it.
     const bool torn =
         body.tears && (kind == kBlast || kind == kRunOver || (!body.kinds && body.vitals.hit_points <= -4 * body.full));
+    if (body.crashes) {
+        crashes_ = crashes_ * 1103515245u + 12345u;
+        if (static_cast<int>(crashes_ >> 16 & 15) < body.crashes) {  // nothing shows before it hits the ground
+            body.falling = true;
+            falling_.push_back(body.actor);
+            return;
+        }
+    }
     body.falling = body.falls && !torn;
     const int column = torn ? kTorn : !body.falling ? 0 : body.tears && body.kinds == kShock ? kShocked : kFalls;
     report(body, column);

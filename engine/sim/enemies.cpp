@@ -332,6 +332,10 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
             if (e.actor == actor) fall(e, combat.body(actor)->kinds == combat_math::kShock, scene);
     for (Enemy& e : enemies_) {
         const Body* body = combat.body(e.actor);
+        if (body && body->falling && e.flight.on) {
+            if (crash(e, combat, world)) combat.lies(e.actor);
+            continue;
+        }
         if (body && body->falling) {
             e.fallen += kStepTicks;
             if (e.fallen <= e.fall.ticks) continue;
@@ -510,6 +514,12 @@ Transform path_body(const Enemy& e) {
             body = {{{right.x, e.up.x, forward.x}, {right.y, e.up.y, forward.y}, {right.z, e.up.z, forward.z}}};
         }
         return combine(body, from_home);
+    }
+    if (e.flight.crashes) {
+        using namespace combat_math;
+        const Vec3 ahead = unit(e.flight.way), right = unit(cross(e.up, ahead));
+        const Transform body{{{right.x, e.up.x, ahead.x}, {right.y, e.up.y, ahead.y}, {right.z, e.up.z, ahead.z}}};
+        return combine(body, stand({}, -e.heading0));
     }
     return stand({}, e.heading - e.heading0);
 }

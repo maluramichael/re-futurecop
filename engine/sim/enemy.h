@@ -79,6 +79,8 @@ struct Flight {
     int chase = 0, away = 0;              // ticks it goes for a target and flies elsewhere
     float climb = 0;                      // part of its speed, upwards
     Vec3 home, point;                     // around where it roams, and where to now
+    bool crashes = false;                 // shot down, on its way to the ground
+    Vec3 way, drift;                      // then: cells per second, and what pulls at that
 };
 
 // Class 37, Sky Captain: what it decides is in sim/opponent.h, here is what it takes to fly, die and come back.
