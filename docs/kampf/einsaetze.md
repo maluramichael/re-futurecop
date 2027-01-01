@@ -58,9 +58,14 @@ Mit einer Aufnahme der PS1-Fassung verglichen: Zäune, Strahlen am Gefangenen, K
 
 **Auf dem U-Boot stehen** (**belegt** am Original, `the_walker_stands_on_the_submarine_of_mission_4_and_rides_along`): Weg-Aktoren mit `0x4000` in Klassenfeld 32 und Türme mit `0x10` in Feld 44 stehen in der Bodenliste des Programms (`AddFloorActor`, 0x450a50). Der Walker steht genau auf der Decke ihrer Modellkästen (`3DBB`, bei mehreren ohne den ersten), der Hover schwebt wie überall eine halbe Zelle darüber: Regel, Messwerte und was die Engine noch anders macht in [floors.md](floors.md). `World::deck` hebt den Boden heute noch um diese halbe Zelle an, der Walker steht dort also zu hoch. Wer darauf steht, fährt mit und dreht sich mit (`MoveWithReferenceActor`), auch beim Abtauchen geht er mit nach unten. In der Engine: `World::deck`, `Player::ride`. Betroffen sind außer 455: die Türme 144, 145 und 147 in `M1A1`, 163 in `M4A1` und sechs Fahrzeuge in `Un`.
 
+**Under fire on deck.** In the PC recording the walker takes hits for 175 steps while the submarine stays at the quay with all 5000 hit points. The recording does not identify the shooter. In the engine scene above, path turret 311 hits the walker with a weapon whose blast radius is zero.
+
+The submarine's guns see the walker, but none has a clear shot from its muzzle. `FireEnemyWeapon` (FCopLAPD.exe 0x44d960) takes the firing part's muzzle from `GetPartPoint` (0x429830) and checks the direction in three dimensions and the line to the target. In the scene test, moving the shot origin back to the hull centre alone makes the submarine hit itself on step 82. With the old horizontal sector check as well, it happens on step 6.
+
+The shooter has no general protection from its own blast. `DamageActorsInRadius` (0x42f170) measures from the explosion to the actor origin (+0x50) on the ground. `GetOctagonalDistance` (0x458000) takes the longer horizontal distance plus half the shorter one. An ordinary projectile (0x42418f) requests no height filter.
+
 Offen:
 
-- Solange der Walker auf dem wartenden U-Boot steht, bleibt es im Original 175 Schritte lang liegen und verliert keine Trefferpunkte, obwohl der Walker dabei getroffen wird (von wem, ist nicht gemessen). In der Engine trifft der Splash der eigenen Geschütze das Boot, und es fährt los. Warum das im Original nicht passiert, ist offen.
 - Die Neigung des U-Boots (im Original leicht gekippt) zeichnet die Engine nicht.
 
 ## LAX Spaceport
