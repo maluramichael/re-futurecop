@@ -39,7 +39,8 @@ CACHE = {"win32": ".local/build-xp/CMakeCache.txt", "darwin": ".local/build-mac/
          "linux": ".local/build-linux/CMakeCache.txt"}
 GAME = ".local/game"  # in the main work tree
 GAME_FILE = "FCopLAPD/missions/GlblData"
-ENV = {"FUTURECOP_BACKGROUND": "1", "FUTURECOP_TEST_TIMEOUT_S": "3600", "FUTURECOP_PART": ""}
+# A part of a mission (FUTURECOP_PART) is not its case: an empty one would end every mission case at once, green.
+ENV = {"FUTURECOP_BACKGROUND": "1", "FUTURECOP_TEST_TIMEOUT_S": "3600", "FUTURECOP_PART": None}
 CASE_TIMEOUT_S = 3700
 
 SETUP = ("tests/test_settings.cpp", "tests/test_reports.cpp")  # install with the setup, look into what it carries

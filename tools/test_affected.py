@@ -287,6 +287,17 @@ class Map(unittest.TestCase):
                 self.assertEqual(free.qsize(), affected.JOBS - 1)
             self.assertEqual(free.qsize(), affected.JOBS)
 
+    def test_the_project_sets_and_takes_away_variables_of_the_test_program(self):
+        sys.path.insert(0, str(ENGINE.parent))
+        import affected
+        self.addCleanup(setattr, affected.project, "ENV", getattr(affected.project, "ENV", {}))
+        os.environ["AFFECTED_TEST_PART"] = "08:105"
+        self.addCleanup(os.environ.pop, "AFFECTED_TEST_PART")
+        affected.project.ENV = {"AFFECTED_TEST_BACKGROUND": "1", "AFFECTED_TEST_PART": None}
+        env = affected.environment()
+        self.assertEqual(env["AFFECTED_TEST_BACKGROUND"], "1")
+        self.assertNotIn("AFFECTED_TEST_PART", env)
+
     def test_pre_push_compares_with_what_the_remote_has(self):
         sys.path.insert(0, str(ENGINE.parent))
         import affected

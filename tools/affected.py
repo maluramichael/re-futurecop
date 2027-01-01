@@ -386,6 +386,12 @@ def sources_of(objects: set[str], build: Path, graph: Graph) -> dict[str, set[st
     return found
 
 
+def environment() -> dict[str, str]:
+    """Of the test program: this one with ENV of the project, where None takes a variable away."""
+    env = {**os.environ, **setting("ENV", {})}
+    return {name: value for name, value in env.items() if value is not None}
+
+
 def folders(program: Path) -> queue.Queue:
     """Where the JOBS processes run the test program from. With COPY_PROGRAMS of the project (a folder name) each has
     its own copy of the programs beside it, in <its folder>/<COPY_PROGRAMS>/<n>: cases that write fixed names next to
@@ -425,8 +431,10 @@ def make_record(game: str, log: Path) -> bool:
     maps = {p.with_suffix(".exe").name.lower(): read_map(p) for p in program.parent.glob("*.map")}
     graph = Graph([texts(None)])
     sources = sources_of({o for functions, _, data in maps.values() for o in [*functions.values(), *data]}, build_dir, graph)
-    names = subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True, encoding="utf-8").stdout.split()
-    env = {**os.environ, **setting("ENV", {})}
+    # A name two test sources share runs both cases in one process, so once.
+    names = list(dict.fromkeys(subprocess.run([str(program), "--list"], cwd=ROOT, capture_output=True,
+                                              encoding="utf-8").stdout.split()))
+    env = environment()
     seconds = setting("CASE_TIMEOUT_S", 3600)
     cases, failed, times = {}, [], {}
     free = folders(program)
@@ -629,7 +637,7 @@ def remembered(key: str, write: bool = False, file: str = "green.txt") -> bool:
 def run_program(args: list[str], seconds: float, folder: Path) -> tuple[int | None, str]:
     """Runs the test program in `folder` and gives exit code and output; at the time limit it ends with everything it
     started and the exit code is None."""
-    env = {**os.environ, **setting("ENV", {})}
+    env = environment()
     program = folder / Path(setting("PROGRAM")).name
     process = subprocess.Popen([str(program), *args], cwd=ROOT, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
@@ -677,7 +685,7 @@ def run(cases: list[str] | None, log: Path, budget: float = 0) -> tuple[bool, li
     with taken(free) as folder:
         code, output = run_program([str(empty_game())], seconds, folder)
     log.write_text(output, encoding="utf-8")
-    need_data = re.findall(r"^== (\w+) \(", output, re.M)  # the cases it skipped without game data
+    need_data = list(dict.fromkeys(re.findall(r"^== (\w+) \(", output, re.M)))  # skipped without game data
     red = {m[1] for m in re.finditer(r"^== (\w+)\n(?:(?!== ).*\n)*?FAIL", output, re.M)}
     if code != 0 and not red:
         red = {"(the run without game data, exit %s)" % code}
