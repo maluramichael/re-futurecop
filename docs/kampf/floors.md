@@ -54,14 +54,17 @@ In the running original as **walker**, with `tools/oracle/scenarios/venice_floor
 | 4 | drawbridge 443, lowered | 25 | -0.812 | -0.80 | 0.01 |
 | 4 | drawbridge 276, lowered | 25 | -0.812 | -0.82 | 0.01 |
 | 4 | walkway 61 | 12 | -0.500 | -0.50 | none |
-| 4 | submarine 455 at the quay | 28 | -1.438 | -1.01 | **the engine is 0.43 too high** |
+| 4 | submarine 455 at the quay | 28 | -1.438 | -1.50 | 0.06, the submarine leans in the original |
+
+## The submarine at the quay
+
+In the original it still leans when it stops there: the program blends pitch, heading and place around a node of the path (`AdvancePathMover` 0x4402a0, `StartPathSegment` 0x440920, `ApplyPathMotionStep` 0x441260). The engine changes them at the node at once, its submarine lies level and its deck is at -1.5 everywhere. A leaning deck is a slope, so the height depends on where the walker stands. At the origin of the submarine the original has -1.531: read as hover in FUT-6069 (-1.03, less the half cell), and the formula with the lean worked out from the program gives the same. The -1.438 of the table belongs to another spot of the slope. That spot was not noted (assumption: nothing else makes the difference).
 
 ## What this means for the engine
 
-Nothing is changed yet.
-
 - **Lifts and moving props** (`World::add_platform`, `World::lay`): the model faces lie at the height of the box, at most 0.08 cells beside it on the ones measured. No half cell is missing.
-- **Decks** (`World::deck`, `kOverDeck`): the half cell in there is wrong. The walker stands half a cell too high, and by the code the hover floats one cell above the deck instead of half a cell (not measured). The expected height in `the_walker_stands_on_the_submarine_of_mission_4_and_rides_along` has the same mistake.
+- **Decks** (`World::deck`): the top of the box, rounded to 1/32 cell. The walker stands on it, the hover floats half a cell above (`a_walker_stands_on_the_top_of_a_deck_and_a_hover_floats_half_a_cell_over_it`).
+- **Decks and shots:** a deck is no ground for a shot. The program tests a shot against the faces of the map (`RaycastWorld`, 0x454790) and against the bodies of the others, floor actors are not among the faces. `World::blocked` leaves decks out for that reason. Lifts and moving props still stop shots in the engine.
 - **Walkways of class 12:** the program reads a pitch from class field 18 and a height over the map's floor from field 20 (1/512 cell, 0x430810). `layout_of` in `engine/data/scene.cpp` reads neither. The pitch is 0 in every mission file. 18 walkways have a height and lie too low in the engine: all 13 of mission 1 (1 to 3.8 cells), 57 of mission 2 (2 cells), 71 of mission 5 (2 cells), 94 of mission 3 (0.24) and 141 and 672 of mission 4 (0.16). In mission 1 they are gratings over the gaps of raised ways, which are open in the engine.
 
 ## Measured and read only

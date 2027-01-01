@@ -56,17 +56,19 @@ Mit einer Aufnahme der PS1-Fassung verglichen: Zäune, Strahlen am Gefangenen, K
 
 **Am laufenden PC-Original verglichen** (`tools/oracle/scenarios/venice.txt`, Bilder an denselben Stellen): der Elektrozaun 653/655 und die Zugbrücke 276/443 oben und abgesenkt sind deckungsgleich. Der Schalter 116 schickt das U-Boot in beiden auf denselben Weg: es taucht am Kai bei Ost 76,3 / Süd 99,8 auf (Engine 76,3 / 100,1) und wartet.
 
-**Auf dem U-Boot stehen** (**belegt** am Original, `the_walker_stands_on_the_submarine_of_mission_4_and_rides_along`): Weg-Aktoren mit `0x4000` in Klassenfeld 32 und Türme mit `0x10` in Feld 44 stehen in der Bodenliste des Programms (`AddFloorActor`, 0x450a50). Der Walker steht genau auf der Decke ihrer Modellkästen (`3DBB`, bei mehreren ohne den ersten), der Hover schwebt wie überall eine halbe Zelle darüber: Regel, Messwerte und was die Engine noch anders macht in [floors.md](floors.md). `World::deck` hebt den Boden heute noch um diese halbe Zelle an, der Walker steht dort also zu hoch. Wer darauf steht, fährt mit und dreht sich mit (`MoveWithReferenceActor`), auch beim Abtauchen geht er mit nach unten. In der Engine: `World::deck`, `Player::ride`. Betroffen sind außer 455: die Türme 144, 145 und 147 in `M1A1`, 163 in `M4A1` und sechs Fahrzeuge in `Un`.
+**Auf dem U-Boot stehen** (**belegt** am Original, `the_walker_stands_on_the_submarine_of_mission_4_and_rides_along`): Weg-Aktoren mit `0x4000` in Klassenfeld 32 und Türme mit `0x10` in Feld 44 stehen in der Bodenliste des Programms (`AddFloorActor`, 0x450a50). Der Walker steht genau auf der Decke ihrer Modellkästen (`3DBB`, bei mehreren ohne den ersten), der Hover schwebt wie überall eine halbe Zelle darüber: Regel, Messwerte und was die Engine noch anders macht in [floors.md](floors.md). Wer darauf steht, fährt mit und dreht sich mit (`MoveWithReferenceActor`), auch beim Abtauchen geht er mit nach unten. In der Engine: `World::deck`, `Player::ride`. Betroffen sind außer 455: die Türme 144, 145 und 147 in `M1A1`, 163 in `M4A1` und sechs Fahrzeuge in `Un`.
 
-**Under fire on deck.** In the PC recording the walker takes hits for 175 steps while the submarine stays at the quay with all 5000 hit points. The recording does not identify the shooter. In the engine scene above, path turret 311 hits the walker with a weapon whose blast radius is zero.
+**Under fire on deck.** In the PC recording the walker takes hits while the submarine stays at the quay with all 5000 hit points. The recording does not identify the shooter. In the engine scene above, path turret 311 hits the walker with a weapon whose blast radius is zero.
 
-The submarine's guns see the walker, but none has a clear shot from its muzzle. `FireEnemyWeapon` (FCopLAPD.exe 0x44d960) takes the firing part's muzzle from `GetPartPoint` (0x429830) and checks the direction in three dimensions and the line to the target. In the scene test, moving the shot origin back to the hull centre alone makes the submarine hit itself on step 82. With the old horizontal sector check as well, it happens on step 6.
+The submarine's guns with a straight shot see the walker, but none has a clear line from its muzzle. `FireEnemyWeapon` (FCopLAPD.exe 0x44d960) takes the firing part's muzzle from `GetPartPoint` (0x429830) and checks the direction in three dimensions and the line to the target. In the scene test, moving the shot origin back to the hull centre alone makes the submarine hit itself on step 82. With the old horizontal sector check as well, it happens on step 6.
+
+Its mortar (weapon type 20) does fire. The shell leaves through the deck, which is no ground for shots, and comes down on the player. Its blast then scratches the submarine too: in the scene test for the first time in step 172. The recording shows no damage for the 160 steps before the player shoots, so the two do not contradict each other.
 
 The shooter has no general protection from its own blast. `DamageActorsInRadius` (0x42f170) measures from the explosion to the actor origin (+0x50) on the ground. `GetOctagonalDistance` (0x458000) takes the longer horizontal distance plus half the shorter one. An ordinary projectile (0x42418f) requests no height filter.
 
 Offen:
 
-- Die Neigung des U-Boots (im Original leicht gekippt) zeichnet die Engine nicht.
+- Die Neigung des U-Boots (im Original leicht gekippt) hat die Engine nicht: sie wechselt Neigung, Richtung und Ort am Knoten des Wegs auf einmal, das Programm blendet über ([floors.md](floors.md)).
 
 ## LAX Spaceport
 
