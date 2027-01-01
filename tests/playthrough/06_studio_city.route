@@ -2,8 +2,6 @@
 # player's keys: goto walks, drive goes straight on (the hover), kill shoots at one actor, blast does it with
 # the rockets, thrift keeps the rounds for what is in sight, save keeps the rockets. Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
 thrift
 save
 
@@ -11,53 +9,127 @@ save
 goto 170 -71
 kill 56
 kill 341
-goto 167 -84
+goto 168 -80
+goto 167.3 -83.7
 kill 338
-goto 175 -86
 kill 340
+goto 175 -86
 
 # The sewer and the two lifts up and along the east side.
 hold none 100
+kill 336
+kill 330
 goto 181.5 -83
 goto 183.2 -86.3
 goto 183.5 -88.5
-hold none 370
+hold none 550
 goto 185 -96
+kill 238
+goto 185 -104
+kill 19
+kill 246
+goto 185 -112
+kill 24
+goto 185 -117
+kill 6
+kill 223
+goto 178 -117
+goto 172 -109.5
+goto 159.5 -108
+hold none 40
+hold action 1
+hold none 10
+goto 159.3 -105.5
+hold action 1
+hold none 10
+goto 161.5 -105.5
+hold none 425
+goto 162 -103.7
+goto 166 -103.8
+kill 35
+goto 178 -103.8
+goto 183 -104
+goto 185 -106
+goto 185 -110
 goto 185 -116
-goto 185.5 -135
+goto 185 -126
+kill 32
+goto 185 -133
+goto 185 -140
+kill 368
+goto 185.6 -148
 
 # The switch of the main laser gate.
 goto 185.6 -156
 hold action 1
 hold none 10
 
-# West past the mushroom sea, ammunition on the way, then the first golem.
+# West past the mushroom sea. At x 157.8 a beam crosses the way: short legs lead past it.
+goto 172 -156
+goto 160 -151.2
+hold none 1
+goto 156 -151.2
+
+# Armour, then the first golem, from where it does not reach the walker.
 goto 99.7 -154.7
 hold none 60
 hold action 1
 hold none 60
 goto 102.5 -150
-goto 100 -141
+goto 101.5 -146
 kill 243
+hold none 60
 
 # The lava: five switches on towers, reached by lifts and teleporters.
 goto 92.5 -131.6
-goto 88 -148.7
-hold action 1
+goto 91 -131.5
+kill 256
+kill 7
+goto 85.5 -133
+kill 8
+# The pad on the walkway teleports onto the tower with the first switch, its lift goes down.
+goto 85.4 -134.2
+hold forward 15
 hold none 10
-goto 85.4 -149.4
-hold action 1
-hold none 120
-goto 85.4 -142
-goto 85.6 -140.2
-hold forward 17
-hold none 10
+hold forward 23
+hold none 20
 goto 88.3 -135.3
 hold action 1
 hold none 10
 goto 85.6 -135.4
 hold action 1
 hold none 130
+# South along the west edge, a jump onto the raised pad and up onto the tower with the next switch.
+goto 84.5 -136.5
+goto 84.5 -144
+goto 84.5 -146
+hold left 32
+hold forward 15
+hold back 6
+hold forward+jump 2
+hold forward 15
+hold none 10
+goto 88 -148.7
+hold action 1
+hold none 10
+goto 85.4 -149.4
+hold action 1
+hold none 120
+# North again. The two switches set the gates of the winding walkway swinging, the waits are for them to open.
+goto 84.5 -144
+goto 84.5 -131.5
+hold none 150
+goto 84.7 -128
+goto 84.7 -124
+goto 91.3 -124
+goto 91.3 -119.2
+goto 86 -119.2
+goto 86 -114
+hold none 170
+goto 86 -110
+goto 86 -106
+goto 86 -101.5
+goto 91.2 -101.5
 goto 91.2 -103.4
 goto 92.4 -105.9
 hold forward 22
@@ -68,7 +140,10 @@ hold none 10
 goto 100 -117
 goto 100 -113.8
 hold none 10
-hold forward 34
+hold forward 4
+hold forward+jump 2
+hold forward 30
+hold none 12
 goto 101.7 -114.2
 hold none 20
 hold action 1
@@ -84,20 +159,28 @@ hold none 5
 goto 117.6 -120
 hold action 1
 hold none 10
+
+# The main teleporter is charged: a jump over the moat onto its pad. Behind it a station with mortar rounds.
 goto 103.8 -105.4
-hold none 900
-goto 102.1 -102.9
-goto 102.05 -104.8
-hold forward 22
+hold none 300
+hold forward+jump 2
+hold forward 70
 hold none 20
-hold none 5
+goto 117.9 -102.6
+hold none 60
+hold action 1
+hold none 60
+goto 119.1 -104.1
+kill 293
+kill 292
+hold none 1
 
 # The room of the four switches over the moving platforms. The waits are tuned to their round.
-goto 119.1 -104.1
-hold none 160
 goto 125.2 -104.1
 goto 126.47 -101.3
-hold none 76
+hold none 1
+hold none 1
+hold none 25
 goto 126.47 -99.9
 hold action 1
 hold none 9
@@ -141,12 +224,11 @@ hold action 1
 hold none 9
 hold action 1
 hold none 9
-hold action 1
-hold none 9
-hold none 30
+hold none 1
 goto 126.5 -102.2
 goto 126.5 -106.5
-hold none 146
+hold none 1
+hold none 57
 goto 126.5 -108.25
 hold action 1
 hold none 9
@@ -195,7 +277,7 @@ goto 126.5 -106.0
 goto 129.5 -106.6
 goto 134 -106.7
 goto 136.5 -106.2
-hold none 50
+hold none 15
 goto 136.5 -108.25
 hold action 1
 hold none 9
@@ -239,10 +321,11 @@ hold action 1
 hold none 9
 hold action 1
 hold none 9
-hold none 14
+hold none 1
 goto 136.5 -106.0
 goto 136.5 -101.3
-hold none 40
+hold none 1
+hold none 183
 goto 136.5 -99.9
 hold action 1
 hold none 9
@@ -286,54 +369,108 @@ hold action 1
 hold none 9
 hold action 1
 hold none 9
-hold none 130
+hold none 1
 goto 136.5 -101.8
-
-# Around the middle to the main teleporter, to the square before the castle.
 goto 136.6 -104
-goto 135.8 -104.05
-goto 134.9 -104.05
-hold forward 16
+hold none 1
+
+# Off the walkway onto the teleporter in the middle, to the square before the castle.
+hold right 32
+hold forward 40
 hold none 20
 
-# The three castle switches, ammunition, then the radiation sea.
-goto 177.2 -128
-hold action 1
-hold none 10
-goto 160 -139.8
-hold action 1
-hold none 10
-goto 160 -115.6
-hold action 1
-hold none 60
+# Ammunition, then the panel beside the castle door opens it.
 goto 163 -117.56
 hold none 60
 hold action 1
 hold none 60
+goto 163.5 -120.5
+hold none 10
+hold action 1
+hold none 20
+goto 165.5 -137.5
+goto 161.6 -131.5
+goto 163 -128
+goto 164 -128
+hold none 1
+
+# The posts beside the three castle switches cannot be destroyed and shoot straight ahead. As a hover the walker
+# passes between their shots, each switch takes its own two posts away. Something solid stands in the middle.
+drive 175.3 -128
+hold none 9
+hold action 1
+hold none 5
+hold action 1
+hold none 3
+drive 164 -128
+drive 161.5 -131.5
+drive 160 -137.8
+hold none 9
+hold action 1
+hold none 5
+hold action 1
+hold none 3
+drive 160.3 -132.5
+drive 163 -128
+drive 160.5 -123.5
+drive 160 -117.2
+hold none 12
+hold action 1
+hold none 5
+hold action 1
+hold none 3
+drive 160.3 -123.5
+drive 163 -128
+hold transform 1
+hold none 60
+
+# The three switches opened the laser gate in the west of the yard. Behind it a station with armour.
+goto 161.6 -131.5
+goto 165.5 -137.5
+goto 157 -141
 goto 145.6 -112.2
+goto 142 -117
+goto 139 -119
+goto 132 -117
+goto 129.7 -115.1
+hold none 60
+hold action 1
+hold none 60
+goto 132 -117
+goto 139 -119
+goto 142 -117
+
+# Along the beam sea to the north, then west to the station with the stronger rockets.
+goto 144 -110
 goto 145.6 -106
 goto 148.4 -101
 goto 147.6 -96.5
 goto 146.9 -92.5
+goto 144 -100
+goto 137 -95
+goto 128 -94
+goto 124.5 -94.4
+hold none 60
+hold action 1
+hold none 60
 
-# Round the east shore onto the island: the second golem and the generator.
-goto 150 -92
-goto 153 -90
-goto 153.5 -86
-goto 155.2 -82
-goto 154.5 -79.5
-goto 150.5 -78.5
-goto 146 -77
-goto 139.5 -78
-kill 461
+# The second golem, from the west: near the armour station, which stays full for the time after the fight.
+goto 129 -94
+goto 129.5 -87
+goto 128.3 -85.8
+goto 128.5 -84
+blast 461
+goto 130.6 -85.8
+hold none 60
+hold action 1
+hold none 30
 kill 151
 
-# As a hover west to the boss. Driving there fires nothing, the ammunition is for him.
+# The generator is down too. As a hover west to the boss. Driving there fires nothing, the ammunition is for him.
 drive 127 -79.5
 drive 124 -79.3
 drive 121.5 -78.5
-hold none 1
-hold none 30
+hold none 31
 blast 450
 hold none 300
 won

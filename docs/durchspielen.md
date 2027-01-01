@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und von Teil 1 des Einsatzes 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5, 6 und 8 und von Teil 2 des Einsatzes 7: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und 6 und von Teil 1 des Einsatzes 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5 und 8 und von Teil 2 des Einsatzes 7: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -144,17 +144,18 @@ Am Ende bleiben etwa 30 Prozent der Gatling-Munition. Munition gibt es auf der R
 
 ## Weg durch Studio City
 
-Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung.
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung, Stufe normal. Der Walker verliert unterwegs Panzerung und füllt sie an vier Stationen auf, am Ende bleiben ihm über 90 Prozent.
 
 | Abschnitt | Was nötig ist |
 |---|---|
 | Start | die vier Kontrolltürme 56, 341, 338 und 340 |
-| Kanalisation | die zwei Lifte, dann der Schalter des Haupttors |
-| Pilzmeer | Munition unterwegs, Golem 243 |
-| Lava | Schalter auf Türmen über Lifte und Teleporter, dann lädt der Haupt-Teleporter |
-| Vier Eckschalter | die Wartezeiten sind auf die Runde der fahrenden Plattformen eingestellt |
-| Schloss | die drei Schalter, Munition an Station 560 |
-| Insel | trocken um die Ostseite, Golem 461 und Generator 151 |
+| Kanalisation | die zwei Lifte, Panzerung an Station 44, dann der Schalter des Haupttors |
+| Pilzmeer | in kurzen Schritten am Strahl bei x 157,8 vorbei, Panzerung an Station 124, Golem 243 von einem Platz aus, an dem er den Walker nicht trifft |
+| Lava | Schalter auf Türmen über Lifte und Teleporter, dann lädt der Haupt-Teleporter. Auf seine Platte geht es mit einem Sprung über den Graben |
+| Vier Eckschalter | vorher Mörser an Station 245, die Wartezeiten sind auf die Runde der fahrenden Plattformen eingestellt |
+| Schloss | Munition an Station 560, der Schalter 291 neben dem Tor öffnet es. Zu den drei Schaltern als Hover: die Pfosten daneben sind unzerstörbar, treffen ihn aber nicht. In der Mitte der Halle steht etwas Festes, der Weg geht außen herum |
+| Vor der Insel | die drei Schalter öffnen die Lasersperre 82 und 160 im Westen des Hofs, dahinter Panzerung an Station 109, stärkere Raketen an Station 108 |
+| Insel | Golem 461 von Westen, neben der Panzerungsstation 70, die für danach aufgehoben wird. Von Osten tötet er den Walker. Der Generator 151 fällt dabei mit |
 | Boss | als Hover nach Westen, ohne unterwegs zu schießen, dann mit Raketen |
 
 ## Weg durch LAX Spaceport

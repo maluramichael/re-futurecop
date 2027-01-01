@@ -85,9 +85,9 @@ Teil von [spielablauf.md](../spielablauf.md).
 - **Zweiter Golem und Generator:** Golem 461 ist ein Spawner, Aktor 151 ein Prop daneben. Sind beide zerstört, gehen die Sperren 104 und 466 auf.
 - **Boss:** Spawner 450. Sein Tod gewinnt den Einsatz nach einem Countdown.
 
-**Am Lauf der Engine belegt** (`the_autopilot_wins_mission_6`, Stufe normal, ohne Kampfschaden):
-- Der Weg: vier Kontrolltürme, Kanalisation und Lifte, der Schalter des Haupttors, Golem 243, die Lava mit ihren Teleportern und Schaltern, die vier Eckschalter, die drei Schlossschalter, am Ostufer entlang zum zweiten Golem, als Hover zum Boss.
-- **Zweiter Golem und Boss vom Wasser aus** kosten die ganze Munition. Die Route geht deshalb trocken um die Ostseite auf die Insel und schießt von dort.
+**Am Lauf der Engine belegt** (`the_autopilot_wins_mission_6`, Stufe normal, mit Kampfschaden):
+- Der Weg: vier Kontrolltürme, Kanalisation und Lifte, der Schalter des Haupttors, Golem 243, die Lava mit ihren Teleportern und Schaltern, die vier Eckschalter, die drei Schlossschalter, durch die Lasersperre im Westen des Hofs und von Westen zum zweiten Golem, als Hover zum Boss.
+- **Zweiter Golem und Boss vom Wasser aus** kosten die ganze Munition. Von Osten her an Land tötet der Golem den Walker. Die Route kommt deshalb von Westen, mit den stärkeren Raketen von Station 108, und steht neben der Panzerungsstation 70.
 - Den Schalter 147 auf dem schmalen Steg braucht der Sieg nicht.
 
 **Offen:** Kampfschaden auf dem Weg ist im Durchspiel ausgeschaltet. Das Geheimnis um den Riot Shield ist nicht geprüft.
