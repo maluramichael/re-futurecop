@@ -298,6 +298,7 @@ void Combat::strike(const WeaponStats& stats, const Vec3& from, const Vec3& to) 
 // The first charged spot strikes there, if it is on that side. false when none did.
 bool Combat::strike(const Vec3& at) {
     Shield& s = shield_;
+    // NOLINTNEXTLINE(readability-qualified-auto): a pointer in libc++, a class in the MSVC library
     const auto spot = std::find_if(s.spots.begin(), s.spots.end(), [](const Shield::Spot& p) { return p.charged; });
     if (spot == s.spots.end()) return false;
     const Vec3 from = s.place(*spot);

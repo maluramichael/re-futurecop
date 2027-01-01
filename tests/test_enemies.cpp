@@ -543,7 +543,7 @@ RE_TEST_DATA(enemy_gun_turret) {
 
 // Gives the actor added last its own gun model in place of the box.
 fcop::Model own_gun(const Records& m2c, Range& r) {
-    const std::uint32_t number = static_cast<std::uint32_t>(r.scene.actors.back().slots.at(0).number);
+    const std::uint32_t number = r.scene.actors.back().slots.at(0).number;
     const fcop::Resource* cobj = fcop::find_resource(m2c.file.resources, "Cobj", number);
     check(cobj != nullptr, "the gun model is in M2C");
     if (!cobj) return {};
