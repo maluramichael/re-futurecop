@@ -1,6 +1,6 @@
 # Contributing
 
-You do not have to write code. Playing a mission and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-futurecop is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Playing a mission and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
 **Play your copy.** The engine has been made with the English US CD. The game was also sold in other languages, German among them, and we have not tried those. Does it start at all, are speech, texts and films right, are letters with accents broken? Tell us, or fix it in a pull request.
 

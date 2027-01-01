@@ -1,5 +1,7 @@
 # Manual
 
+re-futurecop is an unofficial fan-made engine for Future Cop: L.A.P.D. It brings no game files, you play with your own copy of the game.
+
 ## Setup
 
 You need your own CD of the game, or an installation that contains `FCopLAPD\missions` and `FCopLAPD.exe` (the `Video` folder of the CD brings the films). re-futurecop runs on Windows XP SP3 and later with Direct3D 9. It is made with the English US CD, other releases are not tested.

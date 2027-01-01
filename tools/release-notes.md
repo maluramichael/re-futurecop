@@ -7,7 +7,7 @@ Mission music now plays from your own copy in every Crime War mission and Precin
 >
 > **Testers and helpers wanted.** Do you remember how Future Cop felt? Play a mission next to the original and tell us what is off: the weight of the walker, the glide of the hover, speeds, armour and damage, enemies, or speech and texts of your copy. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-futurecop/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-futurecop).
 
-All the games we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
+All the games we write fan engines for: [games.devnetik.de](https://games.devnetik.de)
 
 ## Sound and controls
 

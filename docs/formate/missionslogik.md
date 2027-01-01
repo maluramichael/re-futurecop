@@ -90,7 +90,7 @@ Am Programm abgelesen.
 - **`Cfun`:** Abstand = Betrag × 5 Takte, Wiederholungen -1 heißt immer. Bei negativem Abstand kommt der erste Durchlauf nach einer ganzen Runde, sonst nach einem zufälligen Teil.
 - **Nachrichten:** stehen im nächsten Abschnitt.
 
-Vermutet oder noch nicht nachgebaut:
+Vermutet oder noch nicht umgesetzt:
 
 - Die erste Zeigervariable ist die Uhr des Spiels, die Engine lässt sie mitlaufen. Die zweite ist der Countdown des Endes (unten). Die vierte ist ein Ton, den ein Skript einmal hören will: das Programm spielt ihre Nummer und setzt sie auf 0 (am Programm abgelesen, `M4A1`, Test `a_box_of_mission_8_asks_for_a_sound_once`). Was die dritte ist, ist offen.
 - Vermutet: die Berührung eines Kontaktauslösers ist wie bei der Box gerechnet. Das Original meldet sie beim Zusammenstoß bewegter Körper, ein stehender Körper löst dort womöglich nicht erneut aus.
@@ -205,6 +205,6 @@ Wann ein Aufzug losfährt (am Programm abgelesen, die Fälle in `tests/test_move
 - **Flag 4:** nie durch den Spieler, nur durch die Nachricht 82.
 - Die Nachricht 82 braucht weder den Spieler noch die Taste.
 
-Vermutet oder noch nicht nachgebaut:
+Vermutet oder noch nicht umgesetzt:
 
 - Auf einem Aufzug steht, wer höchstens 0,6 Zellen über seinem Boden ist, auch schwebend.

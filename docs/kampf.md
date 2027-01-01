@@ -70,5 +70,5 @@ Die Engine rechnet mit derselben Kurve, ihre Regler gehen von 0 bis 100, 50 ist 
 - Gun-Waffen: die Folgeeffekte der Flamme (41, 46) und der Ton in Effekt 50 fehlen.
 - Sofortschüsse der Gegner hält der Schild nicht auf.
 - `goto` und `kill` feuern den Schild wie eine gewöhnliche Waffe und schalten ihn dabei ein und aus.
-- Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht nachgebaut.
+- Die Streuung der Mini-Gun und die Grenze freier Geschosse sind nicht umgesetzt.
 - Gegner weichen nicht aus, fliehen nicht und verfolgen nicht.

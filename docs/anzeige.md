@@ -83,7 +83,7 @@ Unterschiede:
 - Die Karte zeichnet alle Flächen des Geländes und darüber die Dreiecke. Das Original lässt Wände weg und sortiert nach Höhe: Gitter und höherer Boden verdecken dort Dreiecke zum Teil (in `M3A` die Türme am Panzer). Dafür muss der Boden der Karte anders gezeichnet werden.
 - Das Programm schreibt ein "P" auf den Spieler. Auf keinem Bild ist es zu sehen, die Engine lässt es weg.
 - Das Original setzt Punkte und Dreiecke auf ganze Pixel von 640 × 480, die Engine nicht. Dreiecke im Radar sind im Original deshalb 14 x 7 statt 16 x 8 Pixel groß.
-- Fehler des Software-Renderers sind nicht nachgebaut: ein bis zwei helle Pixel an der Spitze heller Dreiecke auf der Karte und ein senkrechter Strich durch die Leuchtscheiben.
+- Fehler des Software-Renderers sind nicht umgesetzt: ein bis zwei helle Pixel an der Spitze heller Dreiecke auf der Karte und ein senkrechter Strich durch die Leuchtscheiben.
 - Die Engine füllt das ganze Fenster, die Anzeige bleibt links und unten.
 - Die Zahl der roten Punkte weicht zu einzelnen Zeitpunkten ab, weil Gegner fahren und erst erscheinen. Das Original läuft vor der ersten Aufnahme schon einige Sekunden.
 - Beim Nachladen steht der Walker still, das Original schiebt ihn zusätzlich aus dem Kasten der Station.

@@ -51,7 +51,7 @@ Alle Werte stehen auf allen 15 Karten gleich im Block (Test `gun_weapons_in_ever
 - **Schild:** ein Druck schaltet ihn ein, der nächste aus, Halten ändert nichts. Losgelassen bleibt er an und verbraucht von selbst weiter, bis die Munition oder die Verstärkung leer ist. Dann geht er aus. Normal wirkt nur die vordere Hälfte, verstärkt die ganze Kugel. Eine Berührung stößt ihn kurz zurück. Gegnerische Geschosse hält er verstärkt alle auf, sonst in jedem Schritt eines von acht.
 - **Bögen des Schilds** (Programm): zwölf Punkte wandern über die Kugel. Jeder springt nach 63 bis 190 Takten bis zu 45 Grad weiter, höchstens 45 Grad aus der Waagerechten und ohne Verstärkung nur in der vorderen Hälfte. Vom alten zum neuen Ort läuft ein Strahl wie in Klasse 88: 8 Stücke, Farbe `0x303040`, nach 32 Takten schwarz. Jeder achte Sprung lädt den Punkt. Der verstärkte Schild schlägt aus geladenen Punkten auf den ersten Gegner in Reichweite (4 Zellen je Achse), mit dem Schaden einer Berührung: 32 Stücke, Farbe `0x7F7FFF`, 43 Takte. Ohne Gegner in Reichweite verfällt die Ladung. Belegt am Programmcode, nicht am laufenden Original verglichen (Tests `arcs_run_over_the_riot_shield`, `powered_riot_shield_strikes_from_its_arcs`).
 - **Flächenschaden der verstärkten Sofortwaffen** (Mini-Gun, Laser) wirkt am Ende des Schusses auch ohne Ziel. Ein Ziel mit Flag `0x200000` nimmt den direkten Schaden.
-- **Aussehen:** Farben aus Programm und Effektdaten, Formen und Helligkeit nach Aufnahmen des Originals nachgebaut.
+- **Aussehen:** Farben aus Programm und Effektdaten, Formen und Helligkeit nach Aufnahmen des Originals umgesetzt.
 
 ## Die vier weiteren Heavy-Waffen
 

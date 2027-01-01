@@ -1,5 +1,7 @@
 # Documentation
 
+The documentation of re-futurecop, an unofficial fan-made engine for Future Cop: L.A.P.D.
+
 | File | Content |
 |---|---|
 | [manual.md](manual.md) | For players: setup, launcher, keys, saves and what to do when something goes wrong. |

@@ -2,7 +2,7 @@
 
 All documents: [README.md](README.md). Switches, script commands and settings: [switches.md](switches.md). Build and tests: [building.md](building.md).
 
-An engine of its own in C++17 with Direct3D 9 (on macOS and Linux the part it uses, over OpenGL), running from Windows XP on. It reads the files of the player's own copy. It takes no code from the original executable, has no hooks and loads no original DLL.
+A fan-made engine in C++17 with Direct3D 9 (on macOS and Linux the part it uses, over OpenGL), running from Windows XP on. It reads the files of the player's own copy. It takes no code from the original executable, has no hooks and loads no original DLL.
 
 ## Layers
 
@@ -24,7 +24,7 @@ Dependencies point downwards only. `tools/sauber.py` checks the order in `LAYERS
 | `setup` | the installer ([installer.md](installer.md)) | `engine`, dialog helpers of `app` |
 | `tests` | one program; cases with game data skip themselves without it | everything |
 
-Code shared by all rebuilds comes as anvil at a fixed tag (`CMakeLists.txt`): log, background mode, scaling, performance display, test frame with memory limit and leak check.
+Code shared by all our fan engines comes as anvil at a fixed tag (`CMakeLists.txt`): log, background mode, scaling, performance display, test frame with memory limit and leak check.
 
 ## From the game files to the picture
 

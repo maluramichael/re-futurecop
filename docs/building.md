@@ -1,5 +1,7 @@
 # Building
 
+How to build re-futurecop, an unofficial fan-made engine for Future Cop: L.A.P.D., from source.
+
 ## Windows
 
 Visual Studio 2022 with the v141_xp toolset, CMake 3.20 or newer and [uv](https://docs.astral.sh/uv/).
@@ -46,4 +48,4 @@ Engine and launcher also build natively on Linux ([linux.md](linux.md)) and on m
 
 GitHub builds Linux on pushes to `master` and `ci/**` and on pull requests, not on a push that changes only documents (`.github/workflows/platforms.yml`). A second job builds it with AddressSanitizer and UndefinedBehaviorSanitizer of clang and runs the tests without game data. `tests/test_broken_files.cpp` damages files with a fixed seed: a new file reader gets a case there, and `FUTURECOP_TEST_BROKEN_ROUNDS=<n>` runs each case longer.
 
-`tests/test_reports.cpp` holds the faults players reported in the other game rebuilds, so that they do not show up here: each case is named `report_<kind>`, and the family check looks for these names.
+`tests/test_reports.cpp` holds the faults players reported in our other fan engines, so that they do not show up here: each case is named `report_<kind>`, and the family check looks for these names.

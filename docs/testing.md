@@ -1,6 +1,6 @@
 # Help us test
 
-You need your own copy of the game and an evening. No code, no tools. The best testers are people who remember how Future Cop felt.
+re-futurecop is an unofficial fan-made engine for Future Cop: L.A.P.D., and it gets better with every fan who tries it. You need your own copy of the game and an evening. No code, no tools. The best testers are people who remember how Future Cop felt.
 
 The automated tests know that a mission can be won. They do not know whether the X1-Alpha feels right. That is what we ask you for.
 

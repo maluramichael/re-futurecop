@@ -4,7 +4,7 @@ Teil von [spielablauf.md](../spielablauf.md).
 
 ## 5. Bekannte Fehler und Abkürzungen des Originals
 
-Aus R1, R2 und Hilfeseiten für die PC-Fassung, hier nicht nachgestellt. Für den Autopiloten sind die Abkürzungen tabu, für den Nachbau zeigen sie, wo die Kollision des Originals Lücken hat.
+Aus R1, R2 und Hilfeseiten für die PC-Fassung, hier nicht nachgestellt. Für den Autopiloten sind die Abkürzungen tabu, für die Engine zeigen sie, wo die Kollision des Originals Lücken hat.
 
 ### 5.1 Bewegung und Kollision
 

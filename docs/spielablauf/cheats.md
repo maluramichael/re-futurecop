@@ -101,7 +101,7 @@ Eine Cheat-Seite benennt SYMRGOBRRL, DYSIFASRHY und DYPYFASRHR anders (Widerspru
 | Venice Beach | SICRGLBLLI | MIFRGIBLSR |
 
 ### 4.5 Am Programm und an den Daten belegt (FUT-5542)
-Steht über den Angaben oben, wo sie sich widersprechen. In der Engine nachgebaut und getestet.
+Steht über den Angaben oben, wo sie sich widersprechen. In der Engine umgesetzt und getestet.
 
 **Geheimwaffen.** Eine Station (Klasse 32) setzt beim Benutzen eine Skriptvariable: 35 Riot Shield, 36 K-9 Drone, 37 Grenade Launcher. Das Programm trägt sie nach jedem Einsatz in den Spielstand ein, ob gewonnen oder verloren, und das Menü führt die fünfte Waffe eines Platzes nur mit gesetzter Variable, in Crime War und in Precinct Assault.
 
