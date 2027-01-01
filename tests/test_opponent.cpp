@@ -168,20 +168,20 @@ RE_TEST(opponent_orders_base_tanks_while_the_player_holds_the_first_outposts) {
 // From level 6 (8 with the other coin) it buys tanks only with a dreadnought of its own and no outpost left that it
 // cannot pay (program 0x4227b7).
 RE_TEST(opponent_of_a_high_level_orders_tanks_beside_its_dreadnought) {
-    const auto outpost_tanks = [](bool dreadnought, int last_owner) {
+    const auto outpost_tanks = [](int dreadnoughts, int last_owner) {
         Scene s;
         s.turrets();
         s.o.level = 6;
-        if (dreadnought) s.add(kDreadnought, 2, 20);  // far from the other base: no attack
+        if (dreadnoughts) s.add(kDreadnought, 2, 20);  // far from the other base: no attack
         for (int k = 0; k < 4; ++k) s.vars.set_variable(kOwner + k, k < 3 ? 2 : last_owner);
         s.vars.set_variable(kOutpostsTaken, 3);
         s.vars.set_variable(kPoints, 29);
         for (int i = 0; i < 20 && !s.var(kOutpostTanks); ++i) s.decide();
         return s.var(kOutpostTanks);
     };
-    check(outpost_tanks(true, 1) >= 12, "with a dreadnought");
-    check(outpost_tanks(false, 1) == 0, "without one");
-    check(outpost_tanks(true, 0) == 0, "while it saves for an outpost");
+    check(outpost_tanks(1, 1) >= 12, "with a dreadnought");
+    check(outpost_tanks(0, 1) == 0, "without one");
+    check(outpost_tanks(1, 0) == 0, "while it saves for an outpost");
 }
 
 RE_TEST(opponent_values_of_levels_0_5_and_9) {
