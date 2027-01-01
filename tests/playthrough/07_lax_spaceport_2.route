@@ -1,12 +1,17 @@
 # Mission 7 (LAX2), LAX Spaceport, second part: from its start to the win over the flying restaurant.
 # See 07_lax_spaceport_1.route.
-
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
 thrift
 
+# The carrier in the channel, then the armour station beside it.
+drive 110 -178
+drive 116 -178
+kill 134
+drive 120.16 -179.41
+hold action 8
+hold none 60
+kill 153
+
 # Round the walls in the water to the east.
-drive 122 -176.5
 drive 123 -172
 drive 126.5 -170
 drive 126.5 -165
@@ -17,9 +22,12 @@ drive 143 -143.5
 drive 124 -143.6
 
 # The box that fills the lock, then on the raised water past the barrier in the north.
-drive 116 -143.6
-drive 115.6 -139
+drive 119 -143.6
+hold none 60
+drive 116.3 -137.6
 hold none 300
+hold action 1
+hold none 30
 drive 129.5 -140.3
 kill 38
 drive 129.4 -137
@@ -35,21 +43,111 @@ drive 114.3 -105.4
 drive 112.8 -101.5
 drive 93 -101.5
 
-# As a walker up with the lift, over the bridge onto the roofs and to the box that wakes the boss.
+# As a walker up with the lift and over the bridge. Crate 178 closes the corridor behind the gun posts, so the way goes
+# back east: along the wall to the box that starts lift 405.
 drive 93 -101.8
 hold transform 1
 hold none 100
 goto 93 -104.4
-hold none 520
+kill 300
+hold none 480
 goto 93 -105.8
 goto 96 -106
+goto 96 -109
 goto 96 -112
-goto 92.5 -122
+goto 100.3 -113.5
+kill 307
+goto 100.3 -111.8
+goto 100.3 -109
+goto 100.3 -103
+goto 100.3 -98
+goto 100.3 -93
+goto 100.3 -90
+goto 114.4 -88.6
+
+# Over lift 268 to the box that starts the lift in the pit. While that one comes: armour.
+goto 133 -103.8
+goto 131.6 -103.8
+hold jump 1
+hold none 40
+goto 128.2 -104.3
+goto 124 -104
+goto 118.5 -105.7
+goto 114.3 -105.4
+hold none 20
+goto 122.4 -109.2
+hold none 20
+hold action 1
+hold none 10
+goto 116.6 -108.7
+hold none 470
+
+# The catwalks over the hangar yard. The way search takes a fall for a way too, so the legs are short. The turn and the
+# jump on the spot only pass time, the boss fight below is tuned to it.
+goto 117.2 -110
+goto 117.2 -115
+goto 117.2 -120
+goto 123.35 -130.4
+goto 122.95 -128.8
+goto 122.95 -127
+hold right 32
+hold none 3
+hold jump 1
+hold none 40
+goto 125.2 -125
+goto 125.2 -120
+kill 151
+goto 125.4 -118
+goto 125.4 -115.8
+goto 130 -115.7
+goto 134 -116
+goto 137.2 -126
+goto 137.2 -128.6
+goto 137.2 -132.6
+goto 128 -132.7
+goto 120 -132.7
+goto 115.8 -132.7
+goto 115.5 -133.6
+goto 113 -133.7
+goto 110.2 -133.6
+goto 110.2 -132
+kill 163
+goto 107 -132.7
+
+# The arena. Under the crates: armour (172, 85) and rockets (185). Then the box that wakes the boss.
+goto 105 -131
+kill 172
+goto 98.2 -128.6
+kill 185
+goto 92.2 -124
+goto 92.2 -121
+kill 85
+goto 92.2 -126
 goto 92.5 -131.5
 
-# The flying restaurant.
-goto 94 -124
-kill 255
-kill 255
+# The flying restaurant. It leaves the sight on every lap, that is the time for the stations. The fight is sensitive: a
+# few steps more or less before it can lose it.
+goto 105 -131.4
+clear 150
+goto 105 -131.4
+clear 100
+goto 103.3 -126.2
+hold none 60
+hold action 8
+hold none 10
+goto 105 -131.4
+clear 100
+goto 105 -131.4
+clear 100
+goto 98.2 -127
+hold none 60
+hold action 8
+hold none 10
+goto 97.2 -121.3
+hold none 60
+hold action 8
+hold none 10
+goto 105 -131.4
+blast 255
 hold none 300
 won

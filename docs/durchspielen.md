@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und 6 und von Teil 1 des Einsatzes 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5 und 8 und von Teil 2 des Einsatzes 7: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4, 6 und 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5 und 8: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -160,7 +160,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 
 ## Weg durch LAX Spaceport
 
-Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. Alles **belegt** durch den Test `the_autopilot_wins_mission_7`, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung.
+Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. Alles **belegt** durch den Test `the_autopilot_wins_mission_7`, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung, Stufe normal.
 
 | Abschnitt | Was nötig ist |
 |---|---|
@@ -168,10 +168,12 @@ Der Einsatz hat zwei Karten, jede hat ihre Route und beginnt am eigenen Start. A
 | Teil 1, Mauer | die vier Generatoren 91, 119, 134 und 57, erst die Geschütze an den Gruben im Osten, dann die Sperre 128 in der Lücke der Mauer und Panzerung (Station 103). Am Ende des Teils bleiben etwa 73 Prozent |
 | Teil 1, Insel | die Rampe hinauf, von der Insel in die Lücke springen, die zwei Schalter, die zählen, der dritte vor dem Katapult |
 | Teil 1, Katapult | als Hover in das Feld: die Box 6 gewinnt den Teil, Teil 2 lädt |
-| Teil 2, Wasser | als Hover um die Mauern im Wasser nach Osten, auf die Box der Schleuse, die sich füllt (300 Schritte warten) |
+| Teil 2, Wasser | als Hover den Träger 134 im Kanal abschießen, Panzerung an Station 125, dann um die Mauern nach Osten auf die Box der Schleuse, die sich füllt (300 Schritte warten) |
 | Teil 2, Norden | auf dem gehobenen Wasser an der Sperre vorbei (Aktor 38), im Norden nach Westen |
-| Teil 2, Dächer | als Walker mit dem Lift hinauf, über die Brücke auf die Dächer zur Box, die den Boss weckt |
-| Teil 2, Boss | das fliegende Restaurant, Aktor 255 |
+| Teil 2, Dächer | als Walker mit dem Lift 222 hinauf und über die Brücke. Dahinter versperrt die Kiste 178 den Gang nach Westen, also zurück nach Osten: an der Mauer entlang zur Box 425, die den Lift 405 in Gang setzt, über den Lift 268 zur Box 46 für den Lift 143, dabei Panzerung an Station 126 |
+| Teil 2, Hangar | über die Stege und den Jet nach Süden, die Brücke nach Westen, die Türme 314 und 163 |
+| Teil 2, Arena | die Kisten 172, 185 und 85 zerschießen: darunter liegen Panzerung (Stationen 208 und 207) und Raketen (Station 48). Dann die Box 177, die den Boss weckt |
+| Teil 2, Boss | das fliegende Restaurant, Aktor 255, 5000 Trefferpunkte. Ausweichend kämpfen (`clear`), bis es außer Sicht ist, dann an die Stationen, zuletzt `blast`. Am Ende bleiben etwa 36 Prozent Panzerung |
 
 Teil 1 endet im Spiel mit dem Sieg über die Box, Teil 2 mit dem Boss. Erst der zweite Sieg zeigt den Film der Zone (Test `winning_mission_7_goes_on_to_its_second_part`). Mit `-level LAX1` schaltet die Engine nach dem Sieg selbst auf `LAX2` um, die Zeile `won` am Ende der Route gilt dann für diesen Wechsel.
 
