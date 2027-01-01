@@ -205,14 +205,18 @@ void World::set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh) 
     for (; next < fresh.size(); ++next) add_floor(fresh[next].a, fresh[next].b, fresh[next].c, 0, actor);
 }
 
-World::Cell* World::cell(int x, int z) {
+const World::Cell* World::cell(int x, int z) const {
     const int row = -z - 1;
     if (x < 0 || x >= width_ || row < 0 || row >= depth_) return nullptr;
     return &cells_[static_cast<std::size_t>(row) * width_ + x];
 }
 
+World::Cell* World::cell(int x, int z) {
+    return const_cast<Cell*>(std::as_const(*this).cell(x, z));
+}
+
 const World::Cell* World::cell(float x, float z) const {
-    return const_cast<World*>(this)->cell(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(z)));
+    return cell(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(z)));
 }
 
 template <class Fn>
@@ -335,9 +339,15 @@ int World::crossed(const Vec3& a, const Vec3& b, Vec3& at) const {
         plane = w.plane;
         at = {a.x + dx * s, y, a.z + dz * s};
     };
-    for (int x = static_cast<int>(std::floor(std::min(a.x, b.x))); x <= std::floor(std::max(a.x, b.x)); ++x)
-        for (int z = static_cast<int>(std::floor(std::min(a.z, b.z))); z <= std::floor(std::max(a.z, b.z)); ++z) {
-            const Cell* c = cell(x + 0.5f, z + 0.5f);
+    // floor() once per bound, not in every test of the loops and every cell: the path search runs through here eight
+    // times a step.
+    const int west = static_cast<int>(std::floor(std::min(a.x, b.x))),
+              east = static_cast<int>(std::floor(std::max(a.x, b.x)));
+    const int south = static_cast<int>(std::floor(std::min(a.z, b.z))),
+              north = static_cast<int>(std::floor(std::max(a.z, b.z)));
+    for (int x = west; x <= east; ++x)
+        for (int z = south; z <= north; ++z) {
+            const Cell* c = cell(x, z);
             if (!c) continue;
             for (const std::uint32_t i : c->walls) test(walls_[i]);
         }

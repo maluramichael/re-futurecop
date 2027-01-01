@@ -134,6 +134,7 @@ private:
         std::vector<std::uint32_t> floors, walls;
     };
     Cell* cell(int x, int z);
+    const Cell* cell(int x, int z) const;
     const Cell* cell(float x, float z) const;
     void add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor = 0);
     void add_wall(const GroundFace& face);
