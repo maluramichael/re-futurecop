@@ -2,11 +2,10 @@
 # line, played by the autopilot with a player's keys, see 06_studio_city.route. Start weapons.
 # Read by tests/test_mission.cpp.
 
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
 thrift
 
-# Over the water to the ramp, then on foot to the switch and up with the lift.
+# Over the water to the ramp, then on foot to the switch and up with the lift. The switch at the top (box 119) takes
+# the electric fence 111 away, the gate to the pit.
 drive 140 -178
 drive 110 -177
 drive 92 -172
@@ -22,55 +21,48 @@ goto 78 -169
 hold none 10
 hold action 1
 hold none 120
-goto 78 -163
+goto 77.94 -164.2
+hold action 1
+hold none 30
 
-# The toxic lockdown: every barrel in the pit, the ones the spouts put out again last.
+# The toxic lockdown: every barrel in the pit. It ends only when none lives at once (flag 23), so the five the loaders
+# put down go last, after the wall turrets and the barrels of the map. Its end moves the plate 59 out of the way west.
 goto 78 -152
 goto 80 -149
+kill 255
 goto 77.7 -147.7
 kill 248
 kill 80
 goto 73.5 -144
-kill 276
-goto 70.5 -143
-kill 178
-kill 276
+kill 4
+goto 71.5 -145.7
+kill 249
+goto 69 -153
+kill 56
 goto 71.5 -137
-kill 272
+kill 60
 goto 70.5 -130
 kill 174
 goto 68 -127
 kill 171
 goto 80 -136
-# Barrel 86 only comes back when a tank happens to bring it, on this way none does.
-kill 83
-goto 85 -144.5
-kill 274
 goto 85 -136
 kill 275
 goto 89 -135
 kill 82
 goto 89 -148
 kill 269
-goto 71.5 -145.7
-kill 249
-goto 69 -153
-kill 56
-goto 71.5 -144
 kill 79
-kill 178
+kill 84
 goto 80 -136
-hold none 300
+kill 86
+goto 71.5 -144
+kill 178
+goto 82 -143
+hold none 100
 
-# The ammunition station east of the pit fills the gun.
-goto 88 -139.5
-goto 92.3 -139.5
-hold none 60
-hold action 1
-hold none 90
-
-# North to the canal and the sub boss, the turret on the box in the water.
-goto 78 -125
+# North to the canal and the sub boss, the turret on the box in the water. The ammunition station 20 on the east rim
+# is out of reach from the pit.
 goto 72 -123
 goto 73 -116
 hold transform 1
@@ -95,6 +87,9 @@ hold transform 1
 hold none 60
 goto 66.3 -111
 goto 66.3 -113.6
+hold none 60
+hold action 1
+hold none 90
 goto 71 -113.6
 goto 71.5 -116.5
 goto 73 -116.3
@@ -116,20 +111,37 @@ goto 84.5 -127.4
 kill 316
 hold none 60
 
-# Control centre 1. Its screen runs on its own a moment after the switch.
+# Control centre 1 stands on a raised floor, and the only way up is a ramp
+# from the north. The way finder does not find it, so the walker goes north
+# under the floor into the gutter, east, then south up the ramp by hand.
+# The switch in front of the screen.
 goto 97 -119
 goto 101 -118
-# The jumps up to it are only found from a few spots, this is one of them.
-goto 100.4 -117
-goto 106.1 -114.3
+goto 105 -116
+hold left 32
+hold forward 60
+hold none 40
+hold right 32
+hold forward 16
+hold none 30
+hold right 32
+hold forward 60
+hold none 60
 hold action 1
-hold none 180
+hold none 60
+goto 108 -116.5
 
-# Control centre 2, across the first free road.
+# Control centre 2, across the first free road. Its floor is raised too and
+# the way up comes from the south, so round by the east.
 goto 106.5 -119
 goto 106.5 -127
 goto 105.8 -129
-goto 106.1 -132
+goto 112 -128.6
+goto 118 -133
+goto 112 -135
+goto 108 -136
+goto 105.5 -135.5
+goto 105.5 -132.5
 hold action 1
 hold none 120
 
@@ -140,81 +152,218 @@ goto 123 -135.7
 goto 129.4 -139.3
 clear 300
 goto 138 -141
-goto 145 -143
+goto 144.5 -141
 kill 162
 
-# Along the pier to control centre 3.
+# Along the pier to control centre 3, the armour station 546 beside it.
 goto 152 -138
 goto 165 -138
-goto 173.8 -146.1
-goto 166.25 -133
+goto 170 -140
+goto 167 -136
+goto 166.2 -136.3
+hold none 1
+goto 166.2 -133
 hold action 1
 hold none 100
-
-# Past the cyborg factory to control centre 4.
 goto 166 -122
 goto 164 -108
-goto 150 -105
-goto 135.5 -100.4
-# The way leads over moving platforms. Without this wait the walker asks for a way while one carries it, the goal is
-# out of reach then, and the search tries all its places for nothing (FUT-6723).
-hold none 300
-goto 128.56 -99
+goto 165.5 -100
+goto 166.8 -93.6
+hold none 10
+hold forward 4
+hold none 10
 hold action 1
+hold none 30
+
+# The belts of the cyborg factory. Four bars cross them: under 476 and 279 the walker ducks, over 308 and 477 it jumps.
+# A walker that only walks is carried into them and crushed.
+goto 164.5 -93.6
+goto 163 -96.8
+goto 161 -99
+goto 159 -102
+goto 158.9 -103
+hold right 16
+hold none 45
+hold action+jump 90
+hold none 20
+hold jump 1
+hold none 30
+hold none 30
+hold jump 1
+hold none 26
+hold action+jump 100
+hold none 1
+
+# Two lifts one after the other up to the ledge. The waits follow their way up and down.
+goto 156.6 -115
+goto 155.7 -117
+hold right 15
+hold forward 7
+hold none 138
+hold forward 10
+hold none 10
+hold jump 1
+hold none 60
+hold left 2
+hold none 86
+hold jump 1
+hold none 60
+hold forward 5
+hold none 182
+hold jump 1
 hold none 40
+goto 146 -117
+
+# Under the presses while they are open, then past the six crushers in one go. The wait picks the one gap they leave.
+hold none 560
+goto 146 -114.9
+goto 139.5 -114.8
+goto 133.5 -115
+goto 129 -114
+goto 126.4 -111
+goto 126.4 -109
+hold none 1
+hold none 20
+hold left 16
+hold none 561
+hold forward 68
+hold none 5
+
+# Control centre 4, its two switches. The stations beside the way to centre 5 stay full for the computer.
+goto 130 -103.6
+goto 132 -102
+goto 131.5 -99.5
+goto 128.6 -99
+hold none 10
+hold action 1
+hold none 60
 goto 127.1 -99.5
+hold none 10
 hold action 1
 hold none 150
-
-# Rockets and mortar at the stations, then control centre 5.
+goto 124.5 -98
 goto 120 -97
-goto 115 -97
-goto 113.1 -101
-hold none 60
-hold action 1
-hold none 90
-goto 113.1 -98.7
-hold none 60
-hold action 1
-hold none 90
+
+# Control centre 5.
 goto 107 -92
 goto 106.2 -82
 goto 106.25 -75.4
 hold action 1
 hold none 40
-goto 106.1 -77.2
+goto 106.1 -77.7
 hold action 1
 hold none 150
-
-# Two of the three dynamos from outside the wall.
 goto 106.2 -82
 goto 107 -92
+
+# Two of the three dynamos from outside the wall.
 goto 103 -94
-goto 96 -97
 kill 473
+goto 96 -97
 kill 270
 
-# The narrow way along the canal: wade north and jump up to the yard of the computer.
+# The third dynamo (429) stands in a niche outside the yard of the computer, open to the north only: once round the yard
+# along the canal and back. Its end raises the three panels south of the yard to stairs.
 goto 90 -93
 goto 82 -93
 goto 78 -92
 goto 75 -91.5
 goto 71.5 -80
-goto 72 -76.5
-hold forward+jump 20
-hold none 30
-goto 80 -77
-
-# The third dynamo from inside, then the three consoles one after the other.
-goto 94.5 -87
+goto 72.4 -73
+goto 73.5 -69.8
+goto 82 -69.6
+goto 90 -69.6
+goto 97.3 -71
+goto 97.5 -76
+goto 95.3 -79.4
 kill 429
-goto 83.6 -81.8
+goto 97.5 -76
+goto 97.3 -71
+goto 90 -69.6
+goto 82 -69.6
+goto 73.5 -69.8
+goto 72 -73
+goto 71.5 -80
+goto 75 -91.5
+goto 82 -93
+goto 90 -93.3
+goto 96 -94.2
+goto 103.4 -94
+goto 107 -92
+
+# Mortar, rockets and armour. Each of these stations serves once, so they come right before the computer.
+goto 115 -97
+goto 115.3 -101
+goto 114.2 -101
+hold none 60
 hold action 1
 hold none 30
+goto 114.2 -98.7
+hold none 60
+hold action 1
+hold none 30
+goto 113.9 -96.9
+hold none 60
+hold action 1
+hold none 30
+goto 107 -98
+goto 104 -103.5
+
+# Up the stairs and with a leap onto the wall, along its top and down into the yard. The gate 418 is shut from outside,
+# the box 401 behind it opens it and wakes the first console.
+goto 100.2 -103.6
+goto 99.5 -103.6
+hold right 32
+hold none 1
+hold jump 1
+hold none 50
+hold forward 6
+hold none 8
+hold jump 1
+hold none 60
+hold forward 6
+hold none 8
+hold jump 1
+hold none 60
+hold left 4
+hold none 1
+hold forward 13
+hold forward+jump 20
+hold none 20
+goto 99.3 -90
+goto 95 -89
+goto 91.3 -88.5
+goto 90 -87.5
+goto 82 -79
+
+# The three consoles one after the other, each from a place its guards reach badly. The rockets are for the consoles
+# only from here on, else they go to the small fliers and do not last for the third.
 kill 203
-goto 88 -77
-kill 412
-goto 84 -73
-kill 400
+save
+goto 86 -84
+blast 412
+
+# Out through the open gate to the armour station 19 at the canal, and back for the last one.
+goto 77.5 -82
+goto 73 -81.5
+goto 71.5 -80
+goto 75 -91.5
+goto 76.5 -93.3
+goto 85.5 -93.6
+goto 85.5 -96
+goto 82 -96.5
+goto 80.4 -96.9
+hold none 30
+hold action 1
+hold none 30
+goto 85.5 -96
+goto 85.5 -93.6
+goto 76.5 -93.3
+goto 75 -91.5
+goto 71.5 -80
+goto 73 -81.5
+goto 78 -81.8
+goto 84 -76
+blast 400
 hold none 500
 won

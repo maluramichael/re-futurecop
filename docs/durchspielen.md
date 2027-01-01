@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4, 6 und 7. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in den Routen der Einsätze 5 und 8: sie beginnen mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diese Wege überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und 6 bis 8. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in der Route des Einsatzes 5: sie beginnt mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diesen Weg überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -179,7 +179,7 @@ Teil 1 endet im Spiel mit dem Sieg über die Box, Teil 2 mit dem Boss. Erst der 
 
 ## Weg durch Long Beach
 
-Alles **belegt** durch den Test `the_autopilot_wins_mission_8`, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung. Der Einsatz beginnt als Hover im Wasser.
+Alles **belegt** durch den Test `the_autopilot_wins_mission_8`, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung. Waffen: die der Voreinstellung, Stufe normal. Der Einsatz beginnt als Hover im Wasser. Am Ende bleiben etwa 65 Prozent Panzerung, 13 Raketen und keine Schüsse der Mini-Gun.
 
 | Abschnitt | Was nötig ist |
 |---|---|
@@ -190,11 +190,13 @@ Alles **belegt** durch den Test `the_autopilot_wins_mission_8`, er prüft auch d
 | Silos | die vier Satelliten durch die Fenster |
 | Zentrum 1 und 2 | die Schalter, die Kegel der Straßen verschwinden |
 | Cyborg-Zone | 40 Cyborgs, dann die Königin (162), über den Pier zum Zentrum 3 |
-| Zentren 4 und 5 | an der Cyborg-Fabrik vorbei, Raketen und Mörser an den Stationen |
-| Dynamos | zwei von außen, der dritte (429) vom Hof des Computers aus |
-| Boss | den Kanal entlang waten und hinaufspringen, Box 401, dann die Konsolen 203, 412 und 400 |
+| Cyborg-Fabrik | auf den Bändern unter den Balken 476 und 279 ducken, über 308 und 477 springen. Zwei Lifte hinauf, unter den Pressen durch, dann an den sechs Stampfern in einem Zug vorbei: die Wartezeiten sind auf ihre Takte eingestellt |
+| Zentren 4 und 5 | die Schalter. Die drei Stationen östlich (Mörser 64, Raketen 61, Panzerung 9) füllen nur einmal und bleiben für den Boss stehen |
+| Dynamos | 473 und 270 von außen über die Mauer. Der dritte (429) steht in einer Nische außerhalb des Hofs, offen nur nach Norden: am Kanal um den Hof herum und zurück |
+| Treppe | fällt 429, heben sich südlich des Hofs drei Platten zu Stufen. Vorher an die drei Stationen, dann hinauf, auf die Mauer springen und in den Hof. Das Tor 418 ist von außen zu |
+| Boss | Box 401 öffnet das Tor und weckt die Konsole 203, danach kommen 412 und 400. Vor der letzten durch das Tor hinaus zur Panzerung an Station 19 |
 
-Die Konsole 412 wird von `88 -77` aus beschossen: näher an ihr kostet sie dreimal so viel Munition, dann reicht es nicht für die dritte.
+Der Platz vor jeder Konsole entscheidet: 412 kostet von `86 -84` etwa 40 Prozent Panzerung, von `88 -79.3` überlebt der Walker sie nicht. Die Raketen gehen nur auf die Konsolen (`save`, dann `blast`), sonst verbrauchen die kleinen Flieger sie und für die dritte bleibt zu wenig. Mit `tough` ging der Walker durch das geschlossene Tor in den Hof, die Treppe brauchte er deshalb nicht.
 
 ## Grenzen des Autopiloten
 
