@@ -170,6 +170,33 @@ RE_TEST_DATA(precinct_outposts_cost_30_points) {
     }
 }
 
+// No script gives the opponent points but those that run when something is removed: it has no income and can stall. The
+// one timer that sets them is for two players.
+RE_TEST_DATA(precinct_the_opponent_earns_only_by_what_the_player_loses) {
+    for (const char* const name : kMaps) {
+        Map map(game_dir, name);
+        const std::string at = std::string(", ") + name;
+        const auto earned = [&](const fcop::Code& code, std::uint32_t start, int actor) {
+            int most = 0;
+            for (const int fill : {0, 1, 60}) {
+                fcop::ScriptMachine vm = map.machine();
+                for (int i = 0; i < fcop::ScriptMachine::kVariables; ++i) vm.set_variable(i, fill);
+                for (int i = 0; i < fcop::ScriptMachine::kFlags; ++i) vm.set_flag(i, fill);
+                vm.set_variable(kPlayers, 1);
+                vm.run(code, start, actor);
+                most = std::max(most, vm.variable(kPoints[1]) - fill);
+            }
+            return most;
+        };
+        for (const fcop::ScriptTimer& t : map.scripts.timers)
+            check(earned(map.scripts.timer_code, t.action, 0) == 0, "no timer pays it" + at);
+        for (const auto& [actor, of] : map.scripts.actors)
+            for (const fcop::Slot slot : {fcop::kOnHit, fcop::kOnUse})
+                check(earned(map.scripts.code, of.slot[slot], static_cast<int>(actor)) == 0,
+                      "nothing for a hit or a use, actor " + std::to_string(actor) + at);
+    }
+}
+
 RE_TEST_DATA(precinct_one_opponent_per_level) {
     for (const char* name : kMaps) {
         Map map(game_dir, name);

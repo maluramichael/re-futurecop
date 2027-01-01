@@ -10,7 +10,7 @@ using re::test::check;
 namespace {
 
 constexpr int kPlayerClass = 1, kTank = 5, kTurret = 8, kDreadnought = 28, kNeutral = 36;
-constexpr int kPoints = 26, kPlan = 39, kOwner = 40, kComment = 56;
+constexpr int kPoints = 26, kOutpostsTaken = 34, kPlan = 39, kOwner = 40, kComment = 56;
 constexpr int kBaseTanks = 44, kBaseChoppers = 45, kBuyDreadnought = 46, kOutpostTanks = 48;
 
 struct Scene {
@@ -144,6 +144,44 @@ RE_TEST(opponent_orders_by_its_plan) {
     attack.vars.set_variable(kPoints, 40);
     attack.decide();
     check(attack.var(kOutpostTanks) > 6, "attack: tanks from the first outpost");
+}
+
+// Once it has claimed an outpost the base makes tanks only when the player holds the first two (program 0x4228a9).
+RE_TEST(opponent_orders_base_tanks_while_the_player_holds_the_first_outposts) {
+    const auto base_tanks = [](int first, int second, int taken) {
+        Scene s;
+        s.turrets();
+        s.vars.set_variable(kOwner, first);
+        s.vars.set_variable(kOwner + 1, second);
+        for (const int k : {2, 3}) s.vars.set_variable(kOwner + k, 2);
+        s.vars.set_variable(kOutpostsTaken, taken);
+        s.vars.set_variable(kPoints, 11);  // too few for a group at an outpost
+        s.decide();
+        return s.var(kBaseTanks);
+    };
+    check(base_tanks(1, 1, 2) >= 6, "both are the player's");
+    check(base_tanks(2, 2, 4) == 0, "both are its own");
+    check(base_tanks(2, 1, 3) == 0, "one of each");
+    check(base_tanks(2, 2, 0) >= 6, "at a low level always before its first outpost");
+}
+
+// From level 6 (8 with the other coin) it buys tanks only with a dreadnought of its own and no outpost left that it
+// cannot pay (program 0x4227b7).
+RE_TEST(opponent_of_a_high_level_orders_tanks_beside_its_dreadnought) {
+    const auto outpost_tanks = [](bool dreadnought, int last_owner) {
+        Scene s;
+        s.turrets();
+        s.o.level = 6;
+        if (dreadnought) s.add(kDreadnought, 2, 20);  // far from the other base: no attack
+        for (int k = 0; k < 4; ++k) s.vars.set_variable(kOwner + k, k < 3 ? 2 : last_owner);
+        s.vars.set_variable(kOutpostsTaken, 3);
+        s.vars.set_variable(kPoints, 29);
+        for (int i = 0; i < 20 && !s.var(kOutpostTanks); ++i) s.decide();
+        return s.var(kOutpostTanks);
+    };
+    check(outpost_tanks(true, 1) >= 12, "with a dreadnought");
+    check(outpost_tanks(false, 1) == 0, "without one");
+    check(outpost_tanks(true, 0) == 0, "while it saves for an outpost");
 }
 
 RE_TEST(opponent_values_of_levels_0_5_and_9) {

@@ -51,8 +51,8 @@ struct Survey {
     Nearest neutral;
     Nearest own_dreadnought, own_tank;  // nearest to the player's base
     int own_tanks = 0, turrets = 0;
-    bool own_fortress = false;
-    float home = 0;  // how far it is from its own base
+    bool own_fortress = false, own_ship = false;  // ship: a dreadnought, wherever it is
+    float home = 0;                               // how far it is from its own base
 };
 
 // Who looks around: the opponent, where it stands and the numbers it draws its chances from.
@@ -94,7 +94,10 @@ void survey_own(Survey& u, const Opponent& o, const Seen& s) {
         u.own_tank.consider(s, from_theirs);
     }
     if (s.kind == kAircraftClass && s.rank >= kFortressRank) u.own_fortress = true;
-    if (s.kind == kDreadnoughtClass) u.own_dreadnought.consider(s, from_theirs, 60);
+    if (s.kind == kDreadnoughtClass) {
+        u.own_ship = true;
+        u.own_dreadnought.consider(s, from_theirs, 60);
+    }
 }
 
 Survey survey(const Opponent& o, const std::vector<Seen>& seen, const Vec3& self, unsigned& seed) {
@@ -228,14 +231,20 @@ bool owns(const Opponent& o, const ScriptMachine& v, int outpost) {
     return v.variable(kOwner + outpost) == o.team;
 }
 
-void buy_outposts(const Opponent& o, ScriptMachine& v) {
+// true when it came to a free outpost it could not pay.
+bool buy_outposts(const Opponent& o, ScriptMachine& v) {
+    bool saves = false;
     for (const int k : kOrder[o.coin]) {
         if (v.variable(kOwner + k)) continue;
-        if (v.variable(kPoints) < kOutpostPrice) continue;
+        if (v.variable(kPoints) < kOutpostPrice) {
+            saves = true;
+            continue;
+        }
         v.set_variable(kOwner + k, o.team);
         add(v, kPoints, -kOutpostPrice);
         if (v.variable(kPoints) < kOutpostPrice) break;
     }
+    return saves;
 }
 
 void buy_defence(const Opponent& o, ScriptMachine& v, const Survey& u, unsigned& seed) {
@@ -275,16 +284,16 @@ void buy_attack(const Opponent& o, ScriptMachine& v, unsigned& seed) {
     if (v.variable(kTanks) > 11) group(kOutpostChoppers, kChoppers, 3, 3, 2);
 }
 
-void buy_tanks(const Opponent& o, ScriptMachine& v, unsigned& seed) {
+void buy_tanks(const Opponent& o, ScriptMachine& v, bool escorts, unsigned& seed) {
     const int least = o.level + 6;
-    if (o.level >= (o.coin ? 8 : 6) || least > room(v, kTanks)) return;
+    if ((o.level >= (o.coin ? 8 : 6) && !escorts) || least > room(v, kTanks)) return;
     for (const int k : {0, 1}) {
         if (!owns(o, v, k)) continue;
         const int n = std::min((roll(seed) & 7) + o.level + 4 + (o.level >> 2), room(v, kTanks));
         if (least <= n && n * 2 <= v.variable(kPoints)) pay(v, {kOutpostTanks + 2 * k, n, 2 * n, kTanks});
     }
-    if (((v.variable(kOutpostsTaken) == 0 && o.level < 5) || (owns(o, v, 0) && owns(o, v, 1))) &&
-        v.variable(kTanks) < 2) {
+    const bool shut_out = v.variable(kOwner) == o.against && v.variable(kOwner + 1) == o.against;
+    if (((v.variable(kOutpostsTaken) == 0 && o.level < 5) || shut_out) && v.variable(kTanks) < 2) {
         int n = (roll(seed) & 3) + 6 + o.level;
         if (v.variable(kRedOutposts) == 4) n += 6;
         n = std::min(n, room(v, kTanks));
@@ -292,9 +301,10 @@ void buy_tanks(const Opponent& o, ScriptMachine& v, unsigned& seed) {
     }
 }
 
-void buy_free(const Opponent& o, ScriptMachine& v, const Survey& u, unsigned& seed) {
+// saves: it waits for the points of an outpost.
+void buy_free(const Opponent& o, ScriptMachine& v, const Survey& u, bool saves, unsigned& seed) {
     if (!u.own_dreadnought.who && v.variable(kPoints) >= kBigPrice) pay(v, {kDreadnought, 1, kBigPrice, -1});
-    buy_tanks(o, v, seed);
+    buy_tanks(o, v, u.own_ship && !saves, seed);
     if (!o.coin && v.variable(kChoppers) < 1) {
         const int n = std::min({(roll(seed) & 1) + 1, room(v, kChoppers), v.variable(kPoints)});
         if (n > 0) pay(v, {kBaseChoppers, n, n, kChoppers});
@@ -374,12 +384,13 @@ Orders decide(Opponent& o, const std::vector<Seen>& seen, const Vec3& self, std:
     }
     if (before != o.plan && o.plan == kPlanAttack) v.set_variable(kComment, kPlanTaken);
 
+    bool saves = false;
     if (o.plan != kPlanDefence)
-        buy_outposts(o, v);
+        saves = buy_outposts(o, v);
     else
         buy_defence(o, v, u, seed);
     if (o.plan == kPlanAttack) buy_attack(o, v, seed);
-    if (o.plan == kPlanFree) buy_free(o, v, u, seed);
+    if (o.plan == kPlanFree) buy_free(o, v, u, saves, seed);
     return out;
 }
 

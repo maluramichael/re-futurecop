@@ -151,10 +151,18 @@ A map has up to four of them. The load conditions pick exactly one per level (pr
 
 - Outside defence it buys a free outpost whenever it has 30 points. A coin at the start decides which pair comes first.
 - In defence it buys choppers while it has fewer than 4 (5 from level 4, 6 from 8), first at the base, then at outposts 3 and 4. Near its base, with more than 65 to 72 points and no fortress of its own, it orders one. The guides say it never does.
-- Free, it buys a dreadnought from 50 points while it has none, then tanks in groups at outposts 1 and 2 and from the base. The groups grow with the level.
+- Free, it buys a dreadnought from 50 points while it has none, then tanks in groups at its outposts 1 and 2. The groups grow with the level. From level 6 (8 with the other coin) it does so only while it has a dreadnought and is not saving for a free outpost (`0x4227b7`).
+- Under the same condition and with fewer than two tanks, it also orders tanks from the base: below level 5 until it has claimed its first outpost, later only while the player holds outposts 1 and 2 (`0x4228a9`).
 - At attack it sends tanks and choppers from outposts 1 and 2.
 
-It has no income of its own: points come from turrets it takes and from what it destroys. Against a player who does nothing it wins on `ConFt` at level 0 and on `Mp` (tested); on `HK`, `JOKE`, `OVMP` and `Slim` it can run out of points after taking every neutral turret and then waits half way (`HK` since the guns load without a target, FUT-6103). Whether the original does the same is not compared (assumed).
+**It has no income of its own, in the original neither** (read from the program and the scripts of all six maps). Its points, variable 26, rise only by
+
+- the program: one for a neutral turret that it or one of its tanks takes (`0x41c920`), one for a turret of the player that was neutral before and is destroyed (`0x41bc60`);
+- the removal scripts: one for a tank, a chopper or a turret of the player, five for a dreadnought or a flying fortress, ten for the walker (test `precinct_the_opponent_earns_only_by_what_the_player_loses`).
+
+No timer gives it any, and the decision (`0x421910`) only spends. So by these rules the original's opponent stalls as well: once every neutral turret is taken and what is left buys nothing, it flies to the point of its plan and waits there until the player loses something. Not compared in the running original.
+
+**Measured in the engine**, level 1, a player who does nothing: it wins on `ConFt`, `HK` and `JOKE` after about 10000 steps and on `Mp` after 90000. On `OVMP` and `Slim` it earns its last point before step 10000, keeps 3 and circles half way for the rest of 200000 steps. Another draw of its chances can end differently.
 
 Bug Hunt (`JOKE`) opens in the menu once all five other maps are beaten at level 10 (program 0x409630, FUT-5542); the save keeps it.
 
