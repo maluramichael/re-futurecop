@@ -1,0 +1,22 @@
+{
+ "engine/core/os.h|readability-identifier-naming": 40,
+ "engine/core/os_posix.cpp|cppcoreguidelines-owning-memory": 5,
+ "engine/core/os_posix.cpp|cppcoreguidelines-pro-type-member-init": 1,
+ "engine/core/os_posix.cpp|readability-function-size": 1,
+ "engine/gfx_gl/d3d9.h|cppcoreguidelines-special-member-functions": 2,
+ "engine/gfx_gl/d3d9.h|readability-convert-member-functions-to-static": 1,
+ "engine/gfx_gl/d3d9.h|readability-identifier-naming": 32,
+ "engine/gfx_gl/gl_device.cpp|cppcoreguidelines-owning-memory": 1,
+ "engine/gfx_gl/gl_device.cpp|readability-convert-member-functions-to-static": 2,
+ "engine/gfx_gl/gl_device.cpp|readability-function-size": 3,
+ "engine/platform/decoder_ffmpeg.cpp|cppcoreguidelines-avoid-non-const-global-variables": 2,
+ "engine/platform/decoder_ffmpeg.cpp|readability-make-member-function-const": 1,
+ "engine/platform/film_ffmpeg.cpp|cppcoreguidelines-owning-memory": 1,
+ "engine/platform/window_sdl.cpp|cppcoreguidelines-owning-memory": 1,
+ "engine/platform/window_sdl.cpp|modernize-pass-by-value": 1,
+ "engine/platform/window_sdl.cpp|readability-function-cognitive-complexity": 1,
+ "engine/platform/window_sdl.cpp|readability-function-size": 1,
+ "tests/support.h|cppcoreguidelines-avoid-non-const-global-variables": 2,
+ "tests/support.h|cppcoreguidelines-init-variables": 2,
+ "tests/support.h|readability-redundant-casting": 2
+}
