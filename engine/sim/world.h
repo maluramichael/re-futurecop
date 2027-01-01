@@ -39,8 +39,9 @@ public:
     static bool is_deck(const Actor& actor);
     // Its floors, the tops of its model's boxes, where the model is now.
     void deck(std::uint32_t actor, const Model& model, const Transform& place);
-    // The highest floor at (x, z) that is not above top, decks among them or not. false when there is none.
-    bool floor(float x, float z, float top, Floor& out, bool decks = true) const;
+    enum class Decks { Count, Skip };
+    // The highest floor at (x, z) that is not above top. false when there is none.
+    bool floor(float x, float z, float top, Floor& out, Decks decks = Decks::Count) const;
     Vec3 ground_normal(const Vec3& at) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
     bool touches(float x, float z, float y, float radius, float step, float tall) const;

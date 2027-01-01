@@ -314,13 +314,13 @@ Vec3 World::ground_normal(const Vec3& at) const {
     return t ? normal_of(t->a, t->b, t->c) : Vec3{0, 1, 0};
 }
 
-bool World::floor(float x, float z, float top, Floor& out, bool decks) const {
+bool World::floor(float x, float z, float top, Floor& out, Decks decks) const {
     const Cell* c = cell(x, z);
     if (!c) return false;
     bool found = false;
     for (const std::uint32_t i : c->floors) {
         const Triangle& t = floors_[i];
-        if (t.deck && !decks) continue;
+        if (t.deck && decks == Decks::Skip) continue;
         std::optional<float> height = height_at(t, x, z);
         if (height && t.deck) *height = std::floor(*height * 32 + 0.5f) / 32;
         if (!height || *height > top || (found && *height <= out.height)) continue;
@@ -546,7 +546,7 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at, bool floors) con
         // A floor between the height before and the one now; bridges further up do not count. Nor does a deck: the
         // program tests a shot against the map (RaycastWorld 0x454790) and then against the bodies of the others.
         Floor f;
-        if (floors && floor(at.x, at.z, last.y + 0.3f, f, false) && f.height > at.y) return true;
+        if (floors && floor(at.x, at.z, last.y + 0.3f, f, Decks::Skip) && f.height > at.y) return true;
         last = at;
     }
     return false;
