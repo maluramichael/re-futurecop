@@ -105,6 +105,8 @@ struct Enemy {
     float turn = 0;                   // radians per second the guns turn
     float nose = 0;                   // of the body over the level, radians: it goes with the path
     bool level = false;               // unless its path flags keep it level
+    bool tilts_to_ground = false;
+    Vec3 up{0, 1, 0};                 // the smoothed ground normal when tilts_to_ground is set
     bool sharp = false;               // turns on the spot at a node
     bool turns_back_at_once = false;  // without a turn, where it goes back the way it came
     bool keeps_heading = false;       // its body never turns: a turn counts from where it faced at the start

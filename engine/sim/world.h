@@ -43,6 +43,7 @@ public:
     void deck(std::uint32_t actor, const Model& model, const Transform& place);
     // The highest floor at (x, z) that is not above top. false when there is none.
     bool floor(float x, float z, float top, Floor& out) const;
+    Vec3 ground_normal(const Vec3& at) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
     bool touches(float x, float z, float y, float radius, float step, float tall) const;
     // What the body's box ran into. x, z: which way the walls throw it back, plane: how the last wall found lies (as
@@ -107,6 +108,7 @@ private:
         std::uint32_t actor;
     };
     static std::optional<float> height_at(const Triangle& t, float x, float z);
+    const Triangle* ground_below(const Vec3& at, float& height) const;
     static std::vector<Triangle> floors_of(std::uint32_t actor, const Model& model, const Transform& place);
     // The floors of this actor are these now.
     void set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh);

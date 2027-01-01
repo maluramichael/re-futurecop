@@ -226,12 +226,23 @@ void Enemies::brake_for(Enemy& e, const Obstacle& ahead) {
 
 void Enemies::move(Enemy& e, const Combat& combat, const Player& player, const World& world) {
     if (!e.path) return;
-    // ponytail: the slope of the path's piece. The program tilts a body that follows the ground with the ground's
-    // normal; take that from World::floor if a fire sector on a slope differs.
+    advance(e, combat, player, world);
+    if (e.tilts_to_ground) {
+        using namespace combat_math;
+        e.up = unit(e.up * 3 + world.ground_normal(e.at));
+        const Vec3 ahead{sim_math::sin(e.heading), 0, sim_math::cos(e.heading)};
+        const Vec3 along = cross(unit(cross(e.up, ahead)), e.up);
+        e.nose = sim_math::atan2(along.y, sim_math::hypot(along.x, along.z));
+        return;
+    }
     if (e.to >= 0 && !e.level) {
         const Vec3 &a = (*e.path)[e.from].at, &b = (*e.path)[e.to].at;
-        if (flat(a, b) > 1e-3f) e.nose = sim_math::atan2(b.y - a.y, flat(a, b));
+        const float run = flat(a, b);
+        if (run > 1e-3f) e.nose = sim_math::atan2(b.y - a.y, run);
     }
+}
+
+void Enemies::advance(Enemy& e, const Combat& combat, const Player& player, const World& world) {
     // Walkers stand still to shoot.
     if (e.stopped || e.to < 0 || e.stands_to_shoot(combat.body(e.actor)->vitals.hit_points)) {
         e.speed = 0;

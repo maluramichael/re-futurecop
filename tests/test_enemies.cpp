@@ -490,35 +490,50 @@ RE_TEST_DATA(enemy_vehicle_fires_along_its_climbing_path) {
     check(!fires(0x100), "level it does not");
 }
 
-RE_TEST_DATA(enemy_vehicle_model_follows_its_path_pitch) {
-    const Records m2c(game_dir);
-    const auto model_axis_y = [&](int path_flags) {
+RE_TEST(enemy_vehicle_model_follows_its_path_pitch) {
+    const auto placed = [](int path_flags) {
         Range r;
-        check(m2c.range(31, r), "act31 is in M2C");
-        fcop::Actor& a = r.scene.actors.back();
-        put16(a.fields, 18, (a.i16(18) & ~0x807) | 4);
-        put16(a.fields, 32, path_flags);
-        put16(a.fields, 34, 128);
+        auto& floor = r.terrain.ground.front();
+        for (auto& corner : floor.v) corner.y = (corner.x + corner.z + 12) / 4;
+        auto a = living(2, 5, 0x2000, 100, 0, 0);
         a.east = 20;
         a.south = 32;
-        std::vector<fcop::PathNode> net(2);
+        a.slots.push_back({"Cnet", 1});
+        put16(a.fields, 32, path_flags);
+        auto& net = r.scene.paths[1];
+        net.resize(2);
         net[0].at = {20, 0, -32};
         net[1].at = {30, 7, -32};
         net[0].link[0] = 1;
-        for (const fcop::ActorSlot& slot : a.slots)
-            if (slot.type == "Cnet") r.scene.paths[slot.number] = net;
+        r.add(a);
+        if (path_flags & 0x300) {
+            // Scene loading can leave a tilt in home. A new pose must replace it about the same origin.
+            fcop::Transform lean;
+            lean.m[0][0] = lean.m[1][1] = 0.8f;
+            lean.m[1][0] = -(lean.m[0][1] = 0.6f);
+            r.scene.instances.back().place = fcop::combine(lean, r.scene.instances.back().place);
+            r.scene.instances.back().place.t = net[0].at;
+        }
         Game g(r, 5);
-        g.enemies.step(g.scene_, g.combat, g.player, g.world);
-        g.enemies.pose(g.scene_);
-        check(g.enemies.find(a.number)->nose > 0.5f || path_flags == 0x100, "vehicle path nose is set");
-        const auto i = std::find_if(g.scene_.instances.begin(), g.scene_.instances.end(),
-                                    [&](const fcop::Instance& part) { return part.actor == a.number; });
-        check(i != g.scene_.instances.end(), "vehicle model remains in the scene");
-        return i == g.scene_.instances.end() ? 0.0f : i->place.m[1][2];
+        for (int step = 0; step < 32; ++step) g.enemies.step(r.scene, g.combat, g.player, g.world);
+        g.enemies.pose(r.scene);
+        const auto& place = r.scene.instances.back().place;
+        const auto centre = fcop::apply(place, {0, 0.5f, 0});
+        const auto middle = g.combat.body(a.number)->middle();
+        check(std::abs(centre.x - middle.x) < 0.001f && std::abs(centre.y - middle.y) < 0.001f &&
+                  std::abs(centre.z - middle.z) < 0.001f,
+              "the model and target centre use the same pose");
+        return place;
     };
-    const float pitched = model_axis_y(0);
-    check(pitched > 0.5f, "the vehicle nose pitches up along its climbing path: " + std::to_string(pitched));
-    check(std::abs(model_axis_y(0x100)) < 0.01f, "path flag 0x100 keeps the vehicle level");
+    check(placed(0).m[1][2] > 0.5f, "the vehicle nose pitches up along its climbing path");
+    for (const int flags : {0x100, 0x300}) {
+        const auto t = placed(flags);
+        check(t.m[1][1] > 0.999f && std::abs(t.m[1][2]) < 0.001f, "flag 0x100 keeps the vehicle level");
+    }
+    const auto t = placed(0x200);
+    check(std::abs(t.m[0][1] + 0.236f) < 0.001f && std::abs(t.m[2][1] + 0.236f) < 0.001f && t.m[1][2] > 0.2f &&
+              t.m[1][2] < 0.3f,
+          "flag 0x200 follows the terrain's pitch and roll, replacing the load tilt");
 }
 
 // Class 8, gun turret with weapon 8: two shots 3 apart (56 ticks), then the reload of 32 (601) and 3 again.

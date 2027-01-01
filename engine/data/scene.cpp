@@ -310,8 +310,7 @@ struct Builder {
         for (std::size_t i = first; i < scene.instances.size(); ++i) scene.instances[i].hidden = a.u8(9) & 0x10;
     }
 
-    // Turrets with flag 1 and path movers with the flags 0x100 or 0x200 lean with the floor under them.
-    // ponytail: 0x100 follows the slope of the path in the original, which is the floor's at its start.
+    // Load these actors leaning with the floor. The path vehicle's live pose replaces this tilt when it starts.
     void place(const Actor& a, const Ground& ground) {
         const std::size_t first = scene.instances.size();
         shift = texture_shift(a);

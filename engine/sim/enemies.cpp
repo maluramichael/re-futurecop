@@ -17,6 +17,7 @@ namespace {
 constexpr int kSpinningShots = 0x2000;  // the shots turn around the way they fly
 constexpr int kOff = 0x100;             // until a script turns it on
 constexpr int kLevel = 0x100;           // path flag: the body does not tilt (program 0x424bc0)
+constexpr int kGroundTilt = 0x200;      // without kLevel, follows the normal of the terrain
 constexpr int kWeakens = 0x1000;        // the splash of its shots gets weaker with the way flown
 constexpr int kStraight = 7;            // of a shot that flies the way the gun faces, whatever it aims at
 
@@ -75,6 +76,7 @@ void take_path(Enemy& e, const Scene& scene, const Actor& a, std::size_t at) {
         e.loss = path_change(a.i16(at + 10));
         e.never_brakes = a.i16(at) & kNeverBrakes;
         e.level = a.i16(at) & kLevel;
+        e.tilts_to_ground = !e.level && (a.i16(at) & kGroundTilt);
         e.sharp = a.i16(at) & kSharp;
         e.crawls_in_turns = a.i16(at) & kCrawlsInTurns;
         e.turns_back_at_once = a.i16(at) & kTurnsBackAtOnce;
@@ -290,6 +292,11 @@ Enemy Enemies::make(const Scene& scene, const Actor& a, const std::vector<Instan
     e.lead.on = a.kind == kOpponentClass && e.flight.on;
 
     if (follows_path(a.kind)) take_path(e, scene, a, 32);
+    if (e.path && (a.kind == 5 || a.kind == 20 || a.kind == 28)) {
+        e.hull = parts.front();
+        const auto& m = e.hull.place.m;
+        e.up = {m[0][1], m[1][1], m[2][1]};
+    }
     return e;
 }
 
@@ -343,6 +350,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         }
         const Vec3 before = e.at;
         const float headed = e.heading;
+        const Vec3 up = e.up;
+        const float nose = e.nose;
         // The original never brakes for the walker: it drives on into it (docs/kampf.md).
         move(e, combat, player, world);
         if (e.popup.on) peek(e, scene, combat, player, world);
@@ -350,7 +359,8 @@ void Enemies::step(Scene& scene, Combat& combat, Player& player, World& world, c
         const Vec3 by{e.at.x - before.x, e.at.y - before.y, e.at.z - before.z};
         combat.move(e.actor, by);
         const float turned = std::remainder(e.heading - headed, 6.2831853f);
-        if (e.deck && (by.x != 0 || by.y != 0 || by.z != 0 || turned != 0)) {
+        if (e.deck && (by.x != 0 || by.y != 0 || by.z != 0 || turned != 0 || nose != e.nose || up.x != e.up.x ||
+                       up.z != e.up.z)) {
             world.deck(e.actor, scene.models.at(e.hull.model), place_of(e, e.hull));
             if (player.on == e.actor && player.state != State::Air) player.ride(before, e.at, turned);
         }
@@ -473,30 +483,48 @@ void Enemies::pose(Scene& scene) const {
         const auto found = by_actor.find(i.actor);
         if (found == by_actor.end()) continue;
         i.place = place_of(*found->second, i);
-        const Enemy& e = *found->second;
-        if ((e.kind == 5 || e.kind == 20 || e.kind == 28) && e.path && !e.level && i.model == e.hull.model) {
-            Transform nose;
-            nose.m[1][1] = nose.m[2][2] = sim_math::cos(e.nose);
-            nose.m[1][2] = sim_math::sin(e.nose);
-            nose.m[2][1] = -nose.m[1][2];
-            i.place = combine(i.place, nose);
-        }
     }
 }
 
+namespace {
+
+Transform pitched(float pitch) {
+    Transform tip;
+    tip.m[1][1] = tip.m[2][2] = sim_math::cos(pitch);
+    tip.m[1][2] = sim_math::sin(pitch);
+    tip.m[2][1] = -tip.m[1][2];
+    return tip;
+}
+
+Transform path_body(const Enemy& e) {
+    if (e.path && (e.kind == 5 || e.kind == 20 || e.kind == 28)) {
+        // The hull's load pose may already lean with the terrain. Replace that orientation about the hull origin.
+        Transform from_home;
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 3; ++col) from_home.m[row][col] = e.hull.place.m[col][row];
+        Transform body = combine(stand({}, e.heading), pitched(e.nose));
+        if (e.tilts_to_ground) {
+            using namespace combat_math;
+            const Vec3 ahead{sim_math::sin(e.heading), 0, sim_math::cos(e.heading)};
+            const Vec3 right = unit(cross(e.up, ahead)), forward = cross(right, e.up);
+            body = {{{right.x, e.up.x, forward.x}, {right.y, e.up.y, forward.y}, {right.z, e.up.z, forward.z}}};
+        }
+        return combine(body, from_home);
+    }
+    return stand({}, e.heading - e.heading0);
+}
+
+}  // namespace
+
 Transform Enemies::place_of(const Enemy& e, const Instance& i) {
-    const Transform body = stand({}, e.heading - e.heading0);
+    const Transform body = path_body(e);
     const Vec3 arm = apply(body, {i.home.t.x - e.start.x, i.home.t.y - e.start.y, i.home.t.z - e.start.z});
     // Program (UpdateTurretActor 0x41c3e0, UpdatePathTurret 0x4258d0): a gun that tilts turns as a whole about its
     // origin, the shot leaves it as it stands.
     float pitch = 0;
     for (const EnemyWeapon& w : e.weapons)
         if (i.moves == 2 && (w.part < 0 || w.part == i.mount)) pitch = w.pitch;
-    Transform tip;
-    tip.m[1][1] = tip.m[2][2] = sim_math::cos(pitch);
-    tip.m[1][2] = sim_math::sin(pitch);
-    tip.m[2][1] = -tip.m[1][2];
-    Transform out = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, combine(i.home, tip));
+    Transform out = combine(i.moves == 2 ? stand({}, e.aim - e.aim0) : body, combine(i.home, pitched(pitch)));
     out.t = {e.at.x + arm.x, e.at.y + arm.y, e.at.z + arm.z};
     return out;
 }

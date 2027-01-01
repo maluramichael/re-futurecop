@@ -273,18 +273,40 @@ std::optional<float> World::height_at(const Triangle& t, float x, float z) {
     return u * t.a.y + v * t.b.y + (1 - u - v) * t.c.y;
 }
 
-bool World::under_ground(const Vec3& at) const {
+const World::Triangle* World::ground_below(const Vec3& at, float& height) const {
     const Cell* c = cell(at.x, at.z);
-    if (!c) return false;
-    std::optional<float> below, lowest;
+    if (!c) return nullptr;
+    const Triangle* below = nullptr;
+    const Triangle* lowest = nullptr;
+    float below_y = 0, lowest_y = 0;
     for (const std::uint32_t i : c->floors) {
-        if (floors_[i].actor) continue;  // lifts and decks are no ground
-        const std::optional<float> height = height_at(floors_[i], at.x, at.z);
-        if (!height) continue;
-        if (!lowest || *height < *lowest) lowest = height;
-        if (*height < at.y + 1.0f / 16 && (!below || *height > *below)) below = height;
+        const Triangle& t = floors_[i];
+        if (t.actor) continue;  // lifts and decks are no ground
+        const std::optional<float> y = height_at(t, at.x, at.z);
+        if (!y) continue;
+        if (!lowest || *y < lowest_y) {
+            lowest = &t;
+            lowest_y = *y;
+        }
+        if (*y < at.y + 1.0f / 16 && (!below || *y > below_y)) {
+            below = &t;
+            below_y = *y;
+        }
     }
-    return at.y < (below ? *below : lowest.value_or(0));
+    height = below ? below_y : lowest_y;
+    return below ? below : lowest;
+}
+
+bool World::under_ground(const Vec3& at) const {
+    float height = at.y;
+    ground_below(at, height);
+    return at.y < height;
+}
+
+Vec3 World::ground_normal(const Vec3& at) const {
+    float height = 0;
+    const Triangle* t = ground_below(at, height);
+    return t ? normal_of(t->a, t->b, t->c) : Vec3{0, 1, 0};
 }
 
 bool World::floor(float x, float z, float top, Floor& out) const {

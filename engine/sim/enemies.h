@@ -82,6 +82,7 @@ private:
     void arm(Enemy& enemy, const Actor& actor) const;
     void add_gun(Enemy& enemy, const Actor& actor, std::size_t offset, int part = -1) const;
     void move(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
+    void advance(Enemy& enemy, const Combat& combat, const Player& player, const World& world);
     // Whoever could be in the way of a vehicle, and the braking of all that drive.
     struct Obstacle;
     std::vector<Obstacle> obstacles(const Combat& combat, const Player& player) const;
