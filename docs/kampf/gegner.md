@@ -59,7 +59,7 @@ Ein Gegner hat bis zu vier Waffenblöcke (16 Bytes je Waffe, `formate.md`). Die 
 
 FCopLAPD.exe `0x424bc0` supplies the body matrix for path vehicle classes 5, 20 and 28 and foot soldiers (26). Flag `0x100` keeps the body upright, including when both bits are set. With `0x200` alone, the body uses a blend of its previous up axis and the terrain normal, three parts previous to one part terrain per update. Its forward axis lies in that plane, so it follows cross slopes as well. With neither bit, the program uses the path mover's pitch and roll. The engine uses the current segment's pitch and approximates this last case with zero roll. For vehicle hulls the simulation and renderer share the new pose, which replaces any terrain tilt already present at load. Mounted guns still have their own aiming angles. Tests `enemy_vehicle_model_follows_its_path_pitch`, `enemy_vehicle_fires_along_its_climbing_path` and `enemy_fire_sector_takes_the_height_along`.
 
-Measured with the oracle: vehicle 322 in `M3A` takes the beach's cross slope with `0x200` and stands upright with `0x300`. Carrier 32 in `M4A1` pitches up on the ramp with its stock flags and stands upright after setting `0x100`. Use actor matrix offset `0x2c` and skip the gun actor when reading the carrier.
+In the oracle, vehicle 322 in `M3A` follows the beach's cross slope with `0x200` and stands upright with `0x300`. Carrier 32 in `M4A1` pitches up on the ramp with its stock flags and stands upright after setting `0x100`. Use actor matrix offset `0x2c` and skip the gun actor when reading the carrier.
 
 ### Die Gegnerklassen von `M2C`
 
