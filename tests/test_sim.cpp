@@ -363,9 +363,26 @@ RE_TEST(a_raised_deck_lifts_each_of_its_floors) {
     for (const auto& [x, z] : {std::pair{3.5f, -5.5f}, {0.5f, -2.5f}, {7.5f, -5.5f}, {4.5f, -2.5f}}) {
         fcop::World::Floor f;
         const bool found = w.floor(x, z, 100, f);
-        check(found && f.actor == 7 && near_to(f.height, 2),
+        check(found && f.actor == 7 && near_to(f.height, 1.5f),
               "floor at " + std::to_string(x) + " " + std::to_string(z) + ": " + std::to_string(f.height));
     }
+}
+
+// The box of the submarine of mission 4: a top at 3.4863, which the program rounds to a 32nd of a cell.
+RE_TEST(a_walker_stands_on_the_top_of_a_deck_and_a_hover_floats_half_a_cell_over_it) {
+    fcop::Model model;
+    model.bounds = {{{0, 0.3047f, 0}, 0, {3, 0.6816f, 3}, 0}};
+    fcop::World w(flat(), fcop::Scene{});
+    fcop::Transform place;
+    place.t = {8, 2.5f, -8};
+    w.deck(7, model, place);
+    fcop::Player p;
+    p.place(8, -8, 0, w);
+    p.step(0, w);
+    check(p.on == 7 && p.y == 3.5f, "walker at " + std::to_string(p.y));
+    p.start_as_hover();
+    for (int i = 0; i < 10; ++i) p.step(0, w);
+    check(p.on == 7 && p.y == 3.5f + fcop::kHoverHeight, "hover at " + std::to_string(p.y));
 }
 
 RE_TEST(walker_finishes_its_step) {

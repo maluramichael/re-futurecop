@@ -816,8 +816,10 @@ RE_TEST_DATA(the_boss_of_mission_4_dives_out_of_reach) {
     check(high - low > 1, "it dives, from " + std::to_string(high) + " to " + std::to_string(low));
 }
 
-// In the running original (tools/oracle/scenarios/venice.txt) the walker takes hits on the deck for 175 steps.
-// The submarine waits at the quay with all 5000 points until the walker shoots it, then carries him along.
+// In the running original (tools/oracle/scenarios/venice.txt) the submarine waits at the quay with all 5000 points
+// until the player shoots it, 160 steps after he came aboard, and then carries him along; he takes hits meanwhile. Its
+// floor is at -1.531 at its middle, where it still leans a little: read as a hover, half a cell over it. Later a shell
+// of its own mortar, which comes down on the player, may scratch it: here in step 172.
 RE_TEST_DATA(the_walker_stands_on_the_submarine_of_mission_4_and_rides_along) {
     const Mission1 m(game_dir, L"OV");
     Sim s(m);
@@ -832,12 +834,12 @@ RE_TEST_DATA(the_walker_stands_on_the_submarine_of_mission_4_and_rides_along) {
     const fcop::Vec3 up = s.at(boss);
     check(std::abs(up.y + 2.5f) < 0.05f, "up at the quay, at " + std::to_string(up.y));
     s.player.place(up.x, up.z, 0, s.world);
-    check(s.player.on == boss && std::abs(s.player.y + 1.03f) < 0.05f, "on its deck at " + std::to_string(s.player.y));
+    check(s.player.on == boss && std::abs(s.player.y + 1.531f) < 0.05f, "on its deck at " + std::to_string(s.player.y));
     const auto ride = [&] {
         s.player.step(0, s.world);
         fight();
     };
-    for (int i = 0; i < 175; ++i) {
+    for (int i = 0; i < 160; ++i) {
         ride();
         const fcop::Body* hull = s.combat.body(boss);
         if (!hull || hull->vitals.hit_points != 5000) {

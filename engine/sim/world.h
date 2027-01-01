@@ -39,8 +39,8 @@ public:
     static bool is_deck(const Actor& actor);
     // Its floors, the tops of its model's boxes, where the model is now.
     void deck(std::uint32_t actor, const Model& model, const Transform& place);
-    // The highest floor at (x, z) that is not above top. false when there is none.
-    bool floor(float x, float z, float top, Floor& out) const;
+    // The highest floor at (x, z) that is not above top, decks among them or not. false when there is none.
+    bool floor(float x, float z, float top, Floor& out, bool decks = true) const;
     Vec3 ground_normal(const Vec3& at) const;
     // Whether an upright cylinder (feet at y) touches a wall or a solid actor. Edges lower than step do not count.
     bool touches(float x, float z, float y, float radius, float step, float tall) const;
@@ -105,7 +105,8 @@ private:
     struct Triangle {
         Vec3 a, b, c;
         std::uint8_t surface;
-        std::uint32_t actor;
+        std::uint32_t actor = 0;
+        bool deck = false;  // its height counts in 32nds of a cell
     };
     static std::optional<float> height_at(const Triangle& t, float x, float z);
     const Triangle* ground_below(const Vec3& at, float& height) const;
@@ -138,7 +139,7 @@ private:
     Cell* cell(int x, int z);
     const Cell* cell(int x, int z) const;
     const Cell* cell(float x, float z) const;
-    void add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor = 0);
+    void add_floor(const Triangle& t);
     void add_wall(const GroundFace& face);
     float wall_on_the_way(const Cell& cell, const Vec3& last, const Vec3& at) const;
     // The plane of the first wall the way from a to b crosses, at is where; 0 none.

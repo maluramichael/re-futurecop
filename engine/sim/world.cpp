@@ -12,7 +12,6 @@ namespace {
 constexpr std::uint8_t kNotSolid = 0x40;
 
 constexpr float kNowhere = -1e9f;  // the height of a floor that is gone
-constexpr float kOverDeck = 0.5f;
 
 bool is_platform(int kind) {
     return kind == 10 || kind == 12;
@@ -106,7 +105,7 @@ World::World(const Terrain& terrain, const Scene& scene)
         if (f.plane != 0) {
             add_wall(f);
         } else if (!(f.surface & kNotSolid)) {
-            for (int i = 1; i + 1 < f.corners; ++i) add_floor(f.v[0], f.v[i], f.v[i + 1], f.surface);
+            for (int i = 1; i + 1 < f.corners; ++i) add_floor({f.v[0], f.v[i], f.v[i + 1], f.surface});
         }
     }
     std::vector<std::pair<std::uint32_t, const Actor*>> actors;
@@ -151,7 +150,7 @@ std::vector<World::Triangle> World::floors_of(std::uint32_t actor, const Model& 
 }
 
 void World::add_platform(std::uint32_t actor, const Model& model, const Transform& place) {
-    for (const Triangle& t : floors_of(actor, model, place)) add_floor(t.a, t.b, t.c, t.surface, actor);
+    for (const Triangle& t : floors_of(actor, model, place)) add_floor(t);
 }
 
 void World::lay(std::uint32_t actor, const Model& model, const Transform& place) {
@@ -164,9 +163,9 @@ bool World::is_deck(const Actor& a) {
     return false;
 }
 
-// The program scans the boxes of an actor on its floor list and stands the player on the top of the one he is in, of a
-// model with several boxes without the first, which holds them all. Where it stands him is half a cell above that top:
-// measured in the running original on the submarine, a lift and a drawbridge of mission 4 (docs/kampf.md).
+// Program (FindFloorActorBelow 0x4542b0): an actor on the floor list carries the player on the top of the box he is in,
+// of a model with several boxes without the first, which holds them all. The height counts in 32nds of a cell. A hover
+// floats over it as over every floor (docs/kampf/floors.md).
 void World::deck(std::uint32_t actor, const Model& model, const Transform& place) {
     const std::size_t count = static_cast<std::size_t>(std::max(model.boxes, 1)), layer = model.bounds.size() / count;
     if (layer == 0) return;
@@ -174,13 +173,13 @@ void World::deck(std::uint32_t actor, const Model& model, const Transform& place
     for (std::size_t k = count > 1 ? 1 : 0; k < count; ++k) {
         // ponytail: the boxes of the first frame, that of the shown one if a deck ever animates.
         const FrameBound& b = model.bounds[k * layer];
-        const float y = b.centre.y + b.half.y + kOverDeck;
+        const float y = b.centre.y + b.half.y;
         const auto corner = [&](float x, float z) {
             return apply(place, {b.centre.x + x * b.half.x, y, b.centre.z + z * b.half.z});
         };
         const Vec3 a = corner(-1, -1), c = corner(1, 1);
-        out.push_back({a, corner(1, -1), c, 0, actor});
-        out.push_back({a, c, corner(-1, 1), 0, actor});
+        out.push_back({a, corner(1, -1), c, 0, actor, true});
+        out.push_back({a, c, corner(-1, 1), 0, actor, true});
     }
     set_floors(actor, out);
 }
@@ -202,7 +201,7 @@ void World::set_floors(std::uint32_t actor, const std::vector<Triangle>& fresh) 
                          cell.floors.push_back(index);
                  });
         }
-    for (; next < fresh.size(); ++next) add_floor(fresh[next].a, fresh[next].b, fresh[next].c, 0, actor);
+    for (; next < fresh.size(); ++next) add_floor(fresh[next]);
 }
 
 const World::Cell* World::cell(int x, int z) const {
@@ -226,12 +225,12 @@ void World::over(float west, float south, float east, float north, Fn fn) {
             if (Cell* c = cell(x, z)) fn(*c);
 }
 
-void World::add_floor(const Vec3& a, const Vec3& b, const Vec3& c, std::uint8_t surface, std::uint32_t actor) {
+void World::add_floor(const Triangle& t) {
     const std::uint32_t index = static_cast<std::uint32_t>(floors_.size());
-    floors_.push_back({a, b, c, surface, actor});
-    if (actor) of_actor_[actor].push_back(index);
-    over(std::min({a.x, b.x, c.x}), std::min({a.z, b.z, c.z}), std::max({a.x, b.x, c.x}) - 0.001f,
-         std::max({a.z, b.z, c.z}) - 0.001f, [index](Cell& cell) { cell.floors.push_back(index); });
+    floors_.push_back(t);
+    if (t.actor) of_actor_[t.actor].push_back(index);
+    over(std::min({t.a.x, t.b.x, t.c.x}), std::min({t.a.z, t.b.z, t.c.z}), std::max({t.a.x, t.b.x, t.c.x}) - 0.001f,
+         std::max({t.a.z, t.b.z, t.c.z}) - 0.001f, [index](Cell& cell) { cell.floors.push_back(index); });
 }
 
 // A wall is a standing rectangle or trapezoid: its two ends are the corners farthest apart on the map.
@@ -315,13 +314,15 @@ Vec3 World::ground_normal(const Vec3& at) const {
     return t ? normal_of(t->a, t->b, t->c) : Vec3{0, 1, 0};
 }
 
-bool World::floor(float x, float z, float top, Floor& out) const {
+bool World::floor(float x, float z, float top, Floor& out, bool decks) const {
     const Cell* c = cell(x, z);
     if (!c) return false;
     bool found = false;
     for (const std::uint32_t i : c->floors) {
         const Triangle& t = floors_[i];
-        const std::optional<float> height = height_at(t, x, z);
+        if (t.deck && !decks) continue;
+        std::optional<float> height = height_at(t, x, z);
+        if (height && t.deck) *height = std::floor(*height * 32 + 0.5f) / 32;
         if (!height || *height > top || (found && *height <= out.height)) continue;
         out = {*height, t.surface, normal_of(t.a, t.b, t.c), t.actor};
         found = true;
@@ -542,9 +543,10 @@ bool World::blocked(const Vec3& from, const Vec3& to, Vec3& at, bool floors) con
             at = {last.x + (at.x - last.x) * wall, last.y + (at.y - last.y) * wall, last.z + (at.z - last.z) * wall};
             return true;
         }
-        // A floor between the height before and the one now; bridges further up do not count.
+        // A floor between the height before and the one now; bridges further up do not count. Nor does a deck: the
+        // program tests a shot against the map (RaycastWorld 0x454790) and then against the bodies of the others.
         Floor f;
-        if (floors && floor(at.x, at.z, last.y + 0.3f, f) && f.height > at.y) return true;
+        if (floors && floor(at.x, at.z, last.y + 0.3f, f, false) && f.height > at.y) return true;
         last = at;
     }
     return false;

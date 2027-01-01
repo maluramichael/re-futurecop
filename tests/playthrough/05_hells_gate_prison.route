@@ -128,6 +128,7 @@ goto 129.9 -113.2
 hold action 8
 
 # West over the roofs. The box at 110 -130 calls two squads: wake them, step back and shoot them from there.
+hold none 36
 goto 116 -128
 goto 111 -129.5
 goto 118 -128
@@ -136,6 +137,7 @@ kill 218
 kill 218
 
 # The squads of the next box, then east along the south roof.
+hold none 33
 goto 103.5 -134.2
 goto 98 -144
 kill 220
@@ -144,7 +146,7 @@ goto 95 -150
 kill 221
 goto 98 -160
 goto 110 -159
-goto 122 -168
+goto 120.8 -168.7
 
 # Back west over the higher roof, the guns on the towers from afar, and round the tower in the south west.
 kill 38
@@ -192,6 +194,7 @@ goto 153.9 -90
 hold action 8
 
 # East and south round the last roof to the boss.
+hold none 131
 goto 158 -99
 goto 159 -100
 goto 159 -112
@@ -201,9 +204,9 @@ goto 145 -142
 goto 130 -144
 
 # The boss: three gunships, the first one shot brings the others within reach as well.
-goto 124 -144
+goto 124.3 -144.7
 blast 82
-blast 25
 blast 168
+blast 25
 hold none 300
 won

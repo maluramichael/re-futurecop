@@ -176,6 +176,7 @@ kill 292
 hold none 1
 
 # The room of the four switches over the moving platforms. The waits are tuned to their round.
+hold none 233
 goto 125.2 -104.1
 goto 126.47 -101.3
 hold none 1
@@ -277,7 +278,7 @@ goto 126.5 -106.0
 goto 129.5 -106.6
 goto 134 -106.7
 goto 136.5 -106.2
-hold none 15
+hold none 163
 goto 136.5 -108.25
 hold action 1
 hold none 9
@@ -325,7 +326,7 @@ hold none 1
 goto 136.5 -106.0
 goto 136.5 -101.3
 hold none 1
-hold none 183
+hold none 103
 goto 136.5 -99.9
 hold action 1
 hold none 9
