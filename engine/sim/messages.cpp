@@ -30,6 +30,11 @@ constexpr int kEnemyOrders[] = {
     kHunt,  kGoToNode,    kSwitchWeapons,   kPopUp,           kPopUpPace,       kSpeed,     kWeapon,
     kStill, kTargetFirst, kTargetFirst + 1, kTargetFirst + 2, kTargetFirst + 3, kTargetLast};
 
+// The turrets that stand. Program: they know the messages 41 to 46 and those of their weapons (0x41c830), no path's.
+bool stands(int kind) {
+    return kind == 6 || kind == 8 || kind == 30 || kind == 33 || kind == 36;
+}
+
 const char* receiver(int op) {
     return op == kToGroup ? "group " : op == kToTeam ? "team " : "";
 }
@@ -240,8 +245,11 @@ bool Triggers::apply(std::uint32_t target, int message, int value, World& world,
             view_ = value;
             return true;
         case kGoOrStop:
-            // Mission 4 sends it to a prop and a trigger box as well, which have nowhere to go in the original either.
-            if (actor->kind == kPropClass || actor->kind == kFloorClass || actor->kind == kBoxClass) return true;
+            // Mission 4 sends it to a prop and a trigger box as well, mission 8 to a turret (113), which have nowhere
+            // to go in the original either.
+            if (actor->kind == kPropClass || actor->kind == kFloorClass || actor->kind == kBoxClass ||
+                stands(actor->kind))
+                return true;
             return enemies_->order(target, message, value);
         case kSlide:
         case kLift:

@@ -107,7 +107,7 @@ Eine Nachricht (0x38) geht an jeden lebenden Aktor mit der Nummer, bei Spawnern 
 |---|---|---|
 | 2 | Actor on a path | heads at every junction for the nearest actor of class v (1: the walker). The message replaces mode (number - 1) and value of its path record, range and chance stay ([kampf/gegner.md](../kampf/gegner.md), Which way). The program knows 1 to 7 and 10 to 15, the files send only 2 and 7. `M4A1`: actor 66 sends 250 when it is destroyed (test `a_vehicle_of_mission_8_comes_after_the_walker`) |
 | 7 | Actor on a path | heads for node v of its net, like message 2 |
-| 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an |
+| 19 | Aktor auf Weg | 0 anhalten, sonst losfahren. Mit Bit `0x40` im Wegfeld 32 wartet er von Anfang an. Stehende Türme (6, 8, 30, 33, 36) hören sie nicht (`0x41c830`), `M4A1` schickt sie dem Turm 113 |
 | 22 | Aktor auf Weg | Tempo: (v × 10496 / 300) / 16 Einheiten je Takt |
 | 30 | Aktor mit Waffen | 0 Waffen aus, sonst an (Waffenflag `0x100`) |
 | 31 bis 35 | Aktor mit Waffen | wen die Waffen suchen: Klasse, Aktornummer, Gruppe (Feld 9), Team oder Teammaske v, wie die Zielart im Waffenblock |

@@ -1165,6 +1165,17 @@ RE_TEST_DATA(every_message_of_mission_8_has_an_effect) {
     check(sent.count(2), "the message that sends a vehicle after the walker is among them");
 }
 
+// Box 265 tells group 30 to go and to fire. The turret 113 is in it and stands: that is no message the engine misses.
+RE_TEST_DATA(a_turret_of_mission_8_that_is_told_to_go_stays_where_it_is) {
+    const Mission1 m(game_dir, L"M4A1");
+    Sim s(m);
+    const fcop::Vec3 before = s.at(113);
+    press(s, 265);
+    s.step();
+    check(s.triggers.unhandled().empty(), "both messages are known");
+    check(s.at(113).x == before.x && s.at(113).z == before.z, "it stands where it stood");
+}
+
 // A script asks for a sound by writing its number into the fourth pointed variable.
 RE_TEST_DATA(a_box_of_mission_8_asks_for_a_sound_once) {
     const Mission1 m(game_dir, L"M4A1");
