@@ -72,8 +72,8 @@ public:
     bool clear(int quiet);
     // One line of a route: "hold <buttons> <steps>", "goto <x> <z>", "drive <x> <z>", "kill <actor>", "blast <actor>"
     // (kill with the heavy weapon too), "clear <quiet steps>", "thrift", "save", "cheat <1 to 4 ...>" (the PC cheat
-    // with those F keys) or "won", all a player can do, and "tough": from there on no combat damage and no actor in the
-    // way. false for anything else and when a command did not come to its end.
+    // with those F keys) or "won", all a player can do. false for anything else and when a command did not come to its
+    // end.
     bool command(const std::string& line);
     static bool is_command(const std::string& line);
     // Calls picture after every so many steps of the commands above, with the frame ready to be captured.

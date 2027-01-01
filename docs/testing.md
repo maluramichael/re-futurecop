@@ -13,7 +13,7 @@ The automated tests know that a mission can be won. They do not know whether the
 
 You do not have to finish a mission. Ten minutes in one place, looked at closely, help more than a quick run through all of them.
 
-**What the release can play.** Release 0.6.0 has all eight Crime War missions and Precinct Assault against Sky Captain, with music from your copy. Our autopilot wins all eight, in missions 5 to 8 only with combat damage off. Two-player mode is still missing. Say whether you used the release or a [build from source](building.md).
+**What the release can play.** Release 0.6.0 has all eight Crime War missions and Precinct Assault against Sky Captain, with music from your copy. Our autopilot wins all eight. Two-player mode is still missing. Say whether you used the release or a [build from source](building.md).
 
 ## Crime War
 

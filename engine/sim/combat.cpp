@@ -309,7 +309,7 @@ void Combat::rearm(Player& player) {
 }
 
 void Combat::wound(Player& player, int points, std::uint32_t by) {
-    if (spares || player.unhurt || player.shield > 0) return;
+    if (player.unhurt || player.shield > 0) return;
     if (points > 0 && by) walker_hit_by_ = by;
     player.health = std::max(0.0f, player.health - points / player_points_);
 }

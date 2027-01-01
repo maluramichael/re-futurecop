@@ -438,7 +438,6 @@ void World::meet(const Solid& s, const Body& body, Fn hit) {
 // Every part box the body is in pushes it out along the axes of the actor.
 // ponytail: walks every solid once a step, a grid when a mission makes that show.
 void World::push(const Body& body, Contact& out) const {
-    if (ghost) return;
     for (const Solid& s : solids_) {
         if (!s.blocks) continue;
         bool hit = false;

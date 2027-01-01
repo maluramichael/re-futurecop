@@ -227,8 +227,8 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
     }
     say(options.music ? "background music: of the missions" : "background music: left out");
 
-    std::string chapters, helps;
-    int helped = 0, code = 0;
+    std::string chapters;
+    int code = 0;
     std::string end = "no mission";
     for (const int index : stages) {
         const fcop::Stage* stage = index < 0 ? nullptr : &fcop::kStages[index];
@@ -260,10 +260,6 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
             const std::string what = describe(line);
             if (!what.empty())
                 caption = name + "  " + std::to_string(at + 1) + "/" + std::to_string(lines.size()) + "  " + what;
-            if (line == "tough") {
-                ++helped;
-                helps += title + ": no combat damage from line " + std::to_string(at + 1) + " on\n";
-            }
             if (line == "where") {
                 say(mission.where());
             } else if (!mission.command(line)) {
@@ -289,8 +285,7 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
 
     const std::string notes = "Future Cop autopilot run, engine " FUTURECOP_VERSION "\nlength " +
                               clock_text(recording.seconds()) + " at speed " + std::to_string(options.speed) + ", " +
-                              clock_text(recording.seconds_at_1x()) + " of play\nend: " + end +
-                              "\nhelps: " + std::to_string(helped) + "\n" + helps + "\n" + chapters;
+                              clock_text(recording.seconds_at_1x()) + " of play\nend: " + end + "\n\n" + chapters;
     const std::wstring::size_type dot = video.rfind(L'.');
     const std::wstring beside = video.substr(0, dot) + L".txt";
     if (FILE* f = _wfopen(beside.c_str(), L"wb")) {

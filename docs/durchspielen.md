@@ -43,7 +43,6 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | `save` | ab hier hebt er die Munition der Heavy-Waffe für `blast` auf |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
 | `cheat <1 bis 4 ...>` | tippt den PC-Cheat mit F10 und diesen F-Tasten (erst F6, am Ende F5); scheitert bei unbekanntem Code |
-| `tough` | ab hier nimmt der Walker keinen Kampfschaden mehr und kein Aktor hält ihn auf. Zum Messen, keine Route nutzt es |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 
 ## Weg durch Griffith Park
@@ -145,7 +144,7 @@ Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skrip
 
 Am tiefsten steht die Panzerung vor Station 132, bei etwa 8 Prozent, am Ende bleiben etwa 21 Prozent. Die Stationen geben erst etwas, wenn der Walker gerade auf sie zugeht. Lift 98 fährt nur einmal: wer von den Dächern auf die Ebene von Station 104 fällt, findet keinen Weg zurück (so lief es beim Autopiloten).
 
-**Warum nicht normal:** dort haben die Gunships 1000 statt 800 Trefferpunkte, und Station 104 und die Munition 293 fehlen. Eine auf normal abgestimmte Fassung der Route brachte den Walker mit etwa 80 Prozent Panzerung zum Boss. Der Kampf kostet einen stehenden Walker dort an jedem versuchten Platz mehr als 100 Prozent (gemessen mit `tough`), und beim Ausweichen mit `clear` stirbt er. Der Autopilot schafft es dort noch nicht, für einen Spieler sagt das nichts.
+**Warum nicht normal:** dort haben die Gunships 1000 statt 800 Trefferpunkte, und Station 104 und die Munition 293 fehlen. Eine auf normal abgestimmte Fassung der Route brachte den Walker mit etwa 80 Prozent Panzerung zum Boss. Der Kampf kostet einen stehenden Walker dort an jedem versuchten Platz mehr als 100 Prozent (gemessen ohne Kampfschaden, mit einer inzwischen entfernten Hilfe), und beim Ausweichen mit `clear` stirbt er. Der Autopilot schafft es dort noch nicht, für einen Spieler sagt das nichts.
 
 ## Weg durch Studio City
 
@@ -201,7 +200,7 @@ Alles **belegt** durch den Test `the_autopilot_wins_mission_8`, er prüft auch d
 | Treppe | fällt 429, heben sich südlich des Hofs drei Platten zu Stufen. Vorher an die drei Stationen, dann hinauf, auf die Mauer springen und in den Hof. Das Tor 418 ist von außen zu |
 | Boss | Box 401 öffnet das Tor und weckt die Konsole 203, danach kommen 412 und 400. Vor der letzten durch das Tor hinaus zur Panzerung an Station 19 |
 
-Der Platz vor jeder Konsole entscheidet: 412 kostet von `86 -84` etwa 40 Prozent Panzerung, von `88 -79.3` überlebt der Walker sie nicht. Die Raketen gehen nur auf die Konsolen (`save`, dann `blast`), sonst verbrauchen die kleinen Flieger sie und für die dritte bleibt zu wenig. Mit `tough` ging der Walker durch das geschlossene Tor in den Hof, die Treppe brauchte er deshalb nicht.
+Der Platz vor jeder Konsole entscheidet: 412 kostet von `86 -84` etwa 40 Prozent Panzerung, von `88 -79.3` überlebt der Walker sie nicht. Die Raketen gehen nur auf die Konsolen (`save`, dann `blast`), sonst verbrauchen die kleinen Flieger sie und für die dritte bleibt zu wenig.
 
 ## Grenzen des Autopiloten
 

@@ -72,7 +72,6 @@ In a mission. `hold`, `drive`, `goto`, `kill`, `blast` and `clear` compute their
 | `thrift` | from here on fire only with a clear line to the target |
 | `save` | from here on keep the heavy weapon for `blast` |
 | `cheat <digits>` | the cheat code of the original made of the digits 1 to 4, entered through F6, F1 to F4 and F5 |
-| `tough` | a help: from here on no combat damage and no actor in the way |
 | `boost` | power up all three weapons |
 | `die` | armour to zero |
 | `place <x> <z> [heading]` | put the player there, also where no way leads; heading 4096 per turn, 0 east, 1024 south |
@@ -82,7 +81,7 @@ In a mission. `hold`, `drive`, `goto`, `kill`, `blast` and `clear` compute their
 
 ## Video of the autopilot
 
-`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route, weapons and difficulty (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The sound is that of the missions, with `-showcase-nomusic` without their music. The video shows no films yet. Beside the video, `<name>.txt` holds length, speed, ending, the number of helps (`tough`) and the time marks of the missions.
+`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route, weapons and difficulty (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The sound is that of the missions, with `-showcase-nomusic` without their music. The video shows no films yet. Beside the video, `<name>.txt` holds length, speed, ending and the time marks of the missions.
 
 ## futurecop.ini
 

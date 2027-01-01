@@ -67,10 +67,9 @@ constexpr const char* kRoute7 = "07_lax_spaceport_1.route";
 constexpr const char* kRoute7b = "07_lax_spaceport_2.route";
 constexpr const char* kRoute8 = "08_long_beach.route";
 
-// A route only does what a player can do (no place, die or radio), except "tough".
+// A route only does what a player can do (no place, die or radio).
 void only_a_players_commands(const char* name) {
-    const std::set<std::string> kVerbs = {"hold",  "goto",   "drive", "kill",  "blast",
-                                          "clear", "thrift", "save",  "tough", "won"};
+    const std::set<std::string> kVerbs = {"hold", "goto", "drive", "kill", "blast", "clear", "thrift", "save", "won"};
     const std::vector<std::string> lines = route(name);
     check(!lines.empty() && lines.back() == "won",
           std::string("the route is there and ends with the victory: ") + name);
@@ -477,7 +476,7 @@ RE_TEST_DATA(mission_5_follows_the_difficulty) {
                   (mission.combat().body(293) != nullptr) == (difficulty == 2),
               "the stations 104 and 293" + on);
         mission.place(124, -144);
-        check(mission.command("tough") && mission.command("hold none 20"), "the box is reached" + on);
+        check(mission.command("hold none 20"), "the box is reached" + on);
         for (const int gunship : {82, 25, 168}) {
             const fcop::Body* body = mission.combat().body(0x10000 + gunship);  // the spawner's copy
             check(body && body->full == points,
@@ -1078,10 +1077,9 @@ RE_TEST_DATA(the_shore_of_mission_3_empties_behind_one_walker) {
         const fcop::Body* body = mission.combat().body(138);
         return body && body->alive;
     };
-    mission.command("tough");
     check(there(), "actor 138 stands behind the zone");
     mission.place(126.5f, -139);
-    mission.hold(0, 250);
+    check(mission.command("hold none 250"), "the walker lives through the wait");
     check(!there(), "gone behind the walker: " + mission.where());
 }
 

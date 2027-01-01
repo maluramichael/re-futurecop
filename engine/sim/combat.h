@@ -226,8 +226,6 @@ struct Mark {
 
 class Combat {
 public:
-    // ponytail: "tough" of the route tests, nothing they fire or bump costs health. Goes when the routes survive.
-    bool spares = false;
     // Weapons that need an effect definition (the flamethrower) take it from effects. Difficulty: the player's
     // ammunition and armour grow with it (0 hard, 1 normal, 2 easy).
     explicit Combat(const Scene& scene, const Loadout& weapons = kStartLoadout, const EffectData* effects = nullptr,
