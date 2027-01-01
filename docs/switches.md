@@ -82,7 +82,7 @@ In a mission. `hold`, `drive`, `goto`, `kill`, `blast` and `clear` compute their
 
 ## Video of the autopilot
 
-`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route and weapons (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The sound is that of the missions, with `-showcase-nomusic` without their music. The video shows no films yet. Beside the video, `<name>.txt` holds length, speed, ending, the number of helps (`tough`) and the time marks of the missions.
+`-showcase-record` (`app/showcase.cpp`, needs `ffmpeg` in PATH) records the autopilot run: every mission with its route, weapons and difficulty (`app/stages.h`, the routes are inside the EXE), with `-level` only that map, with `-level` and `-script` the lines of that file. The engine draws 1920x1080 unseen at 30 pictures a second, a software mixer (`engine/platform/mixer.h`) delivers the sound without a sound device. The current step stands at the top right, a title card before every mission. Pictures are taken after the logic steps, so the run is the same as without recording. The sound is that of the missions, with `-showcase-nomusic` without their music. The video shows no films yet. Beside the video, `<name>.txt` holds length, speed, ending, the number of helps (`tough`) and the time marks of the missions.
 
 ## futurecop.ini
 

@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** die Routen der Einsätze 1 bis 4 und 6 bis 8. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. **Hilfen: 1**, nur in der Route des Einsatzes 5: sie beginnt mit `tough` (Kampfschaden zählt nicht, Aktoren halten den Walker nicht auf). Ob der Walker diesen Weg überlebt, prüft derzeit kein Durchspiel. Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
+Der Autopilot spielt alle acht Einsätze (`M2C`, `M3A`, `M3B`, `OV`, `M1A1`, `Un`, `LAX1` mit `LAX2` und `M4A1`) vom Start bis zum Sieg, nur mit dem, was ein Spieler hat: Tasten und die Drehung von Maus oder Stick. Kein `place`, kein gesetzter Zustand. **Ohne Hilfen:** alle Routen. Der Walker nimmt Schaden, Aktoren sind fest, ein Tod zählt als Fehlschlag. Die Stufe ist normal, nur Einsatz 5 läuft auf leicht (Grund im Abschnitt Hell's Gate Prison). Die Kontaktregeln selbst prüft `tests/test_sim.cpp`.
 
 ## Aufruf
 
@@ -15,7 +15,7 @@ futurecop.exe -data <Ordner> -level M2C -play -script tests/playthrough/01_griff
 futurecop.exe -data <Ordner> -level M3A -play -script tests/playthrough/02_zuma_beach.route
 futurecop.exe -data <Ordner> -level M3B -play -weapons 0 3 0 -script tests/playthrough/03_la_brea_tar_pits.route
 futurecop.exe -data <Ordner> -level OV -play -weapons 0 2 2 -script tests/playthrough/04_venice_beach.route
-futurecop.exe -data <Ordner> -level M1A1 -play -weapons 2 0 0 -script tests/playthrough/05_hells_gate_prison.route
+futurecop.exe -data <Ordner> -level M1A1 -play -difficulty 2 -weapons 2 0 0 -script tests/playthrough/05_hells_gate_prison.route
 futurecop.exe -data <Ordner> -level Un -play -script tests/playthrough/06_studio_city.route
 futurecop.exe -data <Ordner> -level LAX1 -play -script tests/playthrough/07_lax_spaceport_1.route
 futurecop.exe -data <Ordner> -level LAX2 -play -script tests/playthrough/07_lax_spaceport_2.route
@@ -43,7 +43,7 @@ Die Dateien in `tests/playthrough` werden zur Laufzeit gelesen, Änderungen brau
 | `save` | ab hier hebt er die Munition der Heavy-Waffe für `blast` auf |
 | `hold <Tasten> <Schritte>` | hält Tasten, etwa die Aktionstaste an einer Station |
 | `cheat <1 bis 4 ...>` | tippt den PC-Cheat mit F10 und diesen F-Tasten (erst F6, am Ende F5); scheitert bei unbekanntem Code |
-| `tough` | ab hier nimmt der Walker keinen Kampfschaden mehr und kein Aktor hält ihn auf |
+| `tough` | ab hier nimmt der Walker keinen Kampfschaden mehr und kein Aktor hält ihn auf. Zum Messen, keine Route nutzt es |
 | `won` | scheitert, wenn der Einsatz nicht gewonnen ist |
 
 ## Weg durch Griffith Park
@@ -129,18 +129,23 @@ Panzerung von den Stationen 266 (am letzten Zaun) und 184 (Ende des Gangs), dazu
 
 ## Weg durch Hell's Gate Prison
 
-Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung (offen ist nur die 91 an den Wärter). Waffen: Gatling-Laser, Hellfire, Mörser (`-weapons 2 0 0`).
+Alles **belegt** durch den Test, er prüft auch die Ausgabe auf unbekannte Skriptbytes und Nachrichten ohne Wirkung (offen ist nur die 91 an den Wärter). Waffen: Gatling-Laser, Hellfire, Mörser (`-weapons 2 0 0`), Stufe **leicht** (`-difficulty 2`).
 
 | Abschnitt | Was nötig ist |
 |---|---|
 | Start im Süden | als Hover nach Westen zum Gefängnis, dann zu Fuß |
 | Verladeplattform | Lift 67 hoch, die drei Schalter, nach dem letzten fährt das Shuttle 144 los und öffnet die Tore |
-| Sporthof | die vier Figuren um den Wärter abschießen, er läuft an seinen Platz und gibt Lift 63 frei |
+| Sporthof | ausweichend räumen (`clear`), auch die vier Figuren um den Wärter, er läuft an seinen Platz und gibt Lift 63 frei |
+| Zurück zur Plattform | Panzerung an Station 107, über Lift 67 zur Verstärkung der Gatling an Station 54 |
 | Obere Ebene | Box 330 gibt Lift 249 frei, bei Box 266 kommen die zwei Flugzeuge |
-| Dach | Lift 98 hoch, `thrift` spart Munition, das Flugzeug 53 nimmt das Kraftfeld weg |
+| Dach | Lift 98 hoch, das Flugzeug 53 nimmt das Kraftfeld weg, dann Panzerung an Station 90 |
+| Dachrunde | die Trupps 96, 218, 220, 221 und 38 aus der Distanz, um den Südwesten und an der Nordwand nach Osten |
+| Vor dem Boss | die Trupps 203 und 321 von der Ecke (145, -91) aus, danach Panzerung an Station 132 |
 | Boss | bei (124, -144) kommen die drei Gunships, das erste abzuschießen bringt die anderen in Reichweite |
 
-Am Ende bleiben etwa 30 Prozent der Gatling-Munition. Munition gibt es auf der Route an keiner Station.
+Am tiefsten steht die Panzerung vor Station 132, bei etwa 8 Prozent, am Ende bleiben etwa 21 Prozent. Die Stationen geben erst etwas, wenn der Walker gerade auf sie zugeht. Lift 98 fährt nur einmal: wer von den Dächern auf die Ebene von Station 104 fällt, findet keinen Weg zurück (so lief es beim Autopiloten).
+
+**Warum nicht normal:** dort haben die Gunships 1000 statt 800 Trefferpunkte, und Station 104 und die Munition 293 fehlen. Eine auf normal abgestimmte Fassung der Route brachte den Walker mit etwa 80 Prozent Panzerung zum Boss. Der Kampf kostet einen stehenden Walker dort an jedem versuchten Platz mehr als 100 Prozent (gemessen mit `tough`), und beim Ausweichen mit `clear` stirbt er. Der Autopilot schafft es dort noch nicht, für einen Spieler sagt das nichts.
 
 ## Weg durch Studio City
 

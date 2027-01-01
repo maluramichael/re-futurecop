@@ -1,15 +1,13 @@
-# Mission 5 (M1A1), Hell's Gate Prison, from its start to the win, with the Gatling Laser picked in the menu
+# Mission 5 (M1A1), Hell's Gate Prison, from its start to the win, on easy and with the Gatling Laser picked in the menu
 # (weapons 2 0 0). One command a line, played by the autopilot with a player's keys: goto walks, drive goes straight on
-# (the hover), kill shoots at one actor, thrift keeps the rounds for what is in sight. Read by tests/test_mission.cpp.
-
-# The route is not tuned to solid actors yet: the walker takes no combat damage and no actor stops it.
-tough
+# (the hover), kill and blast shoot at one actor, clear at all in sight, thrift keeps the rounds for what is in sight.
+# Read by tests/test_mission.cpp.
 
 # As a hover from the start west to the prison, then on foot.
 drive 138 -163
 drive 138 -156
 drive 138 -150
-hold none 130
+hold none 60
 drive 134 -151.8
 drive 124 -152
 drive 118 -152
@@ -18,11 +16,12 @@ drive 106 -148
 hold transform 2
 hold none 60
 
-# East through the yard to lift 67.
+# East through the yard to lift 67, through the gap between the two parked vehicles.
 goto 106 -136
 goto 130 -135
-goto 140 -126
-goto 140 -117
+goto 137.7 -127
+goto 137.7 -123
+goto 139 -117
 goto 140 -105
 goto 151.5 -105.5
 hold action 2
@@ -40,48 +39,171 @@ hold action 2
 goto 155.5 -101.5
 hold none 500
 
-# Through the doors behind the shuttle, into the sports yard.
+# Through the doors behind the shuttle, into the sports yard, and clear it: the four figures around the warden in blue
+# (their fall opens the warden's way) and the guard he brakes for. The warden walks to his place and frees lift 63.
 goto 141 -108
 goto 141 -104
 goto 130 -104.4
 goto 126 -104
 goto 114 -104
-goto 112 -114
-
-# The four figures around the warden in blue. Their fall opens the warden's way.
+clear 60
+goto 112 -110
+clear 100
 goto 112.8 -117
 kill 276
 kill 277
 kill 279
 kill 280
-# He brakes for the guard who waits outside.
 kill 166
+clear 200
 
-# The warden walks to his place and frees lift 63, it goes up on the action key.
-hold none 400
+# Back for the armour of station 107, then up lift 67 again and from its deck to the stronger gun of station 54.
+goto 114 -104
+goto 126 -104
+goto 130 -104.4
+goto 141 -104
+goto 151 -112
+goto 151 -117
+goto 151.88 -119.6
+hold forward 8
+hold none 30
+hold action 8
+hold none 60
+goto 151 -104
+goto 151.5 -105.5
+hold action 2
+goto 152.9 -103
+hold action 2
+hold none 100
+goto 155.5 -109.5
+goto 153 -111.7
+hold none 20
+hold action 2
+hold none 180
+goto 153.3 -112.3
+hold none 10
+hold action 8
+hold none 60
+
+# Lift 63 goes up on the action key.
+goto 141 -104
+goto 130 -104.4
+goto 114 -104
+goto 112 -114
 goto 107 -122.6
 hold action 2
-hold none 450
+kill 161
+hold none 350
 
-# The upper level: the box by the north wall frees lift 249, further south the two planes over the roof come.
+# The upper level: round by the north wall, its box frees lift 249, further south the two planes over the roof come.
+goto 95 -126
+goto 91.5 -119
+goto 91.6 -106
+kill 234
+goto 92 -98
+goto 113 -95
+goto 122 -89.5
+goto 139 -88.5
 goto 143 -93.5
-hold none 100
 goto 146 -121
 
-# The lift up to the roof.
+# The lift up to the roof. It goes only once: the armour of station 104 on the level below is out of reach from now on.
 goto 146 -126.9
 hold action 2
 hold none 300
 
-# The plane that holds the force field: its death frees the way on.
+# The soldiers by the lift, then the plane that holds the force field: its death frees the way on.
 thrift
+goto 142 -126
+kill 20
+kill 65
+kill 58
 goto 138 -126
+kill 313
 kill 53
+
+# Armour from station 90, straight on to it, with the other plane firing.
+goto 131.5 -114
+goto 129.9 -113.2
+hold action 8
+
+# West over the roofs. The box at 110 -130 calls two squads: wake them, step back and shoot them from there.
+goto 116 -128
+goto 111 -129.5
+goto 118 -128
+kill 96
+kill 218
+kill 218
+
+# The squads of the next box, then east along the south roof.
+goto 103.5 -134.2
+goto 98 -144
+kill 220
+kill 221
+goto 95 -150
+kill 221
+goto 98 -160
+goto 110 -159
+goto 122 -168
+
+# Back west over the higher roof, the guns on the towers from afar, and round the tower in the south west.
+kill 38
+goto 104 -171
+kill 177
+hold none 30
+goto 93 -171.5
+kill 288
+kill 286
+goto 82 -164
+goto 91 -163
+
+# Stay on the upper edge here: straight on leads down and round the whole south again.
+goto 90 -160
+goto 88 -156
+goto 91 -153
+goto 90 -149
+
+# North past the presses, then east along the north wall, past the row of guns in the floor.
+goto 90 -137
+goto 87 -134
+goto 87 -104
+goto 88 -98
+goto 90 -93
+hold none 80
+goto 105 -93
+goto 109 -92
+goto 117 -96
+goto 121 -96
+goto 138 -93
+
+# The last two squads, six soldiers each, guard station 132. From this corner few of them see the walker. Left alive
+# they take half of the armour on the way out.
+goto 145 -91
+kill 203
+kill 321
+kill 203
+kill 321
+kill 203
+kill 321
+
+# Armour from station 132: it serves only who walks straight up to it.
+goto 153.5 -92
+goto 153.9 -90
+hold action 8
+
+# East and south round the last roof to the boss.
+goto 158 -99
+goto 159 -100
+goto 159 -112
+goto 157 -130
+goto 153 -141
+goto 145 -142
+goto 130 -144
 
 # The boss: three gunships, the first one shot brings the others within reach as well.
 goto 124 -144
-kill 82
-kill 25
-kill 168
-hold none 600
+blast 82
+blast 25
+blast 168
+hold none 300
 won

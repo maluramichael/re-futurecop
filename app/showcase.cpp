@@ -248,7 +248,8 @@ int run_showcase(const Showcase& options, const fcop::GameData& game, void (*say
         recording.card(title);
         const int picked[3] = {stage ? stage->weapons[0] : 0, stage ? stage->weapons[1] : 0,
                                stage ? stage->weapons[2] : 0};
-        Mission mission(window, std::move(level), false, say, fcop::loadout(picked));
+        Mission mission(window, std::move(level), false, say, fcop::loadout(picked), 0,
+                        stage ? stage->difficulty : fcop::kNormal);
 
         const std::vector<std::string> lines = commands(options.script.empty() ? route_of(index) : options.script);
         std::size_t at = 0;

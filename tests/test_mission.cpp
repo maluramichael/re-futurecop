@@ -128,8 +128,8 @@ Part part_of(const char* route_name) {
     return part;
 }
 
-// The map, route and weapons of a stage are those the video records (app/stages.h). false when only a part of the
-// route was asked for and its end was not reached: then there is nothing to say about the whole mission.
+// The map, route, weapons and difficulty of a stage are those the video records (app/stages.h). false when only a part
+// of the route was asked for and its end was not reached: then there is nothing to say about the whole mission.
 bool plays_to_the_victory(const std::string& game_dir, const fcop::Stage& stage) {
     _putenv_s("FUTURECOP_BACKGROUND", "1");
     fcop::GameData game;
@@ -144,7 +144,7 @@ bool plays_to_the_victory(const std::string& game_dir, const fcop::Stage& stage)
     const fcop::Image black{640, 480, std::vector<std::uint32_t>(640u * 480u, 0)};
     fcop::Window window(L"test", 640, 480, black);
     said.clear();
-    Mission mission(window, std::move(level), false, say, fcop::loadout(stage.weapons));
+    Mission mission(window, std::move(level), false, say, fcop::loadout(stage.weapons), 0, stage.difficulty);
     // Every run notes its ways next to the program, a part run takes those of the run before.
     const std::wstring notes = fcop::test::exe_folder() + L"\\" + fcop::test::wide(stage.route) + L".ways";
     fcop::test::WayBook book;
