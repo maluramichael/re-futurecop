@@ -520,14 +520,17 @@ void World::remove(std::uint32_t actor) {
         if (t.actor == actor) t.a.y = t.b.y = t.c.y = kNowhere;
 }
 
-// ponytail: a walk over all floors, for the handful of lifts of a mission.
+// Through the actor's own floors, not all of the map's: a lift moves every step. Actor 0 is the ground, which has no
+// index and never rises.
 void World::raise(std::uint32_t actor, float dy) {
-    for (Triangle& t : floors_)
-        if (t.actor == actor) {
-            t.a.y += dy;
-            t.b.y += dy;
-            t.c.y += dy;
-        }
+    const auto own = of_actor_.find(actor);
+    if (own == of_actor_.end()) return;
+    for (const std::uint32_t index : own->second) {
+        Triangle& t = floors_[index];
+        t.a.y += dy;
+        t.b.y += dy;
+        t.c.y += dy;
+    }
 }
 
 void World::shift(std::uint32_t actor, const Vec3& by) {

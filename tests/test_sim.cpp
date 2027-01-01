@@ -350,6 +350,24 @@ RE_TEST(a_grazed_wall_turns_the_body_along_it) {
     }
 }
 
+// A lift rises with every floor it has, not only with the one under its middle: a deck of two boxes, whose tops are
+// two triangles each, one to the south east and one to the north west of the diagonal.
+RE_TEST(a_raised_deck_lifts_each_of_its_floors) {
+    fcop::Model model;
+    model.boxes = 3;  // the whole, then the two parts
+    model.bounds = {
+        {{4, 0, -4}, 0, {4, 0.5f, 2}, 0}, {{2, 0, -4}, 0, {2, 0.5f, 2}, 0}, {{6, 0, -4}, 0, {2, 0.5f, 2}, 0}};
+    fcop::World w(flat(), fcop::Scene{});
+    w.deck(7, model, fcop::Transform{});
+    w.raise(7, 1);
+    for (const auto& [x, z] : {std::pair{3.5f, -5.5f}, {0.5f, -2.5f}, {7.5f, -5.5f}, {4.5f, -2.5f}}) {
+        fcop::World::Floor f;
+        const bool found = w.floor(x, z, 100, f);
+        check(found && f.actor == 7 && near_to(f.height, 2),
+              "floor at " + std::to_string(x) + " " + std::to_string(z) + ": " + std::to_string(f.height));
+    }
+}
+
 RE_TEST(walker_finishes_its_step) {
     const fcop::Terrain t = flat();
     fcop::World w(t, fcop::Scene{});
