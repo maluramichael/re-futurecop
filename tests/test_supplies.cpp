@@ -112,6 +112,7 @@ struct Ground {
         // A box of one cell with the four tracks of a station: rest, opening, open, closing; 30 ticks a frame as
         // in the station model Cobj 127.
         fcop::Model box;
+        box.bounds.push_back({{0, 0.5f, 0}, 1, {0.5f, 0.5f, 0.5f}, 0.75f});
         box.shapes.push_back({});
         for (int i = 0; i < 8; ++i)
             box.shapes[0].push_back({(i & 1) ? 0.5f : -0.5f, (i & 2) ? 1.0f : 0.0f, (i & 4) ? 0.5f : -0.5f});
@@ -212,6 +213,44 @@ RE_TEST(station_far_away_stays_closed) {
     Game g(station(kArmourUp, -1), 9);  // 5 cells, more than 3.6 and the walker's radius
     g.hold(0, 10);
     check(g.state() == fcop::Station::State::Closed, "closed");
+}
+
+RE_TEST(station_reach_on_level_ground) {
+    using S = fcop::Station::State;
+    Game g(station(kArmourUp, -1), 8);
+    g.player.legs.centre = {0, 0.5f, 0};
+    g.player.z = -15;
+    g.hold(0, 1);
+    check(g.state() == S::Closed, "octagonal distance 4.234 exceeds opening reach, even though the straight line fits");
+    g.player.z = -16;
+    g.hold(0, 80);
+    check(g.state() == S::Open, "opens at four cells");
+    g.player.x = 6.5f;
+    g.player.radius = 0.5f;
+    g.hold(fcop::kAction, 1);
+    check(g.state() == S::Open, "touching at exactly the sum of the radii does not count");
+    g.player.radius = 0.625f;
+    g.serve();
+    check(g.state() == S::Serving, "a larger player frame reaches the same station");
+}
+
+RE_TEST(station_reach_from_above) {
+    using S = fcop::Station::State;
+    Game g(station(kArmourUp, -1), 4);
+    g.player.legs.centre = {0, 0.25f, 0};
+    g.player.y = 4.5f;
+    g.hold(0, 1);
+    check(g.state() == S::Closed, "centres 4.25 cells apart");
+    g.player.y = 4.25f;
+    g.hold(0, 80);
+    check(g.state() == S::Open, "centres four cells apart despite the higher feet");
+    g.player.y = 1.75f;
+    g.player.x = 4.5f;
+    g.hold(fcop::kAction, 1);
+    check(g.state() == S::Open, "half a cell sideways puts the player out of reach");
+    g.player.x = 4;
+    g.serve();
+    check(g.state() == S::Serving, "centres 1.5 cells apart directly above");
 }
 
 // Refills fill the slot they name to the normal maximum, a quarter more at the normal difficulty (program): 6000,

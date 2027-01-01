@@ -59,7 +59,7 @@ In Crime War liegen beide in den Versorgungsstationen (Klasse 32), in Precinct A
 | Verstärkung Special | 12 Schüsse, Schaden 100 statt 200, lädt doppelt so schnell, streut 4 Zellen | bis verschossen | verstärkter Block |
 
 - Die Verstärkung zählt Schüsse, keine Zeit. Die normale Munition bleibt dabei stehen. Dieselbe Verstärkung noch einmal füllt auf, sie stapelt nicht.
-- **Station:** öffnet von selbst, wenn der Walker näher ist als (Feld 22 + 1024) / 512 Zellen plus sein Radius (bei Mission 1 etwa 4,2 Zellen). Nach 600 Takten ist sie offen, erst dann gilt die Aktionstaste, in Reichweite beider Radien. Sie gibt sofort und hält den Walker 400 Takte (1,3 s) fest. Danach schließt sie und ist verbraucht oder kommt nach der Zeit aus Feld 30 wieder.
+- **Station** (`FCopLAPD.exe 0x41ee70`): The station measures between the world centres of the two current `3DBB` boxes. It checks the octagonal ground distance first, then uses that distance and the height difference in a second octagonal check. Both must be strictly below the limit. To open, the limit is (field 22 + 1024) / 512 cells plus the player's frame radius. Once open (600 ticks), a new action press works within the sum of the two frame radii. The station gives its supply immediately, holds the player for 400 ticks, then closes and waits for the respawn time in field 30 if reusable.
 - **Fundstück:** wer in seinen Quader läuft, bekommt alles. Ein neues legt der Erzeuger nach 50 s (Munition, Panzerung) oder 100 s (Verstärkung) hin.
 
 ## Abgleich mit dem Original

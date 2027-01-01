@@ -1,4 +1,5 @@
 #include "sim/supplies.h"
+#include "core/octagonal.h"
 #include "core/sim_math.h"
 
 #include <algorithm>
@@ -12,9 +13,24 @@ constexpr int kServeTicks = 400;
 constexpr int kRechargeSound = 33;
 constexpr std::size_t kRestTrack = 0, kOpeningTrack = 1, kOpenTrack = 2, kClosingTrack = 3;
 
-float distance(const Vec3& a, const Player& p) {
-    const float x = a.x - p.x, y = a.y - p.y, z = a.z - p.z;
-    return std::sqrt(x * x + y * y + z * z);
+int station_frame(const Station& s, const Model& model) {
+    using S = Station::State;
+    const std::size_t track = s.state == S::Opening                         ? kOpeningTrack
+                              : s.state == S::Open || s.state == S::Serving ? kOpenTrack
+                              : s.state == S::Closing                       ? kClosingTrack
+                                                                            : kRestTrack;
+    return frame_at(model, track, s.ticks / 300.0f);
+}
+
+// FCopLAPD.exe 0x41ee70: check the ground distance first, then combine it with the height difference.
+bool in_reach(const Station& s, const Model& model, const Player& player) {
+    const FrameBound* box = frame_bound(model, station_frame(s, model));
+    if (!box) return false;
+    const float reach = player.radius + (s.state == Station::State::Closed ? s.def.opens_at : box->radius);
+    const Vec3 at = apply(s.body.place, box->centre);
+    const Vec3 middle = player.model_middle();
+    const float ground = octagonal(at.x - middle.x, at.z - middle.z);
+    return ground < reach && octagonal(ground, at.y - middle.y) < reach;
 }
 
 // How long a track of the model runs, in ticks.
@@ -46,8 +62,6 @@ Supplies::Supplies(Scene& scene) {
                 s.item = parts[1].model;
                 s.has_item = true;
             }
-            for (const Vec3& v : pose(scene.models.at(s.body.model), 0))
-                s.radius = std::max(s.radius, sim_math::hypot(v.x, v.z));
             stations_.push_back(s);
         } else {
             items_.push_back({a.number, item, parts.front(), a.spawn_every});
@@ -85,7 +99,6 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
             s.ticks = 0;
         };
         s.ticks += kStepTicks;
-        const float far = distance(s.body.place.t, player);
         // A script shows a hidden one and lets it be touched.
         const auto a = std::find_if(scene.actors.begin(), scene.actors.end(),
                                     [&s](const Actor& actor) { return actor.number == s.actor; });
@@ -95,14 +108,13 @@ void Supplies::step(const Scene& scene, unsigned buttons, Player& player, Combat
         s.body.hidden = (flags & kUnseen) != 0;
         switch (s.state) {
             case S::Closed:
-                if (alive && !(flags & kUntouched) && far < s.def.opens_at + kWalkerRadius) enter(S::Opening);
+                if (alive && !(flags & kUntouched) && in_reach(s, model, player)) enter(S::Opening);
                 break;
             case S::Opening:
                 if (s.ticks >= length(model, kOpeningTrack)) enter(S::Open);
                 break;
             case S::Open:
-                if (alive && (pressed & kAction) && !serving() &&
-                    far < s.radius + (player.form == Form::Hover ? kHoverSphere : kWalkerSphere)) {
+                if (alive && (pressed & kAction) && !serving() && in_reach(s, model, player)) {
                     combat.give(s.def.effects, s.def.amount, player);
                     combat.sound({player.x, player.y, player.z}, kRechargeSound);
                     enter(S::Serving);
@@ -140,11 +152,7 @@ void Supplies::draw(SceneMesh& out, const Scene& scene, float time, const Camera
         if (s.body.hidden) continue;
         using S = Station::State;
         const Model& model = scene.models.at(s.body.model);
-        const std::size_t track = s.state == S::Opening                         ? kOpeningTrack
-                                  : s.state == S::Open || s.state == S::Serving ? kOpenTrack
-                                  : s.state == S::Closing                       ? kClosingTrack
-                                                                                : kRestTrack;
-        const int frame = frame_at(model, track, s.ticks / 300.0f);
+        const int frame = station_frame(s, model);
         add_frame(out, model, s.body.place, frame, time, eye);
         if (!s.has_item || (s.state != S::Open && s.state != S::Serving)) continue;
         // What is inside turns slowly, a boost fast and the other way round.

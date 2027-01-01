@@ -19,7 +19,6 @@ struct Station {
     Instance body;
     std::uint32_t item = 0;  // the model shown inside while it is open, 0 none
     bool has_item = false;
-    float radius = 0;  // of the body, cells
 };
 
 struct Item {
