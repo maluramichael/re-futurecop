@@ -18,9 +18,9 @@ STARTS = {
 # It scans every source under engine, app, launcher and setup for assembly and tables of numbers. Every case without
 # game data runs anyway, in one process.
 SMOKE = ("^report_no_original_content_no_assembly_and_no_byte_tables$",)
-# The cases write fixed names next to the exe and into its test-temp: each process runs its own copy of the programs,
-# in this folder beside the test program, as tools/test.py does.
-COPY_PROGRAMS = "test-workers"
+# The cases write fixed names next to the exe and into its test-temp, and start the programs beside it: each runs in a
+# folder of its own, as in tools/test.py.
+SLOT_FILES = ("*.exe", "*.dll")
 
 # The normal build of the project, so --run finds what the work before it has built.
 PROGRAM = {"win32": ".local/bin/futurecop_test.exe", "darwin": ".local/bin-mac/futurecop_test",
