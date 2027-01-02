@@ -5,6 +5,7 @@
 
 #include "data/scene_parts.h"
 #include "sim/combat_math.h"
+#include "sim/effect_offset.h"
 #include "sim/player.h"
 
 namespace fcop {
@@ -19,7 +20,7 @@ constexpr int kDeepest = 12;                               // chains of the CD g
 constexpr std::size_t kMostTrails = 64, kMostPoints = 40;  // the program's pool of one glow
 // What the program shows for a soldier torn apart whose table names nothing, and for the electric death.
 constexpr int kPlainBlast = 0x5b, kElectricDeath = 0xd2;
-constexpr float kTurnAround = 2 * 3.14159265f;
+using effect_math::kTurnAround;
 constexpr float kThinnest = 2 * 40 / 512.0f;  // the program draws no sprite narrower
 
 // Program: a size of 0 is the radius of the model of whoever it is about, below 0 that many times it.
@@ -36,20 +37,6 @@ void advance(Trail::Point& p, const EffectDef& look) {
 
 Vec3 moved(const Vec3& at, const Vec3& way) {
     return Vec3{at.x + way.x * kSeconds, at.y + way.y * kSeconds, at.z + way.z * kSeconds};
-}
-
-// Program (ComputeEffectPlacement 0x42c850): negative angles draw a whole-number random angle below their negation.
-template <typename Chance>
-Vec3 effect_offset(const EffectDef& look, Chance chance) {
-    if (look.offset_length == 0) return {};
-    const auto angle = [&look, &chance](int i) {
-        const int value = look.offset_angle[i];
-        return value < 0 ? static_cast<int>(chance() * 32767) % -value : value;
-    };
-    const float around = angle(0) * kTurnAround / 4096;
-    const float steep = angle(1) * kTurnAround / 4096;
-    const float level = std::cos(steep) * look.offset_length;
-    return {std::sin(around) * level, std::sin(steep) * look.offset_length, std::cos(around) * level};
 }
 
 }  // namespace
@@ -258,7 +245,7 @@ void Effects::spawn(int bank, int effect, const Vec3& place, bool player, int de
     const int point = d.point != 255 ? d.point : named;
     Vec3 off = point >= 0 && point < 4 ? points.mounts[point] : points.middle;
     if (d.point_turns) off = apply(points.turn, off);
-    const Vec3 effect_off = effect_offset(d, [this] { return random(); });
+    const Vec3 effect_off = effect_math::effect_offset(d, [this] { return random(); });
     const Vec3 at = d.kind == 87 ? place + effect_off : place + off + effect_off;
     // Program: a shower throws its points again itself, every other effect is made again, with its sound.
     if (!alone && !(copy && d.kind == 94)) sound(d.sound, place, player);
