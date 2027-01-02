@@ -76,6 +76,7 @@
   "a_vehicle_that_braked_in_a_turn_drives_on_slower",
   "a_vehicle_waits_a_second_after_the_way_is_free",
   "a_walker_on_its_path_is_in_the_way_with_flag_0x40",
+  "a_walker_stands_on_the_top_of_a_deck_and_a_hover_floats_half_a_cell_over_it",
   "a_wall_of_mission_3_tips_over",
   "a_wall_throws_the_body_back",
   "aircraft_of_the_campaign_fly",
