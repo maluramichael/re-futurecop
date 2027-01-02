@@ -380,12 +380,11 @@ RE_TEST(report_no_original_content_the_setup_carries_only_our_files) {
     // What the setup writes is what it carries, its own copy, futurecop.ini and shortcuts: nothing of the game.
     const std::filesystem::path setup = std::filesystem::u8path(FUTURECOP_SOURCE) / "setup";
     const std::string cmake = content(setup / "CMakeLists.txt");
-    const std::regex payload("RCDATA \\\\\"(.*?)\\\\\"");
-    std::set<std::string> carried;
-    for (std::sregex_iterator at(cmake.begin(), cmake.end(), payload), end; at != end; ++at) carried.insert((*at)[1]);
-    const std::set<std::string> ours = {"$<TARGET_FILE:futurecop>", "$<TARGET_FILE:futurecop_launcher>",
-                                        "${CMAKE_SOURCE_DIR}/LICENSE", "${CMAKE_SOURCE_DIR}/NOTICE",
-                                        "${anvil_SOURCE_DIR}/third_party/archivo/OFL.txt"};
-    check(carried == ours, "the payload of the setup: " + std::to_string(carried.size()) + " files");
-    check(content(setup / "setup.rc").find("RCDATA") == std::string::npos, "and none in setup.rc");
+    const std::regex payload(
+        R"(ENGINE\s+futurecop\s+ENGINE_NAME\s+futurecop\.exe\s+)"
+        R"(LAUNCHER\s+futurecop_launcher\s+LAUNCHER_NAME\s+re-futurecop-launcher\.exe\s+)"
+        R"(FILES\s+"\$\{CMAKE_SOURCE_DIR\}/LICENSE=LICENSE\.txt"\s+"\$\{CMAKE_SOURCE_DIR\}/NOTICE=NOTICE\.txt"\s+)"
+        R"("\$\{anvil_SOURCE_DIR\}/third_party/archivo/OFL\.txt=OFL\.txt"\s+ICON)");
+    check(std::regex_search(cmake, payload), "only our two programs and their three licences");
+    check(cmake.find("RCDATA") == std::string::npos, "no separate payload");
 }

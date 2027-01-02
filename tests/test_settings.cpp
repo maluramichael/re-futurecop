@@ -19,6 +19,7 @@
 #include "core/background.h"
 
 #ifdef _WIN32
+#include "re/png.h"
 #include "settings_dialog.h"
 #include "settings_ids.h"
 #endif
@@ -273,14 +274,17 @@ RE_TEST(settings_dialog_shows_and_returns_the_settings) {
 }
 
 RE_TEST(setup_window_opens_off_screen) {
-    const std::wstring here = fcop::test::exe_folder(), shot = here + L"\\test-window.bmp";
+    const std::wstring here = fcop::test::exe_folder(), shot = here + L"\\test-window.png";
     DeleteFileW(shot.c_str());
     std::string text;
     check(fcop::test::run_program(here + L"\\re-futurecop-setup.exe",
-                                  L"-shot \"" + shot + L"\" /testroot \"" + here + L"\\none\"", text) == 0,
+                                  L"-quit -shot \"" + shot + L"\" /testroot \"" + here + L"\\none\"", text) == 0,
           "ends with 0: " + text);
-    fcop::Image picture;
-    check(fcop::load_bmp(shot, picture) && picture.width > 300 && picture.height > 150, "a picture of the window");
+    const std::string png = read(shot);
+    re::Pixels picture;
+    check(re::decode_png({reinterpret_cast<const uint8_t*>(png.data()), png.size()}, &picture) && picture.width > 300 &&
+              picture.height > 150,
+          "a picture of the window");
     DeleteFileW(shot.c_str());
 }
 
@@ -322,8 +326,9 @@ RE_TEST_DATA(setup_installs_into_a_fresh_folder_and_the_game_starts_into_the_men
     fcop::Settings mine = fcop::load_settings(ini);
     mine.fullscreen = true;
     fcop::save_settings(ini, mine);
+    const std::string before = read(ini);
     check(fcop::test::run_program(setup, test_root + L"/game \"" + data + L"\"", text) == 0, "installs again");
-    check(fcop::load_settings(ini).fullscreen, "an update keeps the player's settings");
+    check(read(ini) == before && fcop::load_settings(ini).fullscreen, "an update keeps the player's settings");
 
     check(fcop::test::run_program(setup, test_root + L"/uninstall", text) == 0, "uninstalls");
     check(!there(app + L"\\futurecop.exe") && !there(app + L"\\re-futurecop-setup.exe") &&

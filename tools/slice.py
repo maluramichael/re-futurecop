@@ -5,7 +5,7 @@ uninstalls. Unseen, without sound, under the memory limit of tools/guard.py. Nee
     uv run --no-project python -I tools/slice.py [--no-build] [--data <game folder>]
 
 The log ends up in .local/slice/slice.log. Nothing outside .local/slice is touched except the registry key
-HKCU\\Software\\re-futurecop-test, which the uninstall removes.
+HKCU\\Software\\anvil-setup-test (one subkey per test root), which the uninstall removes.
 """
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> None:
     game = ROOT / "game.log"
     with open(game, "wb") as log:
         launcher = subprocess.Popen([sys.executable, "-I", REPO / "tools/guard.py", app / "re-futurecop-launcher.exe",
-                                     "-ini", ini, "-set", "-skipintro", "-set", f"-script={route}", "-play"],
+                                     "-ini", ini, "-set", "skip_intro=1", "-set", f"-script={route}", "-play"],
                                     cwd=app, stderr=log)
         try:
             code = launcher.wait(LIMIT_MINUTES * 60)

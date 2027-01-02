@@ -4,16 +4,16 @@ The launcher is described in [launcher.md](launcher.md).
 
 ## What a player gets
 
-`re-futurecop-setup.exe` (`setup/setup.cpp`) carries `futurecop.exe`, `re-futurecop-launcher.exe`, `LICENSE`, `NOTICE` and `OFL.txt` (the fonts of the launcher), no game files. It installs for the current user, without admin rights, to `%LOCALAPPDATA%\Programs\re-futurecop`:
+`re-futurecop-setup.exe` uses anvil's setup window and install logic. The installer bundles `futurecop.exe`, `re-futurecop-launcher.exe`, `LICENSE.txt`, `NOTICE.txt` and `OFL.txt` (the licence for the launcher fonts). The list in setup/CMakeLists.txt includes no game files. It installs for the current user, without admin rights, by default to `%LOCALAPPDATA%\Programs\re-futurecop`:
 
 - the programs, the three licence files and a copy of itself to uninstall with,
 - `futurecop.ini` with the folder of the CD or installation as `data=`, the game folder itself is not changed,
 - a shortcut to the launcher in the Start menu, and on the desktop if wanted (checked in the window),
 - an entry under Apps (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\re-futurecop`).
 
-The window starts with the folder of an earlier install, else with a drive that holds the CD. Installing over an old version keeps all settings.
+The window looks for game data in the folder saved in the previous installation, then on drives from C: onward. You can choose a different installation folder. Installing over an old version keeps all settings.
 
-Uninstalling removes the programs, licence files, shortcuts and the Apps entry. `futurecop.ini` and `futurecop.sav` stay, and then the folder stays too.
+Uninstalling removes the programs, licence files, shortcuts and the Apps entry. `futurecop.ini`, `futurecop.sav` and any logs remain in the installation folder.
 
 The programs are not signed, so Windows SmartScreen warns before the first start.
 
@@ -21,14 +21,19 @@ The programs are not signed, so Windows SmartScreen warns before the first start
 
 | Call | Effect |
 |---|---|
-| no switch | the window: choose the folder, Install, Uninstall |
-| `/S /game <folder> [/desktop]` | install without a window |
+| no switch | choose the game data and installation folder, install, update or uninstall |
+| `/S /game <folder> [/desktop]` | install silently, optionally with a desktop shortcut |
+| `/dir <folder>` | set the installation folder, which otherwise defaults to the last installation or the per-user path above |
+| `/force` | allow an unknown game version in silent mode. Missing or damaged files still fail the check |
 | `/S /uninstall` | uninstall without a window |
 | `/uninstall` | ask, then uninstall (what Windows Apps calls) |
-| `/testroot <folder>` | for tests: program, Start menu and desktop below this folder, the Apps entry under `HKCU\Software\re-futurecop-test` |
-| `-background`, `-shot <file.bmp>`, `-quit` | for tests: the window unseen, with a picture of it |
+| `/testroot <folder>` | keep the programs and links below this folder and the Apps entry under `HKCU\Software\anvil-setup-test` |
+| `-background` | keep the window off screen and suppress prompts |
+| `-shot <file.png> -quit` | capture the window as a PNG and exit. Without `-quit` the window stays open off screen |
 
-Exit codes: 0 ok, 1 failed or unknown switch, 3 no game data in the folder (with `/S`). The log is `%TEMP%\re-futurecop-setup.log`.
+Unknown switches are logged and ignored. The log is `%TEMP%\re-futurecop-setup.log`.
+
+Exit codes are 0 for success, 1 for failure or cancellation, 2 for an unknown game version without `/force` and 3 for missing or unusable game data in silent mode. The current check uses the same mission files as the launcher. It accepts all readable versions, so it does not currently return 2.
 
 ## The whole way in one run
 

@@ -75,5 +75,4 @@ RULES = (
     (r"app/settings_dialog\.rc$", ("tests/test_settings.cpp",), "the settings dialog"),
     (r"app/futurecop\.(rc|ico)$", DESKTOP, "resources of futurecop.exe and the test program"),
     (r"launcher/(launcher\.rc|art/)", (*SETUP, "tests/test_launcher.cpp"), "resources of the launcher"),
-    (r"setup/setup\.rc$", SETUP, "resources of the setup, read as text by the test"),
 )

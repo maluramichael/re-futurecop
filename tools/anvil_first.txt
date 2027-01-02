@@ -1,1 +1,2 @@
+app/dialog.cpp  the Preferences dialog of the game picks a folder
 mixer  the core moves to anvil re::Mixer in FUT-8990
