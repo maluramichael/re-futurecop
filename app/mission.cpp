@@ -1114,7 +1114,9 @@ bool Mission::command(const std::string& line) {
 }
 
 void Mission::place(float x, float z, int heading) {
+    const bool hover = player_.form == fcop::Form::Hover;
     player_.place(x, z, heading < 0 ? player_.heading : heading % fcop::kTurn, *world_);
+    if (hover) player_.start_as_hover();
     camera_.reset(player_, *world_);
     animate();
 }

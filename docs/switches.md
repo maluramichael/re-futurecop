@@ -74,7 +74,7 @@ In a mission. `hold`, `drive`, `goto`, `kill`, `blast` and `clear` compute their
 | `cheat <digits>` | the cheat code of the original made of the digits 1 to 4, entered through F6, F1 to F4 and F5 |
 | `boost` | power up all three weapons |
 | `die` | armour to zero |
-| `place <x> <z> [heading]` | put the player there, also where no way leads; heading 4096 per turn, 0 east, 1024 south |
+| `place <x> <z> [heading]` | put the player there in the current form, even where no way leads. Heading 4096 per turn, 0 east, 1024 south |
 | `radio <stream>` | ask for that radio message |
 | `film <steps> <folder>` | from here on a picture every so many steps into the folder |
 | `where` | print place, form, ammunition, camera, health, weapons and their power-up, shield, open map, radio message and target |

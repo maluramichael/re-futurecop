@@ -39,6 +39,14 @@ Read from the program, `FindFloorActorBelow` (0x4542b0), called by `GroundHeight
 
 The player is then set onto that height and carried by the actor (`MoveWithReferenceActor`, 0x443d30).
 
+## Which tile owns an edge
+
+The map counts rows towards the south. The row at engine coordinate `z` is `floor(-z)`. At exactly `z = -147` the point belongs to row 147. Rounding down before changing the sign used to pick row 146.
+
+At the Long Beach pit (`M4A1`, east 80), each row has one flat floor face, surface 0. Row 146 is at -3.59375 and row 147 at -2.6875. The wall between them is vertical. No floor actor carries the player and there is no second floor to choose from.
+
+In the original, `tools/oracle/scenarios/beach.txt` reaches `pit` as a hover at -2.1875 (height -17920, floating 4096). East moves from 80 to 79.9525, where both rows have the same heights as at 80. After transforming, the walker rests at -2.6875, also when placed at exactly (80, -147). Placing it one original unit north makes it fall to -3.59375. The engine checks both forms and the north side in `the_hover_and_walker_rest_on_the_south_side_of_the_long_beach_pit_edge`.
+
 ## Measured
 
 In the running original as **walker**, with `tools/oracle/scenarios/venice_floors.txt` and `park_floors.txt`. The engine at the same places, `place` and `where` of a script. Heights in cells, all actors are on the floor list. The formula above gives every value of the original to the unit.

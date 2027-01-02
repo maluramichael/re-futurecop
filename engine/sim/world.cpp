@@ -315,7 +315,8 @@ Vec3 World::ground_normal(const Vec3& at) const {
 }
 
 bool World::floor(float x, float z, float top, Floor& out, Decks decks) const {
-    const Cell* c = cell(x, z);
+    // The map counts rows southward. At an exact edge the row starts there (M4A1, beach.txt, pit).
+    const Cell* c = cell(static_cast<int>(std::floor(x)), static_cast<int>(std::ceil(z)) - 1);
     if (!c) return false;
     bool found = false;
     for (const std::uint32_t i : c->floors) {

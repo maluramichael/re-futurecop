@@ -125,7 +125,7 @@ goto 91.3 -124
 goto 91.3 -119.2
 goto 86 -119.2
 goto 86 -114
-hold none 170
+hold none 230
 goto 86 -110
 goto 86 -106
 goto 86 -101.5
@@ -162,7 +162,7 @@ hold none 10
 
 # The main teleporter is charged: a jump over the moat onto its pad. Behind it a station with mortar rounds.
 goto 103.8 -105.4
-hold none 300
+hold none 60
 hold forward+jump 2
 hold forward 70
 hold none 20
@@ -176,7 +176,7 @@ kill 292
 hold none 1
 
 # The room of the four switches over the moving platforms. The waits are tuned to their round.
-hold none 233
+hold none 34
 goto 125.2 -104.1
 goto 126.47 -101.3
 hold none 1

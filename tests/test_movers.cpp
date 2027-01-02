@@ -1160,6 +1160,21 @@ RE_TEST_DATA(the_posts_at_the_castle_switches_of_mission_6_fire_straight_ahead) 
 
 // Mission 8, Long Beach (M4A1).
 
+// beach.txt, shot pit: the original starts as a hover. The walker stands half a cell lower after transforming.
+RE_TEST_DATA(the_hover_and_walker_rest_on_the_south_side_of_the_long_beach_pit_edge) {
+    const Mission1 m(game_dir, L"M4A1");
+    Sim s(m);
+    s.player.place(80, -147, 0, s.world);
+    s.player.start_as_hover();
+    for (int i = 0; i < 120; ++i) s.player.step(0, s.world);
+    check(std::abs(s.player.y + 2.1875f) < 0.05f, "hover height " + std::to_string(s.player.y));
+    s.player.step(fcop::kTransform, s.world);
+    for (int i = 0; i < 100; ++i) s.player.step(0, s.world);
+    check(std::abs(s.player.y + 2.6875f) < 0.05f, "walker height " + std::to_string(s.player.y));
+    s.player.place(80, -147 + 1 / 8192.0f, 0, s.world);
+    check(std::abs(s.player.y + 3.59375f) < 0.05f, "one unit north of the edge");
+}
+
 RE_TEST_DATA(every_message_of_mission_8_has_an_effect) {
     const std::set<int> sent = messages_of(Mission1(game_dir, L"M4A1"));
     const std::set<int> handled{2, 7, 19, 30, 45, 46, 57, 64, 85, 60, 61, 62, 70, 75, 80, 82, 83, 97, 105, 124, 126};
