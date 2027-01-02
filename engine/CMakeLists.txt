@@ -69,8 +69,8 @@ target_include_directories(fcop_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(WIN32)
   target_sources(fcop_engine PRIVATE core/os_win32.cpp platform/film_dshow.cpp
                  platform/sound_win32.cpp platform/window_win32.cpp)
-  # strmiids, ole32: films through DirectShow. winmm: sound. anvil::win32: gamepad.
-  target_link_libraries(fcop_engine PUBLIC anvil::core anvil::win32 d3d9 strmiids ole32 winmm)
+  # strmiids, ole32: films through DirectShow. anvil::win32: sound and gamepad.
+  target_link_libraries(fcop_engine PUBLIC anvil::core anvil::win32 d3d9 strmiids ole32)
 else()
   target_sources(fcop_engine PRIVATE core/os_posix.cpp gfx_gl/d3d9.h gfx_gl/gl_device.cpp
                  platform/decoder_ffmpeg.cpp platform/decoder_ffmpeg.h platform/film_ffmpeg.cpp

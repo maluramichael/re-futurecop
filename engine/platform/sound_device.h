@@ -17,8 +17,8 @@ public:
     SoundDevice& operator=(SoundDevice&&) = delete;
 };
 
-// 16 bit stereo at the rate of the mixer, which has to outlive the device. Null when there is none, on Windows also in
-// background mode.
+// 16 bit stereo at the rate of the mixer, which has to outlive the device. Without a sound card or in background mode
+// it opens none and renders at the pace of the clock.
 std::unique_ptr<SoundDevice> open_sound_device(Mixer& mixer, std::uint32_t rate);
 
 }  // namespace fcop

@@ -21,10 +21,10 @@ public:
         return output;
     }
 
-    // To play into. Null without a device: nothing would ever end a voice.
-    Mixer* open() {
+    // To play into. Without a sound card or in background mode the device still renders, so voices end.
+    Mixer& open() {
         if (!device_) device_ = open_sound_device(mixer_, kRate);
-        return device_ ? &mixer_ : nullptr;
+        return mixer_;
     }
     // To stop what plays, opens nothing.
     Mixer& mixer() { return mixer_; }
@@ -137,7 +137,7 @@ void MenuSounds::play(int sound) {
     Wave wave;
     if (!has(sound) || !parse_wave(waves_[static_cast<std::size_t>(sound)], wave)) return;
     Output::get().mixer().stop(this);
-    if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, 0, 1);
+    Output::get().open().play(this, wave, 0, 1);
 }
 
 bool MenuSounds::has(int sound) const {
@@ -154,7 +154,7 @@ void Voices::play(const std::vector<std::uint8_t>& wav, int key, int most) {
     if (Mixer::recording) {
         if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, key, most, -1, volume_);
     } else if (!silent_ && parse_wave(wav, wave)) {
-        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, key, most, -1, volume_);
+        Output::get().open().play(this, wave, key, most, -1, volume_);
     }
 }
 
@@ -164,7 +164,7 @@ void Voices::loop(std::uint32_t id, const std::vector<std::uint8_t>& wav) {
     if (Mixer::recording) {
         if (parse_wave(wav, wave)) Mixer::recording->play(this, wave, 0, Mixer::kMostVoices, id, volume_);
     } else if (!silent_ && parse_wave(wav, wave)) {
-        if (Mixer* mixer = Output::get().open()) mixer->play(this, wave, 0, Mixer::kMostVoices, id, volume_);
+        Output::get().open().play(this, wave, 0, Mixer::kMostVoices, id, volume_);
     }
 }
 
